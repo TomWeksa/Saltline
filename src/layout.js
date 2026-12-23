@@ -230,7 +230,7 @@ function unload() {
 function placeFixture(p) {
   if (!Number.isInteger(p) || p < 0 || p >= Coast.N) return;
   if (!G.visible(p)) return note('Explore this ground before placing.', 'warn');
-  if (building !== 'relocate') return Work.build(building, p, buildingLot);
+  if (building !== 'relocate') return Work.build(building, p, buildingLot, buildingParts);
   if (range(S.p, p) > 1) return carryTo(p);
   if (!G.setDown(p)) return;
   building = '';

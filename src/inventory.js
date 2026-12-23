@@ -181,6 +181,23 @@ function bagRail(f) {
     '</nav>'
   );
 }
+const traitNames = (o) => o.traits.map((k) => escapedText(Traits.label(k))).join(' · ');
+function qualitiesPanel(o) {
+  if (!o.traits?.length) return '';
+  const uses = Traits.hints(o);
+  const benefits = Traits.describe(o);
+  return (
+    '<div class="material-qualities">' +
+    '<b>' +
+    traitNames(o) +
+    '</b>' +
+    (benefits.length ? '<p>' + benefits.map(escapedText).join(' · ') + '</p>' : '') +
+    (uses.length
+      ? tag('Useful for') + uses.map((s) => '<small>' + escapedText(s) + '</small>').join('')
+      : '') +
+    '</div>'
+  );
+}
 function itemRow(o, items) {
   const bag = G.isBag(o);
   const info = [];
@@ -197,6 +214,7 @@ function itemRow(o, items) {
     picture(o.lit ? 'litTorch' : o.i) +
       '<span>' +
       itemName(o, items) +
+      (o.traits?.length ? '<span class="material-mark">' + traitNames(o) + '</span>' : '') +
       tag(info.map((part) => part.replace(/ (kg|L)\b/, ' $1')).join(' · ')) +
       '</span>' +
       (o.lit
@@ -343,7 +361,7 @@ function openStashBag(f) {
 function quickDestinations(o, from) {
   const offered = G.containers();
   const bags = offered.filter((a) => !a.virtual);
-  const bySize = (a, b) => defs[b.i].stats.litres - defs[a.i].stats.litres;
+  const bySize = (a, b) => effective(b, 'litres') - effective(a, 'litres');
   const main =
     bags.find((a) => a.n === openBagId) ||
     bags.filter((a) => !a.bagId).sort(bySize)[0] ||

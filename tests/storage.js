@@ -10,7 +10,7 @@
     return game;
   };
   function give(g, i) {
-    const item = g.create(i, 'Test supply', 115, 100);
+    const item = g.create(i, 'Test supply', 115, 100, 0, false);
     assert(g.give(item));
     return item;
   }

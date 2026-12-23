@@ -75,7 +75,7 @@ Object.assign(Journey.prototype, {
     const p = this.s.haul.trail ?? this.s.p;
     if (f.k === 'clothesRack') {
       for (const item of f.items)
-        ItemEffects.advance(item, this.s.t, HomeLife.rackEnvironment(this, p, exposure, item.t));
+        ItemEffects.advance(item, this.s.t, HomeLife.rackEnvironment(this, p, exposure, item.t, f));
       return;
     }
     const outside = this.world.roofs[p] == null;
@@ -165,8 +165,15 @@ Object.assign(Journey.prototype, {
   seating() {
     const room = this.lotAt();
     const furniture = this.nearby(1).filter(([p]) => this.lotAt(p) === room);
-    if (!furniture.some(([, f]) => f.k === 'chair' || f.k === 'sofa')) return 0;
-    return furniture.some(([, f]) => f.k === 'table') ? 2 : 1;
+    // Only one seat and one table contribute to a single rest. The
+    // normal value of one furniture point is three energy per hour.
+    const points = (kinds) =>
+      furniture.reduce(
+        (best, [, f]) => (kinds.includes(f.k) ? Math.max(best, 1 + (f.bonuses?.seatRest || 0) / 3) : best),
+        0
+      );
+    const seat = points(['chair', 'sofa']);
+    return seat ? seat + points(['table']) : 0;
   },
   initialiseBases() {
     const { world, s } = this;

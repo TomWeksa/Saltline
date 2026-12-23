@@ -56,7 +56,8 @@ function meshScreen(net, radio, device) {
     when(S.t) +
     '</time>' +
     '<b>' +
-    pct(radio.battery) +
+    radio.battery +
+    '%' +
     '</b></div>' +
     (msg
       ? '<div class="call">' +
@@ -90,7 +91,7 @@ function meshScreen(net, radio, device) {
     btn('newer', 'Newer' + svg('next'), 'small', mailCursor === 0) +
     '</div></div>';
   const inRange = operatorAvailable(z, net);
-  const canSend = device && active && radio.battery >= 4 && inRange;
+  const canSend = device && active && radio.battery >= Stock.chargeCost(radio, 4) && inRange;
   const actions = row(
     device && z >= 0
       ? msg.out
@@ -203,12 +204,13 @@ function meshStations(net, radio, device, target) {
           )
         )
         .join('');
-  const ready = radio.battery >= 4;
+  const ready = radio.battery >= Stock.chargeCost(radio, 4);
   const options = !device
     ? pairingHelp()
     : !ready
       ? text('Recharge your handset to transmit.')
-      : section('Quick requests', queries) + text('Each transmission costs 4% charge and 2 minutes.');
+      : section('Quick requests', queries) +
+        text('Each transmission costs ' + Stock.chargeCost(radio, 4) + '% charge and 2 minutes.');
   return split(
     items,
     '<div class="scroll">' +
@@ -237,7 +239,7 @@ function mesh(page = 'mail', target = null) {
   const header = heading(
     'Shore mesh',
     'Channel 08 · ' +
-      (radio ? 'Battery ' + pct(radio.battery) : 'No handset') +
+      (radio ? 'Battery ' + radio.battery + '%' : 'No handset') +
       (radio?.battery > 0 && page !== 'mail' ? ' · ' + when(S.t) : ''),
     'radio'
   );
@@ -331,7 +333,9 @@ function mesh(page = 'mail', target = null) {
       section(
         'Maintain power',
         text(
-          'A transmission costs 4% charge and two minutes. Recharge a handset or a ten-day repeater with a dry cell or six units from a battery bank. Solar repeaters stay on.'
+          'A transmission costs ' +
+            Stock.chargeCost(radio, 4) +
+            '% charge and two minutes. Recharge a handset or a ten-day repeater with a dry cell or six units from a battery bank. Solar repeaters stay on.'
         )
       ) +
       '</div>';
@@ -362,7 +366,7 @@ function composeMessage(z, index = null) {
       (original ? '<div class="quoted" dir="auto">' + escapedText(original.copy) + '</div>' : '') +
       '<label for="meshText">Message</label><textarea id="meshText" maxlength="160" rows="4" placeholder="Ask about weather, trade or salvage…" dir="auto"></textarea>' +
       '<div class="sub">' +
-      tag('4% charge · 2 min') +
+      tag(Stock.chargeCost(G.radio(), 4) + '% charge · 2 min') +
       '<span id="length" class="tag">0 / 160</span></div>' +
       row(mainBtn('transmit', 'Send message', true), btn('close', 'Cancel')),
     'compact'

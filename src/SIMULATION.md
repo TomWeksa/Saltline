@@ -21,12 +21,22 @@ The world seed fixes the land, coastal elevation, two tidal banks, household pro
 | --- | --- | --- |
 | [Stock](stock.js) | Shared item definitions and named material properties | Steel loses six condition points per day at full saturation. Copper corrodes at a different rate. |
 | [Journey](journey.js) | Clock, individual copies, locations, actions and exposure | A knife has its own serial, condition, wetness, bag link and last update minute. |
+| [Material qualities](traits.js) | Individual properties, processing and positive effects | Fluffy linen can become fluffy cloth, then yarn. In a dressing it becomes absorbency. |
+| [Fittings](fittings.js) | Matches selected parts to the function of a structure | A well-balanced rotor improves wind generation. The benefit stays with the turbine if moved. |
 | [Wardrobe](wardrobe.js) | Resolves selected garments by serial and verifies a change before moving anything | Exchanging a coat on a full rack frees one place. Removing a garment from a bag also frees space in its parent bags. |
 | [Buildings](base.js) | Persistent ownership, floor plans, insulation, local heat and drying | A sealed cottage protects supplies and a stove dries them until the last log burns out. |
 | [ItemSimulation](effects.js) | An ordered list of rules for moisture, surface damage, freshness, combustion and durability | A rule can advance the item, report an effect, or do both. |
 | [Inventory](inventory.js) and [conditions](conditions.js) | Display the rule results and route actions back to the world | The inspector, K list and HUD all use the same effect identifiers. |
 
 This is a hybrid object-oriented and data-driven design. The world and simulation are objects. Each saved copy is a plain record. Two items can share a behaviour by using the same material or the same definition fields. This keeps saving and loading straightforward and avoids a subclass for every item and condition combination.
+
+## From component to finished item
+
+The source lists in [traits.js](traits.js) describe eligible finds. A roll derived from the world seed and item serial assigns one quality to roughly 22% of those items. Another 2% get two when possible. This leaves the world random stream untouched. Older saves receive one pass over existing supplies. Crafted items with component records retain their old ratings. New crafts, strips and dismantles bypass discovery.
+
+`traits` holds the properties of a copy. A selected recipe passes on only compatible properties, with explicit conversions for processing. `bonuses` records the benefits on the finished copy. Each matching rule runs once per batch. Every output has its own arrays and retains the names, serials and qualities of the inputs. Stripping can recover a compatible property once. Damage, wetness, mutable condition and grade remain separate.
+
+The [picker](choice.js) and completed recipe share the same preview rules. Only serials cross from a chosen preview to the action. Journey checks the exact ingredient counts, access, equipment, protection and condition again before spending materials, time or power. Without an explicit selection it favours ordinary pieces, breaking ties by effective quality. Protect an item to exclude it from automatic and manual choices.
 
 ## Containers and buildings
 

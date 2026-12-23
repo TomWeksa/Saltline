@@ -205,7 +205,7 @@ const Airwaves = (() => {
   function listen(record = false, tape = null) {
     const air = S.restorations.air,
       o = receiver(G),
-      cost = record ? 5 : 2;
+      cost = Stock.chargeCost(o, record ? 5 : 2);
     if (power(o) < cost) return G.fail('Recharge the receiver.');
     const tune = carrier(G, air.frequency, o);
     let entry;
@@ -220,7 +220,7 @@ const Airwaves = (() => {
     } else return G.fail('Only static. Try another frequency.');
     const station = stations.find((s) => s.khz === entry.khz);
     Sound.shortwave(Math.max(0.12, entry.level / 100), station?.notes || []);
-    o.power = power(o) - cost;
+    o.power = Math.round((power(o) - cost) * 100) / 100;
     air.last = entry;
     if (!tape) {
       air.log = [entry, ...air.log.filter((q) => q.khz !== entry.khz)];
@@ -321,11 +321,15 @@ const Airwaves = (() => {
           .join('') +
         '</div>' +
         row(
-          mainBtn('swListen', 'Listen · 2 min', !audible || power(o) < 2),
-          btn('swRecord', 'Record · 5 min', '', !audible || power(o) < 5 || !blank(G))
+          mainBtn('swListen', 'Listen · 2 min', !audible || power(o) < Stock.chargeCost(o, 2)),
+          btn('swRecord', 'Record · 5 min', '', !audible || power(o) < Stock.chargeCost(o, 5) || !blank(G))
         ) +
         text(
-          'Listening uses 2% charge. Recording uses 5% and one blank cassette from your kit. ' +
+          'Listening uses ' +
+            Stock.chargeCost(o, 2) +
+            '% charge. Recording uses ' +
+            Stock.chargeCost(o, 5) +
+            '% and one blank cassette from your kit. ' +
             (blank(G) ? 'Next tape · #' + blank(G).n : 'No unprotected blanks.')
         ) +
         row(
@@ -381,7 +385,7 @@ const Airwaves = (() => {
                 '</span>' +
                 svg('play'),
               'entry',
-              !t.d || power(o) < 2
+              !t.d || power(o) < Stock.chargeCost(o, 2)
             )
           )
           .join('')
@@ -415,11 +419,20 @@ const Airwaves = (() => {
         line('Receiver', power(o) + '% charge') +
         row(btn('swSelect:' + o.n, 'Shortwave', '', !o.d || !!(location && !receivers(G).includes(o))))
       );
-    if (o.i === 'reelTape' && o.recording)
+    if (o.i === 'reelTape' && o.recording) {
+      const set = receiver(G);
       return (
         transcript(o.recording) +
-        row(btn('swPlay:' + o.n, 'Play · 2 min', '', !G.item(o.n) || !o.d || power(receiver(G)) < 2))
+        row(
+          btn(
+            'swPlay:' + o.n,
+            'Play · 2 min',
+            '',
+            !G.item(o.n) || !o.d || power(set) < Stock.chargeCost(set, 2)
+          )
+        )
       );
+    }
     if (o.i === 'cabochon' || o.i === 'pendant')
       return (
         line('Glass', escapedText(o.colour || 'Green')) +

@@ -1,0 +1,238 @@
+'use strict';
+
+// A recipe panel owns one preview. The dialog edits a private draft. Only
+// serials leave the panel, so the model can check them again before crafting.
+const IngredientChoice = (() => {
+  let current, manual;
+  function reset() {
+    current = manual = null;
+  }
+  function selected(r, stock = G.stock()) {
+    return G.ingredients(r.req, null, stock, manual && manual.key === r.k ? manual.ids : null);
+  }
+  function serials(key) {
+    return current && current.recipe.k === key && current.ids ? current.ids.slice() : null;
+  }
+
+  const special = (o) => !!o.traits?.length;
+  const labels = (o) => (o.traits || []).map((k) => escapedText(Traits.label(k))).join(' · ');
+  const benefits = (o) => Traits.describe(o).map(escapedText).join(' · ');
+
+  function outcome(r, items) {
+    if (!items.some(special)) return 'Standard materials';
+    const product = Traits.preview(r, items);
+    const gain = benefits(product);
+    const carry = labels(product);
+    if (!gain && !carry) return '<span class="warn">These qualities have no effect here.</span>';
+    const unused = [],
+      seen = new Set();
+    let repeated = false;
+    for (const o of items.filter(special)) {
+      const single = Traits.preview(r, [o]);
+      if (!special(single) && !benefits(single)) unused.push(defs[o.i].name + ' #' + o.n);
+      for (const key of single.traits) {
+        if (seen.has(key)) repeated = true;
+        seen.add(key);
+      }
+    }
+    const note = unused.length
+      ? '<span class="warn">No gain from ' + unused.join(', ') + '</span>'
+      : repeated
+        ? 'Repeated qualities count once'
+        : '';
+    return [carry, gain, note].filter(Boolean).join(' · ');
+  }
+
+  function panel(r, stock = G.stock()) {
+    if (manual?.key !== r.k) manual = null;
+    const parts = selected(r, stock);
+    current = { recipe: r, ids: parts?.map((o) => o.n) };
+    const pool = stock.filter((o) => r.req[o.i] && G.available(o, stock));
+    if (!pool.length) return '';
+    const picked = parts || G.materials(r.req, null, stock);
+    const spare = pool.filter((o) => special(o) && !picked.includes(o)).length;
+    const heading = manual ? 'Review selection' : 'Choose components';
+    const hint =
+      !parts && manual
+        ? 'Selection unavailable · choose again'
+        : (parts ? '' : 'Partial · ') + outcome(r, picked);
+    return btn(
+      'ingredients',
+      svg('settings') +
+        '<span><b>' +
+        heading +
+        '</b>' +
+        (spare
+          ? '<small> · ' + spare + ' special ' + (spare === 1 ? 'piece' : 'pieces') + ' available</small>'
+          : '') +
+        '<span>' +
+        hint +
+        '</span></span>' +
+        svg('next'),
+      'parts-open'
+    );
+  }
+
+  function source(o, stores) {
+    const [p, f] = stores.get(o) || [];
+    const items = f ? f.items : S.bag;
+    const place = f
+      ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(p) + ' / ' + y(p))
+      : 'Carried';
+    return [
+      place,
+      ...G.parents(o, items)
+        .reverse()
+        .map((b) => bagName(b, items)),
+    ].join(' › ');
+  }
+
+  function fit(r, o) {
+    if (!special(o)) return '';
+    const result = Traits.preview(r, [o]);
+    const gain = benefits(result);
+    if (gain) return '<span class="good">' + gain + '</span>';
+    if (special(result)) return '<span class="good">Passes on ' + labels(result) + '</span>';
+    const hint = Traits.hints(o)[0];
+    return '<span class="warn">No benefit here' + (hint ? ' · ' + escapedText(hint) : '') + '</span>';
+  }
+
+  function piece(r, o, stores) {
+    const type = r.req[o.i] === 1 ? 'radio' : 'checkbox';
+    return (
+      '<label class="parts-copy">' +
+      '<input autocomplete="off" type="' +
+      type +
+      '" name="pick-' +
+      o.i +
+      '" value="' +
+      o.n +
+      '">' +
+      '<span><b>' +
+      (labels(o) || 'Standard') +
+      '</b> <small>#' +
+      o.n +
+      '</small>' +
+      '<span>Grade ' +
+      o.q +
+      ' · ' +
+      pct(o.d) +
+      ' condition' +
+      (o.w >= 0.5 ? ' · ' + Stock.wetLabel(o.w) : '') +
+      '</span>' +
+      '<span>' +
+      source(o, stores) +
+      '</span>' +
+      fit(r, o) +
+      '</span></label>'
+    );
+  }
+
+  function open() {
+    if (!current) return;
+    const preview = current,
+      r = preview.recipe,
+      stock = G.stock();
+    const fallback = G.materials(r.req, null, stock);
+    const original = preview.ids && G.ingredients(r.req, null, stock, preview.ids);
+    const initial = original || fallback;
+    const stores = new Map();
+    for (const location of G.stores()) for (const o of location[1].items) stores.set(o, location);
+    const pool = stock.filter((o) => r.req[o.i] && G.available(o, stock));
+    const copies = new Map(pool.map((o) => [o.n, o]));
+    const dialog = document.createElement('dialog');
+    dialog.className = 'panel parts-picker';
+    dialog.setAttribute('aria-labelledby', 'parts-title');
+    const groups = Object.keys(r.req).map((i) => {
+      const options = pool
+        .filter((o) => o.i === i)
+        .sort(
+          (a, b) =>
+            Number(initial.includes(b)) - Number(initial.includes(a)) ||
+            Number(special(b)) - Number(special(a)) ||
+            quality(b) - quality(a)
+        );
+      return (
+        '<fieldset data-kind="' +
+        i +
+        '"><legend>' +
+        picture(i) +
+        defs[i].name +
+        '<small></small></legend>' +
+        options.map((o) => piece(r, o, stores)).join('') +
+        '</fieldset>'
+      );
+    });
+    dialog.innerHTML =
+      '<header>' +
+      picture(r.icon) +
+      '<div>' +
+      tag(r.name) +
+      '<h2 id="parts-title">Choose components</h2></div>' +
+      '<button class="square" aria-label="Cancel">' +
+      svg('close') +
+      '</button></header>' +
+      '<div class="scroll">' +
+      groups.join('') +
+      '</div>' +
+      '<div class="parts-preview" role="status"></div>' +
+      '<div class="parts-actions"><button>Ordinary first</button><button class="primary">Apply selection' +
+      svg('check') +
+      '</button></div>';
+
+    const fields = dialog.querySelectorAll('fieldset');
+    const summary = dialog.querySelector('.parts-preview');
+    const [cancel, auto, apply] = dialog.querySelectorAll('button');
+    let draft;
+    function update() {
+      draft = [];
+      let missing = 0;
+      for (const field of fields) {
+        const need = r.req[field.dataset.kind];
+        const inputs = field.querySelectorAll('input');
+        const checked = [...inputs].filter((input) => input.checked);
+        for (const box of checked) draft.push(copies.get(Number(box.value)));
+        missing += need - checked.length;
+        const full = checked.length === need;
+        const fixed = inputs.length <= need;
+        // A single piece is a radio choice. In a batch the player says
+        // exactly which one comes out before an alternative can take its place.
+        for (const box of inputs) box.disabled = fixed || (full && need > 1 && !box.checked);
+        const caption = field.querySelector('legend small');
+        caption.textContent =
+          (full && !fixed && need > 1 ? 'Untick to swap · ' : '') + checked.length + ' / ' + need;
+        caption.className = full ? 'good' : 'warn';
+      }
+      apply.disabled = missing !== 0;
+      const grade = !missing && r.i ? ' · Grade ' + G.project(plans[r.k], draft).q : '';
+      summary.innerHTML = tag((missing ? missing + ' still needed' : 'Result') + grade) + outcome(r, draft);
+    }
+    function use(items) {
+      const ids = new Set(items.map((o) => o.n));
+      for (const box of dialog.querySelectorAll('input')) box.checked = ids.has(Number(box.value));
+      update();
+    }
+    auto.onclick = () => use(fallback);
+    cancel.onclick = () => dialog.close();
+    dialog.addEventListener('keydown', (e) => e.stopPropagation());
+    dialog.addEventListener('change', update);
+    apply.onclick = () => {
+      const ids = draft.map((o) => o.n);
+      if (current !== preview || !G.ingredients(r.req, null, G.stock(), ids)) {
+        summary.textContent = 'Supplies changed. Close and check the selection again.';
+        apply.disabled = true;
+        return;
+      }
+      manual = ids.every((n) => fallback.some((o) => o.n === n)) ? null : { key: r.k, ids };
+      dialog.close('apply');
+    };
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      if (dialog.returnValue === 'apply' && current === preview) recipeList(!r.i, r.k, currentTab, true);
+    });
+    use(initial);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+  return { reset, selected, serials, panel, open };
+})();

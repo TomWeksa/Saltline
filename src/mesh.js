@@ -239,7 +239,7 @@ Object.assign(Journey.prototype, {
     for (const p of relays)
       nodes.push({
         p,
-        r: this.radioOn(p) ? (this.get(p).up ? 150 : 101) : 0,
+        r: this.radioOn(p) ? (this.get(p).up ? 150 : 101) + (this.get(p).bonuses?.relayRange || 0) : 0,
         name: 'Relay ' + Coast.x(p) + ' / ' + Coast.y(p),
         relay: true,
       });
@@ -277,7 +277,8 @@ Object.assign(Journey.prototype, {
       !Number.isInteger(key)
     )
       return false;
-    if (r.battery < 4) return this.fail('Recharge your handset.');
+    const cost = Stock.chargeCost(r, 4);
+    if (r.battery < cost) return this.fail('Recharge your handset.');
     const net = this.links(),
       n = channel === 'farm' ? net.find((a) => a.p === key && a.relay) : net.find((a) => a.z === key);
     if (!n?.hop) return this.fail('Out of range. Try higher quality gear or install a relay.');
@@ -412,7 +413,7 @@ Object.assign(Journey.prototype, {
     }
     const sent = this.remember(n, kind, outgoing, n.p, true, parent);
     this.wear(terminal, 0.09);
-    r.battery -= 4;
+    r.battery = Math.round((r.battery - cost) * 100) / 100;
     this.wear(r, 0.13);
     this.advance(2, 'radio');
     this.gain('radio', 2);
@@ -434,7 +435,7 @@ Object.assign(Journey.prototype, {
           ? 'Check trap'
           : Math.ceil((f.trap.due - this.s.t) / 60) + ' h left'
         : 'Needs bait';
-    if (f.k === 'battery') return f.charge.toFixed(1) + ' / ' + (f.up ? 120 : 60) + ' units';
+    if (f.k === 'battery') return f.charge.toFixed(1) + ' / ' + Almanac.bankCapacity(f) + ' units';
     if (f.k === 'relay')
       return this.radioOn(p)
         ? f.up

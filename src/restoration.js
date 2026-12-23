@@ -400,10 +400,11 @@ const Restoration = (() => {
       (items, grade) => {
         if (fast) bank.charge--;
         const first = items[0],
-          o = G.create(i, 'Jubilee Row · from ' + first.h, grade, 100);
+          o = G.create(i, 'Jubilee Row · from ' + first.h, grade, 100, 0, false);
+        Traits.apply(o, Traits.preview({ i }, items));
         o.colour = first.colour || 'Bottle green';
         o.marking = first.marking || 'Rounded by the tide';
-        o.from = items.map((t) => Stock.defs[t.i].name + ' #' + t.n).join(', ');
+        o.from = items.map(Traits.reference).join(', ');
         G.give(o);
       }
     );
@@ -420,7 +421,8 @@ const Restoration = (() => {
     if (!offer || range(S.p, G.world.marks[6]) > 1 || !G.visible(G.world.marks[6])) return;
     G.remove(offer[0]);
     G.give(G.create('oil', 'Mill Wharf · exchanged for a pendant', 100, 100));
-    G.give(G.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
+    for (let n = 0; n < 1 + (offer[0].bonuses?.trade || 0); n++)
+      G.give(G.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
     G.advance(5);
     if (!finish()) menu('tumbler');
   }
@@ -670,7 +672,16 @@ const Restoration = (() => {
       details += section(
         'Len’s counter',
         needs({ pendant: 1 }) +
-          row(btn('rstTrade', 'Pendant for oil and a cell', '', !G.ingredients({ pendant: 1 })))
+          row(
+            btn(
+              'rstTrade',
+              G.ingredients({ pendant: 1 })?.[0].bonuses?.trade
+                ? 'Pendant for oil and two cells'
+                : 'Pendant for oil and a cell',
+              '',
+              !G.ingredients({ pendant: 1 })
+            )
+          )
       );
     details += text(seen ? d.note : d.hint);
     if (seen) {

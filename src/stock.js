@@ -1266,17 +1266,30 @@ const Stock = (() => {
   function quality(o) {
     return clamp((o.q / 100) * (0.32 + (0.68 * o.d) / 100) * (1 - 0.002 * o.w), 0.05, 1.25);
   }
+  // Keep the intrinsic rating of a copy separate from its mutable grade.
+  // A +2 edge is still worth +2 after sharpening. Broken gear stays inert.
   function effective(o, k) {
-    let v = defs[o.i].stats?.[k] || 0;
-    // A worn-out bag keeps its physical volume.
-    if (k === 'litres') return v;
-    return !o.d
-      ? 0
-      : k === 'filter'
-        ? Math.min(100, Math.round(v * quality(o)))
-        : ['armour', 'catch', 'warm', 'light', 'damage'].includes(k)
-          ? Math.round(v * quality(o))
-          : v;
+    const base = defs[o.i].stats?.[k] || 0;
+    const bonus = o.bonuses?.[k] || 0;
+    if (k === 'litres') return base + bonus;
+    if (!o.d) return 0;
+    if (k === 'cost' && o.bonuses?.handling) return Math.max(1, base - o.bonuses.handling);
+    if (k === 'filter') return Math.min(100, Math.round(base * quality(o)) + bonus);
+    if (['armour', 'catch', 'warm', 'light', 'damage'].includes(k))
+      return Math.round(base * quality(o)) + bonus;
+    return k === 'kg' ? base + bonus : base;
+  }
+  const wearRate = (o) => Math.max(0, 1 - (o.bonuses?.durability || 0) / 100);
+  const nutrition = (o, k, scale = 1) => (defs[o.i][k] || 0) * scale + (o.bonuses?.[k] || 0);
+  const hours = (o) => (defs[o.i].hours || 0) * (1 + (o.bonuses?.fresh || 0) / 100);
+  function burnMinutes(o) {
+    const base = o.i === 'handlamp' ? 720 : defs[o.i].burn?.minutes || 0;
+    return Math.round(base * (1 + (o.bonuses?.fuel || 0) / 100));
+  }
+  // Use hundredths for both the displayed price and the balance, so
+  // repeated fractional deductions never reject the last affordable action.
+  function chargeCost(o, base) {
+    return Math.round(base * (100 - (o?.bonuses?.efficiency || 0))) / 100;
   }
   const dryMass = (o) => o.catchGrams ?? defs[o.i].m;
   const volumeOf = (o) => o.catchMl ?? defs[o.i].v;
@@ -1305,6 +1318,11 @@ const Stock = (() => {
     generatorRepair,
     quality,
     effective,
+    wearRate,
+    nutrition,
+    hours,
+    burnMinutes,
+    chargeCost,
     dryMass,
     waterproof,
     hardSoles,

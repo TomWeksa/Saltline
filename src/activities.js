@@ -5,6 +5,12 @@ function projectId(i) {
 function knowHow(i, label) {
   return btn('recipe:' + projectId(i), label || 'Make ' + defs[i].name, 'small');
 }
+function fittingBenefit(f) {
+  const benefits = FittingQualities.describe(f);
+  if (!benefits.length) return '';
+  const labels = (f.traits || []).map(Traits.label).join(' · ');
+  return line(labels || 'Component quality', '<span class="good">' + benefits.join(' · ') + '</span>');
+}
 function passage(p) {
   const f = G.get(p);
   if (!f) return play();
@@ -39,11 +45,13 @@ function passage(p) {
       (f.crop ? line('Growth', pct(floor(f.growth))) + line('Crop', defs[f.crop].name) : '') +
       '</div>';
     if (f.crop) {
+      if (f.seedGrowth) details += line('Seed quality', '+' + f.seedGrowth + '% growth');
       if (G.climate().phase === 1 && !f.up && f.crop !== 'kale' && !G.heated(p) && f.growth < 100)
         details += text('Winter frost has stopped growth. Heat this plot or fit a glasshouse.');
       details += text('A dry or exhausted plot stops growing until it is tended. Rain waters outdoor beds.');
     } else if (!goods) {
       const has = G.ingredients({ seeds: 1 });
+      if (has?.[0].bonuses?.growth) details += line('Seed quality', '+' + has[0].bonuses.growth + '% growth');
       details += section(
         'Sow · one packet',
         !has
@@ -161,6 +169,7 @@ function passage(p) {
       '<div class="scroll">' +
       gridReadout(grid) +
       text(f.up ? improve[2] : plan[3]) +
+      fittingBenefit(f) +
       details +
       actions +
       extra +
@@ -436,7 +445,8 @@ function buildingProjects(lot) {
   const base = S.bases[lot.key],
     work = [];
   const stock = {};
-  for (const o of G.stock()) if (o.d > 0 && !G.worn(o)) stock[o.i] = (stock[o.i] || 0) + 1;
+  const all = G.stock();
+  for (const o of all) if (G.available(o, all)) stock[o.i] = (stock[o.i] || 0) + 1;
   const add = (group, code, plan, block = '') => {
     const supplied = Object.entries(plan.req).every(([i, n]) => stock[i] >= n);
     work.push({ group, code, ...plan, block, supplied, ready: !block && supplied });
@@ -550,6 +560,9 @@ function projectDescription(lot, base, plan) {
     const next = Stock.improvements[code];
     if (next) extra = line('Upgrades to', next[0]);
     if (plan.count) extra += line('Built here', plan.count);
+    const parts = G.ingredients(req);
+    if (parts) extra += fittingBenefit(FittingQualities.preview(code, parts));
+    extra += row(btn('facility:' + code, 'Choose components' + svg('next'), 'small'));
     if (code === 'bed' && G.near('bed', 1)) extra += row(btn('rest', 'Rest at nearby bunk'));
   } else if (group === 'Upgrades') {
     extra = line(

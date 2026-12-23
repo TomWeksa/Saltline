@@ -138,6 +138,7 @@ let currentTab = '',
   lootP = -1,
   building = '',
   buildingLot = null,
+  buildingParts = null,
   area = 0,
   tab = 'status',
   mapSpot = -1;
@@ -224,6 +225,7 @@ function stop() {
 }
 function show(next, html = '', cls = '', retain = false) {
   TouchWorld.reset();
+  if (next !== 'craft' && next !== 'build') IngredientChoice.reset();
   if (next !== 'play') FurnitureDrag.cancel();
   ui.inert = false;
   cancelPackingDrag();
@@ -448,6 +450,10 @@ function guide() {
     [
       'Change clothes',
       'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. Build a clothes rack to display four pieces and air them under cover. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
+    ],
+    [
+      'Material qualities',
+      'Look for the gold words beside a find. Fluffy yarn gives a cardigan more insulation. A strong cord can add room to a pack. Choose components in Craft or Build to compare real pieces from your bags and nearby storage. Ordinary materials go first. Protect a favourite to guarantee it stays put. Matching qualities carry through processing. The same quality only counts once in a batch.',
     ],
     [
       'Carry and loot',
@@ -809,9 +815,9 @@ function strength(o) {
     if (d.waterproof && !o.d) list.push(tag('Repair to restore waterproofing'));
   }
   if (d.stats)
-    for (const k in d.stats) {
+    for (const k of new Set([...Object.keys(d.stats), ...Object.keys(o.bonuses || {})])) {
       if (!statNames[k]) continue;
-      const v = k === 'litres' ? d.stats.litres : effective(o, k),
+      const v = effective(o, k),
         eq = d.slot !== 'tool' ? G.equipped(d.slot) : null,
         delta = eq ? v - effective(eq, k) : 0;
       const better = ['cost', 'noise'].includes(k) ? delta < 0 : delta > 0;
@@ -838,14 +844,20 @@ function strength(o) {
     sick: 'Illness relief',
     bleed: 'Clotting',
   };
-  for (const k in affects) if (d[k]) list.push(line(affects[k], (d[k] > 0 ? '+' : '') + round(d[k] * q)));
+  for (const k in affects) {
+    const value = Stock.nutrition(o, k, q);
+    if (value) list.push(line(affects[k], (value > 0 ? '+' : '') + round(value)));
+  }
   if (d.burn) {
-    list.push(line('Fuel', (o.fuel ?? d.burn.minutes) + ' min'));
+    list.push(line('Fuel', (o.fuel ?? Stock.burnMinutes(o)) + ' min'));
     list.push(line('Survey range when lit', '+' + d.burn.light));
   }
   if (d.hours && !o.n)
     list.push(
-      line('Fresh for', o.d <= 0 ? '<span class="warn">Spoiled</span>' : fmt((d.hours * o.d) / 100) + ' h')
+      line(
+        'Fresh for',
+        o.d <= 0 ? '<span class="warn">Spoiled</span>' : fmt((Stock.hours(o) * o.d) / 100) + ' h'
+      )
     );
   if (d.risk || (o.d <= 0 && d.cat === 'Food'))
     list.push(line('Illness risk', o.d <= 0 ? '100%' : pct(d.risk)));
@@ -867,6 +879,7 @@ function itemDesc(o, f = null) {
     '<h3>' +
     itemName(o, f?.items) +
     '</h3></div></div>' +
+    qualitiesPanel(o) +
     HistoryBook.quick(o) +
     (G.isBag(o) ? bagSummary(o, f?.items) : '') +
     itemProtection(o, f) +
@@ -887,7 +900,7 @@ function itemDesc(o, f = null) {
     (a.slot
       ? text(
           'Wear per use ' +
-            fmt(((m.useWear * 100) / o.q) * (1 + o.w * 0.006)) +
+            fmt(((m.useWear * 100) / o.q) * (1 + o.w * 0.006) * Stock.wearRate(o)) +
             ' · Repairs ' +
             o.repairs +
             ' · Uses ' +
@@ -950,12 +963,14 @@ function storageNote() {
     ? 'Storage throughout this base and supplies within four tiles are available.'
     : 'Supplies in storage within four tiles are available. Claim a building to share storage across its rooms.';
   return (
-    '<p class="fine">' + scope + ' Best quality first. Protected and displayed items stay where they are.</p>'
+    '<p class="fine">' +
+    scope +
+    ' Ordinary pieces go first. For ties, better condition and grade take priority. Protected and displayed items stay where they are.</p>'
   );
 }
-function needs(req, stock = G.stock()) {
+function needs(req, stock = G.stock(), picked = null) {
   const pool = stock.filter((o) => G.available(o, stock));
-  const selected = G.materials(req, null, pool);
+  const selected = picked || G.materials(req, null, pool);
   const stores = G.stores();
   function sources(i) {
     const groups = new Map();
@@ -967,7 +982,10 @@ function needs(req, stock = G.stock()) {
       const name = f
         ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(p) + ' / ' + y(p))
         : 'Carried';
-      const label = name + (bag ? ' › ' + bagName(bag, items) : '');
+      const label =
+        name +
+        (bag ? ' › ' + bagName(bag, items) : '') +
+        (o.traits?.length ? ' · #' + o.n + ' ' + traitNames(o) : '');
       groups.set(label, (groups.get(label) || 0) + 1);
     }
     return [...groups]
@@ -1021,7 +1039,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
       continue;
     const ingredients = Object.keys(r.req).map((i) => defs[i].name);
     if (query && ![r.name, ...ingredients].some((n) => n.toLowerCase().includes(query))) continue;
-    const parts = G.ingredients(r.req, null, stock);
+    const parts = IngredientChoice.selected(r, stock);
     r.ok = !!parts && G.station(r.at) && G.powered(r.at);
     if (filter === 'Ready' && !r.ok) continue;
     if (!build) {
@@ -1061,8 +1079,11 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
   let detail = '';
   if (sel) {
     const sample = { i: sel.i, q: 100, d: 100, w: 0 };
-    const parts = G.ingredients(sel.req, null, stock);
-    if (parts && !build) sample.q = sel.q;
+    const parts = IngredientChoice.selected(sel, stock);
+    if (parts && !build) {
+      sample.q = sel.q;
+      Traits.apply(sample, Traits.preview(sel, parts));
+    }
     detail =
       '<div class="scroll"><div class="itemtop">' +
       picture(sel.icon) +
@@ -1079,7 +1100,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
           strength(sample) +
           '</div>'
         : '') +
-      section('Materials', needs(sel.req, stock)) +
+      section('Materials', IngredientChoice.panel(sel, stock) + needs(sel.req, stock, parts)) +
       (!G.station(sel.at)
         ? '<p class="warn">Stand within three squares of a ' +
           sel.at.toLowerCase() +
@@ -1158,7 +1179,10 @@ function bedMenu(p = -1) {
       (p >= 0 ? HomeLife.link(p) : '') +
       sleepAdvice() +
       (G.restMode() === 'sit' && G.seating()
-        ? line('Short rest', G.seating() === 2 ? 'Seat and table · +6 energy / h' : 'Seated · +3 energy / h')
+        ? line(
+            'Short rest',
+            (G.seating() >= 2 ? 'Seat and table' : 'Seated') + ' · +' + G.seating() * 3 + ' energy / h'
+          )
         : '') +
       '<div class="sleepchoices">' +
       [1, 4, 8].map(sleepOption).join('') +
@@ -1950,7 +1974,12 @@ function respond(a) {
     case 'generator':
       Work.generator(n, false);
       break;
+    case 'ingredients':
+      IngredientChoice.open();
+      break;
     case 'place':
+      buildingParts = mode === 'build' ? IngredientChoice.serials(v) : null;
+      if (mode === 'build' && !buildingParts) return note('Check the materials for this build.', 'warn');
       buildingLot = mode === 'base' ? G.lotAt() : null;
       if (mode === 'base' && (!buildingLot || buildingLot.owner))
         return note('Enter a vacant building first.');
@@ -1958,7 +1987,11 @@ function respond(a) {
       play();
       break;
     case 'makeitem':
-      Work.craft(n);
+      {
+        const chosen = IngredientChoice.serials(n);
+        if (!chosen) return note('Check the materials for this recipe.', 'warn');
+        Work.craft(n, chosen);
+      }
       break;
     case 'salvage':
       G.salvage(n);

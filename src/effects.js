@@ -85,7 +85,11 @@ const ItemEffects = (() => {
       const target = Math.max(0, environment.wet - (environment.heat ? 42 : 0));
       // Air can circulate on both sides of a hanging garment. Airflow
       // speeds evaporation without accelerating rain or shortening seals.
-      const k = target > item.w ? 1 / 65 : (environment.airflow ?? 1) / (environment.heat ? 42 : 190);
+      const k =
+        target > item.w
+          ? 1 / 65
+          : ((environment.airflow ?? 1) * (1 + (item.bonuses?.drying || 0) / 100)) /
+            (environment.heat ? 42 : 190);
       const diff = item.w - target;
       step.wetMinutes = Math.max(0, target * dt - (diff * Math.expm1(-dt * k)) / k);
       item.w = Stock.clamp(target + diff * Math.exp(-dt * k));
@@ -128,7 +132,7 @@ const ItemEffects = (() => {
       ),
     },
     advance({ item, material, wetMinutes }) {
-      const loss = Math.min(item.d, (material.wetWear * wetMinutes) / (100 * 1440));
+      const loss = Math.min(item.d, (material.wetWear * Stock.wearRate(item) * wetMinutes) / (100 * 1440));
       if (loss > 0) {
         item.d -= loss;
         // A repair restores condition but keeps the copy's exposure history.
@@ -137,7 +141,7 @@ const ItemEffects = (() => {
     },
     describe({ item, material, now }, add) {
       if (!item.d || Stock.waterproof(item) || item.seal > now || item.w < 0.5 || !material.wetWear) return;
-      const daily = (material.wetWear * item.w) / 100;
+      const daily = (material.wetWear * Stock.wearRate(item) * item.w) / 100;
       add(material.damage, rate(daily) + '% condition lost per day at this wetness');
     },
   };
@@ -152,13 +156,13 @@ const ItemEffects = (() => {
     },
     advance({ item, def, minutes, environment }) {
       if (def.hours)
-        item.d = Stock.clamp(item.d - (minutes * 100 * (environment.chill ?? 1)) / (def.hours * 60));
+        item.d = Stock.clamp(item.d - (minutes * 100 * (environment.chill ?? 1)) / (Stock.hours(item) * 60));
     },
     describe({ item, def, environment }, add) {
       if (!def.hours) return;
       if (!item.d) return add('spoiled', 'Unfit to eat');
       const speed = environment.chill ?? 1;
-      const life = (def.hours * 60 * item.d) / (100 * speed);
+      const life = (Stock.hours(item) * 60 * item.d) / (100 * speed);
       add(
         'spoiling',
         'Up to ' +

@@ -18,7 +18,7 @@
     return new Journey(data.seed, data);
   }
   function give(g, i) {
-    const item = g.create(i, 'Workshop supplies', 100, 100);
+    const item = g.create(i, 'Workshop supplies', 100, 100, 0, false);
     assert(g.give(item), 'No room for ' + i);
     return item;
   }

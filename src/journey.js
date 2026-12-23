@@ -102,17 +102,23 @@ class Journey {
     HomeLife.init(this);
     Restoration.init(this);
     HistoryBook.init(this);
-    if (old) this.restoreWaterproofGear();
+    if (old) this.restoreStoredItems();
+    s.traitVersion = 1;
     // Older journeys recorded the clothes but not the person wearing them.
     s.damp ??= this.wetClothing() * 0.5;
     if (!old?.seen) this.reveal();
     else this.recordSurvey();
   }
-  // Older saves can contain wet oilskins, including in a cabinet in tow
+  // Restore older items in place, including wet oilskins in a cabinet in tow
   // or on a boat. Keep serials, previous wear and other items unchanged.
-  restoreWaterproofGear() {
+  restoreStoredItems() {
     const dry = (items) => {
-      for (const o of items || []) if (Stock.waterproof(o)) o.w = 0;
+      for (const o of items || []) {
+        if (Stock.waterproof(o)) o.w = 0;
+        // Upgrade existing raw stock once. Prior crafts keep their original
+        // ratings and never acquire new benefits just by being reloaded.
+        if (!this.s.traitVersion && !o.from) Traits.discover(this.s.seed, o);
+      }
     };
     const visit = (f) => {
       if (!f) return;
@@ -209,11 +215,12 @@ class Journey {
       if (this.s.steps) this.log('Reached ' + Tales.sites[this.site][0] + '.', 'discovery');
     }
   }
-  create(i, h, q = 88, d = 92, w = 0) {
+  create(i, h, q = 88, d = 92, w = 0, found = true) {
     const s = this.s;
     const item = { i, n: ++s.serial, h, q: Math.round(q), d, w, t: s.t, b: s.t, uses: 0, repairs: 0 };
     if (Stock.waterproof(item)) item.w = 0;
     HistoryBook.identify(this, item);
+    if (found) Traits.discover(s.seed, item);
     if (i === 'radio') item.battery = 100;
     const burn = Stock.defs[i].burn;
     if (burn) Object.assign(item, { fuel: burn.minutes, lit: false });
@@ -311,7 +318,8 @@ class Journey {
     const pockets = shallows ? waders && (!rain || rainproof) : rainproof;
     const soak = pockets ? 0 : water;
     const insulation = this.baseWarmth(at);
-    const warm = this.stat('warm') + insulation;
+    const tentWarmth = activity === 'bivvy' ? this.tool('tent')?.bonuses?.bedding || 0 : 0;
+    const warm = this.stat('warm') + insulation + tentWarmth;
     const wetLayer = this.wetClothing();
     const skinWater = Math.max(0, soak - (hot ? 42 : 0));
     const cold =
@@ -468,13 +476,14 @@ class Journey {
       shield,
       worn: this.worn(o),
       wet: next.w,
-      wear: (mat.wetWear * o.w) / 100,
+      wear: (mat.wetWear * o.w * Stock.wearRate(o)) / 100,
       change: next.w - o.w,
       loss: Math.max(0, o.d - next.d),
     };
   }
   storageRate(f) {
-    return f.k === 'fridge' ? 0.42 : f.up && f.action === 'store' ? 0.2 : 1;
+    const rate = f.k === 'fridge' ? 0.42 : f.up && f.action === 'store' ? 0.2 : 1;
+    return rate * (1 - (f.bonuses?.preserve || 0) / 100);
   }
   restMode() {
     return this.near('bed', 1) ? 'sleep' : this.tool('tent') ? 'bivvy' : 'sit';
@@ -598,7 +607,7 @@ class Journey {
   bagLoad(bag, items = this.s.bag) {
     if (bag.virtual) return { used: this.packedVolume(bag, items), capacity: bag.capacity };
     const d = Stock.defs[bag.i];
-    return { used: this.packedVolume(bag, items) - d.v, capacity: d.stats.litres * 1000 };
+    return { used: this.packedVolume(bag, items) - d.v, capacity: Stock.effective(bag, 'litres') * 1000 };
   }
   grams(items) {
     return items.reduce((sum, o) => sum + (o.virtual ? 0 : Stock.mass(o)), 0);
@@ -701,7 +710,7 @@ class Journey {
     const d = Stock.defs[o.i],
       k = Stock.materials[d.material];
     o.uses++;
-    o.d = Math.max(0, o.d - mult * k.useWear * (100 / o.q) * (1 + o.w * 0.006));
+    o.d = Math.max(0, o.d - mult * k.useWear * Stock.wearRate(o) * (100 / o.q) * (1 + o.w * 0.006));
     if (!o.d) {
       if (o.lit) this.extinguish(o);
       this.log(d.name + ' needs repair.', 'warn');
@@ -831,13 +840,29 @@ class Journey {
     for (const [i, n] of Object.entries(req)) {
       const parts = stock
         .filter((o) => o.i === i && o !== exclude && this.available(o, stock))
-        .sort((a, b) => Stock.quality(b) - Stock.quality(a))
+        .sort(
+          (a, b) => (a.traits?.length || 0) - (b.traits?.length || 0) || Stock.quality(b) - Stock.quality(a)
+        )
         .slice(0, n);
       result.push(...parts);
     }
     return result;
   }
-  ingredients(req, exclude = null, stock = this.stock()) {
+  ingredients(req, exclude = null, stock = this.stock(), serials = null) {
+    // A preview only grants permission to spend those exact pieces. Recheck
+    // counts, protection and location against the live stock at commit time.
+    if (serials != null) {
+      if (!Array.isArray(serials) || new Set(serials).size !== serials.length) return null;
+      const remaining = new Map(Object.entries(req));
+      const parts = [];
+      for (const n of serials) {
+        const o = stock.find((a) => a.n === n);
+        if (!o || o === exclude || !this.available(o, stock) || !remaining.get(o.i)) return null;
+        remaining.set(o.i, remaining.get(o.i) - 1);
+        parts.push(o);
+      }
+      return [...remaining.values()].every((n) => n === 0) ? parts : null;
+    }
     const parts = this.materials(req, exclude, stock);
     return parts.length === Object.values(req).reduce((total, n) => total + n, 0) ? parts : null;
   }
@@ -940,12 +965,14 @@ class Journey {
     return this.consumedVitals(o, d.cat === 'Food' && (o.d <= 0 || d.risk >= 100));
   }
   consumedVitals(o, sickens) {
-    const d = Stock.defs[o.i],
-      s = this.s,
+    const s = this.s,
       q = 0.36 + 0.64 * Stock.quality(o),
       after = {};
-    for (const k of ['hp', 'water', 'energy', 'hunger']) if (d[k]) after[k] = Stock.clamp(s[k] + d[k] * q);
-    for (const k of ['bleed', 'sick']) if (d[k]) after[k] = Math.max(0, s[k] - d[k] * q);
+    for (const k of ['hp', 'water', 'energy', 'hunger', 'bleed', 'sick']) {
+      const delta = Stock.nutrition(o, k, q);
+      if (delta)
+        after[k] = k === 'bleed' || k === 'sick' ? Math.max(0, s[k] - delta) : Stock.clamp(s[k] + delta);
+    }
     if (sickens) after.sick = Stock.clamp((after.sick ?? s.sick) + 36);
     if (['tea', 'stew', 'porridge'].includes(o.i)) after.heat = Stock.clamp(s.heat + 25);
     return after;
@@ -961,7 +988,7 @@ class Journey {
     if (o.i === 'flare') {
       for (const b of s.beasts)
         if (Coast.range(b.p, s.p) < 12) {
-          b.scared = 25;
+          b.scared = 25 + (o.bonuses?.scare || 0);
           b.anger = 0;
         }
       this.log('The flare scattered nearby animals.', 'alarm');
@@ -1044,10 +1071,24 @@ class Journey {
     const parts = Stock.defs[o.i].recycle;
     if (!parts) return false;
     this.remove(o);
-    for (const i of parts)
-      this.give(
-        this.create(i, 'Stripped ' + Stock.defs[o.i].name, o.q * 0.85, Math.max(30, o.d * 0.86), o.w)
+    const recovered = new Set(o.traits);
+    for (const i of parts) {
+      const piece = this.create(
+        i,
+        'Stripped ' + Stock.defs[o.i].name,
+        o.q * 0.85,
+        Math.max(30, o.d * 0.86),
+        o.w,
+        false
       );
+      // Recover a matching property only once, never roll new ones by stripping.
+      const keep = [...recovered].filter((trait) => Traits.pools[i]?.includes(trait));
+      if (keep.length) {
+        piece.traits = keep;
+        for (const key of keep) recovered.delete(key);
+      }
+      this.give(piece);
+    }
     this.advance(8);
     this.emit('craft');
     return true;
@@ -1056,34 +1097,46 @@ class Journey {
     const bench = r.at === 'Bench' && this.boosted('bench');
     const smoke = ['jerky', 'smoked'].includes(r.i) && this.boosted('fire');
     const grade = items ? items.reduce((a, o) => a + Stock.quality(o), 0) / items.length : 0;
+    const site = r.at === 'Hand' ? null : this.stationTile(r.at);
+    const speed = site == null ? 0 : this.get(site)?.bonuses?.batchTime || 0;
     return {
-      time: bench ? Math.ceil((r.time * 2) / 3) : r.time,
+      time: Math.ceil((bench ? (r.time * 2) / 3 : r.time) * (1 - speed / 100)),
       n: smoke ? r.n * 2 : r.n,
       q: Math.round(Math.min(125, 55 + grade * 50 + 4 * this.tier('craft') + (bench ? 12 : 0))),
     };
   }
-  craft(j) {
+  craft(j, serials = null) {
     const r = Stock.plans[j];
     if (!r) return false;
     if (!this.station(r.at)) return this.fail('Requires a nearby ' + r.at.toLowerCase() + '.');
     const bank = this.craftBank(r.at);
     if (!this.powered(r.at, bank)) return this.fail('Charge a bank within nine tiles of the machine.');
-    const items = this.ingredients(r.req);
+    const items = this.ingredients(r.req, null, this.stock(), serials);
     if (!items) return this.fail('Materials missing or in use.');
     const project = this.project(r, items);
+    const result = Traits.preview(r, items);
     if (bank) bank.charge -= Almanac.watts[r.at];
     for (const o of items) this.remove(o);
     if (r.at === 'Bench' && !this.near('bench')) this.wear(this.tool('toolkit'));
     const d = Stock.defs[r.i];
     this.advance(project.time);
     for (let z = 0; z < project.n; z++) {
-      const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100);
-      thing.from = items.map((o) => Stock.defs[o.i].name + ' #' + o.n).join(', ');
+      const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100, 0, false);
+      Traits.apply(thing, result);
+      thing.from = items.map(Traits.reference).join(', ');
       this.give(thing);
     }
     this.s.crafted += project.n;
     this.gain('craft', 2);
-    this.log('Made ' + d.name + (project.n > 1 ? ' ×' + project.n : '') + '.', 'craft');
+    const outcome = Traits.describe(result);
+    const note = outcome.length ? outcome : result.traits.map(Traits.label);
+    this.log(
+      'Made ' +
+        d.name +
+        (project.n > 1 ? ' ×' + project.n : '') +
+        (note.length ? ' · ' + note.join(' · ') : '.'),
+      'craft'
+    );
     return true;
   }
   buildSites(lot = null) {
@@ -1115,23 +1168,29 @@ class Journey {
       'asdgrcf'.includes(this.world.ground[p])
     );
   }
-  build(k, p, lot = null) {
+  build(k, p, lot = null, serials = null) {
     if (lot && (this.lotAt(p) !== lot || this.lotAt() !== lot))
       return this.fail('Choose a space inside this building.');
     const plan = Stock.structures[k],
-      items = this.ingredients(plan[2]);
+      items = this.ingredients(plan[2], null, this.stock(), serials);
     if (!items) return this.fail('Missing supplies.');
     if (!this.canAlter(p)) return this.fail('This building is occupied.');
     if (this.blocksExit(p)) return this.fail('Leave a route through the doorway.');
     if (!this.canBuild(p, lot)) return this.fail('Pick an empty, dry tile next to you.');
     items.forEach((o) => this.remove(o));
-    this.change(p, {
-      k,
-      action: Stock.cabinets.includes(k) ? 'store' : k,
-      items: [],
-      built: true,
-      last: ['garden', 'net'].includes(k) ? this.s.t : null,
-    });
+    this.change(
+      p,
+      Traits.apply(
+        {
+          k,
+          action: Stock.cabinets.includes(k) ? 'store' : k,
+          items: [],
+          built: true,
+          last: ['garden', 'net'].includes(k) ? this.s.t : null,
+        },
+        Traits.preview({ k }, items)
+      )
+    );
     this.service(p, this.get(p));
     this.s.built++;
     this.gain('craft', 2);
@@ -1189,7 +1248,8 @@ class Journey {
     this.change(p, null);
     this.s.stations = this.s.stations.filter((q) => q !== p);
     for (const [i, n] of Object.entries(Stock.structures[f.k][2]))
-      for (let j = 0; j < Math.ceil(n / 2); j++) this.give(this.create(i, 'Dismantled ' + f.k, 76, 70));
+      for (let j = 0; j < Math.ceil(n / 2); j++)
+        this.give(this.create(i, 'Dismantled ' + f.k, 76, 70, 0, false));
     this.advance(10);
     this.emit('repair');
     return true;
@@ -1340,6 +1400,7 @@ class Journey {
     } else if (type === 'rock') list = ['brick', 'scrap'];
     else list = ['water', 'water', 'water'];
     if (f.up && type === 'pump') list.push('water', 'water');
+    if (type === 'pump' && f.bonuses?.bottles) list.push('water');
     if (type === 'bush' && this.random() < this.tier('field') * 0.13) list.push('herb');
     this.advance(type === 'tree' ? 24 : type === 'pump' ? 3 : 9);
     f.last = s.t;
@@ -1460,7 +1521,9 @@ class Journey {
     const cost = this.stat('cost') || 3,
       power = ammoType && !ammo ? 7 : this.stat('damage') || 7;
     const d =
-      Math.round(power * (0.9 + this.random() * 0.27) * (s.energy < 7 ? 0.7 : 1)) + this.tier('fight') * 2;
+      Math.round(power * (0.9 + this.random() * 0.27) * (s.energy < 7 ? 0.7 : 1)) +
+      this.tier('fight') * 2 +
+      (ammo?.bonuses?.ammo || 0);
     s.energy = Math.max(0, s.energy - cost);
     this.noise(this.stat('noise') || 2);
     b.hp = Math.max(0, b.hp - d);

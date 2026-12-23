@@ -1,0 +1,49 @@
+/* A short gold line remains readable beside the physical grade and condition. */
+.inventory .entry .material-mark {
+  display: block;
+  margin-top: 3px;
+  color: var(--gold);
+  font:
+    600 13px/1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0.025em;
+  white-space: normal;
+}
+.material-qualities {
+  margin: 10px 0;
+  border-left: 2px solid var(--gold);
+  background: linear-gradient(100deg, #d3a35c1b, #181f200e);
+  padding: 9px 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+.material-qualities b {
+  font:
+    600 18px/1.15 Barlow,
+    sans-serif;
+  color: var(--gold);
+}
+.material-qualities p {
+  margin: 3px 0 0;
+  color: var(--good);
+  font-size: 16px;
+}
+.material-qualities .tag {
+  margin-top: 8px;
+  font-size: 10px;
+}
+.material-qualities small {
+  display: block;
+  font:
+    15px/1.37 Barlow,
+    sans-serif;
+  color: #e2e1d1;
+}
+@media (max-width: 620px) {
+  .material-qualities {
+    padding: 7px 10px;
+  }
+  .material-qualities small {
+    font-size: 14px;
+  }
+}

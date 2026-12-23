@@ -25,7 +25,7 @@
     return j;
   }
   function give(j, id, q = 100, d = 100) {
-    const o = j.create(id, 'Fixture', q, d);
+    const o = j.create(id, 'Fixture', q, d, 0, false);
     assert(j.give(o), 'No room in fixture for ' + id);
     return o;
   }
@@ -1484,7 +1484,7 @@
     assert(j.ignite(torch) && j.equipped('hand') === torch && torch.lit, 'Lighting failed');
     assert(j.visibility > dark && active(j, torch).has('burning'), 'Flame did not provide light');
     const fuel = torch.fuel;
-    assert(fuel === 120, 'Wrong starting fuel');
+    assert(fuel === Stock.burnMinutes(torch), 'Wrong starting fuel');
     j.advance(17);
     assert(torch.fuel === fuel - 17, 'Elapsed time did not consume fuel');
     const loaded = restore(j);
@@ -2002,7 +2002,12 @@
     const radioItem = g.radio();
     give(g, 'phone');
     assert(via(0).hop === 1 && !via(2).hop, 'Unexpected starter coverage');
-    assert(g.packet('report', 0) && g.s.messages[0].pin && radioItem.battery === 96, 'Salvage report');
+    assert(
+      g.packet('report', 0) &&
+        g.s.messages[0].pin &&
+        radioItem.battery === 100 - Stock.chargeCost(radioItem, 4),
+      'Salvage report'
+    );
     // Space the repeaters along the line between the two generated ports.
     const origin = g.s.p;
     const target = via(2).p;

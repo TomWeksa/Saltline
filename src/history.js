@@ -464,11 +464,12 @@ const HistoryBook = (() => {
       for (let t = previous; t < s.t; ) {
         const dt = Math.min(s.t - t, 60 - (t % 60));
         if (g.climate(t).sun) {
-          if (a.stage === 3) a.reserve = Math.min(900, a.reserve + dt * 1.5);
+          if (a.stage === 3)
+            a.reserve = Math.min(900, a.reserve + dt * 1.5 * (1 + (a.bonuses?.solarGain || 0) / 100));
         } else {
           if (a.reserve < dt && bank?.charge >= 1) {
             bank.charge--;
-            a.reserve += 240;
+            a.reserve += 240 + (a.bonuses?.boardTime || 0);
           }
           a.reserve = Math.max(0, a.reserve - dt);
         }
@@ -513,8 +514,10 @@ const HistoryBook = (() => {
           'Bring power to the market. A live board lights the quay at night and extends the harbour radio by 40 tiles. One bank unit within nine tiles supplies four hours after dark. A solar roof adds an independent daylight supply.'
         ) +
         line('Local board', stage + ' / 3 stages') +
+        (a?.bonuses ? fittingBenefit(a) : '') +
         (part
           ? section(part[0], needs(part[1])) +
+            fittingBenefit(FittingQualities.preview('quayside', G.ingredients(part[1]) || [])) +
             (near
               ? mainBtn('powerQuay', part[0] + ' · ' + part[2] + ' min', !G.ingredients(part[1]))
               : text('Work from beside the trade stall in ' + location + '.'))
@@ -539,6 +542,11 @@ const HistoryBook = (() => {
         parts.forEach((o) => G.remove(o));
         G.advance(task[2]);
         const a = (S.archive.grid[z] ??= { stage: 0, reserve: 0 });
+        const result = FittingQualities.preview('quayside', parts);
+        if (result.traits.length) {
+          a.traits = [...new Set([...(a.traits || []), ...result.traits])];
+          a.bonuses = { ...a.bonuses, ...result.bonuses };
+        }
         a.stage++;
         a.inputs = [...(a.inputs || []), ...parts.map((o) => o.n)];
         if (a.stage === 2) {

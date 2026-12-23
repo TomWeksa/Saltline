@@ -2,7 +2,8 @@
 // A map pin, a large screen and the mouse pointer confer no extra knowledge.
 Object.assign(Journey.prototype, {
   visualRange() {
-    const survey = this.tool('sextant') ? 3 : this.tool('compass') ? 1 : 0;
+    const instrument = this.tool('sextant') || this.tool('compass');
+    const survey = instrument ? (instrument.i === 'sextant' ? 3 : 1) + (instrument.bonuses?.survey || 0) : 0;
     return Math.max(
       4,
       (this.night ? 5 : 11) +

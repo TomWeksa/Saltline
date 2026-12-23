@@ -53,7 +53,8 @@ const HomeLife = (() => {
   };
   const capacity = (f) => (f && Object.hasOwn(places, f.k) ? places[f.k] : 0);
   const shown = (f) => (f?.items || []).filter((a) => a.displaySlot && !a.bagId);
-  const lanternTime = (o, now) => (o.lanternUntil ? max(0, o.lanternUntil - now) : (o.remainingLight ?? 720));
+  const lanternTime = (o, now) =>
+    o.lanternUntil ? max(0, o.lanternUntil - now) : (o.remainingLight ?? Stock.burnMinutes(o));
   const shining = (o, now) => o.i === 'handlamp' && o.d > 0 && o.lanternUntil > now;
   const warmDrink = (o, now) => o.hotUntil > now && o.waterMl;
   const flash = (g, point) => g.get(point)?.items?.some((o) => o.displaySlot && shining(o, g.s.t));
@@ -252,8 +253,9 @@ const HomeLife = (() => {
     const bed = g.near('bed', 1);
     if (!bed) return 0;
     const a = air(g, bed[0]);
-    if (!a || a.hole) return 0;
-    return (a.carpet ? 0.045 : 0) + (a.curtain ? 0.04 : 0) + (bed[1].quilt ? 0.1 : 0);
+    const bedding = g.world.roofs[bed[0]] != null ? (bed[1].bonuses?.bunkRest || 0) / 100 : 0;
+    if (!a || a.hole) return bedding;
+    return bedding + (a.carpet ? 0.045 : 0) + (a.curtain ? 0.04 : 0) + (bed[1].quilt ? 0.1 : 0);
   }
   function environment(g, p, f, o, climate = g.climate(), time = g.s.t) {
     const outside = g.world.roofs[p] == null,
@@ -266,7 +268,7 @@ const HomeLife = (() => {
     const moisture = outside && wet ? (climate.weather === 'storm' ? 95 : 72) : 0;
     return { wet: moisture, heat, chill: 1, source, quench: 'On display' };
   }
-  function rackEnvironment(g, p, climate = g.climate(), time = g.s.t) {
+  function rackEnvironment(g, p, climate = g.climate(), time = g.s.t, rack = g.get(p)) {
     const sheltered = g.world.roofs[p] != null;
     const rain = sheltered ? 0 : Almanac.precipitation[climate.weather] || 0;
     const wading = g.groundAt(p) === 'm';
@@ -278,7 +280,7 @@ const HomeLife = (() => {
     if (heat) source = 'Near heat';
     if (rain) source = g.roofGap(p) ? 'Roof leak' : climate.weather === 'snow' ? 'Snow' : 'Rain';
     if (wading) source = 'Shallow water';
-    return { sheltered, wet, heat, source, airflow: wet ? 1 : 2 };
+    return { sheltered, wet, heat, source, airflow: wet ? 1 : 2 * (1 + (rack?.bonuses?.rackAir || 0) / 100) };
   }
   function advance(g, previousTime, sky = g.climate(previousTime)) {
     const s = g.s;
@@ -297,7 +299,7 @@ const HomeLife = (() => {
     // Use the same interval while away from home, asleep or recovering.
     for (const [p, rack] of g.clothesRacks) {
       if (!rack.items?.length) continue;
-      const exposure = rackEnvironment(g, p, sky, previousTime);
+      const exposure = rackEnvironment(g, p, sky, previousTime, rack);
       for (const o of rack.items) ItemEffects.advance(o, s.t, exposure);
     }
     // Shelved objects also use ItemEffects and share the same timestamps.
@@ -404,7 +406,7 @@ const HomeLife = (() => {
         if (!cell) return g.fail('Bring a dry cell or supply two units from a battery bank.');
         g.remove(cell[0]);
       }
-      o.remainingLight = 720;
+      o.remainingLight = Stock.burnMinutes(o);
     } else if (shining(o, g.s.t)) switchOff(g, o);
     else {
       const remaining = lanternTime(o, g.s.t);

@@ -245,6 +245,22 @@ Search **C** by item name or ingredient. Enter “linen” to see recipes using 
 
 Try using the supplies from the starter chest for a walking staff or nail bat. Search cottages for pans, bats, linen and porridge ingredients. Try workshops for pipe, files, handles, spanners and chain. Net lofts can yield plastic sheeting and dry bags. A spanner, bat or frying pan can be equipped immediately. The billhook also harvests wood. The catapult fires pellets and the crossbows use steel bolts. Solid obstacles stop shots.
 
+### Which pieces are worth keeping?
+
+Look for gold words in a loot list or inventory. Two pieces of the same grade can have different strengths. Open one to see what it can do. About one in four eligible finds has a useful quality. A few have two. Ordinary materials still make the original items.
+
+| Find | One use | Another use |
+| --- | --- | --- |
+| Fluffy canvas | Make an absorbent dressing for 8 extra clotting | Spin it into yarn for 6 extra insulation in a cardigan |
+| Strong twine | Gain a litre of capacity in a pack | Make a fishing rod that reels in an extra metre |
+| Conductive wire | Make a transceiver that uses 15% less charge per message | Extend a mesh repeater’s range by 12 tiles |
+| Straight-grained driftwood | Make a rack that dries clothes 20% faster under cover | Make a bunk that improves sleep recovery |
+| Waxy pine pitch | Extend a torch’s burn by 25% | Reduce wear on an oilskin by 14% |
+
+Use **Craft** or **Build → Choose components** to compare actual pieces by grade, condition and location. For a recipe that uses several of the same item, untick one before choosing its replacement. **Apply selection** updates the preview. Crafting or placing the structure spends the selected pieces. In **L**, choose a fitting and follow **Choose components** to the same controls.
+
+Automatic selection uses ordinary stock first, then the pieces with the fewest special qualities. Within each group, it picks the best effective quality. If only your special pieces remain, it can use those too. Tap **Protect** on an item or bag to reserve it for later. The preview shows when a quality has no use in this recipe. Two matching properties that give the same benefit grant it once. Separate benefits can combine.
+
 ## Reading a settlement
 
 **Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the original trade. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.

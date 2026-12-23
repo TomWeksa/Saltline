@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Material qualities and choosing components
+
+- [ ] Run `node tests/traits.js`, `node tests/bonuses.js` and `node tests/fixturetraits.js` with the existing logic, storage, facilities, workshop, history, coast and clothing checks. Confirm coverage of every recipe variant and at least one useful destination for every discoverable quality. Recheck baseline recipes with ordinary materials.
+- [ ] Compare the same seed before and after loading, with an old world, a new world and two independent saves. Inspect supplies in the pack, personal storage, a nested bag, a claimed building, cargo and a lost pack. Confirm inspecting, moving, reloading, stripping and dismantling never reroll the item. Verify no change to the weather or loot random stream.
+- [ ] On mouse, keyboard and single-touch screens, select **Choose components** in both Craft and Build and via **L**. Verify search, scroll, cancel, Escape, untick to swap, ordinary first, exact serial, origin, count, grade and live bonus preview. Protect an item and a whole bag. Reject stale or duplicated serials without spending power, time or any component. Check cancel during placement and immediate hand crafts. Confirm a completed batch resets the selection.
+- [ ] Follow linen through canvas and yarn into clothing, twine into rope, scrap into steel, glass into lenses, smoke into rations, and board components into radios. Verify compatible bonuses, unused and repeated qualities, caps, independent batch outputs, inventory labels, condition bars, trade at Mill Wharf, crop growth, quayside power and the crafting journal. Compare stored gear and fixtures across towing and reload. Check crafting menu response time with a large base full of supplies.
+
 ### Clothes, comfort and racks
 
 - [ ] Run `node tests/comfort.js`, `node tests/wardrobe.js` and core simulation checks. Compare the starter cottage on new maps with one already searched. Load older saves with wet gear, old rails, bags inside bags and gear on display. Check hand recipes, stable plan IDs and that using the preview leaves the save and clock alone.

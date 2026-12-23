@@ -470,7 +470,11 @@ const CoastLife = (() => {
     g.give(node.gear);
     if (node.dial) g.give(node.dial);
     if (pot) {
-      const catchCount = 1 + (hash(p + pot.due) % 2);
+      // Set the extra catch by the tide and that particular pot. Returning
+      // to the save cannot reroll it or disturb other encounters.
+      const bonus = pot.gear.bonuses?.crab || 0;
+      const extra = hash(g.s.seed + p + pot.due + 41 * pot.gear.n) % 100 < bonus;
+      const catchCount = 1 + (hash(p + pot.due) % 2) + Number(extra);
       for (let j = 0; j < catchCount; j++) {
         const catchItem = g.create('crab', 'Creel · ' + Tales.sites[g.site][0], 100, 100);
         catchItem.t = catchItem.b = pot.due;
@@ -528,7 +532,8 @@ const CoastLife = (() => {
                 ' · ' +
                 round(o.d) +
                 '% · ' +
-                (o.i === 'leger' ? 'Deeper water · softer pulls' : 'Shallows · faster retrieval')
+                (o.i === 'leger' ? 'Deeper water · softer pulls' : 'Shallows · faster retrieval') +
+                (o.bonuses?.tackle ? ' · +' + o.bonuses.tackle + ' pts to bite chance' : '')
             ) +
             '</span>' +
             (current === o ? svg('check') : 'Tie on'),
@@ -551,7 +556,14 @@ const CoastLife = (() => {
     if (g.waters() && w.bed === 'Shell reef') fish.push('crab');
     if (w.depth > 4.5 && w.temp < 12) fish.push('cod', 'cod');
     if (!g.waters() && w.bed === 'Weed beds') fish.push('perch');
-    const kit = rig(g)?.i;
+    // Use the exact three pieces that cast() is about to wear. The
+    // fishing menu and the cast share this forecast and its 97% cap.
+    const selected = rig(g);
+    const kit = selected?.i;
+    const tackle =
+      (selected?.bonuses?.tackle || 0) +
+      (g.tool('rod')?.bonuses?.tackle || 0) +
+      (bait === 'lure' ? g.fishingBait(bait)?.bonuses?.tackle || 0 : 0);
     let rigBonus = 0;
     if (kit === 'floatrig') {
       fish.push(g.waters() ? 'fish' : 'perch');
@@ -560,7 +572,7 @@ const CoastLife = (() => {
       fish.push(g.night ? 'eel' : g.waters() === 2 ? 'cod' : g.waters() ? 'crab' : 'perch');
       rigBonus = w.depth >= 3.5 || g.night ? 11 : -2;
     }
-    return round(rigBonus + (w.temp >= 8 && w.temp <= 16 ? 3 : 0) - min(31, w.pressure * 6));
+    return round(rigBonus + tackle + (w.temp >= 8 && w.temp <= 16 ? 3 : 0) - min(31, w.pressure * 6));
   }
   function hooked(g, f, i) {
     const w = conditions(g),
@@ -1053,6 +1065,7 @@ const CoastLife = (() => {
       if (pot)
         html += short(
           line('Shore creel', pos(p)) +
+            (pot.gear.bonuses?.crab ? line('Extra crab chance', pot.gear.bonuses.crab + '%') : '') +
             row(
               btn(
                 'coastTake:' + p,

@@ -174,7 +174,7 @@ const Work = (() => {
     if (id === 'garden') return 'dig';
     return 'hammer';
   }
-  function craft(n) {
+  function craft(n, serials = null) {
     const recipe = plans[n];
     if (!recipe) return;
     const { i, at } = recipe;
@@ -213,11 +213,15 @@ const Work = (() => {
     const filter = currentTab;
     run(
       job,
-      () => G.craft(n),
+      () => {
+        if (!G.craft(n, serials)) return false;
+        IngredientChoice.reset();
+        return true;
+      },
       () => recipeList(false, n, filter, true)
     );
   }
-  function build(k, p, lot) {
+  function build(k, p, lot, serials = null) {
     const [name, icon] = structures[k];
     const job = {
       p,
@@ -227,7 +231,7 @@ const Work = (() => {
       kind: technique(k),
       assemble: true,
     };
-    run(job, () => G.build(k, p, lot), play);
+    run(job, () => G.build(k, p, lot, serials), play);
   }
   function base(op, back) {
     const lot = G.lotAt();
