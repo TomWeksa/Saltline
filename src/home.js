@@ -253,15 +253,9 @@ const HomeLife = (() => {
     const a = outside ? null : air(g, p, climate, time);
     const source = outside ? (wet ? 'Exposed to rain' : 'Outside') : 'On display';
     const heat = (!outside || !wet) && (!!g.near('fire', 2, p) || a?.heat >= 8 || (!a && g.heated(p)));
-    const moisture = outside
-      ? wet
-        ? climate.weather === 'storm'
-          ? 95
-          : 72
-        : 5
-      : a
-        ? max(0, (a.humidity - 62) * 0.55)
-        : 7;
+    // Humidity still affects comfort, but gear left under an intact roof
+    // dries the same way it would in a cupboard.
+    const moisture = outside && wet ? (climate.weather === 'storm' ? 95 : 72) : 0;
     return { wet: moisture, heat, chill: 1, source, quench: 'On display' };
   }
   function advance(g, previousTime) {
@@ -766,7 +760,7 @@ const HomeLife = (() => {
     const details = things
       .sort((a, b) => a.displaySlot - b.displaySlot)
       .map((o) => {
-        let info = pct(o.w) + ' wet';
+        let info = Stock.wetLabel(o.w);
         let action = '';
         if (o.i === 'handlamp') {
           const left = lanternTime(o, S.t);

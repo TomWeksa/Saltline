@@ -14,7 +14,7 @@ Queued for the next requested simulation phase. The household uses the same item
 ## Small useful objects
 
 - [ ] Craft an enamel mug at a bench. Try a full pack, an empty mug near the shore and one inland. Check that adding 350 ml increases carried mass by 350 g with no change to the item's recorded dampness.
-- [ ] Put an open mug outside in rain. Compare partial fills during a storm, light rain, snow and a break in the weather. Stop at 350 ml. Repeat under a roof gap and a repaired roof. Carry the mug away, pour it out, leave it on a table and watch a hot mug cool.
+- [ ] Put an open mug outside in rain. Compare partial fills during a storm, light rain, snow and a break in the weather. Stop at 350 ml. Check one added gram per millilitre of collected water and unchanged mass for wet gear on the same tile. Repeat under a roof gap and a repaired roof. Carry the mug away, pour it out, leave it on a table and watch a hot mug cool.
 - [ ] Try boiling runoff without fire, at a campfire and at a lit stove. Brew tea from at least 200 ml with one nettle. Check elapsed game time, inventory stays open, heat decays over 75 minutes, drinking leaves the same empty mug, and a broken mug can be emptied and repaired.
 - [ ] Charge and operate a storm lantern on a table. Check twelve hours per dry cell or two units, pause and resume, pickup, expiry, night survey radius, rain damage and long trips away. The lantern should have no effect on survey range across a building boundary.
 

@@ -1993,6 +1993,9 @@ body[data-mode='compose'] #notices {
 #env .impact b:last-child {
   padding-right: 0;
 }
+#env .impact .steady {
+  color: #cad9d2;
+}
 #env .impact .safe {
   color: #9ce3c0;
 }
@@ -2040,26 +2043,6 @@ body[data-mode='compose'] #notices {
   text-transform: uppercase;
   line-height: 1;
 }
-.shield > i,
-.moisture > i {
-  display: block;
-  background: #0c191c;
-  height: 7px;
-}
-.shield .line {
-  border: 0;
-  padding: 10px 0 4px;
-}
-.shield b,
-.moisture em {
-  display: block;
-  height: 100%;
-  background: #65bdc7;
-}
-.shield .line b {
-  background: none;
-  color: #93dcd7;
-}
 body[data-mode='weather'] .left p,
 body[data-mode='weather'] .right p {
   font-size: 15px;
@@ -2075,6 +2058,9 @@ body[data-mode='weather'] .right h3 {
   margin: 0;
 }
 body[data-mode='weather'] .entry b {
+  max-width: 42%;
+  white-space: normal;
+  text-align: right;
   font:
     12px Mono,
     monospace;
@@ -2100,32 +2086,17 @@ body[data-mode='weather'] .entry .tag {
   font-size: 12px;
   letter-spacing: 0;
 }
-.itemWeather b {
+.itemWeather .sub b {
   font-family: Mono, monospace;
+}
+.itemWeather .effect-rows {
+  margin-bottom: 0;
 }
 .itemWeather p {
   margin: 7px 0 0;
   font-size: 14px;
   line-height: 1.35;
   color: #b6c5bb;
-}
-.moisture {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  font-size: 14px;
-  color: var(--paper);
-}
-.moisture > i {
-  position: relative;
-  flex: 1;
-}
-.moisture i b {
-  position: absolute;
-  top: -2px;
-  width: 2px;
-  height: 11px;
-  background: #ffcd7d;
 }
 .wetTag,
 .sealTag {
@@ -2223,9 +2194,6 @@ body[data-mode='aid'] .fine {
   .itemWeather b,
   .itemWeather .tag {
     font-size: 10px;
-  }
-  .moisture {
-    font-size: 13px;
   }
   .itemWeather p {
     font-size: 13px;

@@ -10,7 +10,7 @@ Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the
 
 - **Try a morning walk.** Press **O** by the shore. Watch the next low water, search the pools, look for drift after a storm and watch for returning gulls and seals. A tide staff takes a local reading. Add a gauge to transmit readings to a powered mesh set in the district. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
 - **Keep a favourite object.** Look inside a desk or suitcase for the previous occupant’s letters, photographs and equipment. Read a postcard to keep a copy in the scrapbook. Some households shared a negative. Use **Protect** on an object or a whole bag to exclude it from automatic recipe and trade selection. Add your own inscription. A box camera uses one roll of film. Develop it inside after dark, under a sound roof with a workbench or toolkit, clean water and charcoal.
-- **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Leave a wet coat on a shelf to dry, put a storm lantern on a table or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
+- **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Leave a wet jumper on a shelf to dry, put a storm lantern on a table or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
 - **Take up angling.** Use **O → Catches** to choose a float or weighted rig, compare records and revisit a big fish that escaped. Fish vary in size and weight, and fishing pressure recovers if you leave a stretch alone. Set a baited creel through high water or bring salt to preserve the catch.
 - **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
 - **Spend an evening listening.** Open **Shortwave** from **V** or the fieldbook. Try the forecast on 6030 kHz. Reception depends on the set, aerial, weather, location and programme schedule. Make a cassette recording to replay later. A mesh set works separately. Its screen receives messages on its own. Sending or replying requires a phone or laptop.
@@ -99,31 +99,35 @@ A powered mesh transceiver provides the seven harbour station locations and dist
 
 Press a tile to see its details. Slide with the mouse button or finger held down to compare tiles. To inspect across movable furniture, pause briefly before sliding. Releasing hides the card. The corners mark the focused tile. Distance counts tiles, including diagonals. The movement cost is the time to enter that tile with your current equipment, load and walking pace.
 
-Check for flooded flats, broken scrap, mist and roof leaks. The warmth rate reflects current clothing, weather and heat sources. Water past clothing is the exposure reaching your equipment before individual bag protection. A searched container shows its item count and storage moisture. Unsearched contents stay hidden. Outside survey range you can still recognise mapped terrain.
+Check for flooded flats, broken scrap, mist and roof leaks. The inspector shows whether you would warm up or cool down there in your current clothes. Look for a spot marked **Warming** when you need to recover. A searched container shows its item count and whether it is dry. Unsearched contents stay hidden.
 
 Without a **folding coracle**, selecting deep water beside a reachable bank brings you to the shore. The game stays in the walking view. Use **F** at the water’s edge to fish or collect water. Use **R** to rest.
 
 ## Carrying and packing
 
-Mae can carry **20 kg**, or **26 kg** with the hauling belt equipped. Weight includes worn gear, bags, everything inside them and any water absorbed. Moving an item between containers never reduces its weight.
+Mae can carry **20 kg**, or **26 kg** with the hauling belt equipped. Clothing, bags and their contents all count. Rain and wading never add weight. Bottled water, the liquid in a mug and the size of each fish still affect your load.
 
 With storage open, **double-click or double-tap** a carried item to put it in that store, including a bag open inside it. Double-click a stored item to choose a destination. Click again in place to accept the first choice. Your open carried bag takes priority, followed by the largest bag you carry separately. If it is full, check the other bags, hands and pockets in the menu.
 
-Drag an item from the list or its picture onto a bag, pocket or hand. On a touch screen, hold it briefly before dragging. To reach more containers, hold the item at either end of the top row. Green highlights show where it fits. Hover over a target to see remaining volume, the change in carried weight and the resulting total against your limit. The preview counts wet contents and nested bags. Moving goods between two of your own bags leaves the carried weight unchanged. Release elsewhere or press **Escape** to cancel.
+Drag an item from the list or its picture onto a bag, pocket or hand. On a touch screen, hold it briefly before dragging. To reach more containers, hold the item at either end of the top row. Green highlights show where it fits. Hover over a target to see remaining volume, the change in carried weight and the resulting total against your limit. The preview includes nested bags and their contents. Moving goods between two of your own bags leaves the carried weight unchanged. Release elsewhere or press **Escape** to cancel.
 
 The open container stays at the top of the list while you scroll. Select **Rename** or the pencil to give a bag, pocket, hand or storage container a secondary name of up to 24 characters. Leave it blank to clear the name. The original type stays visible, and the label follows the container when moved or saved.
 
 Drag a carried item onto **Drop to store** to leave it in the chest or pile named on the target. You can also drag it straight into a bag inside the chest. If a bag is full or too heavy to carry, open it and take individual items.
 
-For tap controls, select **Take into…** and choose a destination, or open a bag, pocket or hand first to keep using it. The destination list shows the space that would remain, total water protection and the change to carried weight. Select **Move** to repack.
+For tap controls, select **Take into…** and choose a destination, or open a bag, pocket or hand first to keep using it. The destination list shows the space that would remain, whether the contents stay dry and the change to carried weight. Select **Move** to repack.
 
-| Place | Capacity | Protection |
+| Place | Capacity | Protection from water |
 | --- | --- | --- |
-| Each hand | 4 L | Clothing only. Wielding a weapon uses space in one hand. |
-| Each pocket | 1.5 L | Blocks 45% of the water that gets past clothing. |
-| Canvas satchel | 5 L | Unlined. Useful for bulky parts and driftwood. |
-| Roll-top dry bag | 10 L | A liner protects electronics and paper. |
-| Rigger pack, expedition frame and longshore pack | 13, 23 and 37 L | Protection varies with the bag, quality, condition and wetness. |
+| Each hand | 4 L | Exposed. A wielded weapon takes up space in one hand. |
+| Each pocket | 1.5 L | Protected by waterproof outerwear in rain and by waders in the shallows. |
+| Canvas satchel | 5 L | Not waterproof |
+| Roll-top dry bag | 10 L | Waterproof |
+| Rigger pack | 13 L | Not waterproof |
+| Expedition frame | 23 L | Not waterproof |
+| Longshore pack | 37 L | Waterproof |
+
+Try carrying a radio in a roll-top dry bag inside a rigger pack. The radio stays dry even when the pack gets soaked. A waterproof bag protects every item inside it, including other bags. Repair a broken bag to restore its protection.
 
 Press **I** to inspect a container and **Add items** to select individual supplies. Use **Move** to repack. **All carried** shows every item, including clothing and the active weapon. Selecting **Lower** leaves the weapon in your hand. **Move** it into a bag or pocket to free up hand space.
 
@@ -191,9 +195,9 @@ Use the project list to check materials. Larger buildings take more timber and s
 
 Press **K** or select **Effects** in inventory. Pick a property to see its cause, what to do and which carried items it affects. The inactive list doubles as a field guide. Select a piece of gear for its own details. Items in a chest or on the ground show their effects when inspected there.
 
-A knife can be **drying out** and **rusting** at the same time. The wetness forecast assumes the current conditions continue for an hour. The daily wear rate assumes the item stays as wet as it is now. Check **Total wet wear** for the accumulated loss in condition points since tracking began. An old save retains its existing condition. Earlier wear cannot be attributed retroactively.
+A knife can be **drying out** and **rusting** at the same time. Rust continues while there is still moisture on the steel. Check **Total wet wear** for the condition lost over time. A repair restores condition and keeps the item’s history.
 
-Craft a **pitch torch** under **C → Tools** with driftwood, a canvas strip and pine pitch. Stand within two tiles of a campfire or working stove, open the torch in inventory and select **Light torch**. It must be below 35% wet. Lighting takes the weapon hand and adds four tiles of survey range for up to two game hours. The flame beside the health bars shows the fuel remaining. Select it to inspect or snuff the torch. Rest, putting it away, wading and exposed storms extinguish it. A spent handle can be stripped for wood.
+Craft a **pitch torch** under **C → Tools** with driftwood, a canvas strip and pine pitch. Stand within two tiles of a campfire or working stove, open the torch in inventory and select **Light torch**. If the torch is too wet to light, let it dry first. Lighting takes the weapon hand and adds four tiles of survey range for up to two game hours. The flame beside the health bars shows the fuel remaining. Select it to inspect or snuff the torch. Rest, putting it away, wading and exposed storms extinguish it. A spent handle can be stripped for wood.
 
 ## Food, drink and treatment
 
@@ -211,11 +215,17 @@ Stand next to the bunk west of your starting position, or carry a bivvy. **R** s
 
 ## Reading the weather
 
-Select the weather below the mini map or press **Q**. The panel shows current warmth change, survey range and how much incoming water is blocked by clothing, bags, pockets and hands. Fog slows exploration. Storms reduce effective radio range, increase power from wind turbines and soak exposed kit faster. Roofs protect against rain and snow. Wading still exposes your equipment to water.
+Check the words below the minimap, press **Q** for weather and shelter or hold on a tile to inspect it.
 
-Read the status words below the minimap. **No cover** means the current square is open to the weather, including a hole in a roof. **Under cover** means the roof is keeping precipitation off you. **Warming** and **Cooling** indicate changes to your warmth. **Drying** and **Getting wetter** track your carried gear. Both can appear together if different items are changing in opposite directions. Press **K** for individual effects.
+- **Warming** means you’re recovering warmth. **Steady** means your warmth is holding. **Cooling** means you’re losing warmth. If you see **Freezing**, get to a fire, stove or powered heater.
+- **No cover** means rain or snow can reach this square, even through a roof gap. **Under cover** means the roof keeps it off you.
+- **Drying** and **Getting wetter** refer to the gear you carry. Different items can change in opposite directions at once. Press **K** to check which ones. Each item’s state runs from **Dry** through **Damp** and **Wet** to **Soaked**.
 
-The extra grams beside the droplet on the HUD are water carried by your kit. Select a damp item to see weight, condition loss and expected wetness in one hour if conditions stay the same. Dry out near a fire, lit stove or powered heater. Inspect equipment to see which sealant it takes. Seals last three days. A padded hood or rain poncho protects you, while a roll-top dry bag adds a second layer of protection for items inside it. Its lining weakens as the bag wears out.
+Wear an **Oilskin**, **Polar oilskin** or **Rain poncho** to keep yourself and your pockets dry in rain. In the shallows, wear **Chest waders** or **Marsh gaiters**. Your hands and ordinary bags stay exposed. Waterproof gear works until it breaks. Repair it to restore protection.
+
+Wet gear dries gradually under cover and faster near heat. You can seal individual pieces of equipment for three days with machine oil or pine pitch. Check the item for the right material. A temporary seal protects only the treated surface. Anything inside a sealed canvas satchel can still get wet.
+
+Fog slows exploration. Storms reduce radio range and increase wind turbine output.
 
 ## Making use of salvage
 
@@ -227,7 +237,7 @@ Try using the supplies from the starter chest for a walking staff or nail bat. S
 
 **Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Eastern districts have better salvage and greater risks from animals, broken scrap and fumes. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
 
-**Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet fabric adds weight. Wet components deteriorate according to their material. Condition, grade and wetness change the effectiveness of protection and weapons. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
+**Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet components deteriorate according to their material. Condition, grade and wetness can change how well clothing insulates and weapons perform. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
 
 **Work the shore.** Water type, season, weather, light, bait and tide affect your chances. Try inland water for perch, tidal flats for crabs and deeper water for cod. Eels feed at night. A casting spoon lasts for multiple casts. For a snare, craft a kit from wire, a coil spring and twine. Place it from Build and bait it. Try carrots near woodland, potatoes for boar or worms near water for crabs. Check after 12 hours, or six with a trap line. Meat starts ageing when the trap is due.
 

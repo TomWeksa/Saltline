@@ -25,7 +25,8 @@ const TileInspector = (() => {
       if (f.pool && !f.items) return datum('Search', 'Unsearched', 'find');
       const count = f.items?.length || 0;
       return (
-        datum('Contents', count ? itemCount(count) : 'Empty') + datum('Storage moisture', pct(f.wet ?? 5))
+        datum('Contents', count ? itemCount(count) : 'Empty') +
+        datum('Storage', Stock.storageDamp(f) ? 'Damp' : 'Dry')
       );
     }
     const wait = G.harvestWait(f);
@@ -117,15 +118,16 @@ const TileInspector = (() => {
         warning = true;
       } else if (c.sheltered) facts += datum('Shelter', 'Under cover', 'good');
       else if (!c.shallows && !needsBoat) facts += datum('Exposure', caps(c.weather) + ' · ' + c.temp + '°C');
-      if (c.water) facts += datum('Water past clothing', pct(c.soak), c.soak ? 'warn' : 'good');
-      if (!needsBoat) {
-        const rate = round(c.heatRate * 60);
+      if (c.rain)
+        facts += datum('Rain protection', waterproofLabel(c.rainproof), c.rainproof ? 'good' : 'warn');
+      if (c.shallows)
+        facts += datum('Wading protection', waterproofLabel(c.waders), c.waders ? 'good' : 'warn');
+      if (!needsBoat)
         facts += datum(
           c.hot ? 'Warmth · heated' : 'Warmth',
-          signed(rate) + ' / h',
-          rate < 0 ? 'warn' : 'good'
+          warmthTrend(c),
+          c.heatRate < 0 ? 'warn' : 'good'
         );
-      }
     }
     if (k === 't') {
       facts += datum('Mist filtered', pct(sat(G.stat('filter'))), G.stat('filter') < 100 ? 'warn' : 'good');
@@ -133,7 +135,7 @@ const TileInspector = (() => {
       const safe = !!G.equipped('feet') || G.stat('wade');
       facts += datum('Footing', safe ? 'Protected' : 'Cut hazard', safe ? 'good' : 'warn');
     } else if (k === 'm' && G.world.site(p) >> 2 === 6 && !G.stat('wade')) {
-      facts += datum('Cold water', '−6 warmth / tile', 'warn');
+      facts += datum('Cold water', 'Chilling', 'warn');
     }
     facts += CoastLife.facts(G, p) + HomeLife.facts(G, p) + Restoration.facts(G, p);
     if (CoastLife.context(G, p)) hint = 'O · Examine the strand';

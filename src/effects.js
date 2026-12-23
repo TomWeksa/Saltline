@@ -56,7 +56,7 @@ const ItemEffects = (() => {
       wetting: type(
         'Getting wetter',
         'water',
-        'Get under a roof, step out of the shallows or move gear into a better protected bag.'
+        'Get under cover, leave the shallows or put the item in a waterproof bag.'
       ),
       drying: type(
         'Drying out',
@@ -66,35 +66,35 @@ const ItemEffects = (() => {
       sealed: type(
         'Sealed',
         'good',
-        'The outer surface stays dry until the seal expires. Bag linings protect the items inside.'
+        'The seal protects this item for three days. Use a waterproof bag to protect its contents.'
       ),
     },
     advance(step) {
-      const { item, material, environment, minutes, now } = step;
+      const { item, material, environment, minutes } = step;
+      step.wetMinutes = 0;
+      if (Stock.waterproof(item) || !material.wetWear) {
+        item.w = 0;
+        return;
+      }
       const protectedTime = Math.min(minutes, Math.max(0, (item.seal || 0) - item.t));
       const dt = minutes - protectedTime;
       if (protectedTime) item.w = 0;
-      step.wetMinutes = 0;
       if (!dt) return;
       // Approach equilibrium continuously. Integrate moisture over the
       // interval so a long wait causes the same wear as many short ones.
       const target = Math.max(0, environment.wet - (environment.heat ? 42 : 0));
-      const speed = target > item.w ? 1 / 65 : environment.heat ? 1 / 42 : 1 / 190;
-      const k = speed * (material.absorption ? 1 : 0.1);
+      const k = target > item.w ? 1 / 65 : environment.heat ? 1 / 42 : 1 / 190;
       const diff = item.w - target;
       step.wetMinutes = Math.max(0, target * dt - (diff * Math.expm1(-dt * k)) / k);
       item.w = Stock.clamp(target + diff * Math.exp(-dt * k));
     },
-    describe({ item, now, next, environment }, add) {
+    describe({ item, material, now, next, environment }, add) {
+      if (Stock.waterproof(item) || !material.wetWear) return;
       if (item.seal > now) return add('sealed', duration(item.seal - now) + ' remaining');
       const change = next.w - item.w;
       if (Math.abs(change) < 0.5) return;
-      const source = environment.source;
-      const cause = change < 0 && environment.heat ? 'Near heat' : source || 'Ambient moisture';
-      add(
-        change > 0 ? 'wetting' : 'drying',
-        cause + ' · ' + Math.round(item.w) + '% → ' + Math.round(next.w) + '% in 1 h'
-      );
+      const cause = change < 0 && environment.heat ? 'Near heat' : environment.source || 'Conditions here';
+      add(change > 0 ? 'wetting' : 'drying', cause);
     },
   };
   const surface = {
@@ -134,7 +134,7 @@ const ItemEffects = (() => {
       }
     },
     describe({ item, material, now }, add) {
-      if (!item.d || item.seal > now || item.w < 0.5 || !material.wetWear) return;
+      if (!item.d || Stock.waterproof(item) || item.seal > now || item.w < 0.5 || !material.wetWear) return;
       const daily = (material.wetWear * item.w) / 100;
       add(material.damage, rate(daily) + '% condition lost per day at this wetness');
     },
@@ -194,7 +194,7 @@ const ItemEffects = (() => {
       else {
         const block = ignitionBlock(item);
         if (block === 'spent') add(block, 'No pitch left');
-        if (block === 'tooWet') add(block, 'Dry below ' + def.burn.maxWet + '% wet');
+        if (block === 'tooWet') add(block, 'Dry it before lighting.');
       }
     },
   };

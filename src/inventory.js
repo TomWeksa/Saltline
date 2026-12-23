@@ -180,13 +180,14 @@ function bagRail(f) {
 function itemRow(o, items) {
   const bag = G.isBag(o);
   const info = [];
+  const moisture = Stock.wetLabel(o.w);
   const allCarried = items === S.bag && !G.item(openBagId);
   if (allCarried) info.push(itemPlace(o, items));
   if (bag) {
     const { used, capacity } = G.bagLoad(o, items);
     info.push(used / 1000 + ' / ' + volume(capacity));
   } else info.push(volume(Stock.volumeOf(o)));
-  info.push(bag && allCarried ? mass(o) / 1000 + ' kg empty' : G.grams(G.bundle(o, items)) / 1000 + ' kg');
+  info.push(G.grams(G.bundle(o, items)) / 1000 + (bag ? ' kg packed' : ' kg'));
   return btn(
     'inspect:' + o.n,
     picture(o.lit ? 'litTorch' : o.i) +
@@ -198,8 +199,8 @@ function itemRow(o, items) {
         ? '<span class="burningTag">' + svg('flame') + o.fuel + 'm</span>'
         : o.seal > S.t
           ? '<span class="sealTag">Sealed</span>'
-          : o.w >= 1
-            ? '<span class="wetTag">' + svg('water') + pct(o.w) + '</span>'
+          : moisture !== 'Dry'
+            ? '<span class="wetTag">' + svg('water') + moisture + '</span>'
             : '') +
       '<span class="dur ' +
       (o.d < 30 ? 'warn' : '') +
@@ -271,7 +272,7 @@ function itemActions(o, f) {
       !G.ingredients(need, o)
     );
   }
-  if (a.slot && !(o.seal > S.t) && G.ingredients({ [G.treatment(o)]: 1 }))
+  if (a.slot && !Stock.waterproof(o) && !(o.seal > S.t) && G.ingredients({ [G.treatment(o)]: 1 }))
     actions += btn('treat:' + o.n, 'Seal · 1 ' + defs[G.treatment(o)].name);
   if (a.recycle && !full && !G.reserved(o)) actions += btn('strip:' + o.n, 'Strip');
   if (!f) actions += btn('drop:' + o.n, full ? 'Drop bag' : 'Drop');
@@ -284,6 +285,13 @@ function bagProjection(dest, to, size, parents) {
   const { used, capacity } = G.bagLoad(dest, to);
   const after = used + (parents.includes(dest) ? 0 : size);
   return { after, capacity };
+}
+
+// A waterproof outer bag also shelters everything in smaller bags.
+function packingCover(bag, items) {
+  if (!bag.virtual && Stock.waterproof(bag)) return 'Waterproof';
+  if (G.bagShield(bag, items)) return bag.virtual ? 'Covered' : 'Outer cover';
+  return bag.virtual ? 'Exposed' : 'Not waterproof';
 }
 
 // Both the Move picker and the Add items list use the actual transfer checks.
@@ -300,12 +308,10 @@ function packingChoice(o, dest, from, to, adding) {
       : to === S.bag
         ? 'Sling by strap'
         : storeName(G.get(lootP));
-  const base = to === S.bag ? sat(G.stat('dry')) : 0;
-  const blocked = pct(dest ? G.bagShield(dest, to, base) : base);
   const info = adding
     ? itemPlace(o, from) + ' · ' + volume(size) + ' → ' + remaining
     : bag
-      ? remaining + ' · ' + blocked + ' water blocked'
+      ? remaining + ' · ' + packingCover(dest, to)
       : to === S.bag
         ? 'Carry as a separate bag'
         : 'Outside your inventory';
@@ -560,7 +566,7 @@ function transferItem(n, id, dragged = false) {
 }
 
 function slotDetail(bag) {
-  const protection = sat(G.stat('dry'));
+  const c = G.conditions();
   return (
     '<div class="scroll"><div class="itemtop">' +
     picture(bag.i) +
@@ -570,13 +576,12 @@ function slotDetail(bag) {
     bagName(bag) +
     '</h3></div></div>' +
     bagSummary(bag) +
-    protectionBar('Total water blocked', G.bagShield(bag, S.bag, protection)) +
-    line('Clothing', pct(protection)) +
-    line('Extra cover', pct(bag.dry)) +
+    line('Rain', !bag.hand && c.rainproof ? 'Covered' : 'Exposed') +
+    line('Shallows', !bag.hand && c.waders ? 'Covered' : 'Exposed') +
     text(
       bag.hand
         ? 'Your active weapon uses space here. A free hand can carry bulky finds. Keep paper and electronics in a dry bag when it rains.'
-        : 'This pocket keeps out 45% of the water that gets through clothing. Use it for small tools and supplies.'
+        : 'Wear a waterproof coat to keep this pocket dry in rain. Waders protect it in the shallows.'
     ) +
     '</div><div class="foot">' +
     mainBtn('additems:' + bag.n, 'Add items') +
@@ -641,8 +646,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
               ' · ' +
               G.grams(G.bundle(bag, items)) / 1000 +
               ' kg · ' +
-              pct(G.bagShield(bag, items, stored ? 0 : sat(G.stat('dry')))) +
-              ' water blocked'
+              packingCover(bag, items)
           ) +
           '</span>',
         'bag-inspect' + (bag === o ? ' active' : '')
@@ -667,8 +671,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
             ' · ' +
             G.grams(f.items) / 1000 +
             ' kg · ' +
-            pct(f.wet ?? 5) +
-            ' moisture'
+            (Stock.storageDamp(f) ? 'Damp storage' : 'Dry storage')
         ) +
         '</div>' +
         layoutLink(p) +

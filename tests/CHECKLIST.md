@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Waterproofing, warmth and carrying weight
+
+- [ ] Compare the minimap, **Q** panel and tile inspector with actual warmth changes in rain, beside a fire and at full or depleted warmth. Check Warming, Cooling, Steady and Freezing. Check Dry, Damp, Wet and Soaked across inventory, storage, displays and effects. Verify that these screens omit hourly warmth rates, absorbed water weight and percentage waterproofing readouts.
+- [ ] Compare a hand, both pockets and an ordinary bag in rain and shallows. Try the oilskins, poncho, chest waders, marsh gaiters and ordinary clothing. Include rain while wading. Check low condition, breakage and repair.
+- [ ] Nest a roll-top dry bag in a canvas bag and reverse them. Repeat with a Longshore pack, in storage and after reloading. Confirm each waterproof layer protects all descendants. Check a temporary oil or pitch seal protects only its target and expires correctly during a long action. Verify wet steel can rust while drying.
+- [ ] At the weight limit, soak, dry, transfer and reload wet gear. Compare the load, transfer preview, volume and movement costs against the dry case, including a pre-update save. Verify bottled water, changes in mug contents and different fish sizes still affect mass.
+
 ### Shelter, heating and inspection
 
 - [ ] Run the new cases in `tests/facilities.js`. Check a heater at either end of a long building with and without shutters, a missing wall, a leak in the opposite bay, an open window and an interior divider. Check a second building across a narrow alley. Compare the heater panel, tile readout, Base and Household against actual warmth, moisture, crop growth and power use.

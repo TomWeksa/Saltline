@@ -2,10 +2,10 @@
 // serial, and exist only on the player. A positive parent is always a real bag.
 const CarrySlots = Object.freeze(
   [
-    { n: -1, name: 'Left pocket', i: 'pocket', capacity: 1500, dry: 45 },
-    { n: -2, name: 'Right pocket', i: 'pocket', capacity: 1500, dry: 45 },
-    { n: -3, name: 'Left hand', i: 'leftHand', capacity: 4000, dry: 0, hand: true },
-    { n: -4, name: 'Right hand', i: 'rightHand', capacity: 4000, dry: 0, hand: true },
+    { n: -1, name: 'Left pocket', i: 'pocket', capacity: 1500 },
+    { n: -2, name: 'Right pocket', i: 'pocket', capacity: 1500 },
+    { n: -3, name: 'Left hand', i: 'leftHand', capacity: 4000, hand: true },
+    { n: -4, name: 'Right hand', i: 'rightHand', capacity: 4000, hand: true },
   ].map((slot) => Object.freeze({ ...slot, virtual: true }))
 );
 
@@ -101,8 +101,27 @@ class Journey {
     HomeLife.init(this);
     Restoration.init(this);
     HistoryBook.init(this);
+    if (old) this.restoreWaterproofGear();
     if (!old?.seen) this.reveal();
     else this.recordSurvey();
+  }
+  // Older saves can contain wet oilskins, including in a cabinet in tow
+  // or on a boat. Keep serials, previous wear and other items unchanged.
+  restoreWaterproofGear() {
+    const dry = (items) => {
+      for (const o of items || []) if (Stock.waterproof(o)) o.w = 0;
+    };
+    const visit = (f) => {
+      if (!f) return;
+      dry(f.items);
+      visit(f.under);
+      visit(f.cargo?.object);
+    };
+    dry(this.s.bag);
+    visit(this.s.haul?.object);
+    for (const f of Object.values(this.s.changes)) visit(f);
+    for (const f of Object.values(this.s.restorations.sites)) visit(f);
+    for (const f of Object.values(this.s.coast.parcels)) visit(f);
   }
   snapshot() {
     let data = '';
@@ -190,6 +209,7 @@ class Journey {
   create(i, h, q = 88, d = 92, w = 0) {
     const s = this.s;
     const item = { i, n: ++s.serial, h, q: Math.round(q), d, w, t: s.t, b: s.t, uses: 0, repairs: 0 };
+    if (Stock.waterproof(item)) item.w = 0;
     HistoryBook.identify(this, item);
     if (i === 'radio') item.battery = 100;
     const burn = Stock.defs[i].burn;
@@ -228,8 +248,12 @@ class Journey {
     const shallows = !sleep && this.groundAt(position) === 'm';
     const rain = sheltered ? 0 : { rain: 75, storm: 95, snow: 35 }[weather] || 0;
     const water = Math.max(shallows ? 90 : 0, rain);
-    const dry = Stock.clamp(this.stat('dry'));
-    const soak = water * (1 - dry / 100);
+    const rainproof = Stock.waterproof(this.equipped('body'));
+    const waders = Stock.waterproof(this.equipped('feet'));
+    // Rain and wading are separate hazards. Clothing covers the wearer
+    // and their pockets. Hands and bags deal with weather independently.
+    const pockets = shallows ? waders && (!rain || rainproof) : rainproof;
+    const soak = pockets ? 0 : water;
     const insulation = this.baseWarmth(at);
     const warm = this.stat('warm') + insulation;
     const wetLayer = Math.max(
@@ -259,7 +283,9 @@ class Journey {
       shallows,
       rain,
       water,
-      dry,
+      rainproof,
+      waders,
+      pockets,
       soak,
       warm,
       insulation,
@@ -268,24 +294,23 @@ class Journey {
       sleep,
     };
   }
-  // Each fabric and liner blocks a fraction of the water that got through
-  // the previous layer. The bag's outer surface only gets its parent's cover.
-  bagShield(bag, items = this.s.bag, base = 0) {
-    let water = 100 - base;
+  // One intact waterproof container anywhere on the path is enough.
+  // A temporary surface treatment never changes what the bag can protect.
+  waterBarrier(bag, items = this.s.bag, exposure) {
+    if (!bag) return null;
     for (const layer of [bag, ...this.parents(bag, items)]) {
-      if (layer.virtual) {
-        water *= 1 - layer.dry / 100;
-        continue;
-      }
-      water *= 1 - Stock.clamp(Stock.effective(layer, 'dry')) / 100;
-      water *= 1 - Stock.clamp(Stock.effective(layer, 'liner')) / 100;
+      if (Stock.waterproof(layer)) return layer;
+      if (layer.virtual && !layer.hand && items === this.s.bag)
+        return (exposure ?? this.conditions()).pockets ? layer : null;
     }
-    return 100 - water;
+    return null;
   }
-  bagCover(o, items, base = 0) {
-    if (!o.bagId) return base;
-    const parent = this.container(o.bagId, items);
-    return parent ? this.bagShield(parent, items, base) : base;
+  bagShield(bag, items = this.s.bag, exposure) {
+    return !!this.waterBarrier(bag, items, exposure);
+  }
+  bagCover(o, items = this.s.bag, exposure) {
+    if (!o.bagId) return false;
+    return this.bagShield(this.container(o.bagId, items), items, exposure);
   }
   // Turn a place into the inputs needed by the item simulation. The same
   // environment is used by the clock, the inspector and the effects list.
@@ -300,17 +325,19 @@ class Journey {
         source: f.k === 'fridge' ? 'Cold storage' : 'Storage',
         quench: 'In storage',
       };
-    const heat = exposure.hot;
+    const covered = Stock.waterproof(o) || this.bagCover(o, this.s.bag, exposure);
     return {
-      wet: exposure.soak * (1 - this.bagCover(o, this.s.bag) / 100),
-      heat,
-      source: exposure.shallows
-        ? 'Wading'
-        : exposure.rain
-          ? { rain: 'Rain', storm: 'Storm', snow: 'Snow' }[exposure.weather]
-          : exposure.sheltered
-            ? 'Under cover'
-            : 'Open air',
+      wet: covered ? 0 : (exposure.water ?? 0),
+      heat: exposure.hot,
+      source: covered
+        ? 'Under cover'
+        : exposure.shallows
+          ? 'Wading'
+          : exposure.rain
+            ? { rain: 'Rain', storm: 'Storm', snow: 'Snow' }[exposure.weather]
+            : exposure.sheltered
+              ? 'Under cover'
+              : 'Open air',
       quench: this.quenchReason(exposure),
     };
   }
@@ -367,17 +394,12 @@ class Journey {
     const { next, effects } = ItemEffects.inspect(o, this.s.t, environment);
     const sealed = o.seal > this.s.t;
     const items = container ? container.items || [] : this.s.bag;
-    const shield = sealed
-      ? 100
-      : container && !o.bagId
-        ? null
-        : this.bagCover(o, items, container ? 0 : exposure.dry);
+    const shield = sealed || Stock.waterproof(o) || this.bagCover(o, items, exposure);
     return {
       effects,
       sealed,
       shield,
       worn: this.worn(o),
-      extra: Stock.mass(o) - Stock.dryMass(o) - (o.waterMl || 0),
       wet: next.w,
       wear: (mat.wetWear * o.w) / 100,
       change: next.w - o.w,
@@ -789,7 +811,8 @@ class Journey {
     return false;
   }
   storedWet(o, f) {
-    return (f.wet ?? 5) * (1 - this.bagCover(o, f.items || []) / 100);
+    if (!Stock.storageDamp(f) || Stock.waterproof(o) || this.bagCover(o, f.items || [])) return 0;
+    return f.wet;
   }
   freshen(f) {
     if (!f.items) f.items = [];
@@ -895,7 +918,8 @@ class Journey {
     return ['steel', 'iron', 'copper', 'electrical'].includes(Stock.defs[o.i].material) ? 'oil' : 'resin';
   }
   treat(o) {
-    if (!this.s.bag.includes(o) || !Stock.defs[o.i].slot || o.seal > this.s.t) return false;
+    if (!this.s.bag.includes(o) || !Stock.defs[o.i].slot || Stock.waterproof(o) || o.seal > this.s.t)
+      return false;
     const agent = this.treatment(o),
       supply = this.ingredients({ [agent]: 1 });
     if (!supply) return this.fail('Missing ' + Stock.defs[agent].name + '.');
@@ -934,6 +958,7 @@ class Journey {
         (tool || this.boosted('bench') ? 24 : 0) +
         this.tier('craft') * 3
     );
+    if (Stock.waterproof(o)) o.w = 0;
     o.repairs++;
     this.gain('craft');
     if (tool && tool !== o) this.wear(tool);
@@ -1150,7 +1175,7 @@ class Journey {
     }
     this.advance(lock ? 14 : 6);
     const origin = Tales.sites[this.world.site(p)][0] + ' · ' + Coast.names[f.k];
-    f.wet = this.world.roofs[p] != null ? 7 : 36;
+    f.wet = this.world.roofs[p] != null ? 0 : 36;
     f.items = kinds.map((i) => {
       const o = this.create(
         i,

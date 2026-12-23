@@ -1,6 +1,14 @@
 // Read the same material and climate values that the simulation uses.
-function wetLoad() {
-  return S.bag.reduce((grams, o) => grams + mass(o) - Stock.dryMass(o) - (o.waterMl || 0), 0);
+// The forecast, tile readout and minimap share one description, including
+// the point where a full warmth bar can no longer rise.
+function warmthTrend(c) {
+  if (c.heatRate <= 0 && S.heat <= 0) return 'Freezing';
+  if (c.heatRate < 0) return 'Cooling';
+  if (c.heatRate > 0 && S.heat < 100) return 'Warming';
+  return 'Steady';
+}
+function waterproofLabel(protectedGear) {
+  return protectedGear ? 'Waterproof' : 'Not waterproof';
 }
 const signed = (v) => (v > 0 ? '+' : '') + v;
 const changeLabel = (n) => '<span class="' + (n < 0 ? 'warn' : 'good') + '">' + signed(n) + '</span>';
@@ -24,9 +32,8 @@ function fieldChanges(c, counts) {
   const gap = roofExposure(c);
   if (gap) add(gap, 'damp');
   if (c.shallows) add('Wading', 'damp');
-  if (c.heatRate < 0) add(S.heat > 0 ? 'Cooling' : 'Freezing', 'cold');
-  else if (c.heatRate > 0 && S.heat < 100) add('Warming', 'warm');
-  else if (c.hot) add('Heated', 'warm');
+  const trend = warmthTrend(c);
+  add(trend, trend === 'Steady' ? 'steady' : c.heatRate > 0 ? 'warm' : 'cold');
   if (counts.drying) add('Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
   if (counts.wetting) add('Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
   for (const k of ['rusting', 'corroding', 'softening', 'contactWear', 'wetWear']) {
@@ -37,8 +44,8 @@ function fieldChanges(c, counts) {
   return tags.join(' ');
 }
 function weatherBar(time, { c, counts }) {
-  const extra = wetLoad(),
-    gap = roofExposure(c);
+  const gap = roofExposure(c);
+  const protection = waterproofLabel(c.pockets);
   const env = $('#env');
   env.classList.toggle('exposed', !c.sheltered || c.heatRate < 0 || !!counts.wetting);
   env.classList.toggle('roof-gap', !!gap);
@@ -62,10 +69,9 @@ function weatherBar(time, { c, counts }) {
     '</span></span></span>' +
     '<span class="coverRead">' +
     svg('water') +
-    'Rain protection ' +
-    pct(c.dry) +
+    (c.shallows ? (c.rain ? 'Rain &amp; wading' : 'Wading gear') : 'Rain gear') +
     '<b>' +
-    (extra ? '+' + extra + ' g' : counts.wetting || counts.drying ? '' : 'Dry') +
+    protection +
     '</b>' +
     key('Q') +
     svg('next') +
@@ -73,7 +79,13 @@ function weatherBar(time, { c, counts }) {
     '<span class="impact">' +
     fieldChanges(c, counts) +
     '</span>';
-  env.setAttribute('aria-label', 'Weather and protection (Q). ' + env.querySelector('.impact').textContent);
+  env.setAttribute(
+    'aria-label',
+    'Weather and protection (Q). ' +
+      env.querySelector('.coverRead').textContent +
+      '. ' +
+      env.querySelector('.impact').textContent
+  );
 }
 function weatherConsequences(c) {
   const sky = {
@@ -87,7 +99,12 @@ function weatherConsequences(c) {
     snow: 'Snow wets exposed kit. Cold drains warmth faster. Winter frost stops most crops without a heater or glasshouse.',
   };
   const notes = [];
-  if (c.shallows) notes.push('Wading soaks your equipment. Waders shorten the crossing.');
+  if (c.shallows)
+    notes.push(
+      c.waders
+        ? 'Waders keep out shallow water.'
+        : 'Wear waders to cross the shallows without soaking your clothes and pockets.'
+    );
   if (G.ground === 't')
     notes.push(
       'Contaminated mist increases illness. A respirator filters ' +
@@ -127,12 +144,8 @@ function weatherConsequences(c) {
     );
   return notes.join(' ');
 }
-function protectionBar(label, n) {
-  return '<div class="shield">' + line(label, pct(n)) + '<i><b style="width:' + pct(n) + '"></b></i></div>';
-}
-function weatherBag(bag, c) {
+function weatherBag(bag) {
   const { used, capacity } = G.bagLoad(bag);
-  const shield = G.bagShield(bag, S.bag, c.dry);
   return btn(
     'openbag:' + bag.n,
     picture(bag.i) +
@@ -140,38 +153,28 @@ function weatherBag(bag, c) {
       bagName(bag) +
       tag(volume(used) + ' / ' + volume(capacity)) +
       '</span><b>' +
-      pct(shield) +
-      ' blocked</b>' +
+      packingCover(bag, S.bag) +
+      '</b>' +
       svg('next'),
     'entry'
   );
 }
 function statusItem(data) {
-  const { o } = data;
+  const { o, effects } = data;
   const parent = o.bagId && G.item(o.bagId);
-  const label = data.sealed
-    ? 'Sealed · ' + ceil((o.seal - S.t) / 60) + ' h'
-    : pct(o.w) + ' wet → ' + pct(data.wet) + ' in 1 h';
-  const risk = data.wear >= 2.4 || data.change > 1;
+  const trend = effects.find((e) => e.id === 'wetting' || e.id === 'drying');
+  const location = parent ? bagName(parent) : data.worn ? 'Worn' : 'Slung';
+  const detail = data.sealed ? 'Sealed' : trend?.label || (data.shield ? 'Protected' : '');
   return btn(
     'gear:' + o.n,
     picture(o.lit ? 'litTorch' : o.i) +
       '<span>' +
       (G.isBag(o) ? bagName(o) : defs[o.i].name) +
-      (parent ? tag(bagName(parent) + ' · ' + pct(data.shield) + ' blocked') : '') +
-      tag(label) +
+      tag(location + (detail ? ' · ' + detail : '')) +
       '</span><b class="' +
-      (risk ? 'warn' : 'good') +
+      (o.w >= 35 || trend?.id === 'wetting' ? 'warn' : 'good') +
       '">' +
-      (data.extra
-        ? '+' + data.extra + ' g'
-        : data.sealed
-          ? 'Sealed'
-          : o.w >= 0.5
-            ? 'Damp'
-            : risk
-              ? 'At risk'
-              : 'Dry') +
+      Stock.wetLabel(o.w) +
       '</b>' +
       svg('next'),
     'entry'
@@ -195,19 +198,13 @@ function timeAdvice() {
   );
 }
 function weatherPanel() {
-  const c = G.conditions(),
-    rate = Number((c.heatRate * 60).toFixed(1));
+  const c = G.conditions();
   const exposure = S.bag
     .map((o) => ({ o, ...G.itemWeather(o, c) }))
-    .sort(
-      (a, b) =>
-        b.wet * materials[defs[b.o.i].material].wetWear +
-        b.extra -
-        (a.wet * materials[defs[a.o.i].material].wetWear + a.extra)
-    );
+    .sort((a, b) => b.loss - a.loss || b.wet - a.wet);
   const layers = Object.values(S.kit)
     .map((n) => G.item(n))
-    .filter((o) => o && (effective(o, 'dry') || effective(o, 'warm')));
+    .filter((o) => o && ['body', 'feet', 'head', 'face'].includes(defs[o.i].slot));
   const bags = G.containers();
   const lot = G.lotAt();
   const base = G.baseAt();
@@ -219,13 +216,16 @@ function weatherPanel() {
           picture(o.lit ? 'litTorch' : o.i) +
             '<span>' +
             defs[o.i].name +
-            tag(pct(effective(o, 'dry')) + ' waterproof · ' + effective(o, 'warm') + ' insulation') +
+            tag(
+              waterproofLabel(Stock.waterproof(o)) +
+                (effective(o, 'warm') ? ' · ' + effective(o, 'warm') + ' insulation' : '')
+            ) +
             '</span>' +
             svg('next'),
           'entry'
         )
       )
-      .join('') || text('Equip a coat, boots or a hood to resist the weather.');
+      .join('') || text('Wear an oilskin or poncho for rain and waders for the shallows.');
   const conditions =
     '<div class="forecast">' +
     skyIcon(c) +
@@ -236,8 +236,9 @@ function weatherPanel() {
     '°C · ' +
     caps(c.weather) +
     '</strong></div></div>' +
-    protectionBar('Clothing · water blocked', c.dry) +
-    line('Warmth per hour', changeLabel(rate)) +
+    line('Warmth', '<span class="' + (c.heatRate < 0 ? 'warn' : 'good') + '">' + warmthTrend(c) + '</span>') +
+    line('Rain gear', waterproofLabel(c.rainproof)) +
+    line('Wading gear', waterproofLabel(c.waders)) +
     roofAlert(lot, true) +
     text(weatherConsequences(c)) +
     line('Insulation', c.warm) +
@@ -262,19 +263,16 @@ function weatherPanel() {
     section(
       'Bags, pockets & hands',
       text(
-        'Total rain protection includes clothing and outer layers. Pockets block 45% of the remaining water. Hands give no extra cover.'
-      ) + bags.map((bag) => weatherBag(bag, c)).join('')
+        'A waterproof coat covers your pockets in rain. Waders do the same in shallow water. Hands are exposed. A waterproof bag keeps everything inside dry.'
+      ) + bags.map(weatherBag).join('')
     ) +
     section('Protective layers', layersText);
   const details =
     '<div class="scroll">' +
     '<div class="sub"><h3>Carried gear</h3>' +
     btn('effects', svg('effects') + 'Effects', 'small') +
-    tag('Water weight +' + wetLoad() + ' g') +
     '</div>' +
-    text(
-      'The arrows show wetness after an hour if conditions hold. Select an item to see wear, weight and sealing options.'
-    ) +
+    text('Wet gear dries under cover. Heat speeds it up. Select an item to check its condition.') +
     exposure.map(statusItem).join('') +
     '</div>' +
     '<div class="foot">' +
@@ -307,55 +305,33 @@ function itemProtection(o, f) {
           ? 'In hand'
           : 'Worn'
         : 'Slung';
-  const label = a.sealed
-    ? 'Water blocked 100%'
-    : f && !parent
-      ? 'Moisture ' + pct(f.wet ?? 5)
-      : G.isBag(o)
-        ? 'Outside · ' + pct(a.shield) + ' blocked'
-        : 'Water blocked ' + pct(a.shield);
-  let details = [];
-  if (G.isBag(o)) details.push('Contents · ' + pct(G.bagShield(o, items, f ? 0 : c.dry)) + ' water blocked');
-  if (f && f === G.get(lootP) && G.roofGap(lootP)) details.push('Stored under a roof gap');
-  if (f && parent) details.push('Storage moisture ' + pct(f.wet ?? 5));
-  if (a.extra) details.push('+' + a.extra + ' g of water');
-  if (d.stats && o.w >= 1) {
-    const dry = { ...o, w: 0 };
-    for (const [key, label] of [
-      ['damage', 'strike'],
-      ['dry', 'waterproofing'],
-      ['liner', 'liner protection'],
-    ]) {
-      const diff = effective(dry, key) - effective(o, key);
-      if (diff > 0) details.push('−' + diff + ' ' + label + ' while wet');
-    }
+  const details = [];
+  if (parent && a.shield && !Stock.waterproof(o) && !a.sealed) {
+    const layer = G.waterBarrier(parent, items, c);
+    if (layer) details.push('Protected by ' + bagName(layer, items));
   }
-  if (d.slot && o.w >= 1) details.push('+' + pct(o.w * 0.6) + ' wear per use');
-  if (a.sealed) details.push('Expires day ' + day(o.seal) + ' · ' + when(o.seal));
-  else if (!f && d.slot) {
-    const supply = G.treatment(o);
+  if (G.isBag(o)) details.push(G.bagShield(o, items) ? 'Contents protected' : 'Contents exposed');
+  if (f && f === G.get(lootP) && G.roofGap(lootP)) details.push('Stored under a roof gap');
+  if (o.w >= 0.5 && m.wetWear && !a.sealed && !Stock.waterproof(o)) {
+    if (d.slot) details.push('Wears faster while wet');
+    if (effective(o, 'damage') < effective({ ...o, w: 0 }, 'damage')) details.push('Weaker strike');
+  }
+  if (a.sealed) details.push('Seal expires on day ' + day(o.seal) + ' · ' + when(o.seal));
+  else if (!f && d.slot && !Stock.waterproof(o)) {
     details.push(
-      (G.isBag(o) ? 'Seal the outside with ' : 'Seal with ') + defs[supply].name.toLowerCase() + ' for 3 days'
+      (G.isBag(o) ? 'Seal the outside with ' : 'Seal with ') +
+        defs[G.treatment(o)].name.toLowerCase() +
+        ' for 3 days'
     );
   }
-  if (!m.absorption && !m.wetWear && !d.slot) details.push('No water weight or wet wear');
   return (
-    effectRows(a.effects) +
     '<div class="itemWeather">' +
     '<div class="sub">' +
     tag(place) +
     '<b>' +
-    label +
+    Stock.wetLabel(o.w) +
     '</b></div>' +
-    '<div class="moisture"><span>' +
-    pct(o.w) +
-    ' wet</span><i><em style="width:' +
-    pct(o.w) +
-    '"></em><b style="left:' +
-    min(99, round(a.wet)) +
-    '%"></b></i><span>' +
-    pct(a.wet) +
-    ' in 1 h</span></div>' +
+    effectRows(a.effects) +
     (details.length ? text(details.join(' · ')) : '') +
     '</div>'
   );

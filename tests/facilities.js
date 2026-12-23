@@ -252,7 +252,7 @@
     g.world.roofs[p + 1] = 0;
     assert(g.step(p + 1) && g.s.haul.trail === p);
     assert(g.conditions().sheltered && chest.wet === 36);
-    assert(inside.w < loose.w && loose.t === g.s.t && !g.item(inside.n));
+    assert(!inside.w && loose.w > 0 && loose.t === g.s.t && !g.item(inside.n));
     assert(g.load().ratio < 1 && g.setDown(p + 2));
     assert.equal(g.ingredients({ wood: 32 }).length, 32);
     assert.deepEqual(g.parents(inside, g.get(p + 2).items), [bag]);
@@ -640,13 +640,13 @@
     install(g, 'heater', corner);
     install(g, 'battery', corner + W).charge = 0.25;
     const chest = install(g, 'chest', far);
-    const coat = g.create('coat', 'Stored', 100, 100, 80);
-    chest.items.push(coat);
+    const knit = g.create('jumper', 'Stored', 100, 100, 80);
+    chest.items.push(knit);
     const shelf = install(g, 'mantel', far + 2 * W);
-    shelf.items.push({ ...g.create('coat', 'Displayed', 100, 100, 80), displaySlot: 1 });
+    shelf.items.push({ ...g.create('jumper', 'Displayed', 100, 100, 80), displaySlot: 1 });
     g.change(far + 2 * W, shelf);
     const start = g.s.t;
-    const expected = { ...coat };
+    const expected = { ...knit };
     ItemEffects.advance(expected, start + 15, { wet: 0, heat: true });
     ItemEffects.advance(expected, start + 30, { wet: 0, heat: false });
     const split = reload(g);
@@ -664,24 +664,26 @@
       close(store.items[0].w, expected.w);
       close(store.items[0].d, expected.d);
     }
-    close(g.get(far + 2 * W).items[0].w, saved.get(far + 2 * W).items[0].w);
+    const shown = g.get(far + 2 * W).items[0];
+    assert(shown.w < 80 && shown.w > 0, 'Display should dry gradually');
+    close(shown.w, saved.get(far + 2 * W).items[0].w);
   });
   test('Legacy clothing rails retain named, protected display items on shelves and in transit', (g) => {
     const p = yard(g);
     const old = { k: 'pegRail', action: 'pegRail', built: true, nickname: 'Coats', items: [] };
-    const coat = { ...g.create('coat', 'Saved', 100, 100, 66), displaySlot: 3, protected: true };
-    old.items.push(coat);
+    const knit = { ...g.create('jumper', 'Saved', 100, 100, 66), displaySlot: 3, protected: true };
+    old.items.push(knit);
     g.change(p + 1, old);
     const saved = reload(g);
     const f = saved.get(p + 1);
     assert(!Stock.structures.pegRail && Stock.structures.dryer);
     assert(f.k === 'mantel' && f.action === 'mantel' && f.nickname === 'Coats' && saved.displayed.has(p + 1));
-    assert.deepEqual(f.items, [coat]);
+    assert.deepEqual(f.items, [knit]);
     g.change(p + 1, null);
     g.s.haul = { object: old, source: p + 1, trail: p };
     const haul = reload(g).s.haul.object;
     assert.equal(haul.k, 'mantel');
-    assert.deepEqual(haul.items, [coat]);
+    assert.deepEqual(haul.items, [knit]);
   });
   test('Solar reaches exact crafting thresholds and feeds heaters at capacity during long jobs', (g) => {
     const p = yard(g);

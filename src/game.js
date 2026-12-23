@@ -446,19 +446,19 @@ function guide() {
     ],
     [
       'Carry and loot',
-      'Gold marks are salvage, blue marks are facilities, orange crosses are markets or notebooks. Press I for inventory. Carry up to 20 kg, or 26 kg with a hauling belt. Water adds weight. Tools work anywhere you carry them. Equip clothing and weapons to use them.',
+      'Gold marks are salvage, blue marks are facilities, orange crosses are markets or notebooks. Press I for inventory. Carry up to 20 kg, or 26 kg with a hauling belt. Rain and wading leave your carried weight unchanged. Tools work anywhere you carry them. Equip clothing and weapons to use them.',
     ],
     [
       'Where to put things',
-      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L and blocks 45% of water that gets past clothing. Each hand holds 4 L and adds no cover. Your active weapon takes space in a hand. Select Move to change where an item goes.',
+      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L. A waterproof coat covers your pockets in rain and waders protect them in the shallows. Each hand holds 4 L and leaves its contents exposed. Your active weapon takes space in a hand. Select Move to change where an item goes.',
     ],
     [
       'Packing bags',
-      'You can carry a bag by its strap, or put it in another bag if the whole bundle fits. Open a bag and choose Add items to pack one at a time. Drop or store a bag to leave its contents together. Crafted goods go into the first space available. Check the ground if you run out of room.',
+      'You can carry a bag by its strap, or put it in another bag if the whole bundle fits. Open a bag and choose Add items to pack one at a time. A roll-top dry bag or Longshore pack keeps everything inside dry, including smaller bags. Drop or store a bag to leave its contents together. Crafted goods go into the first space available. Check the ground if you run out of room.',
     ],
     [
       'Item effects',
-      'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil seals the surface. Inspect stored supplies to check their own surroundings.',
+      'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil or pitch seals the surface of one item for three days. Use a waterproof bag to protect everything inside. Inspect stored supplies to check their own surroundings.',
     ],
     [
       'Firelight',
@@ -474,7 +474,7 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'Under the mini map, check cover, body warmth and changes to your gear. Press Q for weather and shelter. Compare insulation, water protection and the damp weight of your kit. A roof keeps rain off. Wet gear dries in your pack or in storage. A powered heater reaches the whole building once the doors and walls are secured, the roof is intact and both windows are shut. Worn clothing protects your kit and the roll-top dry bag adds another layer for items inside it. Inspect gear to see its next hour in current conditions. Oil or pitch can seal it for three days.',
+      'Check the words under the mini map to see whether you’re warming or cooling and how your gear is drying. Press Q for shelter and weather. An oilskin or rain poncho keeps you dry in the rain. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
@@ -482,7 +482,7 @@ function guide() {
     ],
     [
       'Live off the shore',
-      'Try F at the water. Carry a rod and dig worms for bait. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health. Cold, wet gear weighs more.',
+      'Try F at the water. Carry a rod and dig worms for bait. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health.',
     ],
     [
       'Claim a building',
@@ -768,8 +768,6 @@ const statNames = {
   pry: 'Prying',
   catch: 'Reel bonus · m',
   armour: 'Protection',
-  dry: 'Waterproofing',
-  liner: 'Liner',
   filter: 'Filtration',
   warm: 'Insulation',
   light: 'Light radius',
@@ -779,7 +777,12 @@ const statNames = {
 function strength(o) {
   const d = defs[o.i],
     q = 0.36 + 0.64 * quality(o);
-  let list = [];
+  const list = [];
+  if (['body', 'head', 'feet', 'face', 'bag'].includes(d.slot)) {
+    const cover = Stock.waterproof(o) ? 'Waterproof' : 'Not waterproof';
+    list.push(line('Water protection', cover));
+    if (d.waterproof && !o.d) list.push(tag('Repair to restore waterproofing'));
+  }
   if (d.stats)
     for (const k in d.stats) {
       if (!statNames[k]) continue;
@@ -790,9 +793,7 @@ function strength(o) {
       const change = delta
         ? ' <small class="' + (better ? 'good' : 'warn') + '">' + (delta > 0 ? '+' : '') + delta + '</small>'
         : '';
-      list.push(
-        line(statNames[k], v + (['armour', 'dry', 'filter', 'liner'].includes(k) ? '%' : '') + change)
-      );
+      list.push(line(statNames[k], v + (['armour', 'filter'].includes(k) ? '%' : '') + change));
     }
   if (d.stats?.ammo) {
     const count = S.bag.filter((a) => a.i === d.stats.ammo && a.d > 0).length;
@@ -853,7 +854,6 @@ function itemDesc(o, f = null) {
     line('Grade', o.q + ' / 125') +
     line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
     line(G.isBag(o) ? 'Empty size' : 'Volume', Stock.volumeOf(o) + ' ml') +
-    line('Dry weight', Stock.dryMass(o) + ' g') +
     line('Material', m.name) +
     (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
     (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
@@ -878,13 +878,6 @@ function itemDesc(o, f = null) {
     '</p>' +
     (o.from ? tag('Components') + text(escapedText(o.from)) : '') +
     (uses.length ? tag('Used in') + text(uses.join(', ')) : '') +
-    text(
-      'At full saturation · +' +
-        Math.round(m.absorption * Stock.dryMass(o)) +
-        ' g · ' +
-        m.wetWear +
-        '% wear per day'
-    ) +
     '</div>'
   );
 }
@@ -1057,7 +1050,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
       (!build
         ? '<div class="numbers">' +
           line(parts ? 'Grade' : 'Base grade', sample.q) +
-          line('Weight', mass(sample) + ' g') +
+          line(sel.n > 1 ? 'Batch weight' : 'Weight', mass(sample) * sel.n + ' g') +
           strength(sample) +
           '</div>'
         : '') +

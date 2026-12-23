@@ -30,8 +30,8 @@ function packingHint(loot) {
   );
 }
 
-// Project the complete bundle, including absorbed water. Keep the arithmetic
-// in grams so the preview and the carry limit agree at the last gram.
+// Count nested items and liquid in vessels. Keep the arithmetic in grams
+// so the preview and the carry limit agree at the last gram.
 function carryProjection(o, from, to) {
   const grams = G.grams(G.bundle(o, from));
   const delta = from === to ? 0 : to === S.bag ? grams : -grams;
@@ -156,7 +156,7 @@ function beginPackingDrag(start, row, panel, rail) {
       name = plainName(name);
       if (!error && dest) {
         const { after, capacity } = bagProjection(dest, to, size, parents);
-        name += ' · ' + volume(capacity - after) + ' left';
+        name += ' · ' + volume(capacity - after) + ' left · ' + packingCover(dest, to);
         chip.style.setProperty('--filled', (after / capacity) * 100 + '%');
       }
       if (!error && to !== S.bag && G.roofGap(lootP)) name += ' · Under a roof gap';

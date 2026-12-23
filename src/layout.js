@@ -129,16 +129,9 @@ function layoutDetail(p) {
   const generator = f.k === 'machinery' && !f.built;
   const grid = G.powerInfo(f.k, p, f);
   const loaded = !!f.items?.length;
-  let contents = '';
-  if (loaded) {
-    // Estimate the current wet mass without ageing anything by inspecting it.
-    const copy = { ...f, items: f.items.map((item) => ({ ...item })) };
-    G.freshen(copy);
-    contents = line(
-      'Moves with it',
-      itemCount(copy.items.length) + ' · ' + G.grams(copy.items) / 1000 + ' kg'
-    );
-  }
+  const contents = loaded
+    ? line('Moves with it', itemCount(f.items.length) + ' · ' + G.grams(f.items) / 1000 + ' kg')
+    : '';
   let description = '';
   if (generator)
     description = 'Repair the generator here or drag it to a new site. Salvage stays in the casing.';

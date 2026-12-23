@@ -641,37 +641,52 @@ def conditions(browser):
     status = page.locator("#env")
     assert "Roof gap overhead" in status.text_content() and "No cover" in status.text_content()
     js("S.t=6600; S.heat=60; play()")
-    assert js("G.conditions().soak > 0 && G.conditions().heatRate < 0")
+    assert js("G.conditions().rain && G.conditions().rainproof && !G.conditions().soak")
+    assert "No cover" in status.text_content(), "A waterproof coat counted as a roof"
+    assert js("G.equip(G.tool('coat'))")
+    js("play()")
+    assert js("!G.conditions().rainproof && G.conditions().soak > 0 && G.conditions().heatRate < 0")
     for label in ("Roof leaking here", "No cover", "Getting wetter", "Cooling"):
         assert label in status.text_content(), status.text_content()
     key("q")
+    weather = page.locator("main").text_content()
+    for obsolete in ("Warmth per hour", "Water weight", "% waterproof", "% blocked", "% wet"):
+        assert obsolete not in weather, weather
+    assert "Cooling" in weather and "Not waterproof" in weather, weather
     assert "under a gap" in page.locator(".left").text_content()
     click("baseplan:roof")
     p.mode("base")
     assert page.locator(".roof-repair").is_visible()
     click("close")
-    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); G.tool('coat').w=55; play()")
+    weight = js("G.load()")
+    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); G.tool('cloth').w=55; play()")
+    assert js("G.load()") == weight
     assert js("G.conditions().sheltered && !G.conditions().soak")
     assert "Under cover" in status.text_content() and "Drying" in status.text_content()
     assert "Getting wetter" not in status.text_content() and "No cover" not in status.text_content()
-    js("G.tool('coat').w=0")
+    js("G.tool('cloth').w=0")
+    assert js("G.load()") == weight
     assert not page.locator("#env.roof-gap").count() and p.button("baseplan:roof").count()
+    assert js("G.equip(G.tool('coat'))")
     js("S.p=G.world.start; play()")
-    # Give Mae a dry bag and a wound during the first rainy afternoon.
+    # The oilskin keeps Mae dry while the ordinary satchel lets rain reach its contents.
     js("S.t=6600; S.hp=43; S.bleed=5; G.give(G.create('drybag','Fixture',100,100)); play()")
     bag, dressing = js("[G.tool('drybag').n, G.tool('bandage').n]")
     protection = "['bandage','water'].map(i => G.itemWeather(G.tool(i)).shield)"
     before, water = js(protection)
     key("q")
     p.mode("weather")
-    assert "Rain" in page.locator(".forecast").text_content() and js("G.conditions().soak > 0")
+    assert "Rain" in page.locator(".forecast").text_content() and js("!G.conditions().soak")
+    assert "Waterproof" in page.locator("main").text_content()
+    assert before is False and water is False
     click(f"gear:{dressing}")
     p.mode("pack")
-    assert "in 1 h" in page.locator(".itemWeather").text_content()
+    info = page.locator(".itemWeather").text_content()
+    assert "Getting wetter" in info and "% wet" not in info, info
     p.move_item(dressing, bag)
     click("close")
     after, other = js(protection)
-    assert after > before and other == water
+    assert after is True and other == water
     click("weather")
     click(f"openbag:{bag}")
     p.mode("pack")

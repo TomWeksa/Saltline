@@ -66,17 +66,22 @@ def crossings(u):
     js("G.change(S.p+1,null); S.heat=60; play()")
 
     def step(minutes, *labels, penalty=0):
-        p, start, heat, soak, water = js("""(()=>{
+        p, start, heat, rain, coat, shallows, waders = js("""(()=>{
             const c=G.conditions('walk',G.climate(),undefined,S.p+1)
-            return [S.p+1,S.t,S.heat,Math.round(c.soak),c.water]
+            return [S.p+1,S.t,S.heat,c.rain,c.rainproof,c.shallows,c.waders]
         })()""")
         facts = inspect_tile(u, p, f"{minutes} min / tile", *labels)
-        if water:
-            assert f"Water past clothing{soak}%" in facts, facts
+        for exposure, active, protected in (("Rain", rain, coat), ("Wading", shallows, waders)):
+            label = exposure + " protection"
+            if active:
+                assert label + ("Waterproof" if protected else "Not waterproof") in facts, facts
+            else:
+                assert label not in facts, facts
         key("ArrowRight")
         assert js("[S.p,S.t]") == [p, start+minutes], facts
-        rate = round((js("S.heat") - heat + penalty)*60/minutes)
-        assert f"{rate} / h" in facts, (facts, rate)
+        change = js("S.heat") - heat + penalty
+        trend = "Warming" if change > 0 else "Cooling" if change < 0 else "Steady"
+        assert trend in facts and " / h" not in facts, (facts, change)
 
     js("S.p--; play()")
     step(1, "Walk")
@@ -93,7 +98,7 @@ def crossings(u):
     js("""S.stealth=false; S.p=G.world.marks[26];
           for(let i=1;i<=4;i++){G.change(S.p+i,null); G.world.ground[S.p+i]=i===3?'t':'u'}
           G.reveal(); play()""")
-    step(3, "−6 warmth", penalty=6)
+    step(3, "Cold water", "Chilling", penalty=6)
     assert js("G.give(G.create('waders','Fixture',100,100)) && G.equip(G.tool('waders'))")
     js("play()")
     step(1, "Wade")
@@ -131,7 +136,7 @@ def survey(u):
     u.key("0")
     js("S.beasts=[]; S.t=6600; S.p=G.world.lots[9].tiles.find(p=>G.roofGap(p)&&G.pass(p)); G.reveal(); play()")
     hole = js("S.p")
-    inspect_tile(u, hole, "Roof leaking here", "Water past clothing")
+    inspect_tile(u, hole, "Roof leaking here", "Rain protection", "Waterproof")
     inspect_tile(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p)&&G.visible(p))"), "Under cover")
     for job in ("claim", "roof", "stove", "stoke"):
         assert js("""job=>{
@@ -141,9 +146,9 @@ def survey(u):
         }""", job), job
         js("play()")
         if job == "roof":
-            assert "Water past clothing" not in inspect_tile(u, hole, "Under cover")
-    js("S.heat=42; G.tool('coat').w=60; play()")
-    inspect_tile(u, hole, "Warmth · heated")
+            assert "Rain protection" not in inspect_tile(u, hole, "Under cover")
+    js("S.heat=42; G.tool('cloth').w=60; play()")
+    inspect_tile(u, hole, "Warmth · heated", "Warming")
     for label in ("Under cover", "Warming", "Drying"):
         assert label in page.locator("#env").text_content()
     print("Inspection, sight, live updates and shelter passed")
