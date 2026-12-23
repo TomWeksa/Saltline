@@ -9,6 +9,8 @@ for (const script of [
   'effects',
   'coast',
   'tales',
+  'interiors',
+  'districts',
   'journey',
   'survival',
   'mesh',

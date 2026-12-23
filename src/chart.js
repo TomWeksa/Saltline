@@ -35,6 +35,7 @@ function chartDestination(p) {
     (S.archive.notes.some((a) => a.p === p) ? ' · Field note' : '') +
     '</strong>' +
     tag(Tales.districts[n >> 2] + ' · ' + Coast.dist(S.p, p) + ' steps direct') +
+    tag(Districts.district(G.world, p) + ' · ' + Districts.risk(G.world, p) + ' risk') +
     '</div>' +
     row(
       G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',

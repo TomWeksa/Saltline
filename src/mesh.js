@@ -271,7 +271,11 @@ Object.assign(Journey.prototype, {
     if (!r) return this.fail('Find or build a radio first.');
     const terminal = this.terminal();
     if (!terminal) return this.fail('Receive only. Carry a working phone or laptop to transmit.');
-    if (!['report', 'trade', 'weather', 'farm', 'message'].includes(channel) || !Number.isInteger(key))
+    if (channel === 'delivery' && this.world.version < 3) return false;
+    if (
+      !['report', 'trade', 'weather', 'roads', 'delivery', 'farm', 'message'].includes(channel) ||
+      !Number.isInteger(key)
+    )
       return false;
     if (r.battery < 4) return this.fail('Recharge your handset.');
     const net = this.links(),
@@ -281,6 +285,8 @@ Object.assign(Journey.prototype, {
       farm: 'Send the latest equipment readings.',
       trade: 'What are you trading today?',
       report: 'Any leads on salvage?',
+      roads: 'Any wildlife up by the works?',
+      delivery: 'Any news of the neighbourhood chest?',
       weather: 'What’s the weather outlook?',
     }[channel];
     const kind = channel;
@@ -292,6 +298,10 @@ Object.assign(Journey.prototype, {
         channel = 'weather';
       else if (/\b(market|trades?|trading|offers?|stock|barter|sell|buy)\b/i.test(outgoing))
         channel = 'trade';
+      else if (/\b(roads?|hounds?|dogs?|boars?|predators?|wildlife|inland|danger)\b/i.test(outgoing))
+        channel = 'roads';
+      else if (this.world.version >= 3 && /\b(delivery|deliveries|neighbours?|neighbors?)\b/i.test(outgoing))
+        channel = 'delivery';
       else if (/\b(lockers?|salvage|scrap|loot|supplies|wrecks?|leads?)\b/i.test(outgoing))
         channel = 'report';
     }
@@ -305,6 +315,39 @@ Object.assign(Journey.prototype, {
           return Stock.structures[f.k][0] + ' ' + this.status(p);
         });
       copy = pieces.join(' · ') || 'No equipment within twelve squares.';
+    } else if (channel === 'roads') {
+      // Report the last sighting at a familiar junction. Send the junction,
+      // never a live animal position or an unvisited building interior.
+      const site = key * 4;
+      pin = this.world.home[site];
+      const pack = s.beasts.filter((b) => b.hp && b.type !== 'hare' && Coast.range(b.p, pin) <= 20);
+      const boar = pack.find((b) => b.type === 'boar');
+      const sighting = boar
+        ? 'ag'.includes(this.world.ground[boar.p])
+          ? 'Boar in the scrub. Take the long way round.'
+          : 'Boar near the road. Watch your step.'
+        : pack.length
+          ? 'Hounds on the move. Keep the noise down.'
+          : 'No recent sightings here. Check the verges.';
+      copy =
+        Tales.sites[site][0] +
+        ', ' +
+        Districts.risk(this.world, pin).toLowerCase() +
+        ' risk. ' +
+        sighting +
+        ' Junction marked.';
+    } else if (channel === 'delivery') {
+      const site = key * 4 + 1;
+      pin = this.world.home[site] + 2 - 2 * Coast.W;
+      const f = this.get(pin);
+      const update = !f?.relief
+        ? 'Someone’s taken the chest. We’ve stopped calling there.'
+        : !f.opened || this.canSearchAgain(f)
+          ? 'Water and a parcel under the flag. Help yourself.'
+          : f.items?.length
+            ? 'There’s still something in the box. We only fill an empty one.'
+            : 'Next parcel due in about ' + Math.ceil(this.deliveryWait(f) / 60) + ' hours.';
+      copy = Tales.sites[site][0] + '. ' + update;
     } else if (channel === 'weather') {
       copy =
         [0, 300, 600, 900]
@@ -364,7 +407,8 @@ Object.assign(Journey.prototype, {
           : a.n % 3 === 0
             ? 'The locker is open. '
             : 'Take something to pick the lock. ') +
-        'Marked on your chart.';
+        Districts.risk(this.world, pin) +
+        ' risk. Marked on your chart.';
     }
     const sent = this.remember(n, kind, outgoing, n.p, true, parent);
     this.wear(terminal, 0.09);

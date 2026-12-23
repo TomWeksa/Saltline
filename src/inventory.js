@@ -680,7 +680,12 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
       : '';
   const lootList = !loot
     ? ''
-    : (bag && !stored ? '<div class="sub">' + tag(storeName(f) + ' · ' + outside.length) + '</div>' : '') +
+    : (f.relief && !stored
+        ? text(
+            'Neighbours refill this chest on their rounds every three days if empty. Moving it ends deliveries.'
+          )
+        : '') +
+      (bag && !stored ? '<div class="sub">' + tag(storeName(f) + ' · ' + outside.length) + '</div>' : '') +
       outside.map((a) => itemRow(a, f.items)).join('') +
       (outside.length
         ? ''

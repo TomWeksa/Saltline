@@ -139,7 +139,7 @@ const Coast = (() => {
   // Districts follow the shore from west to east, preserving the history and
   // trade of each place. Their boundaries meander with the landscape. Industrial
   // yards and residential centres can trade places on the inland side of port.
-  function survey(seed) {
+  function survey(seed, modern) {
     const rnd = rand(hash(seed ^ 0x46cf252d));
     const between = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     const borders = Array.from({ length: 6 }, (_, z) => {
@@ -160,7 +160,8 @@ const Coast = (() => {
       const high = between(25, Math.min(79, port - 98));
       const low = between(high + 48, port - 48);
       const flats = between(port + 48, Math.min(port + 98, 286));
-      const inland = rnd() < 0.4 ? [low, high] : [high, low];
+      // Keep the quay RNG stream independent of the new industrial siting.
+      const inland = rnd() < 0.4 && !modern ? [low, high] : [high, low];
       for (const j of [...inland, port, flats]) towns.push(point(z, j, 27));
       camps[z * 12 + 11] = point(z, between(Math.max(316, flats + 37), H - 15), 17);
     }
@@ -190,7 +191,7 @@ const Coast = (() => {
           }
         }
         // Rarely a narrow valley runs out of space. Resurvey before building any terrain.
-        if (!camps[n]) return survey(seed + 1);
+        if (!camps[n]) return survey(seed + 1, modern);
         for (let i = candidates.length - 1; i >= 0; i--) {
           if (!space(candidates[i].p, camps[n], 22, 17)) {
             candidates[i] = candidates[candidates.length - 1];
@@ -409,8 +410,13 @@ const Coast = (() => {
       linked.push(p);
     }
   }
-  function make(seed, version = 2) {
-    const plan = version === 1 ? null : survey(seed);
+  function make(seed, version = 3) {
+    const modern = version >= 3;
+    const plan = version === 1 ? null : survey(seed, modern);
+    const region = modern ? Districts.survey(seed, plan) : null;
+    const coastline = Districts.profile(plan ? plan.towns : Array.from({ length: 28 }, (_, s) => mid(s)));
+    const tierAt = (p) => Districts.danger({ coastline }, p);
+    const trim = {};
     const center = plan ? (s) => plan.towns[s] : mid;
     const spawn = center(2);
     const seaLevel = plan && relief(seed, plan.towns);
@@ -460,6 +466,20 @@ const Coast = (() => {
       }
       if (j > H - 12) sea += (j - H + 12) * 0.13;
       if (!inside(p)) sea = 1;
+      if (modern) {
+        const { k, vegetation, grove } = region.surface(p, sea, u, f, n);
+        ground[p] = k;
+        if (!wet(k) && rnd() < vegetation)
+          put(
+            p,
+            k === 'a'
+              ? pick(['bush', 'bush', 'rock', 'bush', 'tree'])
+              : grove
+                ? pick(['tree', 'tree', 'tree', 'bush', 'rock'])
+                : pick(['bush', 'rock', 'tree'])
+          );
+        continue;
+      }
       const k =
         sea > 0.245
           ? 'w'
@@ -506,13 +526,16 @@ const Coast = (() => {
       const z = s >> 2,
         row = s % 4,
         c = center(s);
-      const preset = [
-        ['works', 'shed', 'lab', pick(['works', 'house', 'shed'])],
-        ['house', 'clinic', pick(['house', 'store']), pick(['inn', 'house', 'lab'])],
-        ['boat', 'house', pick(['inn', 'works', 'shed']), 'shed'],
-        ['shed', 'boat', pick(['lab', 'house', 'boat']), pick(['works', 'clinic', 'house'])],
-      ][row];
-      if (plan && s !== 2) {
+      const block = modern && Districts.town(s, c, seed);
+      const preset = modern
+        ? block.map((lot) => lot.kind)
+        : [
+            ['works', 'shed', 'lab', pick(['works', 'house', 'shed'])],
+            ['house', 'clinic', pick(['house', 'store']), pick(['inn', 'house', 'lab'])],
+            ['boat', 'house', pick(['inn', 'works', 'shed']), 'shed'],
+            ['shed', 'boat', pick(['lab', 'house', 'boat']), pick(['works', 'clinic', 'house'])],
+          ][row];
+      if (!modern && plan && s !== 2) {
         // Machine yards, power stations and net lofts tend to cluster.
         if (row === 0) preset[1] = pick(['lab', 'works', 'works', 'shed', 'boat']);
         if (row === 1 && rnd() < 0.35) preset[3] = pick(['works', 'shed', 'store']);
@@ -525,8 +548,8 @@ const Coast = (() => {
       // Different sizes, doorways and footprints leave pockets of woodland and alleys.
       let record = s % 4 === 2 ? -1 : int(4);
       for (let b = 0; b < 4; b++) {
-        const dx = b % 2 ? 1 : -1,
-          dy = b > 1 ? 1 : -1;
+        const dx = modern ? Math.sign(block[b].X - x(c)) : b % 2 ? 1 : -1,
+          dy = modern ? Math.sign(block[b].Y - y(c)) : b > 1 ? 1 : -1;
         let width = 7 + int(5),
           height = 6 + int(4);
         let X = x(c) + dx * (8 + int(10)) - Math.floor(width / 2),
@@ -544,15 +567,16 @@ const Coast = (() => {
           width = 9;
           height = 8;
         }
+        if (modern) ({ X, Y, width, height } = block[b]);
         const kind = preset[b],
           [label, furn, decor] = themes[kind];
         const ax = X + Math.floor(width / 2),
           ay = Y + Math.floor(height / 2);
         const entryY = dy < 0 ? Y + height - 1 : Y;
-        const colour = int(4),
+        const colour = modern ? block[b].colour : int(4),
           mat = ['works', 'lab', 'clinic', 'shed'].includes(kind) ? 'c' : 'f';
         const key = s * 4 + b;
-        lots[key] = { kind, label, X, Y, width, height, colour };
+        lots[key] = modern ? block[b] : { kind, label, X, Y, width, height, colour };
         for (let j = Y - 1; j <= Y + height; j++)
           for (let i = X - 1; i <= X + width; i++) {
             const p = id(i, j);
@@ -568,6 +592,22 @@ const Coast = (() => {
           }
         for (let j = entryY; j !== y(c); j -= dy) lane(id(ax, j), 'd');
         for (let i = ax; i !== x(c); i -= dx) lane(id(i, ay), 'd');
+        if (modern) {
+          const lot = lots[key];
+          const marker = Interiors.furnish({
+            lot,
+            key,
+            put,
+            ground,
+            trim,
+            seed,
+            tier: tierAt(c),
+            notebook: lot.notebook,
+            bonus: b === 0 ? priority[z] : '',
+          });
+          if (marker != null) marks[s] = marker;
+          continue;
+        }
         const positions = [
           id(X + 1, Y + 1),
           id(X + width - 2, Y + 1),
@@ -598,10 +638,22 @@ const Coast = (() => {
       if (plan) {
         for (let j = -21; j <= 21; j++)
           for (let i = -1; i <= 1; i++) {
-            lane(c + i + j * W, 'd');
-            lane(c + j + i * W, 'd');
+            const surface = !modern ? 'd' : row === 0 ? 'r' : row === 1 && i === 0 ? 'r' : 'd';
+            lane(c + i + j * W, surface);
+            lane(c + j + i * W, surface);
           }
       }
+      if (modern && row === 1) {
+        // Leave a continuous pavement along each terrace. The two houses
+        // either side of the turn share a side passage to the gardens.
+        for (const l of block) {
+          const front = l.Y < y(c) ? l.Y + l.height : l.Y - 1;
+          const side = l.X < x(c) ? l.X + l.width : l.X - 1;
+          for (let i = l.X - 1; i <= l.X + l.width; i++) lane(id(i, front), 'd');
+          for (let i = l.Y - 1; i <= l.Y + l.height; i++) lane(id(side, i), 'd');
+        }
+      }
+      if (modern && row >= 2 && s !== 2) Districts.landing(c, ground, objects, roofs, trim, pave);
       // Market squares, trading posts and the player's first shelter.
       for (let j = -2; j <= 2; j++)
         for (let i = -2; i <= 2; i++) pave(c + i + j * W, row === 1 ? 'r' : row === 3 ? 'b' : 'd');
@@ -612,7 +664,10 @@ const Coast = (() => {
         put(marks[s], 'trader', { action: 'trade', s });
         put(c - 2 + 2 * W, 'bench', { action: 'bench' });
       } else {
-        put(c + 2 - 2 * W, row === 1 ? 'car' : 'crates', { pool: row === 1 ? 'car' : 'timber' });
+        if (modern && row === 1) {
+          put(c + 2 - 2 * W, 'chest', { pool: 'food', renew: true, relief: true });
+          trim[c + 3 - 2 * W] = 'flag';
+        } else put(c + 2 - 2 * W, row === 1 ? 'car' : 'crates', { pool: row === 1 ? 'car' : 'timber' });
         put(c - 2 + 2 * W, 'lamp', { decor: true });
       }
       if (s === 2) {
@@ -632,6 +687,10 @@ const Coast = (() => {
             ground[p] = j === 3 || j === 6 ? 'u' : j === 4 ? 'm' : 'w';
           }
         put(c + 3 + 3 * W, 'dinghy', { pool: 'boat', bonus: 'sheet kelp' });
+      }
+      if (modern) {
+        home.push(c);
+        continue;
       }
       const vacant = (p) =>
         !objects[p] &&
@@ -711,18 +770,25 @@ const Coast = (() => {
           : b + (sub === 1 ? 0 : 52) + (sub === 0 ? 0 : 46 * W) + int(13) - 6 + (int(11) - 5) * W;
       const island = row === 3 && sub === 2;
       const ty = plan ? int(8) : (n * 5 + district + Math.floor(seed / 11)) % 8;
-      const code = ['works', 'house', 'lab', 'boat', 'shed', 'clinic', 'store', 'inn'][ty];
-      const pool = ['works', 'house', 'lab', 'boat', 'timber', 'clinic', 'food', 'rich'][ty];
-      const specialty = [
-        'ingot bearings spring laptop',
-        'fabric wool seeds',
-        'radio cell wire',
-        'rod lure hook',
-        'plank oil belt',
-        'pills tonic glass',
-        'seeds seeds apple',
-        'manual honey glass phone',
-      ][ty];
+      const post = modern && Districts.outpost(n);
+      const code = modern
+        ? post.code
+        : ['works', 'house', 'lab', 'boat', 'shed', 'clinic', 'store', 'inn'][ty];
+      const pool = modern
+        ? post.pool
+        : ['works', 'house', 'lab', 'boat', 'timber', 'clinic', 'food', 'rich'][ty];
+      const specialty = modern
+        ? post.specialty
+        : [
+            'ingot bearings spring laptop',
+            'fabric wool seeds',
+            'radio cell wire',
+            'rod lure hook',
+            'plank oil belt',
+            'pills tonic glass',
+            'seeds seeds apple',
+            'manual honey glass phone',
+          ][ty];
       remote.push({ p, s, n, island, code, pool });
       const sx = x(p),
         sy = y(p);
@@ -738,7 +804,19 @@ const Coast = (() => {
         colour: int(4),
       };
       lots[n + 200] = lot;
-      const kind = ty === 3 || ty === 4 || ty === 0;
+      if (modern) {
+        lot.phase = !island && hash(seed ^ (n + 931)) % 5 === 0 ? 'refuge' : 'abandoned';
+        lot.colour = ['lab', 'works', 'shed'].includes(code)
+          ? 3
+          : code === 'house'
+            ? 0
+            : code === 'boat'
+              ? 1
+              : 2;
+      }
+      const kind = modern
+        ? lot.phase === 'abandoned' && ['boat', 'works', 'shed'].includes(code) && hash(seed + n) % 4 === 1
+        : ty === 3 || ty === 4 || ty === 0;
       for (let i = -w - 4; i <= w + 4; i++)
         for (let j = -h - 4; j <= h + 4; j++) {
           const q = p + i + j * W;
@@ -758,7 +836,17 @@ const Coast = (() => {
           const side = Math.abs(i) === w || Math.abs(j) === h,
             opening = i === 0 || j === 0;
           const broken = kind && rnd() < 0.7;
-          const terrain = kind ? (row === 3 ? 'b' : 'd') : ty === 2 || ty === 5 ? 'c' : 'f';
+          const terrain = modern
+            ? ['works', 'lab', 'clinic', 'shed'].includes(code)
+              ? 'c'
+              : 'f'
+            : kind
+              ? row === 3
+                ? 'b'
+                : 'd'
+              : ty === 2 || ty === 5
+                ? 'c'
+                : 'f';
           pave(q, side && !broken && !opening ? 'h' : terrain);
           if (!kind || ground[q] === 'h') roof(q, 200 + n);
         }
@@ -777,6 +865,14 @@ const Coast = (() => {
           cut(q + (east ? W : 1));
           if (a % 9 === 0) cut(q - (east ? W : 1));
         }
+      }
+      if (modern) {
+        const bonus =
+          specialty +
+          ' ' +
+          (island ? 'panel accumulator dynamo' : pick(['wire', 'manual', 'glass', 'leather']));
+        Interiors.furnish({ lot, key: 200 + n, put, ground, trim, seed, tier: tierAt(p), bonus, island });
+        continue;
       }
       put(p + 1 - W, 'locker', {
         pool: 'rich',
@@ -823,9 +919,8 @@ const Coast = (() => {
     }
 
     // Low cover, wreckage and dock detail never block the walkable network.
-    const trim = {};
     for (let p = 0; p < N; p++) {
-      if (plan ? mask[p] : objects[p] || roofs[p] != null) continue;
+      if ((plan ? mask[p] : objects[p] || roofs[p] != null) || trim[p]) continue;
       const k = ground[p],
         n = hash(p + seed);
       if ((k === 'u' || k === 's' || k === 'm') && n % 10 === 0) trim[p] = 'reeds';
@@ -834,13 +929,14 @@ const Coast = (() => {
         trim[p] = n % 3 ? 'post' : 'quay';
       if (k === 'd' && n % 37 === 0) trim[p] = 'plank';
     }
-    for (const lot of Object.values(lots)) {
-      const { X, Y, width, height, kind } = lot;
-      const p = id(X + 2, Y + height - 2);
-      trim[p] = ['house', 'inn', 'clinic'].includes(kind) ? 'rug' : 'pallet';
-      if (width >= 9)
-        trim[id(X + width - 3, Y + 1)] = kind === 'clinic' ? 'chair' : kind === 'boat' ? 'wheel' : 'barrel';
-    }
+    if (!modern)
+      for (const lot of Object.values(lots)) {
+        const { X, Y, width, height, kind } = lot;
+        const p = id(X + 2, Y + height - 2);
+        trim[p] = ['house', 'inn', 'clinic'].includes(kind) ? 'rug' : 'pallet';
+        if (width >= 9)
+          trim[id(X + width - 3, Y + 1)] = kind === 'clinic' ? 'chair' : kind === 'boat' ? 'wheel' : 'barrel';
+      }
     for (let z = 0; z < 7; z++) {
       const p = center(z * 4 + 2);
       for (const [i, j, k] of [
@@ -900,7 +996,9 @@ const Coast = (() => {
       const q = spawn + i + j * W;
       if (!objects[q] && roofs[q] == null) trim[q] = k;
     }
-    return {
+    const world = {
+      coastline,
+      landUse: region?.landUse,
       ground,
       objects,
       marks,
@@ -917,6 +1015,8 @@ const Coast = (() => {
       roadLines,
       borders: plan && plan.borders,
     };
+    if (modern) Districts.settle(world, seed, put);
+    return world;
   }
   return {
     W,
@@ -937,6 +1037,7 @@ const Coast = (() => {
     rand,
     hash,
     make,
+    danger: (world, p) => Districts.danger(world, p),
     labels,
     names,
     hazards,

@@ -17,6 +17,12 @@ const TileInspector = (() => {
       return info;
     }
     if (f.action === 'offline') return datum('Generator', 'Needs repair', 'warn');
+    if (f.relief) {
+      if (!f.opened || G.canSearchAgain(f)) return datum('Neighbourhood chest', 'New delivery', 'find');
+      return f.items?.length
+        ? datum('Contents', itemCount(f.items.length))
+        : datum('Next delivery', 'In ' + Math.ceil(G.deliveryWait(f) / 60) + ' h');
+    }
     if (f.action === 'trade') return datum('Standing', S.standing[f.s >> 2]);
     if (f.action === 'log') return datum('Notebook', S.notes.includes(f.s) ? 'Copied' : 'Unread');
     if (f.items?.length || f.action === 'store' || f.pool) {
@@ -80,7 +86,7 @@ const TileInspector = (() => {
       hint = '',
       warning = false;
     if (b) {
-      const state = b.scared ? 'Fleeing' : b.anger ? 'Alert' : 'Calm';
+      const state = b.scared ? 'Fleeing' : b.anger ? 'Alert' : b.type === 'dog' ? 'Roaming' : 'Foraging';
       facts +=
         datum('Health', b.hp + ' / ' + b.max) + datum('Behaviour', state, b.anger && !b.scared ? 'warn' : '');
     } else if (f) facts += contents(p, f);
@@ -91,6 +97,12 @@ const TileInspector = (() => {
         lot.owner || (G.protectedAt(p) ? 'Secure base' : G.baseAt(p) ? 'Your base' : 'Vacant');
       facts += datum(lot.label, occupancy);
     }
+    const tier = Coast.danger(G.world, p);
+    facts += datum(
+      Districts.district(G.world, p),
+      Districts.risk(G.world, p) + ' risk',
+      tier >= 4 ? 'warn' : ''
+    );
     if (raw === 'u' || k === 'w' || k === 'm') {
       facts += datum(
         'Tide',

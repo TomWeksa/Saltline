@@ -19,7 +19,7 @@ Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the
 
 Open **dist/Saltline.html** in a browser with mouse or touch input. If you have the source ZIP, extract it and open **Saltline/index.html**. Either version runs locally without a server, installation or network connection. Audio starts after your first interaction.
 
-Select **New world**. Leave **World seed** blank for a fresh map. To revisit the same terrain from day one, enter a seed from **Map** or **Pause**. The seed controls the coastline, rivers, road network, forests, town locations and outlying settlements. The seven districts retain their west-to-east order, names and broad risk levels. The overall map size stays the same. Home Quay moves, with a familiar cluster of supplies, nearby buildings and a fishing pier.
+Select **New world**. Leave **World seed** blank for a fresh map. To revisit the same terrain from day one, enter a seed from **Map** or **Pause**. The seed controls the coastline, rivers, road network, forests, town locations and outlying settlements. The seven districts retain their west-to-east order and names. Risk rises as you walk north from their quays. The overall map size stays the same. Home Quay moves, with a familiar cluster of supplies, nearby buildings and a fishing pier.
 
 Older saves use their original terrain so that explored areas, homes, placed structures and caches stay where you left them. Start a separate world to try the new geography.
 
@@ -233,9 +233,21 @@ Search **C** by item name or ingredient. Enter “linen” to see recipes using 
 
 Try using the supplies from the starter chest for a walking staff or nail bat. Search cottages for pans, bats, linen and porridge ingredients. Try workshops for pipe, files, handles, spanners and chain. Net lofts can yield plastic sheeting and dry bags. A spanner, bat or frying pan can be equipped immediately. The billhook also harvests wood. The catapult fires pellets and the crossbows use steel bolts. Solid obstacles stop shots.
 
+## Reading a settlement
+
+**Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the original trade. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.
+
+**Follow the old high street.** North of each market there are terraces, a clinic and an inn or shop. A flag marks the neighbourhood chest in the square. A delivery of water, food and a household supply becomes available three days after the last one if the box is empty. Anything you leave there stays put. You can haul the box away, which ends deliveries there.
+
+**Look for ochre cloth.** Someone has adapted the room as a shelter. Look for a bunk, rugs and supplies. Check the roof and doors yourself. An empty shelter can become a base. Press the book beside the minimap inside any building to compare what it was used for before the flood with the traces left since. **J → Coast** keeps those observations under the relevant district, including after a move or renovation.
+
+**Head inland prepared.** Read the local risk beside the minimap or select surveyed ground on the chart. With a powered mesh set and a phone or laptop, ask a harbour trader about **roads** for sightings near the works or **deliveries** for news of the neighbourhood chest. Hounds patrol roads. Hares and boar favour rough ground and scrub. Wildlife moves while you travel, work and rest. A clear return route can change by the time you reach it. At high risk, expect animals to hear you farther off and give chase for longer. Bring food, dressings and a quiet weapon. An inland boar can yield more meat and a hound more hide.
+
+**Choose a destination.** Past the houses, hard roads lead to the works. Look for bearings and billet steel near the machines, circuits in control rooms and medical supplies in clinics. Bring a key, picks or a bar. Lockers and locked stores on higher ground carry extra supplies. Look out for spills and sharp scrap in the yards. The risk label describes the area. The separate Danger alert means an animal is close.
+
 ## Life on the coast
 
-**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Eastern districts have better salvage and greater risks from animals, broken scrap and fumes. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
+**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. The most dangerous ground and best salvage are inland, especially in the east. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
 
 **Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet components deteriorate according to their material. Condition, grade and wetness can change how well clothing insulates and weapons perform. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
 

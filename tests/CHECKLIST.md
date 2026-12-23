@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Settlement geography, history and inland travel
+
+- [ ] Run `node tests/districts.js`, `node tests/wildlife.js` and the existing `node tests/logic.js --coasts` connectivity checks. Compare non-intersecting footprints, walking access, loading yards, industrial spills, paired and linear terraces, harbours, scrub corridors, 84 named outposts and seven island channels. Measure map creation and patrol cost, including in rain, during sleep and at minimum zoom.
+- [ ] Verify v1 and v2 saves retain terrain, settlements, explored interiors, loot and stored gear. Continue the recorded v2 workshop route, then scout a v3 route to the first powered bench. Check the seed 3 cottage, loft and initial supplies and repeat in a fresh random world.
+- [ ] On mouse and touch, inspect exterior signs and first entry at every kind of premises. Confirm the map and cursor keep unseen interiors hidden. Try each door, shift a cabinet and build in a small room. Check notebook access, household and restoration objects, ochre shelters, trader awnings, ownership, first-entry notices and the book under the minimap. Compare **J → Coast** before and after reloading. Verify an active pin, radio, weather and the building button fit together at narrow widths.
+- [ ] Follow a road from Home Quay through housing to a high-risk works site in each district. Compare available routes, difficulty, wildlife and the quality and type of salvage. Test locked reserves and hunting rewards. Try cuts, spills, stealth, long actions, barred bases, flares, peaceful play and an interrupted return walk. Ask a station about roads and deliveries. Confirm the bearings agree with the report without revealing terrain. Confirm deliveries never replace a deposit and stop on moving the chest.
+
 ### Waterproofing, warmth and carrying weight
 
 - [ ] Compare the minimap, **Q** panel and tile inspector with actual warmth changes in rain, beside a fire and at full or depleted warmth. Check Warming, Cooling, Steady and Freezing. Check Dry, Damp, Wet and Soaked across inventory, storage, displays and effects. Verify that these screens omit hourly warmth rates, absorbed water weight and percentage waterproofing readouts.

@@ -188,11 +188,17 @@ function meshStations(net, radio, device, target) {
     .join('');
   const queries = chosen.relay
     ? btn('send:farm:' + chosen.p, 'Check equipment', 'entry')
-    : ['trade', 'report', 'weather']
+    : ['trade', 'report', 'weather', 'roads', ...(G.world.version >= 3 ? ['delivery'] : [])]
         .map((k, i) =>
           btn(
             'send:' + k + ':' + chosen.z,
-            ['Current offers', 'Salvage report', 'Weather outlook'][i] + svg('next'),
+            [
+              'Current offers',
+              'Salvage report',
+              'Weather outlook',
+              'Wildlife near the works',
+              'Neighbourhood chest',
+            ][i] + svg('next'),
             'entry'
           )
         )
@@ -301,13 +307,13 @@ function mesh(page = 'mail', target = null) {
       section(
         'Send from a phone or laptop',
         text(
-          'Carry either device in working order to pair automatically. Find phones in vehicles and remote inns, laptops in substations and remote workshops, or build one at a work bench. Select a station to write to its operator or reply to an incoming message.'
+          'Carry either device in working order to pair automatically. Find phones in vehicles and remote inns, laptops in control rooms and substations, or build one at a work bench. Select a station to write to its operator or reply to an incoming message.'
         )
       ) +
       section(
         'Harbour operators',
         text(
-          'Ask about trade, weather or salvage for live reports. Operators also recognise fishing, water, traps and crops. Other messages get a short acknowledgement. This is a simulated network inside the game.'
+          'Ask about trade, weather or salvage. Ask about roads for wildlife sightings near the works, or deliveries to locate the neighbourhood chest. Operators also recognise fishing, water, traps and crops. Other messages get a short acknowledgement. This is a simulated network inside the game.'
         )
       ) +
       section(

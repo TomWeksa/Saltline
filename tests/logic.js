@@ -179,7 +179,7 @@
     const a = j.world;
     const b = quiet(13).world;
     const c = restore(j).world;
-    assert(j.s.worldVersion === 2 && a.version === 2, 'Fresh game uses the legacy generator');
+    assert(j.s.worldVersion === 3 && a.version === 3, 'Fresh game uses the legacy generator');
     assert(a.home[2] === a.start && b.home[2] === b.start && a.start !== b.start, 'Fixed starting quay');
     const changed = (filter) => a.ground.filter((k, p) => filter(k) !== filter(b.ground[p])).length;
     assert(changed((k) => 'wmu'.includes(k)) > N * 0.05, 'Waterways stay in place');

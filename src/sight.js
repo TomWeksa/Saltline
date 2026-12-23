@@ -109,6 +109,14 @@ Object.assign(Journey.prototype, {
     const lot = this.lotAt();
     if (lot && !s.entered[lot.key]) {
       s.entered[lot.key] = true;
+      if (lot.phase && s.steps)
+        this.emit(
+          'discovery',
+          lot.label +
+            ' · ' +
+            (lot.phase === 'refuge' ? 'Signs of a recent stay' : lot.owner || 'Left behind') +
+            ' · Journal updated'
+        );
       for (const q of lot.tiles) {
         seen[q] = 1;
         this.hiddenIndoor[q] = 0;

@@ -6,7 +6,8 @@
   if (typeof Journey === 'undefined') require('./model');
   const assert = require('node:assert/strict');
   const { range, dist } = Coast;
-  let g = new Journey(47),
+  // This recorded supply route belongs to the second coast generator.
+  let g = new Journey(47, undefined, undefined, 2),
     s = g.s;
   const home = g.world.start;
   const checkpoint = (stage) => {

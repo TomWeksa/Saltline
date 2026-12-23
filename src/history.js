@@ -299,6 +299,9 @@ const HistoryBook = (() => {
           !g.beast(q) &&
           !Object.values(g.s.restorations.sites).some((a) => a.p === q) &&
           'fc'.includes(g.world.ground[q]) &&
+          (g.world.version < 3 ||
+            (Coast.x(q) !== lot.X + Math.floor(lot.width / 2) &&
+              Coast.y(q) !== lot.Y + Math.floor(lot.height / 2))) &&
           !lot.gates.some((t) => range(t, q) < 2) &&
           Coast.neighbours(q).some((t) => g.world.ground[t] === 'h') &&
           !g.blocksExit(q)

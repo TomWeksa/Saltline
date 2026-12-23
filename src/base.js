@@ -88,7 +88,7 @@ Object.assign(Journey.prototype, {
   // Salvage is rolled at its original site. Once moved or restored, the
   // physical contents stay but the old site's resupply timer no longer applies.
   detachSalvage(f) {
-    for (const key of ['pool', 'bonus', 'lock', 'opened', 'first', 'renew']) delete f[key];
+    for (const key of ['pool', 'bonus', 'lock', 'opened', 'first', 'renew', 'relief']) delete f[key];
     f.action = f.k === 'machinery' ? 'offline' : 'store';
   },
   setDown(p) {

@@ -329,7 +329,7 @@ function setup(n = slotChoice, reset = false) {
     'setup',
     heading('New world', 'Slot 0' + n + '  /  Sandbox') +
       text(
-        'Begin at Home Quay with a knife and satchel. Leave the seed blank for a new coast, or enter one to revisit its geography.'
+        'Start at Home Quay. Head north through the terraces to the works for better salvage and tougher wildlife. Leave the seed blank for a new coast.'
       ) +
       line(
         '<label for="worldSeed">World seed</label>',
@@ -514,7 +514,7 @@ function guide() {
     ],
     [
       'Go further',
-      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Inland works have broken scrap, fumes and better salvage.',
     ],
     [
       'Move furniture',
@@ -525,7 +525,11 @@ function guide() {
       'Search a generator at a substation or machine shop. Choose Move or repair. Repairs need a gear set, two wires and machine oil. Fit a battery bank within nine tiles and run the generator on charcoal. Place a machine within nine tiles of the bank. Dotted lines show possible connections before placement.',
     ],
     [
-      'A life here',
+      'Into the hills',
+      'Follow the roads north from a quay. The risk beside your minimap reflects the country around you. Hounds follow roads and boar forage in scrub. Moving quietly helps you slip past. Inland, search machine shops for bearings and control rooms for electronics. Choose the book beside the minimap inside a building to read its history. Find it again under Journal → Coast.',
+    ],
+    [
+      'Living on the coast',
       'Seasons run for 21 days each. Winter has shorter daylight, snow and frost. Visit local markets for rotating trades. J opens your journal. Empty outdoor salvage piles wash back after three days. Buildings stay looted. Oil or resin seals equipment for three days. Food can spoil in unopened buildings.',
     ],
   ];
@@ -618,7 +622,11 @@ function paintHud() {
     tag(Tales.districts[G.zone]) +
     '<b>' +
     (G.vicinity() ? G.outName(G.vicinity().n) : Tales.sites[d][0]) +
-    '</b>';
+    '</b><small class="risk' +
+    (Coast.danger(G.world, S.p) >= 4 ? ' elevated' : '') +
+    '">' +
+    Districts.risk(G.world, S.p) +
+    ' risk</small>';
   const time = G.timeReading();
   weatherBar(time, effects);
   radioHud(time);
@@ -697,8 +705,20 @@ function paintHud() {
     else if (S.steps < 8) guide.textContent = 'Hold to inspect · Double-tap to walk';
   }
   const a = S.pin;
+  const here = G.lotAt();
+  const signs =
+    here?.phase && S.entered[here.key]
+      ? btn(
+          'traces:' + here.key,
+          svg('book') + '<span>' + here.label + '</span>' + svg('next'),
+          'pin trace-button',
+          false,
+          'Read building history'
+        )
+      : '';
   $('#hint').innerHTML =
-    a == null
+    signs +
+    (a == null
       ? ''
       : btn(
           'unpin',
@@ -712,7 +732,7 @@ function paintHud() {
             Coast.dist(S.p, a) +
             svg('close'),
           'pin'
-        );
+        ));
   scene();
 }
 function play() {
@@ -1175,10 +1195,69 @@ function story(n) {
     'story'
   );
 }
+// Entry records are already persistent survey data. Keep the original
+// observation available even after the furniture is gone or the lot rebuilt.
+function tracePlace(lot) {
+  return lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[Math.floor(lot.key / 4)][0];
+}
+function traceStatus(lot) {
+  return lot.phase === 'refuge' ? 'Recent shelter' : lot.phase === 'working' ? 'Still in use' : 'Left behind';
+}
+function tracePage(id) {
+  const lot = G.world.lots[id];
+  if (!lot?.phase || !S.entered[id]) return;
+  const trace = ShoreStories.trace(S.seed, id, lot.kind, lot.phase);
+  const z = id >= 200 ? Math.floor((id - 200) / 12) : Math.floor(id / 16);
+  const p = lot.gates[0];
+  show(
+    'note',
+    tag(Tales.districts[z] + ' / ' + tracePlace(lot)) +
+      '<h2>' +
+      lot.label +
+      '</h2>' +
+      '<div class="trace-copy">' +
+      section('Before the flood', text(escapedText(trace.before))) +
+      section('After the flood', text(escapedText(trace.after))) +
+      '</div>' +
+      line('On arrival', traceStatus(lot)) +
+      row(
+        mainBtn('play', 'Keep exploring'),
+        btn('journal:' + z, 'District log'),
+        btn('point:' + p, svg('pin') + ' Map')
+      ),
+    'story'
+  );
+}
+function tracesIn(z) {
+  const lots = Object.values(G.world.lots).filter(
+    (lot) =>
+      lot.phase &&
+      S.entered[lot.key] &&
+      (lot.key >= 200 ? Math.floor((lot.key - 200) / 12) : Math.floor(lot.key / 16)) === z
+  );
+  if (!lots.length) return '';
+  return section(
+    'Buildings visited',
+    lots
+      .map((lot) =>
+        btn(
+          'traces:' + lot.key,
+          svg('book') +
+            '<span>' +
+            lot.label +
+            tag(tracePlace(lot) + ' · ' + traceStatus(lot)) +
+            '</span>' +
+            svg('next'),
+          'entry logline'
+        )
+      )
+      .join('')
+  );
+}
 function coastList(z) {
   const head = Tales.districts[z];
   return (
-    tag(Coast.hazards[z]) +
+    tag(G.world.version >= 3 ? Districts.industries[z] : Coast.hazards[z]) +
     '<h3>' +
     head +
     '</h3>' +
@@ -1208,6 +1287,7 @@ function coastList(z) {
         ) + (read ? btn('read:' + n, Tales.sites[n][1] + ' · Read', 'small') : '')
       );
     }).join('') +
+    tracesIn(z) +
     section(
       'Backcountry',
       G.world.remote
@@ -1244,7 +1324,7 @@ function journal(where = 'status', z = G.zone) {
         svg('pin') +
           '<span>' +
           d +
-          tag(Coast.hazards[i]) +
+          tag(G.world.version >= 3 ? Districts.industries[i] : Coast.hazards[i]) +
           '</span>' +
           tag(
             S.visited.filter((a) => a >> 2 === i).length +
@@ -1950,6 +2030,9 @@ function respond(a) {
       break;
     case 'tab':
       journal(v, area);
+      break;
+    case 'traces':
+      tracePage(n);
       break;
     case 'journal':
       journal('coast', n);

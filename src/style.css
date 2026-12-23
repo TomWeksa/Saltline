@@ -5270,3 +5270,58 @@ body[data-mode='play']:has(.haul-action) #guide {
     display: none;
   }
 }
+
+/* The risk belongs to this stretch of country. The separate red Danger
+   alert still means an animal is close enough to threaten Mae. */
+#place .risk {
+  display: block;
+  font: 11px/1.2 Mono;
+  color: #b7d5bf;
+  margin-top: 2px;
+}
+#place .risk.elevated {
+  color: #ffaf74;
+}
+#local #hint:not(:empty) {
+  display: flex;
+  max-width: 100%;
+  gap: 4px;
+  align-items: stretch;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.trace-button {
+  min-height: 40px;
+  border-left: 3px solid var(--gold);
+  max-width: 100%;
+}
+.trace-button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trace-copy {
+  margin: 16px 0;
+  background: #13201f80;
+  padding: 1px 16px 12px;
+  border-left: 2px solid #c8a16b;
+}
+.trace-copy h3 {
+  color: var(--gold);
+  font: 12px/1.4 Mono;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 18px 0 5px;
+}
+@media (max-width: 690px), (max-height: 550px) {
+  #place .risk {
+    font-size: 10px;
+  }
+  #local #hint .trace-button {
+    min-height: 34px;
+  }
+  #hint .trace-button:not(:last-child) span,
+  #hint .trace-button:not(:last-child) svg:last-child {
+    display: none;
+  }
+}

@@ -11,9 +11,9 @@ const CarrySlots = Object.freeze(
 
 // Everything that costs time lives here. UI and audio react to emitted events.
 class Journey {
-  constructor(seed, old, emit = () => {}) {
+  constructor(seed, old, emit = () => {}, generator = 3) {
     this.emit = emit;
-    const worldVersion = old ? old.worldVersion || 1 : 2;
+    const worldVersion = old ? old.worldVersion || 1 : generator;
     this.world = Coast.make(seed, worldVersion);
     const { start } = this.world;
     this.seen = new Uint8Array(Coast.N);
@@ -1133,8 +1133,11 @@ class Journey {
       this.log('Copied notes at ' + Tales.sites[f.s][0] + '.', 'discovery');
     }
   }
+  deliveryWait(f) {
+    return Math.max(0, f.opened + 4320 - this.s.t);
+  }
   canSearchAgain(f) {
-    return !!(f.renew && f.opened && !f.items?.length && this.s.t - f.opened >= 4320);
+    return !!(f.renew && f.opened && !f.items?.length && this.deliveryWait(f) === 0);
   }
   // Each unopened container has a stable roll independent of order of visit.
   search(p) {
@@ -1164,24 +1167,60 @@ class Journey {
     }
     const rng = Coast.rand(Coast.hash(s.seed + p + (f.opened || 0)));
     const pick = (pool) => pool[Math.floor(rng() * pool.length)];
+    const lot = this.lotAt(p);
+    const tier = Coast.danger(this.world, p);
+    const modern = this.world.version >= 3;
+    const qualityBand = modern ? tier : z;
     const kinds = f.bonus ? f.bonus.split(' ') : [];
-    for (let j = 0, n = 2 + Math.floor(rng() * 3) + (lock ? 2 : 0); j < n; j++)
-      kinds.push(pick(Coast.pools[(lock && j < 2) || rng() < 0.018 * z ? 'rich' : f.pool]));
+    if (f.relief) {
+      // The delivery route brings one small parcel per stop. Nothing in a
+      // player's care is replaced, including anything left in the chest.
+      kinds.push('water', pick(['oats', 'tins', 'biscuit', 'beans']), pick(['bandage', 'tea', 'cloth']));
+    } else {
+      for (let j = 0, n = 2 + Math.floor(rng() * 3) + (lock ? 2 : 0); j < n; j++) {
+        if (modern && lot) {
+          kinds.push(
+            (lock && j === 0) || rng() < 0.014 * tier
+              ? Districts.windfall(lot.kind, rng)
+              : pick(Coast.pools[f.pool])
+          );
+        } else {
+          kinds.push(pick(Coast.pools[(lock && j < 2) || rng() < 0.018 * qualityBand ? 'rich' : f.pool]));
+        }
+      }
+    }
     // A one-off personal effect. Append after rolling the normal contents
     // so existing seeded finds keep their identities, grades and wetness.
     if (!f.opened && (f.k === 'suitcase' || f.k === 'desk')) {
       const cottage = f.k === 'suitcase' && f.pool === 'house' && this.world.site(p) === 2;
       if (cottage || Coast.hash(s.seed ^ p ^ 0x514d) % 4 === 0) kinds.push('watch');
     }
+    // Roll a second, independent reserve only on the first visit. It
+    // leaves the ordinary item sequence on a previously saved map intact.
+    const reserve =
+      lot &&
+      !f.renew &&
+      !f.opened &&
+      tier >= 2 &&
+      !lot.owner &&
+      (lock || f.k === 'locker' || Coast.hash(s.seed ^ p ^ 0x62a5) % 12 < tier - 1);
+    if (reserve) {
+      const roll = Coast.rand(Coast.hash(s.seed ^ p ^ 0x8335));
+      kinds.push(Districts.windfall(lot.kind, roll));
+      if (tier >= 5 && (lock || f.k === 'locker')) kinds.push(Districts.windfall(lot.kind, roll));
+    }
     this.advance(lock ? 14 : 6);
-    const origin = Tales.sites[this.world.site(p)][0] + ' · ' + Coast.names[f.k];
-    f.wet = this.world.roofs[p] != null ? 0 : 36;
+    const origin =
+      (lot && lot.key >= 200 ? this.outName(lot.key - 200) : Tales.sites[this.world.site(p)][0]) +
+      ' · ' +
+      (f.relief ? 'Neighbourhood supplies' : (lot && modern ? lot.label + ' · ' : '') + Coast.names[f.k]);
+    f.wet = f.relief || this.world.roofs[p] != null ? 0 : 36;
     f.items = kinds.map((i) => {
       const o = this.create(
         i,
         origin,
-        66 + rng() * 33 + 3 * z + (lock ? 6 : 0),
-        Math.min(100, 49 + rng() * 54 + 2 * z),
+        66 + rng() * 33 + 3 * qualityBand + (lock ? 6 : 0),
+        Math.min(100, 49 + rng() * 54 + 2 * qualityBand),
         Math.round(f.wet * rng())
       );
       if (Stock.defs[i].hours && f.k === 'fridge') o.d = Math.max(o.d, 85);
@@ -1307,8 +1346,16 @@ class Journey {
     return null;
   }
   noise(n) {
-    for (const b of this.s.beasts)
-      if (!this.s.rules?.peace && b.hp && Coast.range(b.p, this.s.p) <= n && b.type !== 'hare') b.anger = 12;
+    const s = this.s;
+    if (s.rules?.peace || this.protectedAt()) return;
+    for (const b of s.beasts) {
+      if (!b.hp || b.type === 'hare' || b.scared) continue;
+      const r = Coast.range(b.p, s.p);
+      if (r > n + 3) continue;
+      const danger = Coast.danger(this.world, b.p);
+      const reach = n >= 5 ? n + Math.floor(danger / 2) : n;
+      if (r <= reach) b.anger = Math.max(b.anger || 0, 12 + danger);
+    }
   }
   hit(n, source, bleed = 0) {
     const s = this.s,
@@ -1354,9 +1401,10 @@ class Journey {
       s.kills++;
       b.dead = s.t;
       b.anger = 0;
-      const items = (b.type === 'hare' ? ['meat', 'bone'] : ['leather', 'bone', 'meat', 'leather']).map((i) =>
-        this.create(i, 'Wild ' + b.type, 92, 100)
-      );
+      const cuts = b.type === 'hare' ? ['meat', 'bone'] : ['leather', 'bone', 'meat', 'leather'];
+      if (b.type !== 'hare' && Coast.danger(this.world, b.p) >= 4)
+        cuts.push(b.type === 'boar' ? 'meat' : 'leather');
+      const items = cuts.map((i) => this.create(i, 'Wild ' + b.type, 92, 100));
       if (this.get(b.p)) this.spill(items, b.p);
       else this.change(b.p, { k: 'corpse', items, wet: 30 });
       this.log('The ' + b.type + ' is down.', 'loot');
@@ -1364,60 +1412,143 @@ class Journey {
     this.advance(2);
     return true;
   }
-  animals() {
-    const s = this.s,
-      barred = this.protectedAt();
+  // Each den has its own foraging circuit. Every fourth leg returns to
+  // the den. Keep just the previous square in the save, so animals can
+  // round obstacles without constantly doubling back.
+  forage(b, minute, key, free) {
+    const { hash, x, y, neighbours } = Coast;
+    const leg = Math.floor((minute + (key % 150)) / 150);
+    const bearing = hash(key + leg * 7919);
+    const radius =
+      b.type === 'hare' ? 7 : (b.type === 'dog' ? 16 : 12) + 2 * Coast.danger(this.world, b.home);
+    const dx = (bearing & 255) - 127;
+    const dy = ((bearing >>> 8) & 255) - 127;
+    const scale = leg % 4 ? radius / Math.max(1, Math.abs(dx), Math.abs(dy)) : 0;
+    const tx = x(b.home) + Math.round(dx * scale);
+    const ty = y(b.home) + Math.round(dy * scale);
+    const distance = (p) => Math.abs(x(p) - tx) + Math.abs(y(p) - ty);
+    const roll = hash(key ^ minute);
+    if (distance(b.p) < 3 && roll % 3) return;
+    let best = -Infinity;
+    let step;
+    for (const p of neighbours(b.p)) {
+      if (!free(p)) continue;
+      const k = this.world.ground[p];
+      const preferred = b.type === 'dog' ? 'rdb'.includes(k) : 'ag'.includes(k);
+      const score =
+        (hash(roll + p) & 7) -
+        distance(p) * 4 +
+        (preferred ? 4 : 0) -
+        ('mtj'.includes(k) ? 5 : 0) -
+        (b.from === p ? 12 : 0);
+      if (score > best) {
+        best = score;
+        step = p;
+      }
+    }
+    return step;
+  }
+  // A short search lets a pursuing animal get round a hedge or through
+  // the door of a shed. A dead end can still cost it the trail.
+  chase(from, free) {
+    const { dist, neighbours } = Coast;
+    const target = this.s.p;
+    const queue = [from],
+      first = new Map([[from, null]]);
+    let best = from;
+    for (let i = 0; i < queue.length && i < 96; i++) {
+      for (const p of neighbours(queue[i])) {
+        if (first.has(p) || !free(p)) continue;
+        first.set(p, first.get(queue[i]) ?? p);
+        if (dist(p, target) < dist(best, target)) best = p;
+        if (dist(p, target) === 1) return first.get(p);
+        queue.push(p);
+      }
+    }
+    return first.get(best);
+  }
+  animals(previousTime = this.s.t - 1, resting = false) {
+    const s = this.s;
+    if (!s.beasts.length) return;
+    const { range, dist, neighbours, hash } = Coast;
+    // Inside the Home Quay market, an animal waiting at the edge of the
+    // sanctuary must not keep the starter bunk permanently out of use.
+    const safe = this.protectedAt() || range(s.p, this.world.start) <= 4;
+    const occupied = new Set();
+    for (const b of s.beasts) if (b.hp) occupied.add(b.p);
+    // Tidal crossings close behind travellers. Keep wildlife off those
+    // temporary paths so that a rising tide cannot strand a herd at sea.
+    const free = (p) =>
+      p !== s.p &&
+      !occupied.has(p) &&
+      this.world.ground[p] !== 'w' &&
+      this.pass(p, true) &&
+      !this.protectedAt(p) &&
+      range(p, this.world.start) > 5;
+    const move = (b, p) => {
+      if (p == null) return;
+      occupied.delete(b.p);
+      b.from = b.p;
+      b.p = p;
+      occupied.add(p);
+    };
+    const detect = (s.stealth ? 2 : 4) + (this.night ? 1 : 0) + (this.load().ratio > 0.92 ? 1 : 0);
+    const cadence = 5;
+    const routes = Array.from({ length: cadence }, () => []);
+    const start = Math.floor(previousTime) + 1;
     for (const b of s.beasts) {
-      const r = Coast.range(b.p, s.p);
       if (!b.hp) {
-        if (
-          s.t - b.dead >= 5760 &&
-          Coast.range(b.home, s.p) > 14 &&
-          !this.protectedAt(b.home) &&
-          this.pass(b.home, false) &&
-          !this.beast(b.home)
-        ) {
+        if (s.t - b.dead >= 5760 && range(b.home, s.p) > 14 && free(b.home)) {
           b.p = b.home;
           b.hp = b.max;
-          b.anger = 0;
+          b.anger = b.scared = b.cool = 0;
+          delete b.from;
+          occupied.add(b.p);
         }
         continue;
       }
-      if (r > 15) continue;
-      if (barred) b.anger = 0;
+      const r = range(b.p, s.p);
       const prey = b.type === 'hare';
-      const afraid = b.scared > 0 || (prey && r < 6) || (barred && r <= 2);
-      const detect = (s.stealth ? 2 : 4) + (this.night ? 1 : 0) + (this.load().ratio > 0.92 ? 1 : 0);
-      if (!barred && !prey && !afraid && !s.rules?.peace && r <= detect) b.anger = 10;
-      if (b.scared > 0) b.scared--;
-      if (!afraid && b.anger && r <= 1) {
-        if (!b.cool) {
-          this.hit(
-            (b.type === 'boar' ? 13 : 8) + Math.floor(this.world.site(b.p) / 8),
-            'Wild ' + b.type,
-            this.random() < 0.22 ? 7 : 0
-          );
-          b.cool = 2;
-        } else b.cool--;
-        continue;
+      if (resting || safe || prey || r > 15) b.anger = 0;
+      const afraid = b.scared > 0 || (prey && r < 6) || (safe && r <= 2);
+      if (b.scared) b.scared = Math.max(0, b.scared - (resting ? s.t - previousTime : 1));
+      if (!resting && r <= 15) {
+        if (afraid) {
+          const exits = neighbours(b.p).filter(free);
+          exits.sort((a, c) => dist(c, s.p) - dist(a, s.p));
+          move(b, exits[0]);
+          continue;
+        }
+        const danger = Coast.danger(this.world, b.p);
+        const notice = Math.min(7, detect + Math.floor(danger / 3));
+        if (!safe && !prey && !s.rules?.peace && r <= notice) b.anger = Math.max(b.anger || 0, 10 + danger);
+        if (b.anger) {
+          // Resolve only one combat turn per action, even for a long job.
+          b.anger--;
+          if (r <= 1) {
+            if (!b.cool) {
+              this.hit((b.type === 'boar' ? 13 : 8) + danger, 'Wild ' + b.type, this.random() < 0.22 ? 7 : 0);
+              b.cool = 2;
+            } else b.cool--;
+          } else if (this.random() >= 0.29 - danger * 0.02) move(b, this.chase(b.p, free));
+          continue;
+        }
       }
-      if (b.anger) b.anger--;
-      if ((!b.anger && !afraid && this.random() > 0.09) || (b.anger && this.random() < 0.29)) continue;
-      const cells = Coast.neighbours(b.p).filter(
-        (p) =>
-          !this.protectedAt(p) &&
-          this.pass(p, false) &&
-          p !== s.p &&
-          !this.beast(p) &&
-          Coast.range(p, this.world.start) > 5
-      );
-      if (!cells.length) continue;
-      const target = afraid || b.anger ? s.p : b.home;
-      cells.sort((a, c) => (afraid ? -1 : 1) * (Coast.dist(a, target) - Coast.dist(c, target)));
-      b.p =
-        !afraid && !b.anger && Coast.dist(b.p, b.home) < 5
-          ? cells[Math.floor(this.random() * cells.length)]
-          : cells[0];
+      const key = hash(s.seed ^ b.home);
+      const phase = key % cadence;
+      const offset = (phase + cadence - (start % cadence)) % cadence;
+      if (start + offset <= s.t) routes[phase].push([b, key]);
+    }
+    // One step every five minutes, staggered by den. Visit in clock order
+    // so remote animals use the same routes on a long wait or short actions.
+    // Sleeping still advances the world, without bringing a pack to the bunk.
+    const open = resting ? (p) => range(p, s.p) > 8 && free(p) : free;
+    for (let minute = start; minute <= s.t; minute++) {
+      for (const [b, key] of routes[minute % cadence]) {
+        const r = range(b.p, s.p);
+        const path = resting && r <= 8 ? (p) => range(p, s.p) >= r && free(p) : open;
+        move(b, this.forage(b, minute, key, path));
+      }
     }
   }
   // Entry cost for a single tile at the current tide, with the current load.
@@ -1550,7 +1681,7 @@ class Journey {
     Restoration.advance(this, previousTime);
     HistoryBook.advance(this, previousTime);
     CoastLife.advance(this, previousTime);
-    if (!rest && s.hp > 0) this.animals();
+    if (s.hp > 0) this.animals(previousTime, rest);
     if (s.hp <= 0) this.rescue();
     else {
       if (!walk && this.visibility > previousSight) this.reveal();
@@ -1606,6 +1737,7 @@ class Journey {
     Restoration.advance(this, s.t - 480);
     HistoryBook.advance(this, s.t - 480);
     CoastLife.advance(this, s.t - 480);
+    this.animals(s.t - 480, true);
     Object.assign(s, { hp: 65, hunger: 56, water: 60, heat: 90, energy: 82, bleed: 0, sick: 0 });
     s.falls++;
     for (const i of ['water', 'biscuit']) this.give(this.create(i, 'Emergency stores'));

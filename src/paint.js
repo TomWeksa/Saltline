@@ -233,13 +233,49 @@ const Paint = (() => {
     sprites.set(key, image);
     return image;
   }
+  // Enamel signs survive the tide. Their silhouettes are drawn at the
+  // same pixel pitch as the bricks, once per trade, when a wall is seen.
+  const badges = {
+    works: ['#85492e', '0000000', '1100011', '1111111', '0111110', '0011100', '0011100', '0111110'],
+    lab: ['#86502b', '0001100', '0011000', '0110000', '1111111', '0000110', '0001100', '0011000'],
+    clinic: ['#873e36', '0011100', '0011100', '1111111', '1111111', '1111111', '0011100', '0011100'],
+    house: ['#42636a', '0001000', '0011100', '0111110', '1100011', '0101010', '0101010', '0111110'],
+    boat: ['#305b63', '0001000', '0011010', '0111010', '1111011', '0001000', '1111111', '0111110'],
+    store: ['#466644', '0010100', '0100010', '1111111', '1000001', '1101011', '0101010', '0111110'],
+    inn: ['#7c4a33', '0000000', '1111100', '1000111', '1000101', '1000111', '1000100', '1111100'],
+    shed: ['#555d56', '1111111', '1100011', '1010101', '1001001', '1010101', '1100011', '1111111'],
+  };
+  function plaque(kind) {
+    const key = 'plaque-' + kind;
+    if (sprites.has(key)) return sprites.get(key);
+    const [colour, ...shape] = badges[kind];
+    const image = makeCanvas(24, 24),
+      ctx = image.getContext('2d');
+    rect(ctx, '#24302d', 0, 0, 24, 24);
+    rect(ctx, '#d5be8b', 1, 1, 22, 21);
+    rect(ctx, colour, 2, 2, 20, 19);
+    for (let j = 0; j < 7; j++)
+      for (let i = 0; i < 7; i++) if (shape[j][i] === '1') rect(ctx, '#f4e4b6', 5 + i * 2, 5 + j * 2, 2, 2);
+    for (const i of [2, 20]) for (const j of [2, 19]) rect(ctx, '#594c34', i, j, 2, 2);
+    sprites.set(key, image);
+    return image;
+  }
   function wall(c, g, p, X, Y) {
     const lot = g.lotAt(p),
       top = y(p) === lot.Y,
       base = y(p) === lot.Y + lot.height - 1,
       wx = x(p) - lot.X,
       a = hash(p + g.s.seed),
-      windowpane = top && wx % 3 === 2 ? (a % 4 === 2 ? 2 : 1) : 0;
+      windowpane =
+        top && wx % 3 === 2
+          ? lot.phase
+            ? lot.phase === 'working' || g.baseAt(p)?.heatUntil > g.s.t
+              ? 2
+              : 1
+            : a % 4 === 2
+              ? 2
+              : 1
+          : 0;
     c.drawImage(masonry(lot.colour, top, base, windowpane), X, Y - 26);
     const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
     const height = base ? 13 : top ? 33 : 22;
@@ -249,6 +285,31 @@ const Paint = (() => {
       for (let j = 0; j < 3; j++) box('#3c4541', (a >> (j * 4)) & 15, 12 - height, 1 + j, 3);
     }
     const room = g.baseAt(p);
+    if (lot.phase && top) {
+      if (wx === 1) c.drawImage(plaque(lot.kind), X + 4, Y - 9);
+      // Volunteers have tied ochre cloth above the sleeping bays.
+      if (!room && lot.phase === 'refuge' && wx === lot.width - 2) {
+        box('#463422', 5, -16, 22, 3);
+        box('#a8502b', 9, -13, 13, 27);
+        box('#edb14f', 10, -12, 10, 21);
+        box('#ffdd8e', 11, -12, 2, 20);
+        box('#db8537', 17, 7, 3, 9);
+      }
+      if (!room && lot.phase === 'abandoned' && windowpane && a % 2) {
+        for (let i = 0; i < 13; i++) {
+          box('#49382a', 3 + 2 * i, 11 - i, 2, 6);
+          box('#ac8356', 3 + 2 * i, 11 - i, 2, 3);
+        }
+        box('#453529', 7, 10, 2, 2);
+        box('#453529', 23, 2, 2, 2);
+      }
+      if (lot.phase === 'working' && wx > 0 && wx < lot.width - 1) {
+        for (let i = 0; i < 4; i++) {
+          box(i % 2 ? '#d59153' : '#e0c992', 8 * i, -16, 8, 5);
+          box(i % 2 ? '#a04728' : '#a49670', 8 * i, -11, 8, 3);
+        }
+      }
+    }
     if (room?.roof) {
       box('#82422a', offset, 7 - height, bw, 5);
       box('#df8d53', offset, 8 - height, bw, 3);
@@ -706,6 +767,7 @@ const Paint = (() => {
     const a = g.get(p),
       b = g.beast(p);
     if (b) return b.type === 'dog' ? 'Feral hound' : b.type === 'hare' ? 'Hare' : 'Wild boar';
+    if (a?.relief) return 'Neighbourhood chest';
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
     if (a?.built && !a.up) return Stock.structures[a.k][0];
     if (a?.up) return Stock.improvements[a.k][0];
@@ -1504,7 +1566,11 @@ const Paint = (() => {
           f?.k === 'tree'
             ? '#345545'
             : k === 'h'
-              ? '#dec791'
+              ? g.world.landUse?.[p] === 1
+                ? '#99b6b3'
+                : g.world.landUse?.[p] === 2
+                  ? '#e4af80'
+                  : '#dec791'
               : k === 'r' || k === 'b'
                 ? '#bba885'
                 : colours[k];
