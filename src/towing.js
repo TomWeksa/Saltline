@@ -10,15 +10,18 @@ const FurnitureDrag = (() => {
       ignoreReleaseClick();
       TileInspector.clear();
     }
-    const { id } = grab;
+    const { id, active } = grab;
     grab = null;
-    if (world.hasPointerCapture(id)) world.releasePointerCapture(id);
+    if (active && world.hasPointerCapture(id)) world.releasePointerCapture(id);
   }
   function start(e) {
     if (!e.isPrimary) return cancel();
     if (mode !== 'play' || building || e.button !== 0 || route.length) return;
     const q = cam.coord(e.clientX, e.clientY);
     if (q < 0 || !G.visible(q)) return;
+    // A first swipe is a free inspection. Select the fixture, then drag
+    // it or choose Move. A piece already in tow is ready to drag.
+    if (TouchWorld.direct(e) && !S.haul && TileInspector.focused() !== q) return;
     if (S.haul ? q !== S.p && q !== S.haul.trail : G.moveBlock(q)) return;
     grab = {
       id: e.pointerId,
@@ -35,8 +38,8 @@ const FurnitureDrag = (() => {
     if (mode !== 'play' || !e.buttons || pinch) return cancel();
     if (!grab.active) {
       // A touch that settled into a long press belongs to tile inspection.
-      if (e.pointerType === 'touch' && e.timeStamp - grab.start >= 400) return cancel();
-      if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 10) return;
+      if (TouchWorld.direct(e) && e.timeStamp - grab.start >= 400) return cancel();
+      if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < (TouchWorld.direct(e) ? 16 : 10)) return;
       if (building || grab.load !== S.haul) return cancel();
       if (!S.haul && (!G.haulFixture(grab.q) || finish())) return cancel();
       if (!S.haul) return cancel();
@@ -75,7 +78,7 @@ const FurnitureDrag = (() => {
 // interrupts the order. Revalidate the site after travelling before unloading.
 function carryTo(p) {
   if (!S.haul || !cam.canPlace(p))
-    return note('Choose clear ground in sight. Keep doors and exits open.', 'warn');
+    return note('Choose clear explored ground. Keep doors and exits open.', 'warn');
   const path = G.path(p, true, true);
   if (!path?.length) return note('No open route to that spot.', 'warn');
   const load = S.haul;

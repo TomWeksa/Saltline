@@ -886,7 +886,7 @@
     assert(!j.s.piles.includes(p) && !j.get(p), 'Recovered marker still present');
   });
 
-  test('Weapons honour reach, line of sight and ammunition, then leave salvage', () => {
+  test('Weapons honour reach, solid cover and ammunition, then leave salvage', () => {
     const j = quiet();
     const p = j.world.start + 3;
     const enemy = { p, home: p, type: 'dog', hp: 5, max: 5, anger: 0, scared: 0 };
@@ -1632,30 +1632,56 @@
     equal(JSON.stringify(saved.s.messages), mail, 'Lost a packet during reload');
   });
 
-  test('Survey rays stop at walls and closed corners and keep a memory of old obstructions', () => {
+  test('Outdoor surveys cross walls and show live changes at any distance', () => {
     const g = quiet(11),
       p = g.s.p;
+    g.s.p = g.world.marks[26];
+    g.reveal();
     const ground = g.world.ground;
     ground[p + 1] = ground[p + W] = 'h';
     ground[p + 2] = ground[p + W + 1] = 'g';
-    g._sight = null;
-    g.seen.fill(0);
-    g.recordSurvey();
-    assert(g.visible(p + 1) && !g.visible(p + 2) && !g.visible(p + W + 1), 'Sight passed through masonry');
-    assert(!g.seen[p + 2] && !g.seen[p + W + 1], 'Survey recorded hidden ground');
+    g.seen[p + 2] = g.seen[p + W + 1] = 0;
+    g.s.p = p;
+    g.reveal();
+    assert(g.visible(p + 2) && g.visible(p + W + 1), 'Masonry blocked outdoor exploration');
     const fixture = p - 1;
     g.change(fixture, { k: 'chest', items: [] });
-    g.recordSurvey();
     g.s.p = g.world.marks[26];
-    g.recordSurvey();
+    g.reveal();
+    const before = g.snapshot().seen;
+    assert(g.visible(fixture) && g.get(fixture)?.k === 'chest', 'Distant storage faded');
     g.change(fixture, null);
+    assert(g.visible(fixture) && !g.get(fixture), 'Removed storage left a stale obstacle');
+    equal(restore(g).snapshot().seen, before, 'Survey changed on reload');
+  });
+
+  test('A building opens at its threshold and stays visible after departure and reload', () => {
+    const g = quiet(11),
+      lot = g.world.lots[9],
+      door = lot.gates[0];
+    const inside = lot.tiles.find((q) => g.hiddenIndoor[q] && g.pass(q));
+    g.s.p = neighbours(door).find((q) => !g.lotAt(q) && g.pass(q));
+    g.reveal();
+    assert(g.visible(door) && inside != null && !g.visible(inside), 'Premature interior reveal');
+    const before = g.snapshot().seen;
+    assert(g.path(inside, false, true) === null, 'Route entered an unknown room');
+    equal(g.snapshot().seen, before, 'Route preview revealed the interior');
+    assert(g.step(door) && g.s.p === door, 'Could not step inside');
     assert(
-      g.seen[fixture] && !g.visible(fixture) && g.rememberedBlock(fixture),
-      'Distant change became visible'
+      lot.tiles.every((q) => g.visible(q)),
+      'Only part of the room was visible'
     );
-    g.s.p = p;
-    g.recordSurvey();
-    assert(!g.rememberedBlock(fixture), 'Returning did not update the chart');
+    g.s.p = g.world.marks[26];
+    g.reveal();
+    const saved = restore(g);
+    assert(
+      lot.tiles.every((q) => saved.visible(q)),
+      'Distant building disappeared'
+    );
+    const legacy = g.snapshot();
+    delete legacy.entered;
+    const migrated = new Journey(legacy.seed, legacy);
+    assert(migrated.s.entered[lot.key] && migrated.visible(inside), 'Legacy survey was lost');
   });
 
   test('A protected bag reserves its ingredients by serial', () => {

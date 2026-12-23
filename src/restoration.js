@@ -173,7 +173,7 @@ const Restoration = (() => {
         ],
         [
           'Connect the lamps',
-          'Run on a charged bank or a reserve cell. Gain four tiles of sight after dark in Last Light.',
+          'Run on a charged bank or a reserve cell. Survey four extra tiles after dark in Last Light.',
           { accumulator: 1, cable: 2, fuse: 2, coil: 1 },
           145,
           'weld',

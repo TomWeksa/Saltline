@@ -20,6 +20,7 @@ const fmt = (v) => Number(v.toFixed(2));
 const picture = (i, cl = '') =>
   '<img class="pixel ' + cl + '" src="' + Icons.url(i) + '" draggable="false" alt="">';
 const paths = {
+  view: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 7 7M7 10h6M10 7v6',
   mail: 'M2 5h20v14H2zM2 6l10 8L22 6',
   pencil: 'M14 5l5 5M4 15 16 3l5 5L9 20l-6 1zM13 21h8',
   store: 'M12 2v12m-5-5 5 5 5-5M3 12v9h18v-9',
@@ -117,6 +118,8 @@ let opts = {
   mute: false,
   reduce: matchMedia('(prefers-reduced-motion:reduce)').matches,
   markers: false,
+  tapMode: false,
+  walkPad: false,
   zoom: 1,
   ...read('options'),
 };
@@ -211,6 +214,7 @@ function effect(k, msg) {
   if (msg) note(msg, k);
 }
 function stop() {
+  TouchWorld.stopPad();
   if (cam) cam.dropTarget = null;
   held = [];
   route = [];
@@ -218,6 +222,7 @@ function stop() {
   movingAt = 0;
 }
 function show(next, html = '', cls = '', retain = false) {
+  TouchWorld.reset();
   if (next !== 'play') FurnitureDrag.cancel();
   ui.inert = false;
   cancelPackingDrag();
@@ -270,7 +275,7 @@ function title() {
     'title',
     '<div class="landing"><div class="brandline">' +
       light +
-      '<span>THE WASH &nbsp; / &nbsp; 1987</span></div>' +
+      '<span>THE WASH</span></div>' +
       '<h1>Saltline</h1><nav>' +
       (slotInfo
         ? nav('continue', 'Continue', 'play', 'hot') + nav('worlds', 'Worlds', 'book')
@@ -404,6 +409,7 @@ function settings() {
       toggle('mute', 'Mute') +
       toggle('reduce', 'Reduced motion') +
       toggle('markers', 'Always mark objects') +
+      toggle('tapMode', 'Use touch controls with a mouse') +
       line('World scale', btn('zoom', pct(100 * opts.zoom), 'toggle')) +
       row(btn('credits', 'Credits'), document.fullscreenEnabled ? btn('full', 'Full screen') : ''),
     'compact'
@@ -432,7 +438,7 @@ function guide() {
     ],
     [
       'Explore',
-      'Tap or click the ground to walk. Select an object to approach and interact. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
+      'Click to walk. On a touchscreen, tap a tile to inspect it. Choose an action or double-tap the same tile to walk or interact. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
     ],
     [
       'Telling the time',
@@ -444,7 +450,7 @@ function guide() {
     ],
     [
       'Where to put things',
-      'Drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L and blocks 45% of water that gets past clothing. Each hand holds 4 L and adds no cover. Your active weapon takes space in a hand. Select Move to change where an item goes.',
+      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L and blocks 45% of water that gets past clothing. Each hand holds 4 L and adds no cover. Your active weapon takes space in a hand. Select Move to change where an item goes.',
     ],
     [
       'Packing bags',
@@ -456,7 +462,7 @@ function guide() {
     ],
     [
       'Firelight',
-      'Craft a pitch torch under Tools. Stand near a campfire or inside a base with a lit stove and choose Light torch in inventory. It takes your weapon hand and adds four tiles of sight. Snuff it to save fuel. Rest, stowing it, wading and exposed storms put the flame out.',
+      'Craft a pitch torch under Tools. Stand near a campfire or inside a base with a lit stove and choose Light torch in inventory. It takes your weapon hand and extends your survey radius by four tiles. Snuff it to save fuel. Rest, stowing it, wading and exposed storms put the flame out.',
     ],
     [
       'Food, drink and treatment',
@@ -504,15 +510,15 @@ function guide() {
     ],
     [
       'Inspect the ground',
-      'Point at a tile, or touch and hold, to see its details. Move across the ground to compare walking time, exposure and hazards. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
+      'Point at a tile or tap it once to see details. Slide one finger across the ground to compare walking time, exposure and hazards. Lift to keep a tile selected. Use the cross to dismiss its details. On touch, select a piece of furniture before dragging it. To attack an animal, choose Attack. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
     ],
     [
       'Go further',
-      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. The faded chart shows old terrain. Only squares in sight reveal live details. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
     ],
     [
       'Move furniture',
-      'Point at a fixture and press G, or choose Move furniture from Build or Base. Search locked or unopened cabinets first. Drag an adjacent piece straight to clear ground, or choose Drag and walk between rooms. Contents stay inside. Press G or choose Place and select a tile in sight. Escape cancels placement and keeps the piece in tow.',
+      'Point at a fixture and press G, or choose Move furniture from Build or Base. Search locked or unopened cabinets first. On touch, select an adjacent piece first. Drag it onto clear ground, or choose Drag and walk between rooms. Contents stay inside. Press G or choose Place and select an explored tile. Escape cancels placement and keeps the piece in tow.',
     ],
     [
       'Restore a workshop',
@@ -630,17 +636,23 @@ function paintHud() {
     ['rest', 'tent', 'R', 'Rest'],
     ['pause', null, 'Esc', 'Menu'],
   ];
+  TouchWorld.extendToolbar(icons, workshop);
   $('#toolbar').innerHTML = icons
     .map(([a, i, k, t]) =>
       btn(
         a,
-        (i ? picture(i) : svg('pause')) + '<span>' + t + '</span>' + key(k),
+        (i ? picture(i) : svg(a === 'viewTools' ? 'view' : a === 'unload' ? 'shift' : 'pause')) +
+          '<span>' +
+          t +
+          '</span>' +
+          (k ? key(k) : ''),
         a === 'base' ? 'tool base-tool' : 'tool',
         false,
-        a === 'base' ? workshop.label + ' · Building projects (L)' : t + ' (' + k + ')'
+        a === 'base' ? workshop.label + ' · Building projects (L)' : k ? t + ' (' + k + ')' : 'World controls'
       )
     )
     .join('');
+  TouchWorld.updateTools();
   $('#action').innerHTML = building
     ? btn('cancel', 'Place ' + placementName() + ' · Cancel', 'use')
     : route.length > 1
@@ -665,7 +677,7 @@ function paintHud() {
     ? buildingLot
       ? 'Choose a highlighted space inside ' + buildingLot.label
       : building === 'relocate'
-        ? 'Choose a clear tile in sight · 6 min to place. Cancel to keep dragging.'
+        ? 'Choose a clear explored tile · 6 min to place. Cancel to keep dragging.'
         : 'Choose an empty square beside you'
     : G.threat
       ? 'Space to strike · X to sneak'
@@ -676,6 +688,13 @@ function paintHud() {
           : S.crafted === 0 && S.steps < 16
             ? 'Craft hooks from wire for a sea rod'
             : '';
+  if (TouchWorld.active()) {
+    const guide = $('#guide');
+    if (building) guide.textContent = 'Tap a site to preview, then confirm placement.';
+    else if (S.haul) guide.textContent = 'Tap Place to set down your load.';
+    else if (G.threat) guide.textContent = 'Tap Attack to strike a nearby threat.';
+    else if (S.steps < 8) guide.textContent = 'Tap to inspect · Double-tap to walk';
+  }
   const a = S.pin;
   $('#hint').innerHTML =
     a == null
@@ -795,7 +814,7 @@ function strength(o) {
   for (const k in affects) if (d[k]) list.push(line(affects[k], (d[k] > 0 ? '+' : '') + round(d[k] * q)));
   if (d.burn) {
     list.push(line('Fuel', (o.fuel ?? d.burn.minutes) + ' min'));
-    list.push(line('Sight when lit', '+' + d.burn.light));
+    list.push(line('Survey range when lit', '+' + d.burn.light));
   }
   if (d.hours && !o.n)
     list.push(
@@ -1221,7 +1240,7 @@ function journal(where = 'status', z = G.zone) {
   tab = where;
   area = z;
   const weather = G.climate(),
-    time = weather.name + ' ' + weather.date + ' · Year ' + weather.year;
+    time = weather.name + ' · Day ' + weather.date;
   const skill = (k, n, t) => line(n + ' · Level ' + G.tier(k), t);
   let body = '';
   const districts = Tales.districts
@@ -1314,7 +1333,7 @@ function journal(where = 'status', z = G.zone) {
               Paint.here(G, p) +
               tag(Tales.sites[G.world.site(p)][0] + ' · ' + x(p) + ' / ' + y(p)) +
               '</span>' +
-              tag(G.visible(p) ? G.status(p) : 'Out of sight') +
+              tag(G.visible(p) ? G.status(p) : 'Unexplored') +
               svg('next'),
             'entry'
           );
@@ -1391,15 +1410,14 @@ function interact(p, direct = false) {
 }
 function beginWalk(p) {
   if (p < 0 || p >= Coast.N) return;
-  const live = G.visible(p);
-  if (!live && !G.seen[p]) return note('Uncharted ground. Move closer to survey it.', 'warn');
-  if (!live) {
-    const known = G.path(p, G.rememberedBlock(p), true);
-    if (!known?.length) return note('No charted route. Explore the gap first.', 'warn');
-    route = known;
-    goal = () => {
-      if (G.visible(p) && Paint.interactive(G.get(p)) && range(S.p, p) <= 1) interact(p);
-    };
+  if (!G.visible(p)) {
+    const gate = G.entrance(p);
+    if (gate == null) return note('Uncharted ground. Move closer to survey it.', 'warn');
+    // Aim only at the known threshold. Interior obstacles and items are
+    // deliberately never consulted for the approach.
+    const path = G.path(gate, false, true);
+    if (!path?.length) return note('No charted route to the entrance.', 'warn');
+    route = path;
     return paintHud();
   }
   if (Restoration.focus(p)) return;
@@ -1492,6 +1510,8 @@ function close() {
     return;
   }
   if (mode === 'play') {
+    if (TileInspector.focused() != null) return TouchWorld.dismiss();
+    if (!$('#viewTools').hidden) return TouchWorld.handle('viewTools');
     if (building || route.length) {
       stop();
       building = '';
@@ -1518,13 +1538,18 @@ function close() {
 function showIntro() {
   show(
     'intro',
-    tag('Lampwick  /  01 September 1987') +
+    tag('Lampwick  /  Home Quay') +
       '<h2>The bank broke</h2>' +
       para(Tales.intro) +
       text(
         'Live here for as many seasons as you like. ' +
           (S.rules?.live ? 'The live clock pauses in menus.' : 'Time moves when you do.')
       ) +
+      (TouchWorld.active()
+        ? text(
+            'Tap a tile to inspect it. Double-tap to walk or use it, or choose a button at your own pace. Open View for zoom and a walking pad.'
+          )
+        : '') +
       row(mainBtn('play', 'Step ashore'), btn('guide', 'Field guide')),
     'story'
   );
@@ -1590,6 +1615,7 @@ function respond(a) {
   const [k, v, u] = a.split(':'),
     n = Number(v),
     o = G?.item(n);
+  if (TouchWorld.handle(k, v, u)) return;
   if (!['inspect', 'choose', 'switch', 'mute', 'act', 'attack'].includes(k))
     Sound.play(k === 'close' ? 'back' : 'select');
   if (
@@ -1661,6 +1687,7 @@ function respond(a) {
       break;
     case 'switch':
       opts[v] = !opts[v];
+      if (v === 'tapMode') TouchWorld.setInput(matchMedia('(pointer: coarse)').matches);
       mix();
       settings();
       break;
@@ -1966,7 +1993,7 @@ const shortcuts = {
   p: 'pause',
 };
 // The walking view follows Mae. The chart keeps its own independent zoom.
-const worldScales = [0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.25, 1.5, 2];
+const worldScales = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.25, 1.5, 2];
 function nextWorldScale(direction, cycle = false) {
   if (direction === 0) return 1;
   if (direction > 0) return worldScales.find((n) => n > opts.zoom) ?? (cycle ? worldScales[0] : opts.zoom);
@@ -1982,6 +2009,7 @@ function setWorldScale(value) {
     cam.resize();
     cam.draw(tick, showMarks || opts.markers, route, opts.reduce);
     TileInspector.update();
+    TouchWorld.updateTools();
   }
   clearTimeout(zoomSave);
   zoomSave = setTimeout(() => write('options', opts), 160);
@@ -2006,6 +2034,8 @@ world.addEventListener(
   (e) => {
     if (mode !== 'play' || e.touches.length !== 2) return;
     e.preventDefault();
+    FurnitureDrag.cancel();
+    TouchWorld.dismiss();
     pinch = { distance: spread(e.touches), zoom: opts.zoom };
   },
   { passive: false }
@@ -2034,6 +2064,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (e.target === world && mode === 'play') {
+    // Direct pointers are handled on pointerup. Ignore their synthetic click.
+    if (TouchWorld.synthetic(e)) return;
     clickWorld(cam.coord(e.clientX, e.clientY));
     return;
   }
@@ -2066,6 +2098,7 @@ document.addEventListener('input', (e) => {
 });
 TileInspector.install();
 FurnitureDrag.install();
+TouchWorld.install();
 document.addEventListener('keydown', (e) => {
   if (ui.inert || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -2085,6 +2118,10 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.target.matches('input, textarea')) return;
   if (mode === 'play') {
+    if (TileInspector.focused() != null || !$('#viewTools').hidden) {
+      TouchWorld.reset();
+      TouchWorld.dismiss();
+    }
     if (['+', '=', '-', '0'].includes(k)) {
       e.preventDefault();
       setWorldScale(nextWorldScale(k === '0' ? 0 : k === '-' ? -1 : 1));
@@ -2148,6 +2185,9 @@ document.addEventListener('keyup', (e) => {
   held = held.filter((d) => moveKeys[k] !== d);
 });
 function leave() {
+  TouchWorld.reset();
+  TileInspector.clear();
+  if (mode === 'play') TouchWorld.updateTools();
   stop();
   showMarks = false;
   save();
@@ -2170,6 +2210,8 @@ function frame(now) {
   }
   if (mode === 'line' || mode === 'shore') drawFishing(tick);
   if (mode === 'play') {
+    TouchWorld.pulse();
+    if (mode !== 'play') return requestAnimationFrame(frame);
     move(tick);
     if (
       mode === 'play' &&

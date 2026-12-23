@@ -151,7 +151,7 @@ function layoutDetail(p) {
   else if (f.action === 'bed' && G.homeBunk(p))
     description = 'Your return point will follow this bunk when you place it.';
   const hint =
-    'Walk with the piece and its contents. Choose Place or press G and pick clear ground in sight. Mae walks it there. Dragging adds one minute per tile.';
+    'Walk with the piece and its contents. Choose Place or press G and pick clear explored ground. Mae walks it there. Dragging adds one minute per tile.';
   const survey = lot
     ? '<div class="layout-plan"><canvas id="floor-plan" width="232" height="108"></canvas>' +
       '<div>' +
@@ -235,7 +235,7 @@ function unload() {
 }
 function placeFixture(p) {
   if (!Number.isInteger(p) || p < 0 || p >= Coast.N) return;
-  if (!G.visible(p)) return note('Move into sight before placing.', 'warn');
+  if (!G.visible(p)) return note('Explore this ground before placing.', 'warn');
   if (building !== 'relocate') return Work.build(building, p, buildingLot);
   if (range(S.p, p) > 1) return carryTo(p);
   if (!G.setDown(p)) return;

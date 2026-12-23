@@ -69,12 +69,15 @@ class Player:
         x, y = self.js(
             """p => {
                 const rect=world.getBoundingClientRect();
-                return [rect.left + (Coast.x(p)*32+16-cam.left)*rect.width/world.width,
-                        rect.top + (Coast.y(p)*32+16-cam.top)*rect.height/world.height];
+                return [rect.left + (Coast.x(p)*32+16-cam.left)*rect.width/cam.width,
+                        rect.top + (Coast.y(p)*32+16-cam.top)*rect.height/cam.height];
             }""",
             target,
         )
         if self.touch:
+            # Use the normal double-tap shortcut. Single taps and the slower
+            # explicit controls have separate cases in tiles.py.
+            self.page.touchscreen.tap(x, y)
             self.page.touchscreen.tap(x, y)
         else:
             self.page.mouse.click(x, y)
@@ -486,15 +489,16 @@ def furnishing(browser):
     p.start()
     toolbar = p.page.locator('#toolbar [data-a="base"]')
     assert not toolbar.count()
-    # Start just outside the cottage. The preview should work at its gate.
+    # No contents or plans until the first step through the doorway.
     js("""S.beasts=[]; S.p=Coast.neighbours(G.world.lots[9].gates[0]).find(q=>!G.lotAt(q)&&G.pass(q));
           G.reveal(); play()""")
     assert toolbar.is_visible() and not js("G.lotAt()")
     click("base")
-    click("baseplan:bed")
+    assert not p.button("baseplan:bed").count()
     assert not p.button("place:bed").count()
     click("enterbase")
     p.page.wait_for_function("mode==='base' && G.lotAt()?.key===9")
+    click("baseplan:bed")
     assert p.button("place:bed").is_disabled()
     click("baseplan:claim")
     click("basework:claim")
@@ -1041,7 +1045,7 @@ def chart_zoom(browser, touch=False):
     survey = js("G.snapshot().seen")
     for _ in range(8):
         p.key("-")
-    assert js("cam.zoom") == 0.3
+    assert js("cam.zoom") == 0.15
     assert js("G.snapshot().seen") == survey
     assert js("[S.p,S.t]") == position
     p.key("0")

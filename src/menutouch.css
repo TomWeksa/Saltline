@@ -1,0 +1,215 @@
+/* A tap opens a destination list with the same checks as a drag. */
+.touch-play .inventory .tabs button,
+.touch-play .inventory .foot button,
+.touch-play .inventory .history-tools button,
+.touch-play .inventory .pack-title button,
+.touch-play .inventory .container-top .small {
+  min-height: 44px;
+  min-width: 44px;
+}
+.touch-play .inventory .container-top .small {
+  flex: none;
+}
+.touch-play .inventory .tabs,
+.touch-play .inventory .bag-rail {
+  overscroll-behavior-x: contain;
+}
+.touch-play .inventory .movable,
+.touch-play .inventory .drag-title {
+  -webkit-touch-callout: none;
+}
+.touch-play .inventory .pack-options .entry .tag,
+.touch-play .inventory .pack-options .carry-hint {
+  font-size: 12px;
+}
+.touch-play .inventory .pack-options .entry {
+  padding-block: 8px;
+}
+.touch-play .inventory .item-list .sub button {
+  min-height: 40px;
+}
+.touch-play .inventory .foot .row {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+/* Let long action lists scroll vertically while keeping the selected
+     item and its condition visible above them. */
+.touch-play .inventory .right > .foot {
+  flex: none;
+  max-height: 58%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.touch-play .inventory .right > .scroll {
+  min-height: 0;
+}
+.touch-play .inventory .right .foot .supply-use {
+  flex-basis: 100%;
+}
+.touch-play .inventory .foot button.repack {
+  min-width: 72px;
+}
+.touch-play dialog.nameplate {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+/* Use the list area for the picker on a phone. Keeping the previous pane
+   in the layout preserves its scroll position when the picker closes. */
+@media (max-width: 690px), (max-height: 500px) {
+  .touch-play .inventory.choosing .split {
+    position: relative;
+  }
+  .touch-play .inventory.choosing .left {
+    visibility: hidden;
+  }
+  .touch-play .inventory.choosing .right {
+    position: absolute;
+    inset: 0;
+    padding: 8px;
+  }
+  .touch-play .inventory.choosing .pack-title {
+    flex: none;
+  }
+  .touch-play .inventory.choosing .pack-title .small {
+    flex: none;
+  }
+  .touch-play .inventory.choosing .pack-options {
+    padding-right: 0;
+  }
+}
+
+@media (max-height: 500px) {
+  .touch-play .inventory .packing-hint:not(:has([data-drop])),
+  .touch-play .inventory.choosing .tabs {
+    display: none;
+  }
+  .touch-play .inventory .container-top .pixel {
+    display: none;
+  }
+  .touch-play .inventory .container-top .small span {
+    display: none;
+  }
+  .touch-play .inventory .container-top .small:not(.layout-link) {
+    width: 44px;
+  }
+  .touch-play .inventory .container-top .bag-inspect > span,
+  .touch-play .inventory .store-top > div > b {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .touch-play .inventory .container-top .tag {
+    display: none;
+  }
+  .touch-play .inventory.choosing .right {
+    overflow-y: auto;
+  }
+  .touch-play .inventory.choosing .right > .pack-options {
+    min-height: 76px;
+  }
+}
+
+/* The initial destination sits directly under the second click or tap. */
+.quick-pack {
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  width: min(332px, 100vw);
+  max-width: 100vw;
+  max-height: min(440px, 55dvh);
+  padding: 5px;
+  border: 1px solid #739894;
+  border-radius: 3px;
+  color: var(--paper);
+  background: linear-gradient(115deg, #223a3b, #0e1b1e);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+}
+.quick-pack[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.quick-pack::backdrop {
+  background: #05131561;
+}
+.quick-pack .quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding-left: 6px;
+  flex: none;
+}
+.quick-pack #quick-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--paper);
+  font:
+    18px/1.2 Barlow,
+    sans-serif;
+}
+.quick-pack .carry-hint {
+  display: block;
+  font:
+    12px/1.4 Mono,
+    monospace;
+  color: var(--good);
+}
+.quick-pack .quick-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.quick-pack .quick-main {
+  flex: none;
+}
+.quick-pack .quick-others {
+  min-height: 0;
+  overscroll-behavior: contain;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.quick-pack .entry {
+  width: 100%;
+  padding: 6px;
+  min-height: 56px;
+  gap: 8px;
+}
+.quick-pack .entry:last-child {
+  margin-bottom: 0;
+}
+.quick-pack .entry > span:first-of-type {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.12;
+}
+.quick-pack .entry .tag {
+  font:
+    14px/1.1 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.quick-pack .quick-main .entry {
+  color: var(--paper);
+  border-color: var(--gold);
+  background: #413c31;
+  box-shadow: inset 3px 0 var(--gold);
+}
+.quick-pack .entry:disabled {
+  opacity: 0.78;
+}
+.quick-pack .entry:disabled .tag {
+  color: var(--warn);
+}
+.quick-pack .entry:focus-visible {
+  outline-offset: -3px;
+}

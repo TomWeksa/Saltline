@@ -43,20 +43,21 @@ const TileInspector = (() => {
       '<span>' +
       (distance ? distance + (distance === 1 ? ' tile' : ' tiles') : 'Here') +
       '</span></div>';
-    const raw = G.world.ground[p],
-      ground = Coast.labels[raw] || 'Open sea';
     if (!G.visible(p)) {
+      const gate = G.entrance(p);
       return (
         header +
         '<h3>' +
-        (G.seen[p] ? ground + ' · Charted' : 'Unexplored') +
-        '</h3>' +
-        '<div class="tile-facts">' +
-        datum('Visibility', G.visibility + ' tiles') +
+        (gate == null ? 'Unexplored' : 'Unvisited building') +
+        '</h3><div class="tile-facts">' +
+        (gate == null
+          ? datum('Survey radius', G.visibility + ' tiles')
+          : datum('Interior', 'Step inside to reveal')) +
         '</div>'
       );
     }
-
+    const raw = G.world.ground[p],
+      ground = Coast.labels[raw] || 'Open sea';
     const k = G.groundAt(p),
       b = G.beast(p),
       f = G.get(p),
@@ -146,6 +147,12 @@ const TileInspector = (() => {
     } else if (!b && G.movable(f) && G.canAlter(p) && !hint && !S.haul && distance <= 5) {
       hint = G.moveBlock(p) ? 'G · Move furniture' : 'Drag to move · G for options';
     }
+    if (cursor?.fixed != null) {
+      if (hint.startsWith('Drag to move') || hint.startsWith('G ·'))
+        hint = 'Choose Move to arrange the furniture.';
+      else if (building && !warning) hint = 'Check the location before placing.';
+      else hint = hint.replace(/^([FOYL]) · /, '');
+    }
     return (
       header +
       '<h3>' +
@@ -161,20 +168,22 @@ const TileInspector = (() => {
     );
   }
 
-  let cursor = null,
-    hold = null;
+  let cursor = null;
   function clear() {
-    clearTimeout(hold?.timer);
-    hold = cursor = null;
+    cursor = null;
     if (cam) cam.aim = -1;
-    $('#inspect').hidden = true;
+    const box = $('#inspect');
+    box.hidden = true;
+    box.classList.remove('pinned');
+    box.setAttribute('role', 'tooltip');
+    box.removeAttribute('aria-label');
   }
 
   // Anchor to the edge of the focused tile. Prefer the side that leaves
   // Mae visible, and keep the card away from controls and the pointer.
   function position(box, p) {
-    const sx = innerWidth / world.width,
-      sy = innerHeight / world.height;
+    const sx = innerWidth / cam.width,
+      sy = innerHeight / cam.height;
     const left = (x(p) * 32 - cam.left) * sx,
       top = (y(p) * 32 - cam.top) * sy;
     const w = box.offsetWidth,
@@ -195,6 +204,15 @@ const TileInspector = (() => {
     ];
     if (y(p) > y(S.p)) ends.reverse();
     const obstacles = $$('#status,#local,#guide,#action,#toolbar').map((el) => el.getBoundingClientRect());
+    // Use the far edge as a fallback for a large tile on a narrow screen.
+    // Leave a clear circle for a second tap even if the camera is easing.
+    if (cursor.fixed != null)
+      obstacles.push({
+        left: cursor.x - 24,
+        right: cursor.x + 24,
+        top: cursor.y - 24,
+        bottom: cursor.y + 24,
+      });
     // When zoomed right in on a small screen, give the cursor priority
     // if none of the four sides can fit the whole box.
     let best = Infinity,
@@ -204,6 +222,14 @@ const TileInspector = (() => {
       ];
     for (const [a, b] of [...sides, ...ends]) {
       if (a < gap || b < gap || a + w > innerWidth - gap || b + h > innerHeight - gap) continue;
+      if (
+        cursor.fixed != null &&
+        cursor.x > a - 12 &&
+        cursor.x < a + w + 12 &&
+        cursor.y > b - 12 &&
+        cursor.y < b + h + 12
+      )
+        continue;
       let overlap = 0;
       for (const r of obstacles)
         overlap +=
@@ -227,18 +253,18 @@ const TileInspector = (() => {
     const moved =
       c.left !== cam.left ||
       c.top !== cam.top ||
-      c.width !== world.width ||
-      c.height !== world.height ||
+      c.width !== cam.width ||
+      c.height !== cam.height ||
       c.viewportWidth !== innerWidth ||
       c.viewportHeight !== innerHeight;
     if (!moved && !c.dirty && c.t === S.t && c.p === S.p) return;
-    const p = cam.coord(c.x, c.y);
+    const p = c.fixed ?? cam.coord(c.x, c.y);
     const changed = p !== cam.aim || c.t !== S.t || c.p !== S.p;
     Object.assign(c, {
       left: cam.left,
       top: cam.top,
-      width: world.width,
-      height: world.height,
+      width: cam.width,
+      height: cam.height,
       viewportWidth: innerWidth,
       viewportHeight: innerHeight,
       t: S.t,
@@ -250,12 +276,36 @@ const TileInspector = (() => {
     const box = $('#inspect');
     box.hidden = p < 0;
     if (p < 0) return;
-    if (changed) box.innerHTML = inspect(p);
+    if (changed) {
+      const pinned = c.fixed != null;
+      box.classList.toggle('pinned', pinned);
+      if (pinned) {
+        box.setAttribute('role', 'region');
+        box.setAttribute('aria-label', 'Selected tile');
+        let details = box.querySelector('.touch-facts');
+        if (!details || c.first) {
+          box.innerHTML = '<div class="touch-facts"></div>';
+          details = box.firstElementChild;
+        }
+        const scroll = details.scrollTop;
+        details.innerHTML = inspect(p);
+        details.scrollTop = scroll;
+        // Keep held buttons in the DOM across live-clock ticks.
+        const choices = TouchWorld.buttons(p);
+        if (c.choices !== choices) {
+          box.querySelector('.touch-orders')?.remove();
+          box.insertAdjacentHTML('beforeend', choices);
+          c.choices = choices;
+        }
+        c.first = false;
+      } else box.innerHTML = inspect(p);
+    }
     position(box, p);
   }
 
   function point(e) {
     if (mode !== 'play') return;
+    if (cursor?.fixed != null) clear();
     if (!cursor) cursor = {};
     cursor.x = e.clientX;
     cursor.y = e.clientY;
@@ -263,30 +313,22 @@ const TileInspector = (() => {
     update();
   }
 
+  function pin(p, e) {
+    if (mode !== 'play') return;
+    cursor = { fixed: p, first: true, x: e.clientX, y: e.clientY, dirty: true };
+    update();
+  }
   function install() {
     world.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'touch') return point(e);
-      if (hold?.id !== e.pointerId) return;
-      if (cursor) point(e);
-      else if (Math.hypot(hold.x - e.clientX, hold.y - e.clientY) > 10) clear();
+      if (!TouchWorld.direct(e)) point(e);
     });
-    world.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch') return;
-      clear();
-      if (!e.isPrimary || mode !== 'play') return;
-      hold = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => point(e), 420) };
-    });
-    world.addEventListener('pointerup', (e) => {
-      if (hold?.id !== e.pointerId) return;
-      if (cursor) ignoreReleaseClick();
-      clear();
-    });
-    world.addEventListener('contextmenu', (e) => {
-      if (hold) e.preventDefault();
-    });
-    world.addEventListener('pointercancel', clear);
-    world.addEventListener('pointerleave', clear);
+    const leave = (e) => {
+      // Touchscreens send pointerleave immediately after lifting a finger.
+      if (!TouchWorld.direct(e) && cursor?.fixed == null) clear();
+    };
+    world.addEventListener('pointercancel', leave);
+    world.addEventListener('pointerleave', leave);
     window.addEventListener('blur', clear);
   }
-  return { install, update, clear, point };
+  return { install, update, clear, point, pin, focused: () => cursor?.fixed };
 })();

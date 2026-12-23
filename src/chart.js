@@ -1,14 +1,17 @@
 'use strict';
 
 function chartDestination(p) {
-  if (!G.seen[p] && !G.visible(p)) {
+  if (!G.visible(p)) {
+    const gate = G.entrance(p);
     const station = G.stationBearing(p);
     const title =
       station != null
         ? Tales.sites[station][0] + ' · ' + G.merchant(station >> 2)
-        : G.known(p)
-          ? 'Reported position'
-          : 'Uncharted';
+        : gate != null
+          ? 'Unvisited building'
+          : G.known(p)
+            ? 'Reported position'
+            : 'Uncharted';
     return (
       '<div class="sub"><div><strong>' +
       title +
@@ -17,7 +20,7 @@ function chartDestination(p) {
       '</div>' +
       row(
         btn('pin', 'Pin bearing'),
-        btn('findhome', 'Home bunk'),
+        gate != null ? mainBtn('go', 'Walk to door') : btn('findhome', 'Home bunk'),
         btn('unpin', 'Clear pin', '', S.pin == null)
       ) +
       '</div>'

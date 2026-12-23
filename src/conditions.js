@@ -42,7 +42,7 @@ function weatherBar(time = G.timeReading()) {
       : c.hot && extra
         ? 'Drying near heat'
         : c.weather === 'fog'
-          ? 'Sight ' + G.visibility + ' tiles'
+          ? 'Survey ' + G.visibility + ' tiles'
           : c.sheltered
             ? 'Under cover'
             : c.shallows
@@ -106,8 +106,8 @@ function weatherConsequences(c) {
       'Driving rain soaks gear. Storms cut effective radio range by 20%. Turbines generate more power and fish bite less often.',
     clear: c.sun
       ? 'Daylight and dry air help you travel. Damp kit dries gradually away from water.'
-      : 'Darkness limits sight. Light a pitch torch, equip a head torch or wait for daylight.',
-    fog: 'Fog cuts sight by three tiles, down to a minimum of four. A survey compass extends your mapping radius.',
+      : 'Darkness limits how far you can survey. Light a pitch torch, equip a head torch or wait for daylight.',
+    fog: 'Fog reduces new surveys by three tiles, down to a minimum of four. Explored ground stays visible. A survey compass extends your mapping radius.',
     snow: 'Snow wets exposed kit. Cold drains warmth faster. Winter frost stops most crops without a heater or glasshouse.',
   };
   const notes = [];
@@ -277,7 +277,7 @@ function weatherPanel() {
           'entry'
         )
       : '') +
-    line('Sight', G.visibility + ' tiles') +
+    line('Survey radius', G.visibility + ' tiles') +
     section(
       'Bags, pockets & hands',
       text(

@@ -4,17 +4,26 @@
 let cancelPackingDrag = () => false;
 
 function packingHint(loot) {
-  const touch = matchMedia('(pointer: coarse)').matches;
-  const instruction = touch ? 'Hold & drag to a bag, hand or pocket' : 'Drag items to a bag, hand or pocket';
+  const touch = document.body.classList.contains('touch-play');
+  const f = loot ? G.get(lootP) : null,
+    inside = openStashBag(f);
+  let instruction = loot ? 'Double-click to store or choose a pack' : 'Drag items to a bag, hand or pocket';
+  if (touch) {
+    if (packingPanel)
+      instruction = packingPanel === 'additems' ? 'Tap an item to add it' : 'Tap a destination';
+    else instruction = loot ? 'Double-tap to store or pack' : 'Tap Move or hold and drag';
+  }
   return (
     '<div class="packing-hint"><span>' +
     instruction +
     '</span>' +
     (loot
-      ? '<div data-drop="store">' +
+      ? '<div data-drop="' +
+        (inside?.n ?? 'store') +
+        '">' +
         svg('store') +
         '<span>Drop to store</span><strong>' +
-        storeName(G.get(lootP)) +
+        (inside ? bagName(inside, f.items) : storeName(f)) +
         '</strong></div>'
       : '') +
     '</div>'
@@ -65,6 +74,7 @@ function installPackingDrag() {
     if (e.target.closest('.movable, .drag-title')) e.preventDefault();
   });
   panel.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && !e.isPrimary) return cancelPackingDrag();
     const row = e.target.closest('.movable, .drag-title');
     if (!row || !e.isPrimary || e.button !== 0) return;
     cancelPackingDrag();
@@ -95,7 +105,7 @@ function beginPackingDrag(start, row, panel, rail) {
   const n = row.classList.contains('drag-title') ? selected : Number(row.dataset.a.split(':')[1]);
   const source = findTransfer(n, 0);
   if (!source) return;
-  const touch = start.pointerType === 'touch';
+  const touch = TouchWorld.direct(start);
   const events = new AbortController();
   const opts = { signal: events.signal };
   const targets = new Map();
@@ -145,8 +155,7 @@ function beginPackingDrag(start, row, panel, rail) {
       let name = dest ? bagName(dest, to) : id === 'store' ? storeName(G.get(lootP)) : 'Sling by strap';
       name = plainName(name);
       if (!error && dest) {
-        const { used, capacity } = G.bagLoad(dest, to);
-        const after = used + (parents.includes(dest) ? 0 : size);
+        const { after, capacity } = bagProjection(dest, to, size, parents);
         name += ' · ' + volume(capacity - after) + ' left';
         chip.style.setProperty('--filled', (after / capacity) * 100 + '%');
       }
@@ -249,8 +258,12 @@ function beginPackingDrag(start, row, panel, rail) {
       y = e.clientY;
       if (ghost) return preview();
       if (Math.hypot(x - start.clientX, y - start.clientY) < (touch ? 9 : 5)) return;
-      if (touch) cancel();
-      else lift();
+      // A short swipe can finish before the browser starts scrolling. Do
+      // not let its synthetic click select the item under the finger.
+      if (touch) {
+        cancel();
+        ignoreReleaseClick();
+      } else lift();
     },
     opts
   );

@@ -51,4 +51,4 @@ The Chromium runs used the standalone HTML offline and temporary profiles. The F
 
 The campaigns were scripted. They used normal game actions, starting equipment and time costs. Targeted edge cases used prepared inventories, positions, weather, clocks or equipment. Touch was emulated. The audio check measured output, mute and resume. Physical phones, listening quality, first-time discoverability and long-term player enjoyment still need human assessment. The map tests sampled 32 seeds.
 
-See the [rolling checks](CHECKLIST.md) and [run instructions](../README.md).
+See the [rolling checks](CHECKLIST.md) and [run instructions](../GUIDE.md#development-and-checks).

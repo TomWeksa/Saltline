@@ -4,8 +4,8 @@ from play import Player, sync_playwright
 
 def centre(u, p):
     u.page.wait_for_function("cam.hero.p===S.p && !cam.hero.moving")
-    return u.js("""p=>[(Coast.x(p)*32+16-cam.left)*innerWidth/world.width,
-                        (Coast.y(p)*32+16-cam.top)*innerHeight/world.height]""", p)
+    return u.js("""p=>[(Coast.x(p)*32+16-cam.left)*innerWidth/cam.width,
+                        (Coast.y(p)*32+16-cam.top)*innerHeight/cam.height]""", p)
 
 
 def hover(u, p, *labels):
@@ -121,13 +121,13 @@ def survey(u):
         G.change(S.p+Coast.W,{k:'net',built:true,trap:{due:S.t+61}})
         S.beasts=[{type:'dog',p:S.p+Coast.W+1,hp:6,max:10,anger:1}]
         G.change(S.p+13,{k:'chest',pool:'timber',nickname:'Hidden'})
-        play(); clearTimeout(lazy); save(); setWorldScale(0.3); clearTimeout(zoomSave)
+        play(); clearTimeout(lazy); save(); setWorldScale(0.15); clearTimeout(zoomSave)
         window.before=JSON.stringify([S,localStorage]); [S.p,Coast.W]""")
     hover(u, p-w-1, "Unsearched")
     hover(u, p-1, "Workshop", "New salvage")
     hover(u, p+1, "33%", "90%")
     hover(u, p+w+1, "Alert", "6 / 10")
-    assert "Hidden" not in hover(u, p+13, "Visibility")
+    assert "Hidden" not in hover(u, p+13, "Survey radius")
     hover(u, p+w, "2 h left")
     assert js("before===JSON.stringify([S,localStorage]) && !G.get(S.p-Coast.W-1).items")
     js("S.t++")
@@ -177,28 +177,63 @@ def pointer(u):
 
 def gestures(u):
     js, page = u.js, u.page
-    p, t = js("[S.p,S.t]")
+    p, t = js("""S.p=G.world.start; S.beasts=[]; S.t=450; G.reveal(); play(); [S.p,S.t]""")
+    tap = page.touchscreen.tap
     cdp = page.context.new_cdp_session(page)
 
     def gesture(event, *points):
         cdp.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": [
             {"x": x, "y": y, "id": i} for i,(x,y) in enumerate(points)]})
 
+    # A first tap has no cost. Slow taps, small swipes and changing targets
+    # must leave an inspectable card rather than moving the player.
+    tap(*centre(u, p-1))
+    page.wait_for_timeout(520)
+    assert js("TileInspector.focused()===S.p-1 && !route.length")
+    tap(*centre(u, p-1))
+    tap(*centre(u, p+1))
+    assert js("[S.p,S.t]") == [p,t]
+    u.click("unfocus")
     gesture("touchStart", centre(u, p+1))
     page.wait_for_function("cam.aim===S.p+1")
     gesture("touchMove", centre(u, p-1))
     page.wait_for_function("cam.aim===S.p-1")
     gesture("touchEnd")
-    assert js("$('#inspect').hidden && !route.length")
+    assert js("TileInspector.focused()===S.p-1 && !route.length")
     assert js("[S.p,S.t]") == [p,t]
-    u.tile(p-1)
-    page.wait_for_function("p=>S.p===p", arg=p-1)
+    u.click(f"tileOrder:{p-1}:walk")
+    page.wait_for_function("p=>S.p===p",arg=p-1)
+    u.tile(p)
+    page.wait_for_function("p=>S.p===p",arg=p)
+
+    # A bag on the ground is both a container and a place to stand.
+    js("G.change(S.p+1,{k:'pile',items:[G.create('glass','Fixture')]});play()")
+    tap(*centre(u,p+1))
+    assert u.button(f"tileOrder:{p+1}:use").count()
+    u.click(f"tileOrder:{p+1}:walk")
+    page.wait_for_function("p=>S.p===p+1",arg=p)
+    u.mode("play")
+    u.click("viewTools")
+    u.click("viewZoom:-1")
+    assert js("cam.zoom<1")
+    u.click("viewZoom:1")
+    u.click("viewZoom:0")
+    assert js("cam.zoom") == 1
+    u.click("viewToggle:walkPad")
+    page.locator('#walkPad [data-step="3"]').tap()
+    page.wait_for_function("p=>S.p===p",arg=p)
+    u.click("viewToggle:walkPad")
+    assert js("!route.length && !opts.walkPad")
+    centre(u,p)
+    gesture("touchStart",centre(u,p+1))
+    gesture("touchCancel")
+    assert js("$('#inspect').hidden && !route.length")
     for event, r in (("touchStart", 42), ("touchMove", 72)):
         gesture(event, (195-r,425), (195+r,425))
     gesture("touchEnd")
     assert js("cam.zoom>1 && !route.length && $('#inspect').hidden")
     cdp.detach()
-    print("Touch inspection, ordinary tap and pinch passed")
+    print("Pinned inspection, separate actions, double tap, walk pad, one-finger zoom and pinch passed")
 
 
 def run(browser, touch):

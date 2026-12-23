@@ -4,7 +4,7 @@ const Tales = {
   districts: ['Lampwick', 'Glasshaven', 'Cinder Ness', 'Eel Fen', 'Herringby', 'Lye Reach', 'Last Light'],
 
   intro: [
-    'September 1987. Since the bank broke at Lampwick, the tide comes right up the high street. At low water you can still make out the double yellow lines.',
+    'Since the bank broke at Lampwick, the tide comes right up the high street. At low water you can still make out the double yellow lines.',
     'You’re Mae, a salvor. Your neighbours have moved their kitchens upstairs and the market out onto the quays. The old net loft and the cottage up from Home Quay are standing empty. You could start there.',
   ],
 
@@ -116,7 +116,7 @@ const Tales = {
     [
       'Chain Bank',
       'Coastal erosion study',
-      'Dug a test pit by the slip with the bottom half of a biscuit tin. Found a ten pence piece dated 1986 under fourteen inches of shingle. Came home quite frightened.',
+      'Dug a test pit by the slip with the bottom half of a biscuit tin. Fourteen inches down I found the ten pence piece I dropped here yesterday. Came home quite frightened.',
     ],
 
     // Lye Reach
@@ -150,7 +150,7 @@ const Tales = {
     [
       'Lookout Row',
       'Dressmaker’s order book',
-      'We laid a kitchen door across two trestles to make a cutting table. While the kettle boiled I stood it up against the wall. I’m exactly the height that someone called Susan was in July 1974.',
+      'We laid a kitchen door across two trestles to make a cutting table. While the kettle boiled I stood it up against the wall. In my stocking feet I come up to a line marked “Susan, no shoes”.',
     ],
     [
       'East Pier',
@@ -160,7 +160,7 @@ const Tales = {
     [
       'Seal Rock',
       'Keeper’s private log',
-      'Got a postcard from the new keeper at the other end of the county. He’s drawn a plan of his vegetable plot on the back. We’ve been arguing about the distance between rows of onions since 1962.',
+      'Got a postcard from the new keeper at the other end of the county. He’s drawn a plan of his vegetable plot on the back. We’ve been arguing about the distance between rows of onions since we were boys.',
     ],
   ],
 

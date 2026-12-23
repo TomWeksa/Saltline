@@ -1,6 +1,5 @@
-// Cartography is driven only by Mae's position, light and occlusion. Neither
-// magnification nor a pointer event can survey a tile. Old explored maps keep
-// their geography, while current contents are never drawn from a stale report.
+// Exploration is permanent. Only arrival and world actions extend the survey.
+// A map pin, a large screen and the mouse pointer confer no extra knowledge.
 Object.assign(Journey.prototype, {
   visualRange() {
     const survey = this.tool('sextant') ? 3 : this.tool('compass') ? 1 : 0;
@@ -14,57 +13,74 @@ Object.assign(Journey.prototype, {
         Restoration.light(this)
     );
   },
-  sightline(q) {
-    const { x, y, id } = Coast;
-    const terrain = this.world.ground;
-    let i = x(this.s.p),
-      j = y(this.s.p);
-    const dx = x(q) - i,
-      dy = y(q) - j,
-      stepX = Math.sign(dx),
-      stepY = Math.sign(dy);
-    const ax = Math.abs(dx),
-      ay = Math.abs(dy);
-    let a = 0,
-      b = 0;
-    // Trace tile-centre to tile-centre. See the wall itself, but never
-    // look through a solid corner between two adjoining walls.
-    while (a < ax || b < ay) {
-      const cross = (2 * a + 1) * ay - (2 * b + 1) * ax;
-      if (cross === 0 && terrain[id(i + stepX, j)] === 'h' && terrain[id(i, j + stepY)] === 'h') return false;
-      if (cross <= 0) {
-        i += stepX;
-        a++;
+  initSurvey() {
+    const { s, world, seen } = this;
+    const migrate = !!s.seen && !s.entered;
+    s.entered ??= {};
+    delete s.observedWalls;
+    // Store only the entered lots and packed terrain bits. Rebuild the door
+    // mask from each seed, including roofless buildings and breached walls.
+    this.hiddenIndoor = new Uint8Array(Coast.N);
+    for (const lot of Object.values(world.lots)) {
+      const { X, Y, width, height } = lot;
+      const interior = lot.tiles.filter(
+        (q) => Coast.x(q) > X && Coast.y(q) > Y && Coast.x(q) < X + width - 1 && Coast.y(q) < Y + height - 1
+      );
+      // Old saves had no entry log. Distinguish real activity indoors from
+      // tiles the old renderer could glimpse through an open door.
+      const used =
+        migrate &&
+        (interior.some((q) => {
+          const change = s.changes[q];
+          return (
+            q === s.home ||
+            q === s.homeBunk ||
+            change?.opened ||
+            change?.built ||
+            change?.examined ||
+            (Object.hasOwn(s.changes, q) && !change)
+          );
+        }) ||
+          (interior.length && interior.every((q) => seen[q])));
+      if (s.entered[lot.key] || used || s.bases[lot.key] || lot === this.lotAt()) {
+        s.entered[lot.key] = true;
+        for (const q of lot.tiles) seen[q] = 1;
+      } else {
+        for (const q of interior) {
+          this.hiddenIndoor[q] = 1;
+          seen[q] = 0;
+        }
       }
-      if (cross >= 0) {
-        j += stepY;
-        b++;
-      }
-      if (id(i, j) !== q && terrain[id(i, j)] === 'h') return false;
     }
-    return true;
+    this._sight = { p: -1, r: -1, mask: seen, tiles: [], revision: 0 };
   },
   sight() {
-    const { x, y, W, H, id } = Coast,
-      p = this.s.p,
-      r = this.visibility;
-    const prior = this._sight;
-    if (prior?.p === p && prior.r === r) return prior;
-    const tiles = [],
-      mask = prior?.mask || new Uint8Array(Coast.N);
-    if (prior) for (const q of prior.tiles) mask[q] = 0;
-    for (let j = Math.max(y(p) - r, 0); j <= Math.min(y(p) + r, H - 1); j++) {
-      for (let i = Math.max(x(p) - r, 0); i <= Math.min(x(p) + r, W - 1); i++) {
-        const q = id(i, j);
-        if ((i - x(p)) ** 2 + (j - y(p)) ** 2 > r * r || !this.sightline(q)) continue;
-        tiles.push(q);
-        mask[q] = 1;
-      }
-    }
-    return (this._sight = { p, r, tiles, mask });
+    return this._sight;
   },
   visible(p) {
-    return !!this.sight().mask[p];
+    return !!this.seen[p];
+  },
+  // Offer a doorway for a click inside an unvisited outline. Never reveal a
+  // building's existence by probing an otherwise blank region of the map.
+  entrance(p) {
+    if (!this.hiddenIndoor[p] || this.visible(p)) return null;
+    const lot = this.lotAt(p);
+    if (!lot) return null;
+    const { X, Y, width, height } = lot;
+    // Only a surveyed outline can identify a room beyond the current radius.
+    const { id, x, y } = Coast;
+    if (
+      (x(p) - x(this.s.p)) ** 2 + (y(p) - y(this.s.p)) ** 2 > this.visibility ** 2 &&
+      !(this.visible(id(X, y(p))) && this.visible(id(X + width - 1, y(p)))) &&
+      !(this.visible(id(x(p), Y)) && this.visible(id(x(p), Y + height - 1)))
+    )
+      return null;
+    let best = null;
+    for (const gate of lot.gates) {
+      if (!this.visible(gate) || !this.pass(gate)) continue;
+      if (best == null || Coast.dist(this.s.p, gate) < Coast.dist(this.s.p, best)) best = gate;
+    }
+    return best;
   },
   // A powered set carries the station directory. Bearings are independent of
   // the terrain survey and survive a flat battery once Mae has copied them.
@@ -80,20 +96,41 @@ Object.assign(Journey.prototype, {
       p === this.s.home
     );
   },
-  // The route planner remembers static obstacles on mapped terrain. It
-  // doesn't look ahead for animals or know what the next tide will do.
-  rememberedBlock(p) {
-    return this._blocked.has(p);
-  },
   recordSurvey() {
-    if (!this.s.stationDirectory && this.radio()?.battery > 0) this.s.stationDirectory = true;
-    const { tiles, mask } = this.sight();
-    for (const p of tiles) {
-      this.seen[p] = 1;
-      const f = this.get(p);
-      if (f && !['pile', 'corpse', 'bag'].includes(f.k)) this._blocked.add(p);
-      else this._blocked.delete(p);
+    const { x, y, W, H, id } = Coast,
+      { s, seen } = this;
+    if (!s.stationDirectory && this.radio()?.battery > 0) s.stationDirectory = true;
+    const p = s.p,
+      r = this.visibility,
+      previous = this._sight;
+    if (previous.p === p && previous.r === r) return seen;
+    let changed = false;
+    // Gate tiles are the first step inside in both the movement and base UI.
+    const lot = this.lotAt();
+    if (lot && !s.entered[lot.key]) {
+      s.entered[lot.key] = true;
+      for (const q of lot.tiles) {
+        seen[q] = 1;
+        this.hiddenIndoor[q] = 0;
+      }
+      changed = true;
     }
-    return mask;
+    const tiles = [],
+      cx = x(p),
+      cy = y(p);
+    for (let j = Math.max(cy - r, 0); j <= Math.min(cy + r, H - 1); j++) {
+      for (let i = Math.max(cx - r, 0); i <= Math.min(cx + r, W - 1); i++) {
+        const q = id(i, j);
+        if ((i - cx) ** 2 + (j - cy) ** 2 > r * r || this.hiddenIndoor[q]) continue;
+        tiles.push(q);
+        if (!seen[q]) {
+          seen[q] = 1;
+          changed = true;
+        }
+      }
+    }
+    // Keep local samples for the camera item, separately from world visibility.
+    this._sight = { p, r, tiles, mask: seen, revision: previous.revision + Number(changed) };
+    return seen;
   },
 });

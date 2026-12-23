@@ -315,7 +315,7 @@ const Stock = (() => {
     300,
     'head',
     { light: 5 },
-    'Extends sight at night. Uses charge in darkness.',
+    'Extends survey range at night. Uses charge in darkness.',
     ['cell', 'wire']
   );
   gear(

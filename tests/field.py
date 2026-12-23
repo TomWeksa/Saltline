@@ -153,8 +153,8 @@ def crowded(p):
 def aim(p, tile):
     x, y = p.js("""q => {
         const r = world.getBoundingClientRect();
-        return [r.x + (Coast.x(q)*32+16-cam.left)*r.width/world.width,
-                r.y + (Coast.y(q)*32+16-cam.top)*r.height/world.height];
+        return [r.x + (Coast.x(q)*32+16-cam.left)*r.width/cam.width,
+                r.y + (Coast.y(q)*32+16-cam.top)*r.height/cam.height];
     }""", tile)
     p.page.mouse.move(x, y)
     p.page.wait_for_function("q=>cam.aim===q && !$('#inspect').hidden", arg=tile)
@@ -267,15 +267,16 @@ def touch(p):
     dest = js("cam.buildTiles.find(q=>q===S.p+1 || q===S.p-1) ?? cam.buildTiles[0]")
     page.set_viewport_size({"width":390, "height":844})
     page.wait_for_timeout(240)
-    x, y = js("""q => [(Coast.x(q)*32+16-cam.left)*innerWidth/world.width,
-                       (Coast.y(q)*32+16-cam.top)*innerHeight/world.height]""", dest)
+    x, y = js("""q => [(Coast.x(q)*32+16-cam.left)*innerWidth/cam.width,
+                       (Coast.y(q)*32+16-cam.top)*innerHeight/cam.height]""", dest)
     cdp = page.context.new_cdp_session(page)
     cdp.send("Input.dispatchTouchEvent", {"type":"touchStart", "touchPoints":[{"x":x,"y":y}]})
     page.wait_for_function("q=>!$('#inspect').hidden && cam.preview?.p===q", arg=dest)
     capture(p, "night")
     cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
     assert js("!!S.haul && !G.get(S.p)")
-    p.tile(dest)
+    assert js("q=>TileInspector.focused()===q",dest)
+    click(f"tileOrder:{dest}:place")
     assert js("q=>!S.haul && G.get(q).k==='chair'", dest)
 
 

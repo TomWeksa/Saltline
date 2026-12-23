@@ -17,6 +17,7 @@ class Journey {
     this.world = Coast.make(seed, worldVersion);
     const { start } = this.world;
     this.seen = new Uint8Array(Coast.N);
+    this.objectRevision = 0;
     this.s = old || {
       seed,
       random: seed,
@@ -92,14 +93,14 @@ class Journey {
     }
     s.worldVersion = worldVersion;
     this.initialiseBases();
-    this._blocked = new Set(s.observedWalls || []);
+    this.initSurvey();
     CoastLife.init(this);
     this.assignCarry();
     HomeLife.init(this);
     Restoration.init(this);
     HistoryBook.init(this);
-    // Loading a save must preserve the exact survey, even after a fog change.
     if (!old?.seen) this.reveal();
+    else this.recordSurvey();
   }
   snapshot() {
     let data = '';
@@ -109,7 +110,6 @@ class Journey {
       data += String.fromCharCode(40 + a);
     }
     this.s.seen = data;
-    this.s.observedWalls = [...this._blocked];
     return this.s;
   }
   random() {
@@ -612,6 +612,7 @@ class Journey {
     }
   }
   change(p, f) {
+    this.objectRevision++;
     if (f) this.world.objects[p] = f;
     else delete this.world.objects[p];
     if (f) this.shelterStore(p, f);
@@ -629,6 +630,7 @@ class Journey {
     for (let i = -radius; i <= radius; i++)
       for (let j = -radius; j <= radius; j++) {
         const q = p + i + j * Coast.W;
+        if (this.hiddenIndoor?.[q] && p === this.s.p && this.lotAt(q) !== this.lotAt()) continue;
         if (this.get(q) && Coast.range(p, q) <= radius) a.push([q, this.get(q)]);
       }
     return a.sort((a, b) => Coast.dist(p, a[0]) - Coast.dist(p, b[0]));
@@ -1246,7 +1248,8 @@ class Journey {
       boat = !!this.tool('raft'),
       parents = new Int32Array(N),
       queue = new Int32Array(N);
-    const mask = surveyed ? this.sight().mask : null;
+    const mask = surveyed ? this.seen : null;
+    if (surveyed && !mask[to]) return null;
     const foes = new Set(this.s.beasts.filter((b) => b.hp > 0 && (!surveyed || mask[b.p])).map((b) => b.p));
     parents[start] = -1;
     queue[0] = start;
@@ -1262,11 +1265,7 @@ class Journey {
         return a.reverse();
       }
       for (const q of neighbours(p)) {
-        if (parents[q] || (surveyed && !this.seen[q] && !mask[q]) || foes.has(q)) continue;
-        if (surveyed && !mask[q]) {
-          const k = this.world.ground[q];
-          if (k === 'h' || (k === 'w' && !boat) || this.rememberedBlock(q)) continue;
-        } else if (!this.pass(q, boat)) continue;
+        if (parents[q] || (surveyed && !mask[q]) || foes.has(q) || !this.pass(q, boat)) continue;
         parents[q] = p + 1;
         queue[n++] = q;
       }
@@ -1300,7 +1299,7 @@ class Journey {
           Math.round(Coast.x(s.p) + ((Coast.x(b.p) - Coast.x(s.p)) * i) / r),
           Math.round(Coast.y(s.p) + ((Coast.y(b.p) - Coast.y(s.p)) * i) / r)
         );
-        if (!this.pass(q, true)) return this.fail('No clear line of sight.');
+        if (!this.pass(q, true)) return this.fail('The shot is blocked.');
       }
     }
     if (ammoType && !ammo && r > 1)

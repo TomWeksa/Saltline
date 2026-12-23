@@ -406,6 +406,14 @@ function basePanel(selected, filter = 'All') {
       'guide'
     );
   }
+  if (!S.entered[lot.key])
+    return show(
+      'base',
+      heading(lot.label, 'At the entrance', 'house') +
+        text('Step inside to survey the floor, check the roof and plan the work.') +
+        row(mainBtn('enterbase', 'Step inside'), btn('map', 'Map')),
+      'compact'
+    );
   buildingList(lot, selected, filter);
 }
 // One list covers work on the shell, new fixtures and individual upgrades.

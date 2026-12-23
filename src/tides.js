@@ -335,7 +335,7 @@ const CoastLife = (() => {
   function identify(g, o, s, z) {
     if (o.i === 'seaglass') {
       o.colour = z === 1 ? 'Bottle green' : col[s % 4];
-      o.marking = ['G · WKS / 86', 'Herringby & Sons', 'Lemonade · 6d', 'No deposit', 'Mill Wharf / 11'][
+      o.marking = ['G · WKS / B6', 'Herringby & Sons', 'Lemonade · 6d', 'No deposit', 'Mill Wharf / 11'][
         s % 5
       ];
       o.patina = ['Frosted', 'Cut edge', 'Surf worn', 'Milk rim'][s % 4];
@@ -1088,7 +1088,7 @@ const CoastLife = (() => {
       );
     if (visitors.length) {
       html += section(
-        'In sight',
+        'On the chart',
         visitors
           .map((v) => {
             const r = c.visitors[v.key];

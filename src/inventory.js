@@ -180,16 +180,13 @@ function bagRail(f) {
 function itemRow(o, items) {
   const bag = G.isBag(o);
   const info = [];
-  if (!openBagId && items === S.bag) info.push(itemPlace(o, items));
+  const allCarried = items === S.bag && !G.item(openBagId);
+  if (allCarried) info.push(itemPlace(o, items));
   if (bag) {
     const { used, capacity } = G.bagLoad(o, items);
     info.push(used / 1000 + ' / ' + volume(capacity));
   } else info.push(volume(Stock.volumeOf(o)));
-  info.push(
-    bag && !openBagId && items === S.bag
-      ? mass(o) / 1000 + ' kg empty'
-      : G.grams(G.bundle(o, items)) / 1000 + ' kg'
-  );
+  info.push(bag && allCarried ? mass(o) / 1000 + ' kg empty' : G.grams(G.bundle(o, items)) / 1000 + ' kg');
   return btn(
     'inspect:' + o.n,
     picture(o.lit ? 'litTorch' : o.i) +
@@ -229,6 +226,10 @@ function itemActions(o, f) {
     const into = G.item(openBagId);
     if (!into && !bag) {
       const heavy = !G.fits(o, f.items);
+      // Changing bags within a cupboard never adds to Mae's carried mass.
+      // Keep the same choices available through taps and direct dragging.
+      const canRepack = o.bagId || f.items.some((a) => G.isBag(a));
+      if (heavy && canRepack) return row(move);
       return row(mainBtn('moveitem:' + o.n, heavy ? 'Too heavy' : 'Take into…', heavy));
     }
     const error = G.moveError(o, into, f.items);
@@ -255,7 +256,12 @@ function itemActions(o, f) {
     actions += a.burn ? btn('equip:' + o.n, label) : mainBtn('equip:' + o.n, label);
   }
   actions += move;
-  if (f) actions += btn('store:' + o.n, full ? 'Store bag' : 'Store');
+  if (f) {
+    const inside = openStashBag(f);
+    actions += inside
+      ? btn('moveto:' + o.n + ':' + inside.n, 'Store → ' + bagName(inside, f.items))
+      : btn('store:' + o.n, full ? 'Store bag' : 'Store');
+  }
   if (a.slot && o.d < 99) {
     const need = G.repairCost(o);
     actions += btn(
@@ -272,11 +278,21 @@ function itemActions(o, f) {
   return row(actions);
 }
 
+// Moving a bundle out of an inner bag into an ancestor has no extra volume
+// cost. Both touch choices and the drag preview show the resulting free space.
+function bagProjection(dest, to, size, parents) {
+  const { used, capacity } = G.bagLoad(dest, to);
+  const after = used + (parents.includes(dest) ? 0 : size);
+  return { after, capacity };
+}
+
 // Both the Move picker and the Add items list use the actual transfer checks.
 // In particular an inner bag may have space but its outer bag may be full.
 function packingChoice(o, dest, from, to, adding) {
   const error = G.moveError(o, dest, from, to);
-  const bag = dest && G.bagLoad(dest, to);
+  const size = G.packedVolume(o, from);
+  const bag = dest && bagProjection(dest, to, size, G.parents(o, from));
+  const remaining = bag && volume(bag.capacity - bag.after) + ' left';
   const name = adding
     ? itemName(o, from)
     : dest
@@ -287,9 +303,9 @@ function packingChoice(o, dest, from, to, adding) {
   const base = to === S.bag ? sat(G.stat('dry')) : 0;
   const blocked = pct(dest ? G.bagShield(dest, to, base) : base);
   const info = adding
-    ? itemPlace(o, from) + ' · ' + volume(G.packedVolume(o, from))
+    ? itemPlace(o, from) + ' · ' + volume(size) + ' → ' + remaining
     : bag
-      ? volume(bag.capacity - bag.used) + ' free · ' + blocked
+      ? remaining + ' · ' + blocked + ' water blocked'
       : to === S.bag
         ? 'Carry as a separate bag'
         : 'Outside your inventory';
@@ -307,6 +323,138 @@ function packingChoice(o, dest, from, to, adding) {
     !!error
   );
 }
+function openStashBag(f) {
+  return openBagId > 0 ? f?.items.find((a) => a.n === openBagId && G.isBag(a)) : null;
+}
+
+// A carried bag selected in the rail takes priority. Otherwise the biggest
+// separately slung bag is Mae's main pack. Keep a full pack in the same
+// position with the reason it can't take the item.
+function quickDestinations(o, from) {
+  const offered = G.containers();
+  const bags = offered.filter((a) => !a.virtual);
+  const bySize = (a, b) => defs[b.i].stats.litres - defs[a.i].stats.litres;
+  const main =
+    bags.find((a) => a.n === openBagId) ||
+    bags.filter((a) => !a.bagId).sort(bySize)[0] ||
+    bags.sort(bySize)[0];
+  if (G.isBag(o)) offered.push(null);
+  const preferred = main || (G.isBag(o) ? null : offered.find((a) => !G.moveError(o, a, from)) || offered[0]);
+  return [preferred, ...offered.filter((a) => a !== preferred)];
+}
+
+// A click in the same place should confirm the first choice. Keep it outside
+// the scrolling list so a crowded bag rail can't push it away from the pointer.
+function quickTake(o, f, x, y) {
+  const [preferred, ...others] = quickDestinations(o, f.items);
+  const choice = (bag) => packingChoice(o, bag, f.items, S.bag, false);
+  const dialog = document.createElement('dialog');
+  dialog.className = 'quick-pack';
+  dialog.setAttribute('aria-labelledby', 'quick-item');
+  const title =
+    '<div class="quick-head"><div id="quick-item">Take ' +
+    itemName(o, f.items) +
+    carryHint(o, f.items, S.bag) +
+    '</div>' +
+    '<button class="quick-close" aria-label="Cancel transfer">' +
+    svg('close') +
+    '</button></div>';
+  const main = '<div class="quick-main">' + choice(preferred) + '</div>';
+  const more = '<div class="quick-others">' + others.map(choice).join('') + '</div>';
+  // At either edge let the list expand away from the selected item.
+  dialog.innerHTML =
+    y > innerHeight / 2 ? title + more + main : y < 110 ? main + title + more : title + main + more;
+  $('.inventory').append(dialog);
+  const target = dialog.querySelector('.quick-main button');
+  dialog.addEventListener('keydown', (e) => e.stopPropagation());
+  dialog.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const button = e.target.closest('button');
+    if (button?.disabled) return;
+    if (!button) {
+      const box = dialog.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)
+        dialog.close();
+      return;
+    }
+    dialog.close();
+    if (button.dataset.a && mode === 'loot' && f === G.get(lootP) && f.items.includes(o))
+      respond(button.dataset.a);
+  });
+  dialog.showModal();
+  // Position from the actual button bounds, including wrapped names and the
+  // current font size. Keyboard users can also press Enter to confirm it.
+  const place = () => {
+    if (!dialog.open) return;
+    const b = target.getBoundingClientRect(),
+      r = dialog.getBoundingClientRect();
+    dialog.style.left = max(0, min(innerWidth - r.width, x + r.left - b.left - b.width / 2)) + 'px';
+    dialog.style.top = max(0, min(innerHeight - r.height, y + r.top - b.top - b.height / 2)) + 'px';
+  };
+  place();
+  window.addEventListener('resize', place);
+  dialog.addEventListener(
+    'close',
+    () => {
+      window.removeEventListener('resize', place);
+      dialog.remove();
+    },
+    { once: true }
+  );
+  if (!target.disabled) target.focus({ preventScroll: true });
+}
+
+function installItemSelection(pool, f) {
+  const list = $('.item-list');
+  let last = null;
+  function select(row, item) {
+    selected = item.n;
+    list.querySelector('.sel')?.classList.remove('sel');
+    $('.bag-inspect.active')?.classList.remove('active');
+    row.classList.add('sel');
+    $('.inventory .right').innerHTML = inventoryDetail(item, f, '');
+  }
+  const lookup = (row) => pool.find((o) => o.n === Number(row.dataset.a.split(':')[1]));
+  list.addEventListener('focusin', (e) => {
+    if (!e.target.matches('.movable:focus-visible')) return;
+    const o = lookup(e.target);
+    if (o && o.n !== selected) select(e.target, o);
+  });
+  const clear = () => {
+    last = null;
+  };
+  const panel = list.closest('.inventory');
+  panel.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || !list.contains(e.target)) clear();
+  });
+  list.addEventListener('pointerup', () => {
+    if (panel.classList.contains('dragging')) clear();
+  });
+  list.addEventListener('scroll', clear);
+  list.addEventListener('pointercancel', clear);
+  list.addEventListener('pointermove', (e) => {
+    if (e.buttons && last && Math.hypot(e.clientX - last.x, e.clientY - last.y) > 12) clear();
+  });
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.movable');
+    if (!row || !e.detail || e.button !== 0) return clear();
+    const o = lookup(row);
+    if (!o) return;
+    // Keep the actual row in place through the first inspection. Replacing
+    // the whole inventory here would discard the second native click.
+    e.stopPropagation();
+    Sound.unlock();
+    const now = { o, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    const twice = last?.o === o && now.t - last.t <= 440 && Math.hypot(now.x - last.x, now.y - last.y) <= 24;
+    last = twice ? null : now;
+    if (!twice) return select(row, o);
+    if (!G.item(o.n)) return quickTake(o, f, now.x, now.y);
+    if (f) return transferItem(o.n, openStashBag(f)?.n ?? 'store');
+    if (G.isBag(o)) return respond('openbag:' + o.n);
+    respond('moveitem:' + o.n);
+  });
+}
+
 function packingOptions(o, items, f) {
   const adding = packingPanel === 'additems';
   const group = (list) => {
@@ -324,7 +472,7 @@ function packingOptions(o, items, f) {
     if (!choices.length) return '';
     const where =
       list === S.bag
-        ? tag(adding ? 'Carried' : (items !== S.bag ? 'Take into' : 'Move to') + ' · Water blocked')
+        ? tag(adding ? 'Carried' : items !== S.bag ? 'Take into' : 'Move to')
         : tag(storeName(f));
     return (
       where +
@@ -471,12 +619,14 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
 
   const carried = S.bag.filter((a) => {
     if (filter !== 'All' && filter !== defs[a.i].cat) return false;
-    if (bag) return !stored && a.bagId === bag.n;
+    if (bag && !stored) return a.bagId === bag.n;
     return true;
   });
   const outside = !loot ? [] : stored ? G.contents(bag, f.items) : f.items.filter((a) => !a.bagId);
-  const pool = bag ? [...carried, ...outside] : [...outside, ...carried];
-  const o = (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || pool[0] || bag;
+  const carriedFirst = bag && !stored;
+  const pool = carriedFirst ? [...carried, ...outside] : [...outside, ...carried];
+  const o =
+    (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || (stored ? outside[0] : pool[0]) || bag;
   selected = o?.n || 0;
   // The open container stays above the scrolling rows, even in filtered views.
   const summary = bag
@@ -532,29 +682,28 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
       (outside.length
         ? ''
         : text(stored ? 'This bag is empty.' : 'Empty. Leave items here to pick up later.'));
-  const ownList = stored
-    ? ''
-    : (!bag
-        ? '<div class="sub">' +
-          tag('Carried · ' + carried.length) +
-          btn('weather', svg('water') + 'Protection', 'small') +
-          '</div>'
-        : '') +
-      (carried.map((a) => itemRow(a, S.bag)).join('') ||
-        text(
-          filter !== 'All'
-            ? 'No items in this category.'
-            : bag
-              ? 'Empty. Choose Add items to put something here.'
-              : 'Nothing carried.'
-        ));
+  const ownList =
+    (!carriedFirst
+      ? '<div class="sub">' +
+        tag('Carried · ' + carried.length) +
+        btn('weather', svg('water') + 'Protection', 'small') +
+        '</div>'
+      : '') +
+    (carried.map((a) => itemRow(a, S.bag)).join('') ||
+      text(
+        filter !== 'All'
+          ? 'No items in this category.'
+          : bag
+            ? 'Empty. Choose Add items to put something here.'
+            : 'Nothing carried.'
+      ));
   const list =
     summary +
     '<div class="scroll item-list">' +
     (!loot && filter === 'Aid'
       ? btn('aid', 'First aid · ' + round(S.hp) + ' health ' + svg('next'), 'entry')
       : '') +
-    (bag ? ownList + lootList : lootList + ownList) +
+    (carriedFirst ? ownList + lootList : lootList + ownList) +
     '</div>';
   const title = loot ? Paint.here(G, p) : 'Inventory';
   const header =
@@ -581,24 +730,11 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   show(
     loot ? 'loot' : 'pack',
     header + bagRail(f) + packingHint(loot) + tabs + split(list, inventoryDetail(o, f, picker)),
-    'wide inventory',
+    'wide inventory' + (picker ? ' choosing' : ''),
     keep
   );
   installPackingDrag();
-  // Keyboard browsing keeps focus in the list. Pointer selection still waits
-  // for a click so grabbing an item for a transfer never changes the target.
-  if (!picker)
-    $('.item-list').addEventListener('focusin', (e) => {
-      if (!e.target.matches('.movable:focus-visible')) return;
-      const id = Number(e.target.dataset.a.split(':')[1]);
-      const item = pool.find((a) => a.n === id);
-      if (!item || selected === id) return;
-      selected = id;
-      $('.item-list .sel')?.classList.remove('sel');
-      $('.bag-inspect.active')?.classList.remove('active');
-      e.target.classList.add('sel');
-      $('.inventory .right').innerHTML = inventoryDetail(item, f, '');
-    });
+  if (!picker) installItemSelection(pool, f);
   const rail = $('.bag-rail');
   rail.addEventListener(
     'wheel',
@@ -612,5 +748,8 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   );
   if (scroll != null) rail.scrollLeft = scroll;
   else $('.bag-rail .current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  // Rebuilding the pane after a tap resets horizontal scrolling. Keep the
+  // selected category reachable, including the last tab on a narrow screen.
+  $('.inventory .tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (!continueAdding && $('.right .scroll')) $('.right .scroll').scrollTop = 0;
 }

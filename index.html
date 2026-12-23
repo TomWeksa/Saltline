@@ -14,6 +14,8 @@
     <link rel="stylesheet" href="src/home.css" />
     <link rel="stylesheet" href="src/restoration.css" />
     <link rel="stylesheet" href="src/fieldbook.css" />
+    <link rel="stylesheet" href="src/menutouch.css" />
+    <link rel="stylesheet" href="src/touch.css" />
   </head>
   <body>
     <div id="poster"></div>
@@ -30,6 +32,27 @@
         <div id="hint"></div>
       </div>
       <div id="toolbar"></div>
+      <section id="viewTools" aria-label="World controls" hidden>
+        <div class="view-heading">World view<button data-a="viewTools" aria-label="Close world controls">×</button></div>
+        <div class="view-scale">
+          <button id="zoomLess" data-a="viewZoom:-1" aria-label="Zoom out">−</button>
+          <button id="touchZoom" data-a="viewZoom:0" aria-label="Reset world zoom to 100 percent">100%</button>
+          <button id="zoomMore" data-a="viewZoom:1" aria-label="Zoom in">+</button>
+        </div>
+        <div class="view-switches">
+          <button id="viewPad" data-a="viewToggle:walkPad">Walk pad</button>
+          <button id="viewMarks" data-a="viewToggle:markers">Markers</button>
+          <button id="viewQuiet" data-a="viewToggle:quiet">Quiet</button>
+        </div>
+        <p>Tap to inspect. Double-tap the same tile to walk or use it. Tap the percentage to reset zoom.</p>
+      </section>
+      <div id="walkPad" role="group" aria-label="Walk one tile or hold to keep moving" hidden>
+        <button data-step="0" aria-label="Walk north">↑</button>
+        <button data-step="1" aria-label="Walk east">→</button>
+        <button data-step="2" aria-label="Walk south">↓</button>
+        <button data-step="3" aria-label="Walk west">←</button>
+        <button data-a="viewToggle:walkPad" aria-label="Hide walk pad">×</button>
+      </div>
       <div id="action"></div>
       <div id="guide"></div>
       <div id="inspect" role="tooltip" hidden></div>
@@ -69,6 +92,7 @@
     <script src="src/inspector.js"></script>
     <script src="src/towing.js"></script>
     <script src="src/work.js"></script>
+    <script src="src/touch.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

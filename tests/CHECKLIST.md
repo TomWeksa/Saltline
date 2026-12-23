@@ -4,11 +4,20 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Single-contact touchscreen
+
+- [ ] Use one pointer from New world through the first drink, chest, rod, catch, base, furniture move, radio, boat and save. Repeat on a single-contact device, a phone and a hybrid laptop. Try pen and mouse emulation. Check 320 × 568, 390 × 844, 568 × 320, 768 × 1024, landscape safe areas and 200% text.
+- [ ] Run the new checks in `tests/tiles.py`, `tests/play.py` and `tests/field.py`. Compare one tap, two quick taps on the same square, slow taps, alternating targets, hold, slide and interruption by a second pointer or system gesture. Confirm one action at most and no change to time or carried furniture on inspection alone. First swipes must never lift a cabinet.
+- [ ] Place the target at each edge at 15%, 30%, 100% and 200%. The card must not cover the next tap. Scroll the facts, tap the close cross and use the action buttons without a double tap. Check live-clock updates while inspecting a moving animal, changing tide and stored food. Check no hidden information leaks.
+- [ ] Verify View, zoom reset, markers, quiet movement and walk pad. Try single steps, holds, reversing, sliding off, losing focus, rotation, a blocked step and a threat. Interrupt a walk by tapping. Use Walk here on a passable pile, shore gear and vehicle. Confirm double-tapping a nearby animal never attacks.
+- [ ] Test placement preview, confirmation and cancellation, occupied ground, power run, full furniture, long haul, drag from an already selected fitting, collapse and retry. Compare desktop click, mouse hover, keyboard focus, pinch and single-finger controls.
+- [ ] Transfer nested bags at the weight limit, choose a stored destination for a heavy item, compare projected weight, remaining volume and protection, check the last category on a small screen. Test a short swipe versus tapping or holding, long names, keyboard entry, stored consumables and returning from the picker.
+
 ### Life on the Wash
 
 - [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. These cover features added after the December report.
 - [ ] Import a pre-expansion save, revisit a claimed room and an emptied cupboard, then export and reload twice. Check serials, seen tiles, carried furniture, power, fish, active jobs, mail and weather. Include quotes, angle brackets and apostrophes in a nickname, pocket label, inscription, note and boat name.
-- [ ] Read both copies of a photograph. Compare the negative, household, date and caption across changes in search order, moving furniture and reloading. Verify supplies match the household. Try a numbered key at the right and wrong lockers.
+- [ ] Read both copies of a photograph. Compare the negative, household and caption across changes in search order, moving furniture and reloading. Verify supplies match the household. Try a numbered key at the right and wrong lockers.
 - [ ] Follow the Jubilee Row and White Marsh accounts. Examine both heirlooms, copy the markings, repair the upright, play it and move it. Check that emptying, moving or salvaging it never duplicates a keepsake.
 - [ ] Protect one part, a nested bag and a display. Check recipe previews, repair, barter, bait and fuel against inventory and storage. Compare personal notes before and after moving an object to a shelf or vessel.
 - [ ] Photograph a room, the shore, dry land and a night scene. Try development with a leaking roof, at noon, at a bench and with a toolkit. Try a full bag, interruption and protection. Compare the resulting print after moving the photographed furniture. Check old film and scrapbook entries persist.
@@ -16,12 +25,19 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Sight, radio and navigation
 
-- [ ] Check the world at 30%, 100% and 200% and the chart at Fit and 12×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
-- [ ] Put distinct animals, storage, a roof gap, a tide parcel and a work site behind walls and solid diagonal corners. Check the main view, tile inspector, highlights, minimap, atlas, journal and furniture preview at day, night, dawn, dusk and in fog. Check compass, sextant, lantern, headlamp, restored light and local power.
-- [ ] Step out of view and alter a remembered fixture, tide or animal. Only the charted landscape should remain. Test an unknown gap and a stale route. The player must learn about an obstruction only once within sight. Confirm no rest popup at deep water.
+- [ ] Check the world at 15%, 30%, 100% and 200% and the chart at Fit and 12×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
+- [ ] Check sight across walls and closed corners during day, night and fog. Enter a workshop, ruin and cottage through a door or breach. Only the first step inside should reveal the entire building. Check the base list, work sites, loot, occupants, leaks and floor plan before and after entry. Walk away, save and reload. Try an older save with a claimed room, a searched cupboard and an unentered room glimpsed through a door.
+- [ ] Change a distant fixture, tide or animal on explored ground and verify it stays fully visible and current on the map, in the inspector and on approach. Test known obstructions, a route across an unknown gap, a destination behind a surveyed doorway and walking to deep water.
 - [ ] Pick up a powered mesh transceiver. All seven stations should give distances and chart bearings, including beyond range. Test pinning, moving, discharge and reloading. Terrain stays dark around a remote station. Send, reply, receive tide forecasts, check the unread OLED and compare a shortwave recording. Surveying must never overwrite a radio packet.
 
+### Weather and publication
+
+- [ ] Compare median, 95th percentile and worst frame times in clear weather, rain, fog, snow and storms at each zoom level. Repeat stationary and walking through a heavily explored town and along the shore on phone and desktop. Check transitions at roof repairs, leaks, time changes, resize and zoom. Verify rain avoids intact roofs and unexplored ground, with no seams, jumping actors or stale furniture.
+- [ ] Follow the public GitHub play link in a signed-out browser, start a game and save. Confirm local saves persist on refresh. Export a local game and import it in the web version and back. Check the intro, generated stories and both new and legacy photo captions for setting dates. Verify player notes, time of day, elapsed days and seasons survive.
+
 ### Inventory and storage
+
+- [ ] With a store open, double-click and double-tap carried items into it and into an open stored bag. Double-click a stored item and accept the main pack by clicking at the same position. Check an open carried bag, full pack, overweight bundle, empty pile, pocket, hand, alternative bag and no bag. Verify focus, third click, Escape, edge positioning, narrow screens, long names, retained scroll and cancelled drags. Compare serials, elapsed time, weight, volume and contents after reload.
 
 - [ ] Use two matching drinks in a filtered nested bag, then consume the last item. Keep the same bag, tab and scroll position. Repeat in a pocket, loot, First aid and a narrow touch layout. Check the meter, selection, empty state, locked input, double taps, keyboard repeat, flare, illness, collapse and reload during feedback.
 - [ ] Run `node tests/storage.js`. Mix carried supplies, named bags and two cupboards across a room. Compare the previewed sources, resulting item history, quality, counts and save state. Verify four versus five tiles, a distant room inside one claim, nearby separate claims, an unsearched chest, deposited items, occupied property, an ordinary pile, equipped gear and a cabinet in tow.

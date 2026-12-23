@@ -1,7 +1,6 @@
 const Paint = (() => {
   const { W, H, id, x, y, hash, range, rand } = Coast;
   const tile = 32,
-    fields = new Map(),
     sprites = new Map();
   const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
   function rect(c, colour, x, y, w, h) {
@@ -186,19 +185,20 @@ const Paint = (() => {
       if (g.world.ground[p - 1] === 'h') box('#201f223a', 0, 0, 5, 32);
     }
   }
-  function wall(c, g, p, X, Y) {
-    const lot = g.world.lots[g.world.roofs[p]],
-      top = y(p) === lot.Y,
-      base = y(p) === lot.Y + lot.height - 1;
-    const side = !top && !base,
-      wx = x(p) - lot.X,
-      a = hash(p + g.s.seed);
+  function masonry(colour, top, base, windowpane) {
+    const key = 'wall' + colour + (top ? 't' : base ? 'b' : 's') + windowpane;
+    if (sprites.has(key)) return sprites.get(key);
+    const image = makeCanvas(36, 60),
+      c = image.getContext('2d');
+    const X = 0,
+      Y = 26,
+      side = !top && !base;
     const [rim, fill, shade, bright] = [
       ['#a65538', '#9a6b4c', '#744934', '#d88c55'],
       ['#486465', '#717f75', '#485b59', '#a8ab8a'],
       ['#656d56', '#8b8b6a', '#66674e', '#c5b480'],
       ['#444e58', '#797973', '#535659', '#aaab98'],
-    ][lot.colour];
+    ][colour];
     const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
     const height = base ? 13 : top ? 33 : 22;
     const dark = '#222f2e';
@@ -211,14 +211,14 @@ const Paint = (() => {
       for (let j = offset + 2; j < 30 - offset; j += 9) {
         box((j + v) % 3 === 0 ? shade : fill, j, v, Math.min(8, 30 - offset - j), 4);
       }
-    if (top && wx % 3 === 2) {
+    if (windowpane) {
       box(dark, 5, -7, 22, 24);
       box('#c7b481', 6, -6, 20, 21);
       box('#31474a', 7, -5, 18, 18);
       for (let j = 0; j < 2; j++)
         for (let i = 0; i < 2; i++) {
-          box(a % 4 === 2 ? '#f5ac51' : '#669090', 8 + i * 9, -4 + j * 9, 7, 7);
-          box(a % 4 === 2 ? '#ffda87' : '#96af9b', 8 + i * 9, -4 + j * 9, 6, 2);
+          box(windowpane === 2 ? '#f5ac51' : '#669090', 8 + i * 9, -4 + j * 9, 7, 7);
+          box(windowpane === 2 ? '#ffda87' : '#96af9b', 8 + i * 9, -4 + j * 9, 6, 2);
         }
       box('#574632', 3, 16, 26, 3);
       box('#d3b27d', 3, 15, 26, 2);
@@ -229,6 +229,23 @@ const Paint = (() => {
     if (top || base) {
       box(shade, 0, 10 - height, 2, 4);
       box(dark, 29, 8 - height, 1, 7);
+    }
+    sprites.set(key, image);
+    return image;
+  }
+  function wall(c, g, p, X, Y) {
+    const lot = g.lotAt(p),
+      top = y(p) === lot.Y,
+      base = y(p) === lot.Y + lot.height - 1,
+      wx = x(p) - lot.X,
+      a = hash(p + g.s.seed),
+      windowpane = top && wx % 3 === 2 ? (a % 4 === 2 ? 2 : 1) : 0;
+    c.drawImage(masonry(lot.colour, top, base, windowpane), X, Y - 26);
+    const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
+    const height = base ? 13 : top ? 33 : 22;
+    const offset = top || base ? 0 : 4,
+      bw = 32 - 2 * offset;
+    if (top || base) {
       for (let j = 0; j < 3; j++) box('#3c4541', (a >> (j * 4)) & 15, 12 - height, 1 + j, 3);
     }
     const room = g.baseAt(p);
@@ -236,7 +253,7 @@ const Paint = (() => {
       box('#82422a', offset, 7 - height, bw, 5);
       box('#df8d53', offset, 8 - height, bw, 3);
       box('#ffd082', offset + 2, 8 - height, bw - 4, 1);
-      if (room.insulation && top && wx % 3 === 2) {
+      if (room.insulation && windowpane) {
         for (const i of [4, 20]) {
           box('#383427', i, -7, 8, 24);
           box('#885441', i + 1, -6, 6, 21);
@@ -446,21 +463,21 @@ const Paint = (() => {
     const ember = frame % 12;
     if (ember < 6) rect(c, '#ffc956', x - 2 - (wind + 1) * ember * 0.5, y - 11 - ember, 1, 1);
   }
-  // Follow the simulation's roof tiles, including gaps in damaged buildings.
-  // Spans stop rain and haze at the walls without testing each particle.
-  function openSky(world, left, top, w, h, mask) {
-    const sky = new Path2D();
-    for (let j = Math.floor(top / tile); j * tile < top + h; j++) {
-      let edge = 0;
-      for (let i = Math.floor(left / tile); i * tile < left + w; i++) {
-        if (i >= 0 && i < W && j >= 0 && j < H && mask[id(i, j)] && world.roofs[id(i, j)] == null) continue;
-        const start = i * tile - left;
-        if (edge < start) sky.rect(edge, j * tile - top, start - edge, tile);
-        edge = start + tile;
+  // Reject the whole particle when it crosses a roof or the edge of the
+  // survey. Most drops occupy just one cell, even during storms.
+  function outside(world, mask, x0, y0, x1, y1) {
+    const i0 = Math.floor(x0 / tile),
+      j0 = Math.floor(y0 / tile);
+    const i1 = Math.floor(x1 / tile),
+      j1 = Math.floor(y1 / tile);
+    if (i0 < 0 || j0 < 0 || i1 >= W || j1 >= H) return false;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const q = id(i, j);
+        if (!mask[q] || world.roofs[q] != null) return false;
       }
-      if (edge < w) sky.rect(edge, j * tile - top, w - edge, tile);
     }
-    return sky;
+    return true;
   }
   function wetSurface(c, k, u, v, a, time, sea, storm) {
     const x = u - 7 + ((a >>> 6) % 15),
@@ -504,7 +521,13 @@ const Paint = (() => {
     sprites.set(key, sprite);
     return sprite;
   }
-  function precipitation(c, w, h, weather, t, reduced) {
+  function precipitation(c, weather, t, reduced, world, mask, left, top, stride) {
+    // Draw weather in backing pixels. A distant camera still has a bounded
+    // particle budget, and the thinnest drops remain a whole pixel wide.
+    const w = c.canvas.width,
+      h = c.canvas.height;
+    c.save();
+    c.resetTransform();
     const storm = weather === 'storm',
       snow = weather === 'snow';
     const count = Math.min(440, (w * h) / (storm ? 810 : snow ? 1090 : 1590)) * (reduced ? 0.84 : 1);
@@ -518,8 +541,15 @@ const Paint = (() => {
       const phase = t * (close ? 1.17 : 0.8 + ((a >>> 5) & 15) * 0.012);
       const x = (((a % (w + 16)) + w + 16 - ((phase * wind) % (w + 16))) % (w + 16)) - 12;
       const y = (((a >>> 12) + phase * speed) % (h + 16)) - 14;
+      const u = snow ? x + Math.sin(phase * 1.8 + i) * 7 : x;
+      const X = left + Math.floor(u) * stride,
+        Y = top + Math.floor(y) * stride;
+      const end = storm ? (close ? 12 : 8) : close ? 8 : 5;
+      const dx = snow ? 1 : Math.floor(end * (storm ? 0.77 : 0.29));
+      const dy = snow ? 2 : end - 1;
+      const pad = snow ? stride : 0;
+      if (!outside(world, mask, X - pad, Y - pad, X + dx * stride, Y + dy * stride)) continue;
       if (snow) {
-        const u = x + Math.sin(phase * 1.8 + i) * 7;
         if (close) rect(c, '#69899b87', u, y + 1, 2, 2);
         rect(c, close ? '#fffcf1eb' : '#e7f3ffe0', u, y, close ? 2 : 1, close ? 2 : 1);
         if (i % 9 === 0) {
@@ -528,6 +558,7 @@ const Paint = (() => {
         }
       } else c.drawImage(close ? near : far, Math.floor(x), Math.floor(y));
     }
+    c.restore();
   }
   function seaFog(c, w, h, t, night) {
     const bank = c.createRadialGradient(w * 0.5, h * 0.53, 24, w * 0.5, h * 0.53, Math.max(w, h) * 0.54);
@@ -547,22 +578,119 @@ const Paint = (() => {
     }
     c.restore();
   }
-  function paintChunk(g, a, b) {
-    const key = a + ',' + b;
-    if (fields.has(key)) return fields.get(key);
-    const sz = 8,
-      cv = makeCanvas(sz * 32, sz * 32),
-      c = cv.getContext('2d');
-    for (let j = 0; j < sz; j++)
-      for (let i = 0; i < sz; i++) {
-        const u = i + a * sz,
-          v = j + b * sz;
-        if (u < 0 || u >= W || v < 0 || v >= H) continue;
-        ground(c, g, id(u, v), i * 32, j * 32);
+  // At overview scales, a tile is only a few pixels wide. Paint its surface
+  // features at that resolution instead of allocating full-size terrain.
+  function overviewGround(c, g, q, X, Y) {
+    const k = g.world.ground[q],
+      a = hash(q + g.s.seed);
+    rect(c, colours[k], X, Y, tile, tile);
+    rect(c, a & 1 ? '#142a3220' : '#f8e1a417', X + (a & 12), Y + ((a >> 5) & 12), 16, 12);
+    if (wet(k)) {
+      for (const [dx, dy] of dirs) {
+        const other = g.world.ground[q + dx + W * dy];
+        if (other && !wet(other) && other !== 'u')
+          rect(c, '#8fbcac', X + (dx > 0 ? 28 : 0), Y + (dy > 0 ? 28 : 0), dx ? 4 : 32, dy ? 4 : 32);
       }
-    if (fields.size > 90) fields.delete(fields.keys().next().value);
-    fields.set(key, cv);
-    return cv;
+    } else if (k === 'r') {
+      const line = g.world.roadLines?.[q];
+      if (line & 1) rect(c, '#cab680', X + 4, Y + 14, 16, 3);
+      if (line & 2) rect(c, '#cab680', X + 14, Y + 4, 3, 16);
+    } else if (k === 'f' || k === 'b') {
+      for (let j = 0; j < 32; j += 8) rect(c, '#43282766', X, Y + j, 32, 2);
+    } else if (k === 'c') {
+      rect(c, '#414f4c', X, Y, 32, 2);
+      rect(c, '#414f4c', X, Y, 2, 32);
+    } else if (k === 'a' || k === 'g') {
+      rect(c, '#435f39', X + ((a >> 8) & 24), Y + ((a >> 16) & 24), 5, 6);
+    }
+  }
+  function seasons(c, season, k, exposed, a, u, v, small) {
+    if (exposed && season === 1 && 'rb'.includes(k) && a % 4 !== 0) {
+      const dx = u + (a % 2 ? 9 : -10);
+      for (let n = 0; n < (small ? 2 : 7); n++) {
+        const j = (a >>> (n * 4)) & 31;
+        rect(
+          c,
+          n < 4 ? '#b3ced75e' : '#e1e9ed8c',
+          dx - 3 + (j & 3),
+          v - 16 + (j % 29),
+          2 + (j % 5),
+          1 + (j % 3)
+        );
+      }
+    }
+    if (exposed && season === 1 && 'gads'.includes(k)) {
+      rect(c, '#cddef0ab', u - 16, v - 16, 32, 32);
+      if (!small)
+        for (let n = 0; n < 7; n++)
+          rect(c, '#e3e7deaa', u - 13 + ((a >> n) & 23), v - 14 + ((a >> (n * 3)) & 25), 5, 3);
+    }
+    if (season === 3 && 'ga'.includes(k)) rect(c, '#c7b73530', u - 16, v - 16, 32, 32);
+    if (season === 2 && 'ga'.includes(k)) rect(c, '#8ede3930', u - 16, v - 16, 32, 32);
+  }
+  function coastFeature(world, coast, q) {
+    const raw = world.ground[q],
+      sea = world.coastal;
+    return (
+      raw === 'u' ||
+      raw === 'm' ||
+      sea.bars.has(q) ||
+      sea.visitors.has(q) ||
+      sea.wrecks.has(q) ||
+      coast.parcels[q] ||
+      coast.posts[q] ||
+      coast.pots[q]
+    );
+  }
+  // Each chunk stays at 256 square backing pixels. Transparent cells are
+  // filled on first discovery. A zoomed-out viewport fits in the cache, so
+  // scrolling does not continually evict and redraw the same set of chunks.
+  function terrainChunk(cache, g, bx, by, stride, season, sight) {
+    const sz = 8 * stride,
+      key = id(bx, by);
+    let part = cache.get(key);
+    if (part) {
+      cache.delete(key);
+      cache.set(key, part);
+      if (part.revision === sight.revision) return part;
+    }
+    for (let j = 0; j < sz && by + j < H; j++)
+      for (let i = 0; i < sz && bx + i < W; i++) {
+        const q = id(bx + i, by + j);
+        if (!sight.mask[q] || part?.painted[i + j * sz]) continue;
+        if (!part) {
+          const image = makeCanvas(256, 256);
+          const ctx = image.getContext('2d');
+          ctx.scale(1 / stride, 1 / stride);
+          part = {
+            image,
+            ctx,
+            painted: new Uint8Array(sz * sz),
+            left: bx * tile,
+            top: by * tile,
+            size: sz * tile,
+          };
+          cache.set(key, part);
+          if (cache.size > 96) cache.delete(cache.keys().next().value);
+        }
+        const X = i * tile,
+          Y = j * tile;
+        if (stride > 1) overviewGround(part.ctx, g, q, X, Y);
+        else ground(part.ctx, g, q, X, Y);
+        seasons(
+          part.ctx,
+          season,
+          g.world.ground[q],
+          g.world.roofs[q] == null,
+          hash(q),
+          X + 16,
+          Y + 16,
+          stride > 1
+        );
+        part.painted[i + j * sz] = 1;
+      }
+    if (part) part.revision = sight.revision;
+    return part;
   }
   const interactive = (f) => f && (!f.decor || !!Stock.fittings[f.k]);
   function here(g, p) {
@@ -750,7 +878,7 @@ const Paint = (() => {
       this.el = canvas;
       this.ctx = canvas.getContext('2d');
       this.g = g;
-      fields.clear();
+      this.fields = new Map();
       this.ai = new Map();
       this.hero = {};
       this.aim = -1;
@@ -764,14 +892,27 @@ const Paint = (() => {
       let scale = (a.width < 650 ? 1.55 : Math.min(3, Math.max(1.5, a.width / 650))) * (this.zoom || 1);
       // Frame the whole worksite, even at maximum map magnification.
       if (this.work) scale = Math.max(1, Math.min(5.5, a.width / 136, a.height / 119));
-      this.el.width = Math.round(a.width / scale);
-      this.el.height = Math.round(a.height / scale);
+      // Keep map coordinates in logical 32-pixel tiles. Choose a power of two
+      // for the backing store so texel boundaries line up across chunks.
+      const w = Math.max(1, Math.round(a.width / scale)),
+        h = Math.max(1, Math.round(a.height / scale));
+      let stride = 1;
+      while (!this.work && (w * h > 1250000 * stride * stride || Math.max(w, h) > 2048 * stride)) stride *= 2;
+      if (this.stride !== stride) this.fields.clear();
+      this.stride = stride;
+      this.width = Math.ceil(w / stride) * stride;
+      this.height = Math.ceil(h / stride) * stride;
+      this.el.width = this.width / stride;
+      this.el.height = this.height / stride;
+      this.ctx.setTransform(1 / stride, 0, 0, 1 / stride, 0, 0);
       this.ctx.imageSmoothingEnabled = false;
+      this.scene = null;
+      this.vignette = null;
     }
     coord(clientX, clientY) {
       const a = this.el.getBoundingClientRect();
-      const u = Math.floor((((clientX - a.left) * this.el.width) / a.width + this.left) / 32),
-        v = Math.floor((((clientY - a.top) * this.el.height) / a.height + this.top) / 32);
+      const u = Math.floor((((clientX - a.left) * this.width) / a.width + this.left) / 32),
+        v = Math.floor((((clientY - a.top) * this.height) / a.height + this.top) / 32);
       return u < 0 || v < 0 || u >= W || v >= H ? -1 : id(u, v);
     }
     smooth(s, p, t, speed) {
@@ -792,20 +933,102 @@ const Paint = (() => {
       s.v = s.v0 + (y(p) - s.v0) * f;
       s.moving = f < 1;
     }
-    sky(left, top, w, h) {
-      const prev = this.roofMask,
-        sight = this.g.sight();
-      if (prev?.sight === sight && prev.left === left && prev.top === top && prev.w === w && prev.h === h)
-        return prev.path;
-      const path = openSky(this.g.world, left, top, w, h, sight.mask);
-      this.roofMask = { path, left, top, w, h, sight };
-      return path;
+    // The static surface, weather coverage and ordered draw lists share one
+    // survey. Pad the lists by a couple of tiles for a smooth camera pan.
+    viewport(u0, v0, u1, v1, sight, season, weather) {
+      const g = this.g,
+        s = g.s,
+        world = g.world,
+        prev = this.scene;
+      if (
+        prev &&
+        prev.revision === sight.revision &&
+        prev.objects === g.objectRevision &&
+        prev.t === s.t &&
+        prev.p === s.p &&
+        prev.weather === weather &&
+        prev.season === season &&
+        prev.x0 <= u0 &&
+        prev.y0 <= v0 &&
+        prev.x1 >= u1 &&
+        prev.y1 >= v1
+      )
+        return prev;
+      const x0 = u0 - 2,
+        y0 = v0 - 2,
+        x1 = u1 + 2,
+        y1 = v1 + 2;
+      const chunks = [],
+        surfaces = [],
+        props = [],
+        sky = weather === 'clear' ? null : new Path2D();
+      const visible = sight.mask,
+        stride = this.stride,
+        sz = 8 * stride;
+      const imin = Math.max(0, x0),
+        jmin = Math.max(0, y0),
+        imax = Math.min(x1, W - 1),
+        jmax = Math.min(y1, H - 1);
+      for (let j = Math.floor(jmin / sz) * sz; j <= jmax; j += sz)
+        for (let i = Math.floor(imin / sz) * sz; i <= imax; i += sz) {
+          const chunk = terrainChunk(this.fields, g, i, j, stride, season, sight);
+          if (chunk) chunks.push(chunk);
+        }
+      const actors = new Set([s.p, ...s.beasts.map((b) => b.p), ...g.wetTracks.map((a) => a.p)]);
+      for (const a of Object.values(s.restorations.sites)) actors.add(a.p);
+      const rainy = weather === 'rain' || weather === 'storm';
+      for (let j = jmin; j <= jmax; j++) {
+        let start = -1;
+        for (let i = imin; i <= imax; i++) {
+          const q = id(i, j),
+            exposed = world.roofs[q] == null;
+          if (sky) {
+            if (visible[q] && exposed) {
+              if (start < 0) start = i;
+            } else if (start >= 0) {
+              sky.rect(start * tile, j * tile, (i - start) * tile, tile);
+              start = -1;
+            }
+          }
+          if (!visible[q]) continue;
+          const raw = world.ground[q],
+            lot = world.buildings[q] != null;
+          const fine = stride === 1 || range(s.p, q) <= 12;
+          // Sample tiny ripples and splashes at low zoom. All actual objects
+          // (including shore gear and animals) remain visible at every scale.
+          if (
+            coastFeature(world, s.coast, q) ||
+            raw === 't' ||
+            (raw === 'w' && (fine || hash(q) % 9 === 0)) ||
+            (exposed && (lot || (rainy && (fine || hash(q) % 11 === 0))))
+          )
+            surfaces.push(q);
+          if (world.objects[q] || world.trim[q] || lot || actors.has(q) || g.harbourPositions.has(q))
+            props.push(q);
+        }
+        if (start >= 0) sky.rect(start * tile, j * tile, (imax + 1 - start) * tile, tile);
+      }
+      return (this.scene = {
+        x0,
+        y0,
+        x1,
+        y1,
+        chunks,
+        surfaces,
+        props,
+        sky,
+        revision: sight.revision,
+        p: s.p,
+        t: s.t,
+        objects: g.objectRevision,
+        weather,
+        season,
+      });
     }
     canPlace(p) {
       if (p < 0 || !this.g.visible(p)) return false;
       if (this.buildTiles.includes(p)) return true;
-      if (this.build !== 'relocate' || p < 0 || p === this.g.s.p || range(this.g.s.p, p) > this.g.visibility)
-        return false;
+      if (this.build !== 'relocate' || p === this.g.s.p) return false;
       // The placement session owns an immutable set of neighbouring tiles.
       // Cache the more expensive exit check when pointing across the room.
       if (this.candidate?.tiles !== this.buildTiles || this.candidate.p !== p)
@@ -835,174 +1058,106 @@ const Paint = (() => {
     }
     draw(t, hints, route = [], reduced = false) {
       const c = this.ctx,
-        w = c.canvas.width,
-        h = c.canvas.height,
+        w = this.width,
+        h = this.height,
         g = this.g,
         s = g.s,
         p = s.p,
         hero = this.hero;
-      if (this.roofRevision !== g.world.roofRevision) {
+      const { weather, phase: season, sun, temp } = g.climate();
+      if (this.roofRevision !== g.world.roofRevision || this.season !== season) {
         this.roofRevision = g.world.roofRevision;
-        fields.clear();
-        this.roofMask = null;
+        this.season = season;
+        this.fields.clear();
+        this.scene = null;
       }
       this.smooth(hero, p, t, reduced ? 0.001 : 0.125);
       const job = this.work;
       const cx = job ? x(job.p) * tile + 16 - job.side * 13 : hero.u * tile + 16,
         cy = job ? y(job.p) * tile + 16 : hero.v * tile + 16;
-      const L = (this.left = Math.round(cx - w / 2)),
-        T = (this.top = Math.round(cy - h * (job ? 0.49 : 0.53)));
+      const stride = this.stride;
+      const L = (this.left = Math.round((cx - w / 2) / stride) * stride),
+        T = (this.top = Math.round((cy - h * (job ? 0.49 : 0.53)) / stride) * stride);
       const u0 = Math.floor(L / 32) - 2,
         v0 = Math.floor(T / 32) - 2,
         u1 = u0 + Math.ceil(w / 32) + 5,
         v1 = v0 + Math.ceil(h / 32) + 7;
       const U = (q) => x(q) * 32 - L + 16,
         V = (q) => y(q) * 32 - T + 16;
-      const { weather, phase: season, sun, temp } = g.climate(),
-        night = !sun,
+      const night = !sun,
         sight = g.sight(),
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
-        sky = weather === 'clear' ? null : this.sky(L, T, w, h);
+        { sky, chunks, surfaces, props } = this.viewport(u0, v0, u1, v1, sight, season, weather);
       const lights = [],
         marks = [],
         leaks = [],
         actors = {};
       let torch;
-      // The terrain cache is never used outside the actual field of view.
-      // Draw remembered geography underneath it like a faded printed chart.
-      const chart = this.chart || (this.chart = makeCanvas(W, H));
-      const atlas = chart.getContext('2d');
-      if (this.lastSurvey !== sight) {
-        const update = (q) => {
-          const terrain = g.world.ground[q];
-          atlas.fillStyle = g.rememberedBlock(q)
-            ? '#37484a'
-            : terrain === 'h'
-              ? '#677069'
-              : colours[terrain] || '#254751';
-          atlas.fillRect(x(q), y(q), 1, 1);
-        };
-        if (!this.lastSurvey) {
-          for (let q = 0; q < Coast.N; q++) if (g.seen[q]) update(q);
-        } else for (const q of this.lastSurvey.tiles) update(q);
-        for (const q of sight.tiles) update(q);
-        this.lastSurvey = sight;
-      }
       c.fillStyle = '#101f28';
       c.fillRect(0, 0, w, h);
-      c.globalAlpha = 0.52;
-      c.drawImage(chart, -L, -T, W * 32, H * 32);
-      c.globalAlpha = 1;
-      for (let i = Math.floor(u0 / 4) * 4; i <= u1; i += 4) {
-        rect(c, '#739c9e12', i * 32 - L, 0, 1, h);
-        for (let j = Math.floor(v0 / 4) * 4; j <= v1; j += 4) {
+      const spacing = 4 * stride,
+        firstX = Math.floor(u0 / spacing) * spacing,
+        firstY = Math.floor(v0 / spacing) * spacing;
+      for (let i = firstX; i <= u1; i += spacing) {
+        rect(c, '#739c9e12', i * 32 - L, 0, stride, h);
+        for (let j = firstY; j <= v1; j += spacing) {
           const dx = i * 32 - L,
             dy = j * 32 - T;
-          rect(c, '#73aaa739', dx - 3, dy, 7, 1);
-          rect(c, '#73aaa739', dx, dy - 3, 1, 7);
+          rect(c, '#73aaa739', dx - 3 * stride, dy, 7 * stride, stride);
+          rect(c, '#73aaa739', dx, dy - 3 * stride, stride, 7 * stride);
         }
       }
-      for (let j = Math.floor(v0 / 4) * 4; j <= v1; j += 4) rect(c, '#739c9e12', 0, j * 32 - T, w, 1);
+      for (let j = firstY; j <= v1; j += spacing) rect(c, '#739c9e12', 0, j * 32 - T, w, stride);
       const live = (q) => sight.mask[q];
-      c.save();
-      // Clip runs rather than the whole map. At wide zoom the number of
-      // full-resolution ground chunks depends on eyesight, not screen width.
-      c.beginPath();
-      const chunks = new Set();
-      for (let j = Math.max(0, v0); j <= Math.min(H - 1, v1); j++) {
-        let start = -1;
-        for (let i = Math.max(0, u0); i <= Math.min(W - 1, u1) + 1; i++) {
-          if (i < W && i <= u1 && live(id(i, j))) {
-            if (start < 0) start = i;
-            chunks.add((j >> 3) * 1024 + (i >> 3));
-          } else if (start >= 0) {
-            c.rect(start * 32 - L, j * 32 - T, (i - start) * 32, 32);
-            start = -1;
-          }
-        }
-      }
-      c.clip();
-      for (const z of chunks) {
-        const a = z % 1024,
-          b = Math.floor(z / 1024);
-        c.drawImage(paintChunk(g, a, b), a * 256 - L, b * 256 - T);
-      }
-      c.restore();
+      for (const part of chunks) c.drawImage(part.image, part.left - L, part.top - T, part.size, part.size);
       const time = reduced ? 1 : t,
         aim = this.aim;
-      for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
-        for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
-          const q = id(i, j);
-          if (!live(q)) continue;
-          const k = g.groundAt(q),
-            a = hash(q),
-            u = U(q),
-            v = V(q);
-          const exposed = g.world.roofs[q] == null,
-            sea = wet(k);
-          if (exposed && k !== 'h') {
-            const lot = g.lotAt(q);
-            if (lot) {
-              // A ruin can be entirely open. Scatter a few puddles but still flag
-              // storage, the player's square and any gap under the pointer.
-              const sample = !g.isOpenRoof(lot) || a % 53 === 0;
-              if (sample) leakFloor(c, u, v, rainy, snow, sun);
-              if (
-                (sample || q === p || q === aim || g.get(q)?.items) &&
-                (q === aim || range(p, q) <= g.visibility)
-              )
-                leaks.push(q);
-            }
+      for (const q of surfaces) {
+        const k = g.groundAt(q),
+          a = hash(q),
+          u = U(q),
+          v = V(q);
+        const exposed = g.world.roofs[q] == null,
+          sea = wet(k);
+        if (exposed && k !== 'h') {
+          const lot = g.lotAt(q);
+          if (lot) {
+            // A ruin can be entirely open. Scatter a few puddles but still flag
+            // storage, the player's square and any gap under the pointer.
+            const sample = !g.isOpenRoof(lot) || a % 53 === 0;
+            if (sample) leakFloor(c, u, v, rainy, snow, sun);
+            if (sample || q === p || q === aim || g.get(q)?.items) leaks.push(q);
           }
-          if (exposed && season === 1 && 'rb'.includes(k) && a % 4 !== 0) {
-            const dx = u + (a % 2 ? 9 : -10);
-            for (let n = 0; n < 7; n++) {
-              const j = (a >>> (n * 4)) & 31;
-              rect(
-                c,
-                n < 4 ? '#b3ced75e' : '#e1e9ed8c',
-                dx - 3 + (j & 3),
-                v - 16 + (j % 29),
-                2 + (j % 5),
-                1 + (j % 3)
-              );
-            }
-          }
-          if (exposed && season === 1 && 'gads'.includes(k)) {
-            rect(c, '#cddef0ab', u - 16, v - 16, 32, 32);
-            for (let n = 0; n < 7; n++)
-              rect(c, '#e3e7deaa', u - 13 + ((a >> n) & 23), v - 14 + ((a >> (n * 3)) & 25), 5, 3);
-          }
-          if (season === 3 && 'ga'.includes(k)) rect(c, '#c7b73530', u - 16, v - 16, 32, 32);
-          if (season === 2 && 'ga'.includes(k)) rect(c, '#8ede3930', u - 16, v - 16, 32, 32);
-          if (sea) {
-            if (g.world.ground[q] === 'u') rect(c, '#276c70af', u - 16, v - 16, 32, 32);
-            for (let n = 0; n < 3; n++) {
-              const l = (a >> (n * 4)) & 15,
-                m = (a >> (n * 3)) & 7;
-              const z = (time * 0.5 + (a % 17) + n * 0.3) % 1;
-              rect(
-                c,
-                z > 0.4 && z < 0.68 ? '#b2d4b3' : '#93c7b067',
-                u - 14 + l + 5 * z,
-                v - 14 + n * 9 + m,
-                Math.floor(2 + Math.sin(z * 3.14) * 8),
-                1
-              );
-            }
-          } else if (k === 't') {
-            for (let n = 0; n < 3; n++)
-              glow(c, u + Math.sin(n * 3 + time) * 9, v - ((time * 8 + n * 13) % 26), 14, '#d2ed6866');
-            rect(c, '#d4e67b', u - 2, v, 5, 2);
-          }
-          CoastLife.draw(c, g, q, u, v, time);
-          if (rainy && exposed && u > -16 && v > -16 && u < w + 16 && v < h + 16)
-            wetSurface(c, k, u, v, a, time, sea, storm);
         }
+        const fine = stride === 1 || range(p, q) <= 12;
+        if (sea) {
+          if (g.world.ground[q] === 'u') rect(c, '#276c70af', u - 16, v - 16, 32, 32);
+          for (let n = 0; n < (fine ? 3 : 1); n++) {
+            const l = (a >> (n * 4)) & 15,
+              m = (a >> (n * 3)) & 7;
+            const z = (time * 0.5 + (a % 17) + n * 0.3) % 1;
+            rect(
+              c,
+              z > 0.4 && z < 0.68 ? '#b2d4b3' : '#93c7b067',
+              u - 14 + l + 5 * z,
+              v - 14 + n * 9 + m,
+              Math.floor(2 + Math.sin(z * 3.14) * 8),
+              1
+            );
+          }
+        } else if (k === 't') {
+          for (let n = 0; n < (fine ? 3 : 0); n++)
+            glow(c, u + Math.sin(n * 3 + time) * 9, v - ((time * 8 + n * 13) % 26), 14, '#d2ed6866');
+          rect(c, '#d4e67b', u - 2, v, 5, 2);
+        }
+        if (coastFeature(g.world, s.coast, q)) CoastLife.draw(c, g, q, u, v, time);
+        if (rainy && exposed && (fine || a % 11 === 0) && u > -16 && v > -16 && u < w + 16 && v < h + 16)
+          wetSurface(c, k, u, v, a, time, sea, storm);
       }
-      for (const q of route) rect(c, '#ffe89dbe', U(q) - 2, V(q) - 2, 4, 4);
+      const dot = Math.max(2, stride);
+      for (const q of route) rect(c, '#ffe89dbe', U(q) - dot, V(q) - dot, 2 * dot, 2 * dot);
       if (this.build) {
         for (const q of this.buildTiles) {
           if (!sight.mask[q]) continue;
@@ -1017,189 +1172,179 @@ const Paint = (() => {
         }
       }
       for (const b of s.beasts) {
-        if (b.hp <= 0 || !sight.mask[b.p]) continue;
+        if (b.hp <= 0 || !sight.mask[b.p] || x(b.p) < u0 || x(b.p) > u1 || y(b.p) < v0 || y(b.p) > v1)
+          continue;
         if (!this.ai.has(b)) this.ai.set(b, {});
         const a = this.ai.get(b);
         this.smooth(a, b.p, t, 0.16);
         actors[b.p] = [b, a];
       }
-      for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
-        for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
-          const q = id(i, j);
-          if (!live(q)) continue;
-          const f = g.get(q),
-            k = g.groundAt(q),
-            u = U(q),
-            v = V(q),
-            a = hash(q),
-            fade = q !== p && i === x(p) && j > y(p) && j <= y(p) + 2;
-          if (fade) c.globalAlpha = 0.46;
-          const trim = g.world.trim[q];
-          if (trim && !f) {
-            if (
-              trim !== 'rug' &&
-              trim !== 'reeds' &&
-              trim !== 'pallet' &&
-              trim !== 'plank' &&
-              range(p, q) <= 1
-            )
-              c.globalAlpha = 0.42;
-            Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
-            c.globalAlpha = 1;
-          }
-          if (k === 'h') wall(c, g, q, u - 16, v - 16);
-          const lot = g.lotAt(q),
-            room = lot && s.bases[lot.key];
-          if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
-          if (room?.stove && lot.flue === q) {
-            const lit = room.heatUntil > s.t;
-            roomStove(c, u, v, lit, time);
-            if (lit) lights.push([u, v - 6, true]);
-          }
-          if (f && !(job?.assemble && job.p === q)) {
-            if (f.k === 'trader') Props.draw(c, 'trader', u, v, f.s >> 2);
-            else if (['tree', 'bush', 'rock'].includes(f.k)) {
-              if (f.k !== 'tree' || !f.last || s.t - f.last >= 5760)
-                c.drawImage(
-                  natural(
-                    f.k,
-                    f.last && s.t - f.last < 2160 ? 6 : a % 6,
-                    season === 1 && g.world.roofs[q] == null
-                  ),
-                  u - 48,
-                  v - 91
-                );
-              else Props.draw(c, 'post', u, v, a);
-            } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
-              Icons.draw(
-                c,
-                f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i,
-                u - 16,
-                v - 20
-              );
-            } else fixture(c, f, u, v, a, time, s.t);
-            if (f.k === 'fire' && !reduced)
-              for (let n = 0; n < 6; n++) {
-                const life = (time * 0.62 + n * 0.21) % 1;
-                rect(
-                  c,
-                  n % 3 === 0 ? '#ffb458' : '#ddd3b477',
-                  u + Math.sin(n + time * 2) * 3 - life * 9,
-                  v - 16 - life * 22,
-                  life > 0.6 ? 2 : 1,
-                  1
-                );
-              }
-            if (f.k === 'fire' || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
-              lights.push([u, v - (f.k === 'lamp' ? 41 : 9), f.k === 'fire']);
-            if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
-            if (interactive(f) && (!f.decor || hints || q === aim) && range(p, q) <= g.visibility) {
-              const done =
-                (f.action === 'log' && s.notes.includes(f.s)) ||
-                (f.action === 'trade' && s.standing[f.s >> 2] > 0);
-              let col = done
-                ? '#9edf77'
-                : f.action === 'trade' || f.action === 'log' || f.k === 'bag'
-                  ? '#ff8240'
-                  : f.action
-                    ? '#94ded4'
-                    : f.lock
-                      ? '#ee8558'
-                      : '#ffd473';
-              if (f.items && !f.items.length && !f.action) col = '#788477';
-              if (
-                (hints ||
-                  q === aim ||
-                  range(p, q) <= 1 ||
-                  (f.first && !f.items) ||
-                  f.action === 'log' ||
-                  f.action === 'trade' ||
-                  f.k === 'bag') &&
-                (!['tree', 'rock'].includes(f.k) || hints || q === aim)
-              ) {
-                const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
-                marks.push([
-                  u + 10,
-                  v - (f.k === 'tree' ? 29 : 17) + Math.floor(Math.sin(time * 3 + (a % 8))),
-                  col,
-                  big ? 4 : 3,
-                  f.lock ? 'key' : big ? 'cross' : f.action ? 'dot' : '',
-                ]);
-              }
-            }
-          }
+      for (const q of props) {
+        const i = x(q),
+          j = y(q);
+        if (i < u0 || i > u1 || j < v0 || j > v1) continue;
+        const f = g.get(q),
+          k = g.groundAt(q),
+          u = U(q),
+          v = V(q),
+          a = hash(q),
+          fade = q !== p && i === x(p) && j > y(p) && j <= y(p) + 2;
+        if (fade) c.globalAlpha = 0.46;
+        const trim = g.world.trim[q];
+        if (trim && !f) {
+          if (trim !== 'rug' && trim !== 'reeds' && trim !== 'pallet' && trim !== 'plank' && range(p, q) <= 1)
+            c.globalAlpha = 0.42;
+          Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
           c.globalAlpha = 1;
+        }
+        if (k === 'h') wall(c, g, q, u - 16, v - 16);
+        const lot = g.lotAt(q),
+          room = lot && s.bases[lot.key];
+        if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
+        if (room?.stove && lot.flue === q) {
+          const lit = room.heatUntil > s.t;
+          roomStove(c, u, v, lit, time);
+          if (lit) lights.push([u, v - 6, true]);
+        }
+        if (f && !(job?.assemble && job.p === q)) {
+          if (f.k === 'trader') Props.draw(c, 'trader', u, v, f.s >> 2);
+          else if (['tree', 'bush', 'rock'].includes(f.k)) {
+            if (f.k !== 'tree' || !f.last || s.t - f.last >= 5760)
+              c.drawImage(
+                natural(
+                  f.k,
+                  f.last && s.t - f.last < 2160 ? 6 : a % 6,
+                  season === 1 && g.world.roofs[q] == null
+                ),
+                u - 48,
+                v - 91
+              );
+            else Props.draw(c, 'post', u, v, a);
+          } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
+            Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i, u - 16, v - 20);
+          } else fixture(c, f, u, v, a, time, s.t);
+          if (f.k === 'fire' && !reduced)
+            for (let n = 0; n < 6; n++) {
+              const life = (time * 0.62 + n * 0.21) % 1;
+              rect(
+                c,
+                n % 3 === 0 ? '#ffb458' : '#ddd3b477',
+                u + Math.sin(n + time * 2) * 3 - life * 9,
+                v - 16 - life * 22,
+                life > 0.6 ? 2 : 1,
+                1
+              );
+            }
+          if (f.k === 'fire' || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
+            lights.push([u, v - (f.k === 'lamp' ? 41 : 9), f.k === 'fire']);
+          if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
+          if (interactive(f) && (!f.decor || hints || q === aim)) {
+            const done =
+              (f.action === 'log' && s.notes.includes(f.s)) ||
+              (f.action === 'trade' && s.standing[f.s >> 2] > 0);
+            let col = done
+              ? '#9edf77'
+              : f.action === 'trade' || f.action === 'log' || f.k === 'bag'
+                ? '#ff8240'
+                : f.action
+                  ? '#94ded4'
+                  : f.lock
+                    ? '#ee8558'
+                    : '#ffd473';
+            if (f.items && !f.items.length && !f.action) col = '#788477';
+            if (
+              (hints ||
+                q === aim ||
+                range(p, q) <= 1 ||
+                (f.first && !f.items) ||
+                f.action === 'log' ||
+                f.action === 'trade' ||
+                f.k === 'bag') &&
+              (!['tree', 'rock'].includes(f.k) || hints || q === aim)
+            ) {
+              const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
+              marks.push([
+                u + 10,
+                v - (f.k === 'tree' ? 29 : 17) + Math.floor(Math.sin(time * 3 + (a % 8))),
+                col,
+                big ? 4 : 3,
+                f.lock ? 'key' : big ? 'cross' : f.action ? 'dot' : '',
+              ]);
+            }
+          }
+        }
+        if (fade) c.globalAlpha = 1;
+        if (room || f?.quilt || HomeLife.capacity(f) || (!f && g.wetTracks.length && range(p, q) < 11))
           HomeLife.draw(c, g, q, u, v, time, lights, true);
-          Restoration.draw(c, g, q, u, v, time);
-          HistoryBook.draw(c, g, q, u, v, time, lights);
-          if (actors[q]) {
-            const [b, r] = actors[q],
-              X = Math.round(r.u * 32 + 16) - L,
-              Y = Math.round(r.v * 32 + 16) - T;
-            Actors.animal(
-              c,
-              X,
-              Y,
-              b.type,
-              r.dir >= 0 ? r.dir : 2,
-              time,
-              r.moving,
-              this.enemy === b && t - this.hit < 0.14
-            );
-            if (b.anger || b.hp < b.max) {
-              rect(c, '#142021', X - 12, Y - 23, 24, 4);
-              rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
+        if (room?.aerial || Restoration.occupies(g, q)) Restoration.draw(c, g, q, u, v, time);
+        if (g.harbourPositions.has(q)) HistoryBook.draw(c, g, q, u, v, time, lights);
+        if (actors[q]) {
+          const [b, r] = actors[q],
+            X = Math.round(r.u * 32 + 16) - L,
+            Y = Math.round(r.v * 32 + 16) - T;
+          Actors.animal(
+            c,
+            X,
+            Y,
+            b.type,
+            r.dir >= 0 ? r.dir : 2,
+            time,
+            r.moving,
+            this.enemy === b && t - this.hit < 0.14
+          );
+          if (b.anger || b.hp < b.max) {
+            rect(c, '#142021', X - 12, Y - 23, 24, 4);
+            rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
+          }
+        }
+        if (q === p && !job) {
+          const X = Math.round(cx) - L,
+            Y = Math.round(cy) - T;
+          if (k === 'w' && !Restoration.boat(g)) Props.draw(c, 'dinghy', X, Y + 2, 0);
+          const hauling = s.haul;
+          let load = null;
+          if (hauling && (this.build !== 'relocate' || aim < 0)) {
+            let trail = hauling.trail ?? hauling.source;
+            if (trail == null || range(p, trail) !== 1) trail = p - Coast.directions[s.dir];
+            if (this.dragged?.haul !== hauling) this.dragged = { haul: hauling };
+            this.smooth(this.dragged, trail, t, reduced ? 0.001 : 0.13);
+            load = {
+              source: hauling.source,
+              f: hauling.object,
+              u: Math.round(this.dragged.u * tile + 16) - L,
+              v: Math.round(this.dragged.v * tile + 16) - T,
+            };
+            if (load.v <= Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+          } else this.dragged = null;
+          const hand = g.equipped('hand')?.i;
+          const tip = Actors.player(
+            c,
+            X,
+            Y,
+            s.dir,
+            time,
+            hero.moving,
+            { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
+            t - this.hurt < 0.18,
+            !!load
+          );
+          if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+          if (tip && g.burningTorch()) {
+            torch = tip;
+            pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
+          }
+          if (k === 'm') rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
+          if (!reduced && temp <= 3 && !g.inside && s.dir !== 0) {
+            const phase = (time % 3) / 1.35;
+            if (phase < 1) {
+              const dx = s.dir === 1 ? 1 : -1,
+                u = X + dx * (5 + phase * 10),
+                v = Y - 18 - phase * 8;
+              rect(c, phase < 0.58 ? '#ecf8ff88' : '#ecf8ff48', u - 2, v, 3 + Math.floor(phase * 4), 2);
+              if (phase > 0.2) rect(c, '#d7e6ee43', u - 1, v - 2, 4, 2);
             }
           }
-          if (q === p && !job) {
-            const X = Math.round(cx) - L,
-              Y = Math.round(cy) - T;
-            if (k === 'w' && !Restoration.boat(g)) Props.draw(c, 'dinghy', X, Y + 2, 0);
-            const hauling = s.haul;
-            let load = null;
-            if (hauling && (this.build !== 'relocate' || aim < 0)) {
-              let trail = hauling.trail ?? hauling.source;
-              if (trail == null || range(p, trail) !== 1) trail = p - Coast.directions[s.dir];
-              if (this.dragged?.haul !== hauling) this.dragged = { haul: hauling };
-              this.smooth(this.dragged, trail, t, reduced ? 0.001 : 0.13);
-              load = {
-                source: hauling.source,
-                f: hauling.object,
-                u: Math.round(this.dragged.u * tile + 16) - L,
-                v: Math.round(this.dragged.v * tile + 16) - T,
-              };
-              if (load.v <= Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
-            } else this.dragged = null;
-            const hand = g.equipped('hand')?.i;
-            const tip = Actors.player(
-              c,
-              X,
-              Y,
-              s.dir,
-              time,
-              hero.moving,
-              { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
-              t - this.hurt < 0.18,
-              !!load
-            );
-            if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
-            if (tip && g.burningTorch()) {
-              torch = tip;
-              pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
-            }
-            if (k === 'm') rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
-            if (!reduced && temp <= 3 && !g.inside && s.dir !== 0) {
-              const phase = (time % 3) / 1.35;
-              if (phase < 1) {
-                const dx = s.dir === 1 ? 1 : -1,
-                  u = X + dx * (5 + phase * 10),
-                  v = Y - 18 - phase * 8;
-                rect(c, phase < 0.58 ? '#ecf8ff88' : '#ecf8ff48', u - 2, v, 3 + Math.floor(phase * 4), 2);
-                if (phase > 0.2) rect(c, '#d7e6ee43', u - 1, v - 2, 4, 2);
-              }
-            }
-            if (s.stealth) rect(c, '#a1ddd1', X - 4, Y - 37, 8, 2);
-          }
+          if (s.stealth) rect(c, '#a1ddd1', X - 4, Y - 37, 8, 2);
         }
       }
       if (!night && !reduced && weather === 'clear') {
@@ -1218,16 +1363,17 @@ const Paint = (() => {
       if ((g.hour >= 17.5 && g.hour < 21) || (g.hour >= 5 && g.hour < 7)) rect(c, '#ef873624', 0, 0, w, h);
       if (sky && weather !== 'fog') {
         c.save();
-        c.clip(sky);
-        rect(c, storm ? '#0a2a426a' : rainy ? '#153c5340' : '#93b7cf2a', 0, 0, w, h);
+        c.translate(-L, -T);
+        c.fillStyle = storm ? '#0a2a426a' : rainy ? '#153c5340' : '#93b7cf2a';
+        c.fill(sky);
         c.restore();
       }
       if (night) {
-        const radius = g.visibility * 32;
+        const radius = Math.max(4, sight.r) * tile;
         const dark = c.createRadialGradient(w / 2, h * 0.53, 12, w / 2, h * 0.53, radius);
         dark.addColorStop(0, '#0614312f');
-        dark.addColorStop(0.6, '#03132d98');
-        dark.addColorStop(1, '#030d20e8');
+        dark.addColorStop(0.6, '#03132d67');
+        dark.addColorStop(1, '#030d2088');
         c.fillStyle = dark;
         c.fillRect(0, 0, w, h);
       }
@@ -1258,24 +1404,30 @@ const Paint = (() => {
         glow(c, torch.x, torch.y - 3, (night ? 80 : 29) * pulse, night ? '#ff88204b' : '#ff730d39');
       }
       c.globalCompositeOperation = 'source-over';
-      if (sky) {
+      if (sky && weather === 'fog') {
         c.save();
+        c.translate(-L, -T);
         c.clip(sky);
-        if (weather === 'fog') seaFog(c, w, h, time, night);
-        else precipitation(c, w, h, weather, time, reduced);
+        c.translate(L, T);
+        seaFog(c, w, h, time, night);
         c.restore();
+      } else if (rainy || snow) {
+        precipitation(c, weather, time, reduced, g.world, sight.mask, L, T, stride);
       }
-      const shadow = c.createRadialGradient(
-        w / 2,
-        h * 0.51,
-        h * 0.18,
-        w / 2,
-        h * 0.51,
-        Math.max(w, h) * 0.62
-      );
-      shadow.addColorStop(0, '#141b1900');
-      shadow.addColorStop(1, '#071821aa');
-      c.fillStyle = shadow;
+      if (!this.vignette) {
+        const shadow = c.createRadialGradient(
+          w / 2,
+          h * 0.51,
+          h * 0.18,
+          w / 2,
+          h * 0.51,
+          Math.max(w, h) * 0.62
+        );
+        shadow.addColorStop(0, '#141b1900');
+        shadow.addColorStop(1, '#07182185');
+        this.vignette = shadow;
+      }
+      c.fillStyle = this.vignette;
       c.fillRect(0, 0, w, h);
       if (job) {
         Work.paint(c, job, U(job.p), V(job.p), time, fixture);
@@ -1305,25 +1457,32 @@ const Paint = (() => {
       if (aim >= 0) {
         // Bracket the actual square above the weather and night shading.
         const colour = this.build ? (this.canPlace(aim) ? '#bbec93' : '#ec6745') : '#ffda93';
+        c.save();
         c.strokeStyle = colour + '77';
-        c.lineWidth = 1;
-        c.strokeRect(U(aim) - 15.5, V(aim) - 15.5, 31, 31);
-        for (let dx = -1; dx <= 1; dx += 2)
-          for (let dy = -1; dy <= 1; dy += 2) {
-            const ax = U(aim) + dx * 15,
-              ay = V(aim) + dy * 15;
-            rect(c, colour, ax - (dx > 0 ? 6 : 0), ay, 7, 1);
-            rect(c, colour, ax, ay - (dy > 0 ? 6 : 0), 1, 7);
+        c.lineWidth = stride;
+        const left = U(aim) - 16,
+          top = V(aim) - 16,
+          length = Math.max(7, 2 * stride);
+        c.strokeRect(left + stride / 2, top + stride / 2, 32 - stride, 32 - stride);
+        for (let dx = 0; dx < 2; dx++)
+          for (let dy = 0; dy < 2; dy++) {
+            rect(c, colour, left + dx * (32 - length), top + dy * (32 - stride), length, stride);
+            rect(c, colour, left + dx * (32 - stride), top + dy * (32 - length), stride, length);
           }
+        c.restore();
       }
       for (const args of marks) badge(c, ...args);
       if (s.pin != null) {
         const dx = U(s.pin) - w / 2,
           dy = V(s.pin) - h / 2,
-          r = Math.min(1, (w / 2 - 21) / Math.abs(dx), (h / 2 - 27) / Math.abs(dy));
+          r = Math.min(1, (w / 2 - 21 * stride) / Math.abs(dx), (h / 2 - 27 * stride) / Math.abs(dy));
         const u = w / 2 + dx * r,
           v = h / 2 + dy * r;
-        badge(c, u, v, '#ff8547', 5, 'dot');
+        c.save();
+        c.translate(u, v);
+        c.scale(stride, stride);
+        badge(c, 0, 0, '#ff8547', 5, 'dot');
+        c.restore();
         if (r < 1)
           line(c, '#fff1ca', u, v, u + (dx / Math.hypot(dx, dy)) * 10, v + (dy / Math.hypot(dx, dy)) * 10, 2);
       }
@@ -1343,11 +1502,10 @@ const Paint = (() => {
       Y = (q) => (y(q) - cy) * scale + 1;
     for (let j = Math.max(0, cy); j < Math.min(H, cy + cv.height / scale); j++)
       for (let i = Math.max(0, cx); i < Math.min(W, cx + cv.width / scale); i++) {
-        const p = id(i, j),
-          k = mask[p] ? g.groundAt(p) : g.world.ground[p],
-          f = mask[p] ? g.get(p) : null,
-          seen = mask[p] || g.seen[p];
-        if (!seen) continue;
+        const p = id(i, j);
+        if (!mask[p]) continue;
+        const k = g.groundAt(p),
+          f = g.get(p);
         const colour =
           f?.k === 'tree'
             ? '#345545'
@@ -1356,7 +1514,6 @@ const Paint = (() => {
               : k === 'r' || k === 'b'
                 ? '#bba885'
                 : colours[k];
-        c.globalAlpha = mask[p] ? 1 : 0.55;
         rect(c, colour, (i - cx) * scale, (j - cy) * scale, scale, scale);
       }
     c.globalAlpha = 1;

@@ -13,7 +13,7 @@ Observe or feed familiar gulls and seals near the harbour during daylight. Check
 ## Pending simulation checks
 
 - [ ] Compare the chart, handset, tile surface, wave animation, wading, fishing, wet loads and trap water on consecutive rising and falling tides, during a surge and with reduced motion. Find both old hulls on spring lows. Confirm each can be salvaged only once across reloads.
-- [ ] Cross both low banks on multiple seeds. Attempt entry after the window, get caught on the ridge with and without a boat, return to dry ground and retry. Check route interruption and hidden terrain at minimum zoom, behind walls and under fog.
+- [ ] Cross both low banks on multiple seeds. Attempt entry after the window, get caught on the ridge with and without a boat, return to dry ground and retry. Check route interruption and unexplored terrain at minimum zoom, visible ground beyond walls and the survey radius in fog.
 - [ ] Compare a long sleep with minute steps over a storm, a low tide and a season change. Confirm previews leave observations, parcels, pressure and serials unchanged. Check prior worlds gain the almanac on first load.
 - [ ] Comb one cell twice, then after low water. Harvest shellfish, worms, cork floats and green marked glass. Follow a specimen through polishing, jewellery and display. Check no unwanted changes to protected items.
 - [ ] Send two loaded bags into the current on the same watch. Ensure separate landings, wetness including bag protection, no duplicate serials, persistence across many lows and export/import. Check protected parents, worn kit and the last boat.

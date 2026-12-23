@@ -835,7 +835,7 @@ const HomeLife = (() => {
       'Collection',
       S.houseBook.length + ' entries',
       'log',
-      text('A record of each object you have put on display. The date marks its first appearance.') +
+      text('Each entry shows the day you first put that object on display.') +
         '<div class="home-collection">' +
         (content || text('Start by putting something on a table, rail or shelf.')) +
         '</div>',

@@ -192,7 +192,6 @@ const HistoryBook = (() => {
       supplies: job[1].split(' '),
       habit: job[2],
       letter: job[3],
-      year: 1952 + (n % 35),
       family: pick(
         ['Lived alone', 'Two generations', 'Shared with a lodger', 'A family of four', 'A couple'],
         n >>> 16
@@ -200,10 +199,47 @@ const HistoryBook = (() => {
       resources: pick(['Reused what came to hand', 'Kept spares', 'Bought for life'], n >>> 13),
     };
   };
+  const doorRubbing = 'Susan, no shoes. Half an inch taller since spring. Number ten, Jubilee Row.';
+  // Only revise the old generated captions. Field notes, radio messages and
+  // personal inscriptions stay exactly as the player wrote them.
+  function updateCaptions(s) {
+    const records = [
+      s.bag,
+      s.changes,
+      s.haul,
+      s.restorations,
+      s.coast.parcels,
+      s.archive.clippings,
+      s.houseBook,
+    ];
+    while (records.length) {
+      const o = records.pop();
+      if (!o || typeof o !== 'object') continue;
+      if (o.i) {
+        if (typeof o.marking === 'string') {
+          o.marking = o.marking.replace(/ · 19\d{2}$/, '');
+          if (o.marking === 'G · WKS / 86') o.marking = 'G · WKS / B6';
+        }
+        if (o.i === 'print' && o.resident != null && typeof o.copy === 'string')
+          o.copy = o.copy.replace(/ · 19\d{2} · Print /, ' · Print ');
+        if (o.i === 'postcard' && o.h === 'Lookout Row · traced in soft pencil') o.copy = doorRubbing;
+      }
+      for (const value of Object.values(o)) if (value && typeof value === 'object') records.push(value);
+    }
+    const glass = s.coast.glossary;
+    for (const [key, entry] of Object.entries(glass)) {
+      if (entry.mark !== 'G · WKS / 86') continue;
+      delete glass[key];
+      entry.mark = 'G · WKS / B6';
+      glass[entry.i + '-' + entry.colour + '-' + entry.mark] = entry;
+    }
+  }
   function init(g) {
     const s = g.s,
       lots = Object.values(g.world.lots);
+    if (s.archive && !s.archive.undated) updateCaptions(s);
     s.archive ??= { clippings: [], notes: [], grid: {}, filed: [] };
+    s.archive.undated = true;
     s.archive.found ??= {};
     const households = [];
     g.numberedLocks = new Map();
@@ -225,7 +261,7 @@ const HistoryBook = (() => {
       if (!lot.owner) households.push(lot.key);
     }
     // Links are reciprocal. Both halves of a shared photo carry the same
-    // date, image number and names even if discovered many seasons apart.
+    // image number and names even if discovered many seasons apart.
     households.sort((a, b) => code(s.seed, a + 790) - code(s.seed, b + 790));
     for (let j = 0; j + 1 < households.length; j += 2) {
       const a = households[j],
@@ -325,7 +361,7 @@ const HistoryBook = (() => {
       return o;
     };
     const tool = add(pick(who.supplies, n >>> 8));
-    tool.marking = who.name + ' · ' + who.year;
+    tool.marking = who.name;
     if (who.trade === 'photos') {
       if (tool.i !== 'blankfilm') add('blankfilm');
       if (tool.i !== 'negative') add('negative');
@@ -353,8 +389,6 @@ const HistoryBook = (() => {
     photo.plate = code(g.s.seed, stamp);
     photo.copy =
       [who.name, friend?.name].filter(Boolean).sort().join(' and ') +
-      ' · ' +
-      (1953 + (photo.plate % 33)) +
       ' · Print ' +
       ((photo.plate % 943) + 17);
     // A distinctive key works only on its named lock and is not consumed.
@@ -392,7 +426,7 @@ const HistoryBook = (() => {
         section(
           'The cutting table',
           text(
-            'This is a kitchen door laid across two trestles. Pencil lines climb one edge. The last reads “Susan, July 1974”. A removals docket at Jubilee Row mentions a door like this.'
+            'This is a kitchen door laid across two trestles. Pencil lines climb one edge. The last reads “Susan, no shoes”. A removals docket at Jubilee Row mentions a door like this.'
           )
         ) + btn('archiveRub:' + p, 'Copy the markings', 'small')
       );
@@ -868,7 +902,7 @@ const HistoryBook = (() => {
           );
           page.copy =
             f.heirloom === 'door'
-              ? 'Susan, 1974. Half an inch taller than in March. Number ten, Jubilee Row.'
+              ? doorRubbing
               : 'Herringby upright. Deliver to the chapel at Lye Reach. Thirty-six tins retained at Customs. Key still missing.';
           G.give(page);
           f.examined = true;
