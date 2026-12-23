@@ -23,7 +23,7 @@ function drawFixtures() {
     const u = f.k === 'windmill' ? 34 : 24;
     Props.draw(
       c,
-      f.k === 'garden' && f.built ? 'crop' : { mantel: 'shelf', pegRail: 'table' }[f.k] || f.k,
+      f.k === 'garden' && f.built ? 'crop' : f.k,
       u,
       2 * u - 16,
       f.variant ?? Coast.hash(p),

@@ -150,16 +150,6 @@ def crowded(p):
     assert not collisions, collisions
 
 
-def aim(p, tile):
-    x, y = p.js("""q => {
-        const r = world.getBoundingClientRect();
-        return [r.x + (Coast.x(q)*32+16-cam.left)*r.width/cam.width,
-                r.y + (Coast.y(q)*32+16-cam.top)*r.height/cam.height];
-    }""", tile)
-    p.page.mouse.move(x, y)
-    p.page.wait_for_function("q=>cam.aim===q && !$('#inspect').hidden", arg=tile)
-
-
 def furniture(p):
     page, js, click, key = p.page, p.js, p.click, p.key
     js("S.beasts=[]; play()")
@@ -229,14 +219,17 @@ def furniture(p):
         capture(p, "cart-" + direction)
     click("unload")
     invalid = js("S.p")
-    aim(p, invalid)
-    assert "Cannot place" in page.locator("#inspect").inner_text()
+    with p.held_tile(invalid) as card:
+        assert "Cannot place" in card.inner_text()
+    page.wait_for_timeout(500)  # Begin a fresh pair of clicks on this tile.
     p.tile(invalid)
     assert js("building==='relocate' && !!S.haul && S.t") == t + 14
     pos = js("cam.buildTiles[0]")
-    aim(p, pos)
-    page.wait_for_function("q=>cam.preview?.p===q", arg=pos)
-    capture(p, "placing")
+    with p.held_tile(pos):
+        page.wait_for_function("q=>cam.preview?.p===q", arg=pos)
+        capture(p, "placing")
+    assert js("!!S.haul && building==='relocate'")
+    page.wait_for_timeout(500)
     p.tile(pos)
     assert js("S.t") == t + 20
     click("pause")
@@ -275,8 +268,9 @@ def touch(p):
     capture(p, "night")
     cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd","touchPoints":[]})
     assert js("!!S.haul && !G.get(S.p)")
-    assert js("q=>TileInspector.focused()===q",dest)
+    assert js("q=>TileInspector.focused()===q && $('#inspect').hidden && !$('#tileOrders').hidden",dest)
     click(f"tileOrder:{dest}:place")
+    cdp.detach()
     assert js("q=>!S.haul && G.get(q).k==='chair'", dest)
 
 
@@ -304,24 +298,27 @@ def grid(p):
         click(f"haul:{src}")
         click("unload")
         for q in [ten,nine]:
-            aim(p,q)
-            page.wait_for_function("q=>cam.preview?.p===q",arg=q)
-            result = js("cam.preview.grid")
-            assert result["links"] == ([bank] if q==nine else [])
-            assert result["online"] == (q==nine and charge>0)
-            assert result["label"] in page.locator("#inspect").inner_text()
-            if q == nine:
-                # Confirm the actual dotted cable is drawn in its advertised colour.
-                colour = [151,243,210] if charge else [255,186,102]
-                assert js("""rgb=>{
-                    const pixels=cam.ctx.getImageData(0,0,world.width,world.height).data;
-                    let matches=0;
-                    for(let j=0;j<pixels.length;j+=4) if(pixels[j]===rgb[0] &&
-                        pixels[j+1]===rgb[1] && pixels[j+2]===rgb[2]) matches++;
-                    return matches;
-                }""", colour) > 15
-                capture(p, f"connection-{charge}")
+            with p.held_tile(q) as card:
+                page.wait_for_function("q=>cam.preview?.p===q",arg=q)
+                result = js("cam.preview.grid")
+                assert result["links"] == ([bank] if q==nine else [])
+                assert result["online"] == (q==nine and charge>0)
+                assert result["label"] in card.inner_text()
+                if q == nine:
+                    # Confirm the actual dotted cable is drawn in its advertised colour.
+                    colour = [151,243,210] if charge else [255,186,102]
+                    assert js("""rgb=>{
+                        const pixels=cam.ctx.getImageData(0,0,world.width,world.height).data;
+                        let matches=0;
+                        for(let j=0;j<pixels.length;j+=4) if(pixels[j]===rgb[0] &&
+                            pixels[j+1]===rgb[1] && pixels[j+2]===rgb[2]) matches++;
+                        return matches;
+                    }""", colour) > 15
+                    capture(p, f"connection-{charge}")
         dest = nine if charge else ten
+        assert js("!!S.haul && building==='relocate'")
+        if dest == nine:
+            page.wait_for_timeout(500)
         p.tile(dest)
         assert js("q=>S.pin===q && G.get(q).k==='mill'",dest)
     assert js("G.powered('Mill') && G.station('Mill')")
@@ -402,12 +399,14 @@ def dragging(p):
         return [S.p-1,S.p+3,[pack.n,meal.n],S.t];
     }""")
     page.wait_for_function("cam.hero.p === S.p && !cam.hero.moving")
-    aim(p,start)
+    page.mouse.move(*p.tile_centre(start))
+    assert js("$('#inspect').hidden")
     page.mouse.down()
-    aim(p,end)
+    page.mouse.move(*p.tile_centre(end))
     page.wait_for_function("q=>cam.preview?.p===q && building==='relocate'",arg=end)
     capture(p,"drag-in-progress")
     page.mouse.up()
+    assert js("$('#inspect').hidden")
     page.wait_for_function("!route.length && !S.haul")
     p.mode("play")
     assert js("S.t") == before + 16

@@ -18,6 +18,7 @@ class Journey {
     const { start } = this.world;
     this.seen = new Uint8Array(Coast.N);
     this.objectRevision = 0;
+    this.storedAt = new Map();
     this.s = old || {
       seed,
       random: seed,
@@ -92,6 +93,7 @@ class Journey {
       }
     }
     s.worldVersion = worldVersion;
+    for (const [p, f] of Object.entries(s.changes)) if (f?.items) this.storedAt.set(f, +p);
     this.initialiseBases();
     this.initSurvey();
     CoastLife.init(this);
@@ -357,7 +359,12 @@ class Journey {
   itemWeather(o, exposure = this.conditions(), container = null) {
     const d = Stock.defs[o.i],
       mat = Stock.materials[d.material];
-    const { next, effects } = ItemEffects.inspect(o, this.s.t, this.itemEnvironment(o, exposure, container));
+    const environment = this.itemEnvironment(o, exposure, container);
+    // Forecast from current power without applying it retroactively to a
+    // cabinet that has only just been opened.
+    const at = this.storedAt.get(container);
+    if (at != null && !o.displaySlot && this.heaterAt(at)) environment.heat = true;
+    const { next, effects } = ItemEffects.inspect(o, this.s.t, environment);
     const sealed = o.seal > this.s.t;
     const items = container ? container.items || [] : this.s.bag;
     const shield = sealed
@@ -613,6 +620,8 @@ class Journey {
   }
   change(p, f) {
     this.objectRevision++;
+    this.storedAt.delete(this.get(p));
+    if (f?.items) this.storedAt.set(f, p);
     if (f) this.world.objects[p] = f;
     else delete this.world.objects[p];
     if (f) this.shelterStore(p, f);
@@ -1465,6 +1474,7 @@ class Journey {
       minutes -= dt;
       const climate = this.climate();
       this.tickBase(dt, climate);
+      if (!preview) this.dryStores(dt);
       const exposure = this.conditions(activity, climate, campfire);
       const scale = (sleep ? 0.52 : 1) * (s.rules?.slow ? 0.47 : 1);
       const charge = (k, n) => {
@@ -1499,6 +1509,7 @@ class Journey {
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
       s.sick = Math.max(0, s.sick - dt * 0.014);
       s.t += dt;
+      if (!preview) HomeLife.advance(this, s.t - dt);
       if (!preview && s.haul) this.ageHaul(exposure);
       if (climate.phase !== Almanac.season(s.t))
         this.log('First day of ' + this.climate().name + '.', 'discovery');
@@ -1511,7 +1522,6 @@ class Journey {
       if (s.hp <= 0) break;
     }
     if (preview) return;
-    HomeLife.advance(this, previousTime);
     Restoration.advance(this, previousTime);
     HistoryBook.advance(this, previousTime);
     CoastLife.advance(this, previousTime);

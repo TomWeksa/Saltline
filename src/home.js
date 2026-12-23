@@ -34,12 +34,6 @@ const HomeLife = (() => {
     { i: 'mug', req: { scrap: 1, resin: 1 }, time: 18, at: 'Bench', n: 1 },
     { i: 'handlamp', req: { tinlid: 1, glass: 1, wire: 1, cell: 1 }, time: 28, at: 'Bench', n: 1 }
   );
-  Stock.structures.pegRail = [
-    'Drying rail',
-    'coat',
-    { wood: 2, cord: 1, nails: 1 },
-    'Three pegs for clothing and gear. Air circulates around each piece. Put the rail near a fire or heater, or open a window in dry weather.',
-  ];
   Stock.structures.mantel = [
     'Display shelves',
     'plank',
@@ -56,7 +50,6 @@ const HomeLife = (() => {
     chest: 2,
     shelf: 3,
     mantel: 6,
-    pegRail: 3,
   };
   const capacity = (f) => (f && Object.hasOwn(places, f.k) ? places[f.k] : 0);
   const shown = (f) => (f?.items || []).filter((a) => a.displaySlot && !a.bagId);
@@ -69,11 +62,27 @@ const HomeLife = (() => {
   function link(p) {
     return canReach(G, p) ? btn('hmsurface:' + p, 'Arrange display', 'small') : '';
   }
+  // Shelves have room for every old display slot. Change only the furniture
+  // type, including recovered carts and anything a dropped bundle covers.
+  function restoreDisplay(f) {
+    if (!f) return;
+    if (f.k === 'pegRail') {
+      f.k = 'mantel';
+      if (f.action === 'pegRail') f.action = 'mantel';
+    }
+    if (f.cargo) restoreDisplay(f.cargo.object);
+    if (f.under) restoreDisplay(f.under);
+  }
   function init(g) {
     g.displayed = new Set();
     g.displaysByLot = new Map();
     g.homeSight = null;
-    for (const p of Object.keys(g.s.changes)) track(g, +p, g.get(+p));
+    restoreDisplay(g.s.haul?.object);
+    for (const p of Object.keys(g.s.changes)) {
+      const f = g.get(+p);
+      restoreDisplay(f);
+      track(g, +p, f);
+    }
     g.s.houseBook ??= [];
     g.wetTracks = [];
     g.lastFoot = g.s.p;
@@ -147,9 +156,8 @@ const HomeLife = (() => {
   const room = (base, z) => base?.quarters?.[z] ?? {};
   const rain = (climate) => ['storm', 'rain', 'snow'].includes(climate.weather);
 
-  // All effects are tied to the player's current bay. Keep the old room
-  // weather intact until a home is claimed. The shutter latch covers both
-  // doors, whereas curtain, window, blanket and rug positions are local.
+  // The two bays share electric heat in a sealed building. The divider
+  // moderates stove heat and draughts, while rugs and curtains stay local.
   function air(g, p, climate = g.climate(), time = g.s.t) {
     const lot = g.lotAt(p),
       base = g.baseAt(p);
@@ -171,16 +179,14 @@ const HomeLife = (() => {
     const draft = hole ? 5 : min(5, gust + (gust && climate.weather === 'storm' ? 1 : 0));
     const fire = base.heatUntil > time;
     const stoveReach = closed && bay(lot, lot.flue) !== z ? 0.35 : 1;
-    const attended = g.s.stations.some(
-      (q) => range(p, q) <= 3 && g.get(q)?.k === 'heater' && g.get(q).active
-    );
+    const heater = g.heaterAt(p);
     // Once the stove burns down, masonry continues to radiate a
     // little heat. Lined bays cool more slowly, especially with windows shut.
     const cooling =
       base.heatUntil && !fire
         ? 4 * Math.exp(((base.heatUntil - time) * (1 + draft)) / (base.insulation ? 150 : 55))
         : 0;
-    const heat = !hole ? max((fire ? 12 : cooling) * stoveReach, attended ? 9 : 0) : 0;
+    const heat = !hole ? max((fire ? 12 : cooling) * stoveReach, heater ? 9 : 0) : 0;
     let damp = 0;
     for (const q of g.displaysByLot?.get(lot.key) || []) {
       if (closed && bay(lot, q) !== z) continue;
@@ -206,7 +212,22 @@ const HomeLife = (() => {
           (draft && !wet ? 9 : 0)
       )
     );
-    return { z, r, hole, leaks, draft, temp, humidity, heat, carpet, curtain, light, sunlight, closed };
+    return {
+      z,
+      r,
+      hole,
+      leaks,
+      draft,
+      temp,
+      humidity,
+      heat,
+      heater,
+      carpet,
+      curtain,
+      light,
+      sunlight,
+      closed,
+    };
   }
   function warmth(g, p, climate) {
     if (!g.baseAt(p)) return 0;
@@ -230,11 +251,8 @@ const HomeLife = (() => {
     const outside = g.world.roofs[p] == null,
       wet = rain(climate);
     const a = outside ? null : air(g, p, climate, time);
-    const rack = f.k === 'pegRail';
-    const airing = rack && !wet && ((outside && climate.sun) || !!a?.r.open || (a && a.humidity < 55));
-    const source = outside ? (wet ? 'Exposed to rain' : 'Outside') : rack ? 'Hanging up' : 'On display';
-    const heat =
-      !outside || !wet ? !!g.near('fire', 2, p) || a?.heat >= 8 || (!a && g.heated(p)) || airing : false;
+    const source = outside ? (wet ? 'Exposed to rain' : 'Outside') : 'On display';
+    const heat = (!outside || !wet) && (!!g.near('fire', 2, p) || a?.heat >= 8 || (!a && g.heated(p)));
     const moisture = outside
       ? wet
         ? climate.weather === 'storm'
@@ -490,7 +508,7 @@ const HomeLife = (() => {
     const stat = (name, value) => '<span>' + name + '</span><b>' + escapedText(value) + '</b>';
     let body = '';
     if (capacity(f) && !f.lock && (!f.pool || f.opened))
-      body = stat(f.k === 'pegRail' ? 'On rail' : 'On display', shown(f).length + ' / ' + capacity(f));
+      body = stat('On display', shown(f).length + ' / ' + capacity(f));
     if (a && !a.hole) {
       body += stat(bayName(g.lotAt(p), a.z) + ' bay', a.temp + '°C · ' + a.humidity + '% RH');
       if (a.draft >= 2) body += stat('Draught', a.draft >= 4 ? 'Strong' : 'Noticeable');
@@ -579,7 +597,7 @@ const HomeLife = (() => {
           section(
             'Put things down',
             text(
-              'Stand beside a table, shelf, seat, workbench or drying rail. Display useful tools and treasured finds even outdoors.'
+              'Stand beside a table, shelf, seat or workbench. Display useful tools and treasured finds even outdoors.'
             )
           ) +
           row(mainBtn('hmsurfaces', 'Arrange nearby furniture')),
@@ -617,7 +635,15 @@ const HomeLife = (() => {
       '</div>';
     body += text(
       (a.hole ? 'Rain can enter here. ' : a.leaks ? 'A roof gap nearby lets in damp air. ' : '') +
-        (a.heat >= 6 ? 'Heated. ' : a.heat >= 1 ? 'Cooling. ' : '') +
+        (a.heater && !a.hole
+          ? G.enclosed(lot)
+            ? 'The heater warms the whole building. '
+            : 'The heater warms this spot. '
+          : a.heat >= 6
+            ? 'Heated. '
+            : a.heat >= 1
+              ? 'Cooling. '
+              : '') +
         (a.light ? 'Electric light. ' : a.sunlight ? 'Daylight through the sash. ' : 'Low light. ') +
         (a.closed ? 'The divider slows air and stove heat between bays.' : 'Air passes between bays.')
     );
@@ -630,7 +656,7 @@ const HomeLife = (() => {
         )
       );
       if (!r.curtain) body += fit('curtain', 'Soften draughts and improve sleep');
-      body += text('An open window cools this bay. Dry weather and a breeze help clothes on the rail.');
+      body += text('An open window cools this bay and limits electric heat to the area near the heater.');
     }
     body += section('Furnishings', '');
     if (!base.screen) body += fit('screen', 'Separate the bays with a canvas curtain');
@@ -679,7 +705,7 @@ const HomeLife = (() => {
           amount = shown(f).length;
         return btn(
           o ? 'hmput:' + p + ':' + n : 'hmsurface:' + p,
-          picture(f.k === 'pegRail' ? 'coat' : f.k === 'bench' ? 'toolkit' : 'plank') +
+          picture(f.k === 'bench' ? 'toolkit' : 'plank') +
             '<span>' +
             namedContainer(location(G, p), f) +
             tag(positionName(p)) +
@@ -708,10 +734,7 @@ const HomeLife = (() => {
           text(
             'Stand beside a table, a chair or an open cabinet. Search found cabinets before displaying anything.'
           )) +
-        section(
-          'Make a display',
-          row(btn('hmbuild:mantel', 'Display shelves'), btn('hmbuild:pegRail', 'Drying rail'))
-        ),
+        section('Make a display', row(btn('hmbuild:mantel', 'Display shelves'))),
       'hmsurfaces'
     );
   }
@@ -758,6 +781,9 @@ const HomeLife = (() => {
         else if (o.i === 'wireless' && o.d > 0) {
           info = round(o.power ?? 100) + '%';
           action = btn('swSelect:' + o.n, 'Tune', 'small');
+        } else {
+          const moisture = G.itemEffects(o, null, f).find(({ id }) => id === 'wetting' || id === 'drying');
+          if (moisture) info += ' · ' + moisture.label;
         }
         return (
           '<div class="home-placed"><b>' +
@@ -774,10 +800,8 @@ const HomeLife = (() => {
       })
       .join('');
     let body = '<div class="home-slots">' + slots + '</div>' + details;
-    if (f.k === 'pegRail')
-      body += text(
-        'Hang damp clothing on the rail. A nearby fire, active heater or fresh air through an open sash speeds drying.'
-      );
+    if (things.some((o) => o.w > 0))
+      body += text('Damp gear dries on any surface in warm, dry air. A roof keeps rain off it.');
     if (empty) {
       const rows = S.bag
         .filter((o) => displayable(G, o))
@@ -791,7 +815,7 @@ const HomeLife = (() => {
         .join('');
       body += section(
         'Place in position ' + empty,
-        rows || text('Carry an item to put it here. Take off clothing before hanging it.')
+        rows || text('Carry an item to put it here. Take off clothing before displaying it.')
       );
     } else body += text('Take an item down to make space.');
     frame(namedContainer(location(G, p), f), 'Display · ' + positionName(p), 'mug', body, 'hmsurfaces');
@@ -837,7 +861,7 @@ const HomeLife = (() => {
       'log',
       text('Each entry shows the day you first put that object on display.') +
         '<div class="home-collection">' +
-        (content || text('Start by putting something on a table, rail or shelf.')) +
+        (content || text('Start by putting something on a table or shelf.')) +
         '</div>',
       'hmbook'
     );
@@ -993,7 +1017,6 @@ const HomeLife = (() => {
     const dx = cap === 2 ? slot * 12 - 6 : cap === 1 ? 0 : col * 9 - 9;
     const dy =
       {
-        pegRail: -9,
         mantel: -15,
         shelf: -15,
         cupboard: -23,
@@ -1008,21 +1031,6 @@ const HomeLife = (() => {
   function surface(c, f, u, v, t, now) {
     if (!capacity(f)) return;
     const px = brush(c, u, v);
-    if (f.k === 'pegRail') {
-      for (const dx of [-14, 11]) {
-        px(ink, dx, -25, 4, 30);
-        px('#966544', dx + 1, -24, 2, 29);
-        px('#eaba76', dx + 1, -24, 1, 25);
-      }
-      px(ink, -15, -26, 31, 6);
-      px('#946242', -14, -25, 29, 4);
-      px(flax, -14, -25, 29);
-      for (const dx of [-9, 0, 9]) {
-        px(ink, dx - 1, -24, 3, 4);
-        px('#94a49b', dx, -23, 2, 2);
-        px(snow, dx, -23);
-      }
-    }
     if (f.k === 'mantel') {
       px(ink, -11, -25, 23, 20);
       px('#342923', -10, -24, 21, 18);
@@ -1037,11 +1045,7 @@ const HomeLife = (() => {
     for (const o of f.items) {
       if (!o.displaySlot || o.bagId) continue;
       const [sx, sy] = spot(f, o);
-      const hanging = f.k === 'pegRail';
-      if (hanging) {
-        px(ink, sx, -21, 1, 7);
-        px(flax, sx + 1, -21, 1, 6);
-      } else px('#0b181bbb', sx - 4, sy - 1, 8, 2);
+      px('#0b181bbb', sx - 4, sy - 1, 8, 2);
       if (o.i === 'mug') {
         px(ink, sx - 4, sy - 6, 7, 6);
         px('#d4cead', sx - 3, sy - 5, 5, 4);
@@ -1069,11 +1073,11 @@ const HomeLife = (() => {
           px(snow, sx, sy - 5, 1, 3);
         }
       } else {
-        const size = hanging ? 14 : f.k === 'mantel' ? 10 : 12;
+        const size = f.k === 'mantel' ? 10 : 12;
         Icons.draw(c, o.i, u + sx - floor(size / 2), v + sy - size + 1, size / 32);
         if (o.i === 'radio' && o.battery > 0 && o.d > 0) px('#71f4c2', sx - 1, sy - 6, 3, 2);
       }
-      if (hanging && o.w > 18) {
+      if (o.w > 40) {
         const amount = (t * 0.68 + o.n * 0.38) % 1;
         px('#85c4c8b5', sx - 1, sy + amount * 12, 1, 2);
       }

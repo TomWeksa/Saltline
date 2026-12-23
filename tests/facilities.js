@@ -596,6 +596,93 @@
     assert(g.setDown(p + 1) && g.heated(p));
     close(bank.charge, 1 - 7 / 60);
   });
+  test('Powered heat follows one building and responds to its doors, walls, roof and windows', (g) => {
+    const lot = g.world.lots[9];
+    const start = id(lot.X + 1, lot.Y + 1),
+      far = id(lot.X + lot.width - 2, lot.Y + 1);
+    const base = (g.s.bases[lot.key] = { roof: true, quarters: { 0: {}, 1: {} } });
+    g.restoreBase(lot);
+    const bank = install(g, 'battery', start + W);
+    const heater = install(g, 'heater', start);
+    bank.charge = 1;
+    g.s.p = far;
+    g.reveal();
+    g.advance(1);
+    assert(heater.active && range(start, far) > 5 && !g.heaterAt(far));
+    assert(g.heaterAt(start + 5) && !g.heaterAt(start - 2), 'Heater reached through the outer wall');
+    base.shutters = true;
+    assert(g.enclosed(lot) && lot.tiles.every((q) => g.heaterAt(q)));
+    assert(HomeLife.air(g, far).heater && g.conditions('work', g.climate(), null, far).hot);
+    base.quarters[0].open = true;
+    assert(!g.enclosed(lot) && !g.heaterAt(far) && g.heaterAt(start));
+    base.quarters[0].open = false;
+    const wall = lot.tiles.find((p) => g.world.ground[p] === 'h');
+    g.world.ground[wall] = 'f';
+    assert(!g.enclosed(lot) && !g.heaterAt(far));
+    g.world.ground[wall] = 'h';
+    delete g.world.roofs[start + W + 1];
+    assert(!g.enclosed(lot) && !g.heaterAt(far));
+    g.restoreBase(lot);
+    assert(g.heaterAt(far));
+    const saved = reload(g);
+    assert(saved.heaterAt(far));
+    saved.get(start).on = false;
+    assert(!saved.heaterAt(far));
+  });
+  test('Partial electric heat dries distant gear only while powered, including across reload', (g) => {
+    const lot = g.world.lots[9],
+      corner = id(lot.X + 1, lot.Y + 1);
+    const far = id(lot.X + lot.width - 2, lot.Y + 1);
+    g.s.bases[lot.key] = { roof: true, shutters: true };
+    g.restoreBase(lot);
+    g.s.p = far + W;
+    g.reveal();
+    install(g, 'heater', corner);
+    install(g, 'battery', corner + W).charge = 0.25;
+    const chest = install(g, 'chest', far);
+    const coat = g.create('coat', 'Stored', 100, 100, 80);
+    chest.items.push(coat);
+    const shelf = install(g, 'mantel', far + 2 * W);
+    shelf.items.push({ ...g.create('coat', 'Displayed', 100, 100, 80), displaySlot: 1 });
+    g.change(far + 2 * W, shelf);
+    const start = g.s.t;
+    const expected = { ...coat };
+    ItemEffects.advance(expected, start + 15, { wet: 0, heat: true });
+    ItemEffects.advance(expected, start + 30, { wet: 0, heat: false });
+    const split = reload(g);
+    const prior = JSON.stringify(chest);
+    g.previewRest(1);
+    assert.equal(JSON.stringify(chest), prior, 'Preview warmed the real cabinet');
+    g.advance(30);
+    split.advance(10);
+    const saved = reload(split);
+    for (let i = 0; i < 20; i++) saved.advance(1);
+    for (const game of [g, saved]) {
+      const store = game.get(far);
+      assert(!game.heaterAt(far));
+      game.freshen(store);
+      close(store.items[0].w, expected.w);
+      close(store.items[0].d, expected.d);
+    }
+    close(g.get(far + 2 * W).items[0].w, saved.get(far + 2 * W).items[0].w);
+  });
+  test('Legacy clothing rails retain named, protected display items on shelves and in transit', (g) => {
+    const p = yard(g);
+    const old = { k: 'pegRail', action: 'pegRail', built: true, nickname: 'Coats', items: [] };
+    const coat = { ...g.create('coat', 'Saved', 100, 100, 66), displaySlot: 3, protected: true };
+    old.items.push(coat);
+    g.change(p + 1, old);
+    const saved = reload(g);
+    const f = saved.get(p + 1);
+    assert(!Stock.structures.pegRail && Stock.structures.dryer);
+    assert(f.k === 'mantel' && f.action === 'mantel' && f.nickname === 'Coats' && saved.displayed.has(p + 1));
+    assert.deepEqual(f.items, [coat]);
+    g.change(p + 1, null);
+    g.s.haul = { object: old, source: p + 1, trail: p };
+    const haul = reload(g).s.haul.object;
+    assert.equal(haul.k, 'mantel');
+    assert.deepEqual(haul.items, [coat]);
+  });
   test('Solar reaches exact crafting thresholds and feeds heaters at capacity during long jobs', (g) => {
     const p = yard(g);
     const bank = install(g, 'battery', p - 1);

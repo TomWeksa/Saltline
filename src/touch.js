@@ -1,7 +1,7 @@
 'use strict';
 
-// Keep the map tile (not the finger coordinates) focused until the player
-// dismisses it. Native mouse clicks still use the normal world handler.
+// Press to inspect, release to hide, double-click or double-tap to act.
+// Touch can also select an action from the toolbar without a timed gesture.
 const TouchWorld = (() => {
   const tapWindow = 440;
   const slop = 12;
@@ -11,8 +11,6 @@ const TouchWorld = (() => {
   let usingTouch = matchMedia('(pointer: coarse)').matches;
 
   const direct = (e) => e.pointerType === 'touch' || e.pointerType === 'pen' || !!opts.tapMode;
-  // Older touch engines report a compatibility click as a MouseEvent.
-  const synthetic = (e) => direct(e) || e.sourceCapabilities?.firesTouchEvents;
   const active = () => usingTouch || !!opts.tapMode;
   function setInput(touch) {
     const was = active();
@@ -48,11 +46,10 @@ const TouchWorld = (() => {
       $('#' + id).setAttribute('aria-pressed', String(!!value));
     }
     $('#walkPad').hidden =
-      !opts.walkPad || !!building || !$('#viewTools').hidden || TileInspector.focused() != null;
+      !opts.walkPad || !!building || !!finger || !$('#viewTools').hidden || TileInspector.focused() != null;
     $('#toolbar [data-a="viewTools"]')?.setAttribute('aria-expanded', String(!$('#viewTools').hidden));
   }
   function cancelContact() {
-    clearTimeout(finger?.timer);
     finger = null;
     last = null;
   }
@@ -144,15 +141,16 @@ const TouchWorld = (() => {
     if (a.move) choices.push(btn('tileOrder:' + p + ':move', 'Move'));
     if (!a.action && !building && p !== S.p) choices.push(btn('tileOrder:' + p + ':pin', 'Pin bearing'));
     if (building) choices.push(btn('cancel', 'Cancel'));
+    if (!choices.length) return '';
     return (
       '<div class="touch-orders">' +
       choices.join('') +
-      square('unfocus', 'close', 'Dismiss inspection') +
+      square('unfocus', 'close', 'Dismiss tile actions') +
       '</div>'
     );
   }
   function commit(p, action) {
-    if (mode !== 'play' || TileInspector.focused() !== p) return;
+    if (mode !== 'play') return;
     const now = order(p);
     if (
       !action ||
@@ -184,6 +182,7 @@ const TouchWorld = (() => {
   }
   function focus(e, p, arm) {
     if (p < 0) return dismiss();
+    const touch = direct(e);
     const plan = order(p);
     const prior = last;
     const elapsed = e.timeStamp - (prior?.time ?? 0);
@@ -193,63 +192,64 @@ const TouchWorld = (() => {
       elapsed >= 0 &&
       elapsed <= tapWindow &&
       Math.hypot(e.clientX - prior.x, e.clientY - prior.y) <= 24 &&
-      TileInspector.focused() === p &&
+      prior.touch === touch &&
       Object.keys(plan).every((k) => prior.plan[k] === plan[k]);
     last = null;
-    if (double && plan.action && plan.action !== 'attack') return commit(p, plan.action);
-    TileInspector.pin(p, e);
-    updateTools();
-    if (arm) last = { plan, time: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (touch) {
+      if (double && plan.action && plan.action !== 'attack') return commit(p, plan.action);
+      TileInspector.pin(p, e);
+      updateTools();
+    } else {
+      // Keep the placement ghost and keyboard target, with no tooltip.
+      TileInspector.point(e, false);
+      if (double) return clickWorld(p);
+    }
+    if (arm) last = { plan, time: e.timeStamp, x: e.clientX, y: e.clientY, touch };
   }
   function start(e) {
     if (mode !== 'play' || e.button !== 0) return;
-    if (!direct(e)) {
-      setInput(false);
-      return;
-    }
     if (!e.isPrimary || finger || pinch) {
       dismiss();
       return;
     }
-    setInput(true);
+    setInput(direct(e));
     if (route.length || held.length) {
       stop();
       paintHud();
     }
     $('#viewTools').hidden = true;
-    updateTools();
     const p = cam.coord(e.clientX, e.clientY);
-    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, p, t: e.timeStamp, timer: 0, preview: false };
+    finger = { id: e.pointerId, x: e.clientX, y: e.clientY, p, t: e.timeStamp, moved: false };
     if (!last || last.plan.p !== p) last = null;
-    finger.timer = setTimeout(() => {
-      if (!finger || mode !== 'play' || pinch) return;
-      finger.preview = true;
-      last = null;
-      TileInspector.point(e);
-    }, 400);
     world.setPointerCapture(e.pointerId);
+    TileInspector.point(e);
+    updateTools();
   }
   function slide(e) {
     if (finger?.id !== e.pointerId || mode !== 'play') return;
-    if (!finger.preview && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < slop) return;
-    clearTimeout(finger.timer);
-    finger.preview = true;
-    last = null;
+    if (!(e.buttons & 1)) return dismiss();
+    if (Math.hypot(e.clientX - finger.x, e.clientY - finger.y) >= slop) {
+      finger.moved = true;
+      last = null;
+    }
     TileInspector.point(e);
   }
   function release(e) {
     if (finger?.id !== e.pointerId) return;
     const down = finger;
-    clearTimeout(down.timer);
     finger = null;
     ignoreReleaseClick();
-    if (mode !== 'play' || pinch) return dismiss();
+    if (mode !== 'play' || pinch || document.elementFromPoint(e.clientX, e.clientY) !== world)
+      return dismiss();
+    TileInspector.clear();
     Sound.unlock();
+    const p = cam.coord(e.clientX, e.clientY);
     const tap =
-      !down.preview &&
+      !down.moved &&
+      p === down.p &&
       e.timeStamp - down.t < 400 &&
       Math.hypot(e.clientX - down.x, e.clientY - down.y) < slop;
-    focus(e, tap ? down.p : cam.coord(e.clientX, e.clientY), tap);
+    focus(e, p, tap);
   }
   function abort(e) {
     if (finger?.id === e.pointerId) dismiss();
@@ -292,7 +292,7 @@ const TouchWorld = (() => {
   function handle(k, v, u) {
     if (mode !== 'play') return false;
     if (k === 'tileOrder') {
-      commit(Number(v), u);
+      if (TileInspector.focused() === Number(v)) commit(Number(v), u);
       return true;
     }
     if (k === 'unfocus') {
@@ -368,7 +368,6 @@ const TouchWorld = (() => {
     install,
     active,
     direct,
-    synthetic,
     buttons,
     extendToolbar,
     updateTools,

@@ -1083,7 +1083,7 @@ const Stock = (() => {
       'Space heater',
       'dynamo',
       { brickwork: 1, coil: 1, cable: 1 },
-      'Uses stored electricity to heat and dry the area within five tiles.',
+      'Warms tiles within five squares on battery power. With continuous walls, secured doors, an intact roof and shut windows, it heats the whole building.',
     ],
     beehive: [
       'Apiary',
@@ -1092,7 +1092,7 @@ const Stock = (() => {
       'Harvest honey and wax every four days outside winter.',
     ],
     dryer: [
-      'Drying racks',
+      'Food dryer',
       'ration',
       { plank: 2, rope: 1, cloth: 1 },
       'Dry fish, crops and meat into permanent field rations.',

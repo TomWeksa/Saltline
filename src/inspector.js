@@ -8,7 +8,14 @@ const TileInspector = (() => {
   function contents(p, f) {
     if (f.cargo) return datum('Furniture', 'Recover ' + G.fixtureName(f.cargo.object), 'find');
     const grid = G.powerInfo(f.k, p, f);
-    if (grid) return datum('Power', grid.label, grid.online ? 'good' : 'warn');
+    if (grid) {
+      let info = datum('Power', grid.label, grid.online ? 'good' : 'warn');
+      if (f.k === 'heater' && f.on && f.active) {
+        const lot = G.lotAt(p);
+        info += datum('Heat reach', lot && G.enclosed(lot) ? 'Whole building' : 'Five tiles', 'good');
+      }
+      return info;
+    }
     if (f.action === 'offline') return datum('Generator', 'Needs repair', 'warn');
     if (f.action === 'trade') return datum('Standing', S.standing[f.s >> 2]);
     if (f.action === 'log') return datum('Notebook', S.notes.includes(f.s) ? 'Copied' : 'Unread');
@@ -147,7 +154,7 @@ const TileInspector = (() => {
     } else if (!b && G.movable(f) && G.canAlter(p) && !hint && !S.haul && distance <= 5) {
       hint = G.moveBlock(p) ? 'G · Move furniture' : 'Drag to move · G for options';
     }
-    if (cursor?.fixed != null) {
+    if (TouchWorld.active()) {
       if (hint.startsWith('Drag to move') || hint.startsWith('G ·'))
         hint = 'Choose Move to arrange the furniture.';
       else if (building && !warning) hint = 'Check the location before placing.';
@@ -171,12 +178,14 @@ const TileInspector = (() => {
   let cursor = null;
   function clear() {
     cursor = null;
-    if (cam) cam.aim = -1;
-    const box = $('#inspect');
-    box.hidden = true;
-    box.classList.remove('pinned');
-    box.setAttribute('role', 'tooltip');
-    box.removeAttribute('aria-label');
+    if (cam) {
+      cam.aim = -1;
+      cam.inspecting = false;
+    }
+    $('#inspect').hidden = true;
+    const actions = $('#tileOrders');
+    actions.hidden = true;
+    actions.replaceChildren();
   }
 
   // Anchor to the edge of the focused tile. Prefer the side that leaves
@@ -205,14 +214,13 @@ const TileInspector = (() => {
     if (y(p) > y(S.p)) ends.reverse();
     const obstacles = $$('#status,#local,#guide,#action,#toolbar').map((el) => el.getBoundingClientRect());
     // Use the far edge as a fallback for a large tile on a narrow screen.
-    // Leave a clear circle for a second tap even if the camera is easing.
-    if (cursor.fixed != null)
-      obstacles.push({
-        left: cursor.x - 24,
-        right: cursor.x + 24,
-        top: cursor.y - 24,
-        bottom: cursor.y + 24,
-      });
+    // Keep the readout clear of the hand during a press or a slide.
+    obstacles.push({
+      left: cursor.x - 24,
+      right: cursor.x + 24,
+      top: cursor.y - 24,
+      bottom: cursor.y + 24,
+    });
     // When zoomed right in on a small screen, give the cursor priority
     // if none of the four sides can fit the whole box.
     let best = Infinity,
@@ -222,14 +230,7 @@ const TileInspector = (() => {
       ];
     for (const [a, b] of [...sides, ...ends]) {
       if (a < gap || b < gap || a + w > innerWidth - gap || b + h > innerHeight - gap) continue;
-      if (
-        cursor.fixed != null &&
-        cursor.x > a - 12 &&
-        cursor.x < a + w + 12 &&
-        cursor.y > b - 12 &&
-        cursor.y < b + h + 12
-      )
-        continue;
+      if (cursor.x > a - 12 && cursor.x < a + w + 12 && cursor.y > b - 12 && cursor.y < b + h + 12) continue;
       let overlap = 0;
       for (const r of obstacles)
         overlap +=
@@ -242,6 +243,26 @@ const TileInspector = (() => {
     }
     box.style.left = round(spot[0]) + 'px';
     box.style.top = round(spot[1]) + 'px';
+  }
+
+  // Touch controls remain within reach after the readout disappears. Keep
+  // the original contact point clear for a second tap, including on phones.
+  function showActions(c, p) {
+    const choices = TouchWorld.buttons(p);
+    if (!choices) {
+      clear();
+      return TouchWorld.updateTools();
+    }
+    const bar = $('#tileOrders');
+    if (c.choices !== choices) {
+      bar.innerHTML = choices;
+      c.choices = choices;
+    }
+    bar.hidden = false;
+    bar.classList.remove('lift');
+    const r = bar.getBoundingClientRect();
+    if (c.x > r.left - 24 && c.x < r.right + 24 && c.y > r.top - 24 && c.y < r.bottom + 24)
+      bar.classList.add('lift');
   }
 
   // A stationary pointer can move across the coast as the camera scrolls.
@@ -259,7 +280,7 @@ const TileInspector = (() => {
       c.viewportHeight !== innerHeight;
     if (!moved && !c.dirty && c.t === S.t && c.p === S.p) return;
     const p = c.fixed ?? cam.coord(c.x, c.y);
-    const changed = p !== cam.aim || c.t !== S.t || c.p !== S.p;
+    const changed = c.first || p !== cam.aim || c.t !== S.t || c.p !== S.p;
     Object.assign(c, {
       left: cam.left,
       top: cam.top,
@@ -270,43 +291,27 @@ const TileInspector = (() => {
       t: S.t,
       p: S.p,
       dirty: false,
+      first: false,
     });
     if (!moved && !changed) return;
     cam.aim = p;
+    cam.inspecting = !!c.pressed;
+    if (c.fixed != null) return showActions(c, p);
+    // Mouse aiming still drives G and the placement ghost. Only a held
+    // primary pointer can open a tile readout or request its statistics.
+    if (!c.pressed) return;
     const box = $('#inspect');
     box.hidden = p < 0;
     if (p < 0) return;
-    if (changed) {
-      const pinned = c.fixed != null;
-      box.classList.toggle('pinned', pinned);
-      if (pinned) {
-        box.setAttribute('role', 'region');
-        box.setAttribute('aria-label', 'Selected tile');
-        let details = box.querySelector('.touch-facts');
-        if (!details || c.first) {
-          box.innerHTML = '<div class="touch-facts"></div>';
-          details = box.firstElementChild;
-        }
-        const scroll = details.scrollTop;
-        details.innerHTML = inspect(p);
-        details.scrollTop = scroll;
-        // Keep held buttons in the DOM across live-clock ticks.
-        const choices = TouchWorld.buttons(p);
-        if (c.choices !== choices) {
-          box.querySelector('.touch-orders')?.remove();
-          box.insertAdjacentHTML('beforeend', choices);
-          c.choices = choices;
-        }
-        c.first = false;
-      } else box.innerHTML = inspect(p);
-    }
+    if (changed) box.innerHTML = inspect(p);
     position(box, p);
   }
 
-  function point(e) {
+  function point(e, pressed = true) {
     if (mode !== 'play') return;
+    if (pressed && document.elementFromPoint(e.clientX, e.clientY) !== world) return clear();
     if (cursor?.fixed != null) clear();
-    if (!cursor) cursor = {};
+    if (!cursor || cursor.pressed !== pressed) cursor = { first: true, pressed };
     cursor.x = e.clientX;
     cursor.y = e.clientY;
     cursor.dirty = true;
@@ -320,14 +325,11 @@ const TileInspector = (() => {
   }
   function install() {
     world.addEventListener('pointermove', (e) => {
-      if (!TouchWorld.direct(e)) point(e);
+      if (!e.buttons && !TouchWorld.direct(e) && cursor?.fixed == null) point(e, false);
     });
-    const leave = (e) => {
-      // Touchscreens send pointerleave immediately after lifting a finger.
-      if (!TouchWorld.direct(e) && cursor?.fixed == null) clear();
-    };
-    world.addEventListener('pointercancel', leave);
-    world.addEventListener('pointerleave', leave);
+    world.addEventListener('pointerleave', () => {
+      if (cursor?.fixed == null) clear();
+    });
     window.addEventListener('blur', clear);
   }
   return { install, update, clear, point, pin, focused: () => cursor?.fixed };

@@ -133,6 +133,7 @@ const Almanac = (() => {
     bankCapacity,
     storedCharge,
     heaterReady,
+    heaterRange: 5,
     unitLabel,
     waters,
     bait,
@@ -353,9 +354,43 @@ Object.assign(Journey.prototype, {
     this.s.stations.push(p);
     if (f.k === 'heater') f.on = true;
   },
-  heated(p) {
-    if (this.baseAt(p)?.heatUntil > this.s.t) return true;
-    return this.structures('heater', p, 5).some((q) => this.get(q).on && this.get(q).active);
+  heaterAt(p = this.s.p) {
+    const lot = this.lotAt(p);
+    return this.s.stations.some((q) => {
+      const f = this.get(q);
+      if (f?.k !== 'heater' || !f.on || !f.active || this.lotAt(q) !== lot) return false;
+      return Coast.range(p, q) <= Almanac.heaterRange || (!!lot && this.enclosed(lot));
+    });
+  },
+  heated(p = this.s.p) {
+    return this.baseAt(p)?.heatUntil > this.s.t || this.heaterAt(p);
+  },
+  // Extend the existing cabinet drying interval only for minutes actually
+  // powered. Settle the previous, colder interval first. Display objects
+  // have their own per-slice weather history in HomeLife.
+  dryStores(dt) {
+    const active = this.s.stations.filter((q) => {
+      const f = this.get(q);
+      return f?.k === 'heater' && f.active && f.on;
+    });
+    if (!active.length) return;
+    const through = this.s.t + dt;
+    // Avoid scanning unrelated workshops or rechecking every wall once
+    // per cabinet. Also group outdoor heaters under the undefined lot.
+    const coverage = new Map();
+    for (const q of active) {
+      const lot = this.lotAt(q);
+      if (!coverage.has(lot)) coverage.set(lot, { whole: !!lot && this.enclosed(lot), sources: [] });
+      coverage.get(lot).sources.push(q);
+    }
+    for (const [f, p] of this.storedAt) {
+      if (!f.items?.length || f.dryUntil >= through || this.get(p) !== f) continue;
+      const zone = coverage.get(this.lotAt(p));
+      if (!zone || !(zone.whole || zone.sources.some((q) => Coast.range(p, q) <= Almanac.heaterRange)))
+        continue;
+      if (!(f.dryUntil >= this.s.t)) this.freshen(f);
+      f.dryUntil = through;
+    }
   },
   tickBase(dt, climate) {
     const s = this.s;
@@ -404,8 +439,7 @@ Object.assign(Journey.prototype, {
         if (needsHeat && !nearHeat) continue;
         // The stove may go cold halfway through a turn while the player is away.
         const expiry = needsHeat ? this.stoveMinutes(p) : Infinity;
-        const growing =
-          expiry < dt && !this.structures('heater', p, 5).some((q) => this.get(q).active) ? expiry : dt;
+        const growing = expiry < dt && !this.heaterAt(p) ? expiry : dt;
         if (f.moist <= 0 || f.fertile <= 0) continue;
         const speed =
           (favoured ? 1 : 0.57) *

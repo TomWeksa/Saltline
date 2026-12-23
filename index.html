@@ -44,7 +44,7 @@
           <button id="viewMarks" data-a="viewToggle:markers">Markers</button>
           <button id="viewQuiet" data-a="viewToggle:quiet">Quiet</button>
         </div>
-        <p>Tap to inspect. Double-tap the same tile to walk or use it. Tap the percentage to reset zoom.</p>
+        <p>Hold to inspect. Lift to hide details. Double-tap to walk or use a tile. Tap the percentage to reset zoom.</p>
       </section>
       <div id="walkPad" role="group" aria-label="Walk one tile or hold to keep moving" hidden>
         <button data-step="0" aria-label="Walk north">↑</button>
@@ -55,6 +55,7 @@
       </div>
       <div id="action"></div>
       <div id="guide"></div>
+      <div id="tileOrders" role="group" aria-label="Tile actions" hidden></div>
       <div id="inspect" role="tooltip" hidden></div>
     </div>
     <main id="screen" tabindex="-1"></main>

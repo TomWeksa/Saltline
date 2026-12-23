@@ -1972,11 +1972,41 @@ body[data-mode='compose'] #notices {
   color: #fcf4de;
 }
 #env .impact {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 0;
   font:
-    11px Mono,
-    monospace;
-  color: var(--gold);
+    600 14px/1.12 Barlow,
+    sans-serif;
   text-transform: none;
+}
+#env .impact b {
+  font-weight: inherit;
+  white-space: nowrap;
+  padding-right: 8px;
+}
+#env .impact b + b {
+  border-left: 1px solid #65818180;
+  padding-left: 8px;
+}
+#env .impact b:last-child {
+  padding-right: 0;
+}
+#env .impact .safe {
+  color: #9ce3c0;
+}
+#env .impact .warm {
+  color: #ffc681;
+}
+#env .impact :is(.cold, .damp) {
+  color: #9de2f4;
+}
+#env .impact .outside {
+  color: #efcf91;
+}
+#env .impact .wear {
+  color: #ffa17d;
 }
 #env.exposed {
   border-left-color: var(--gold);
@@ -2160,7 +2190,14 @@ body[data-mode='aid'] .fine {
     gap: 4px;
   }
   #env .impact {
-    font-size: 10px;
+    font-size: 12px;
+    row-gap: 2px;
+  }
+  #env .impact b {
+    padding-right: 5px;
+  }
+  #env .impact b + b {
+    padding-left: 5px;
   }
   #env .coverRead svg {
     height: 12px;
@@ -2220,7 +2257,12 @@ body[data-mode='aid'] .fine {
 }
 @media (max-height: 550px) {
   #env .impact {
-    display: none;
+    font-size: 12px;
+    row-gap: 1px;
+  }
+  #env {
+    gap: 3px;
+    padding-block: 4px;
   }
   .bars .triage {
     display: none;
@@ -3465,8 +3507,7 @@ body[data-mode='weather'] .roof-alert {
   #env .now > .tag {
     letter-spacing: 0;
   }
-  #env .tag,
-  #env .impact {
+  #env .tag {
     font-size: 9px;
   }
   #env .impact {

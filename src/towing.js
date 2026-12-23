@@ -1,6 +1,6 @@
 'use strict';
 
-// A short click still opens the piece. An intentional drag lifts one object
+// A short press inspects the piece. An intentional drag lifts one object
 // and enters the same placement mode as G. A failed drop leaves it in tow.
 const FurnitureDrag = (() => {
   let grab = null;
@@ -37,8 +37,8 @@ const FurnitureDrag = (() => {
     if (!grab || grab.id !== e.pointerId) return;
     if (mode !== 'play' || !e.buttons || pinch) return cancel();
     if (!grab.active) {
-      // A touch that settled into a long press belongs to tile inspection.
-      if (TouchWorld.direct(e) && e.timeStamp - grab.start >= 400) return cancel();
+      // A settled press belongs to inspection, even over movable furniture.
+      if (e.timeStamp - grab.start >= 400) return cancel();
       if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < (TouchWorld.direct(e) ? 16 : 10)) return;
       if (building || grab.load !== S.haul) return cancel();
       if (!S.haul && (!G.haulFixture(grab.q) || finish())) return cancel();

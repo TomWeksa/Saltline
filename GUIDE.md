@@ -10,7 +10,7 @@ Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the
 
 - **Try a morning walk.** Press **O** by the shore. Watch the next low water, search the pools, look for drift after a storm and watch for returning gulls and seals. A tide staff takes a local reading. Add a gauge to transmit readings to a powered mesh set in the district. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
 - **Keep a favourite object.** Look inside a desk or suitcase for the previous occupant’s letters, photographs and equipment. Read a postcard to keep a copy in the scrapbook. Some households shared a negative. Use **Protect** on an object or a whole bag to exclude it from automatic recipe and trade selection. Add your own inscription. A box camera uses one roll of film. Develop it inside after dark, under a sound roof with a workbench or toolkit, clean water and charcoal.
-- **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Try a rail beside the stove, put a storm lantern on a table, or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
+- **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Leave a wet coat on a shelf to dry, put a storm lantern on a table or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
 - **Take up angling.** Use **O → Catches** to choose a float or weighted rig, compare records and revisit a big fish that escaped. Fish vary in size and weight, and fishing pressure recovers if you leave a stretch alone. Set a baited creel through high water or bring salt to preserve the catch.
 - **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
 - **Spend an evening listening.** Open **Shortwave** from **V** or the fieldbook. Try the forecast on 6030 kHz. Reception depends on the set, aerial, weather, location and programme schedule. Make a cassette recording to replay later. A mesh set works separately. Its screen receives messages on its own. Sending or replying requires a phone or laptop.
@@ -48,15 +48,15 @@ A charged **Mesh transceiver** shows the time even outside radio coverage. If th
 
 ### One-finger controls
 
-- **Tap once** to inspect a tile. Slide across the map to compare squares. Lift your finger to keep the last one selected. Scroll the details, tap another tile to change selection or use **×** to dismiss. Inspecting has no time cost. The optional live clock keeps running.
-- **Double-tap the same tile** to walk, approach a distant object or use something nearby. The card also has buttons for every action, with no timing requirement. Tap the world to stop an ongoing walk. When a pile or other object occupies passable ground, **Walk here** lets you stand on it. Use **Attack** to strike an animal in reach.
+- **Press and hold** a tile to inspect it. Slide to compare squares. Lifting your finger hides the details and leaves action buttons above the toolbar. Use **×** to clear the selection. Inspecting costs no game time. The optional live clock keeps running.
+- **Double-tap the same tile** to walk, approach a distant object or use something nearby. A single tap brings up the same actions without a time limit. Tap the world to stop an ongoing walk. When a pile or other object occupies passable ground, **Walk here** lets you stand on it. Use **Attack** to strike an animal in reach.
 - **View** opens zoom, markers and quiet movement. Tap **−** or **+** to zoom and the percentage to reset. Turn on **Walk pad** for precise steps. Hold a direction to keep moving and release it to stop. The centre button hides the pad. The separate **Map** has one-finger pan, zoom and **Fit** controls.
 - **Take into…** and **Move** let you select a container without dragging. Inspect a fitting and choose **Move** to arrange it. Tap a building site to preview it, then choose **Build here** or **Place here**. You can also confirm with a second quick tap.
 - If your display reports taps as mouse clicks, enable **Settings → Use touch controls with a mouse**. A stylus uses touch controls automatically.
 
 ### Mouse and keyboard
 
-Click the ground to walk or click an object to approach and use it. Use the toolbar for menus. The **Rest** menu includes fishing. Hold a direction to walk continuously. When placing a structure, select a neighbouring square with a click or direction key.
+Hold the left mouse button to inspect a tile. Release to hide the details. Double-click the ground to walk or an object to approach and use it. Use the toolbar for menus. The **Rest** menu includes fishing. Hold a direction to walk continuously. When placing a structure, select a neighbouring square with a double-click or direction key.
 
 | Key | Action |
 | --- | --- |
@@ -97,7 +97,7 @@ A powered mesh transceiver provides the seven harbour station locations and dist
 
 ### Inspecting a tile
 
-Move the pointer over the walking view. On a touch screen, tap a tile or slide a finger over nearby squares. Tap **×** to dismiss the card. The corners mark the focused tile. Distance counts tiles, including diagonals. The movement cost is the time to enter that tile with your current equipment, load and walking pace.
+Press a tile to see its details. Slide with the mouse button or finger held down to compare tiles. To inspect across movable furniture, pause briefly before sliding. Releasing hides the card. The corners mark the focused tile. Distance counts tiles, including diagonals. The movement cost is the time to enter that tile with your current equipment, load and walking pace.
 
 Check for flooded flats, broken scrap, mist and roof leaks. The warmth rate reflects current clothing, weather and heat sources. Water past clothing is the exposure reaching your equipment before individual bag protection. A searched container shows its item count and storage moisture. Unsearched contents stay hidden. Outside survey range you can still recognise mapped terrain.
 
@@ -163,7 +163,13 @@ Search a generator in a substation or machine shop. Choose **Move or repair**. R
 
 Place a battery bank within nine tiles of the generator. One charcoal and 15 minutes sends up to six units to the bank with the most space. A turbine can supply continuous power. Place a saw mill, forge, still or heater within nine tiles of a bank. Stand within three tiles of the machine to craft. The bank supplies the machine even if you are standing beyond the bank’s range.
 
-Hover over a highlighted square during placement to preview the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
+Hold on a highlighted square during placement to inspect the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
+
+### Heat and drying
+
+A space heater needs a powered battery bank within nine tiles. It uses one unit per hour. It normally heats up to five tiles away on the same side of the exterior walls.
+
+To heat a whole building, claim it and **Bar the doors**. This also boards gaps around the walls. Repair any roof leaks and shut both windows in **Household → Room**. The heater panel shows its current reach. A working heater now warms both bays, keeps winter crops growing and speeds drying in your pack, in storage and on display. Open a window to return to local heat. Gear dries on its own in dry conditions. Older saves retain items on former clothes rails as displays on shelves.
 
 ### Find and seal leaks
 
@@ -206,6 +212,8 @@ Stand next to the bunk west of your starting position, or carry a bivvy. **R** s
 ## Reading the weather
 
 Select the weather below the mini map or press **Q**. The panel shows current warmth change, survey range and how much incoming water is blocked by clothing, bags, pockets and hands. Fog slows exploration. Storms reduce effective radio range, increase power from wind turbines and soak exposed kit faster. Roofs protect against rain and snow. Wading still exposes your equipment to water.
+
+Read the status words below the minimap. **No cover** means the current square is open to the weather, including a hole in a roof. **Under cover** means the roof is keeping precipitation off you. **Warming** and **Cooling** indicate changes to your warmth. **Drying** and **Getting wetter** track your carried gear. Both can appear together if different items are changing in opposite directions. Press **K** for individual effects.
 
 The extra grams beside the droplet on the HUD are water carried by your kit. Select a damp item to see weight, condition loss and expected wetness in one hour if conditions stay the same. Dry out near a fire, lit stove or powered heater. Inspect equipment to see which sealant it takes. Seals last three days. A padded hood or rain poncho protects you, while a roll-top dry bag adds a second layer of protection for items inside it. Its lining weakens as the bag wears out.
 

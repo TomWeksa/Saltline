@@ -249,6 +249,28 @@ Object.assign(Journey.prototype, {
   protectedAt(p = this.s.p) {
     return !!this.baseAt(p)?.shutters;
   },
+  // The door project fits self-closing doors and boards the original
+  // breaches. A newly missing wall, a window or a roof gap still vents heat.
+  enclosureIssue(lot = this.lotAt()) {
+    if (!lot) return 'Outdoors';
+    const base = this.s.bases[lot.key];
+    if (!base?.shutters) return 'Bar the doors';
+    if (lot.holes) return 'Seal the roof';
+    if (base.quarters?.[0]?.open || base.quarters?.[1]?.open) return 'Shut the windows';
+    const { X, Y, width, height } = lot;
+    if (lot.tiles.length !== width * height) return 'Wall gap';
+    for (const p of lot.tiles) {
+      const x = Coast.x(p),
+        y = Coast.y(p);
+      const edge = x === X || y === Y || x === X + width - 1 || y === Y + height - 1;
+      if (edge && this.world.ground[p] !== 'h' && !lot.gates.includes(p)) return 'Wall gap';
+      if (this.world.roofs[p] !== lot.key) return 'Seal the roof';
+    }
+    return '';
+  },
+  enclosed(lot = this.lotAt()) {
+    return !this.enclosureIssue(lot);
+  },
   baseWarmth(p = this.s.p) {
     const base = this.baseAt(p);
     return (base?.roof ? 12 : 0) + (base?.insulation ? 42 : 0);
@@ -332,7 +354,7 @@ Object.assign(Journey.prototype, {
         icon: 'nails',
         time: 45,
         req: { wood: 2 * size, nails: size },
-        desc: 'Fit spring latches and board the gaps. Animals stay outside, even while you sleep. You can pass through freely.',
+        desc: 'Latch the doors and board all wall gaps. Animals stay out. Doors close behind you, keeping the heat inside when the roof is intact and windows are shut.',
       },
       roof: {
         name: 'Seal the roof',

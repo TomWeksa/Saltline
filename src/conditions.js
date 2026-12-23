@@ -13,48 +13,34 @@ function roofExposure(c, p = S.p) {
   return c.weather === 'snow' ? 'Snow coming in' : c.rain ? 'Roof leaking here' : 'Roof gap overhead';
 }
 function fieldStatus(c) {
-  const gap = roofExposure(c);
-  if (gap) return gap;
-  if (c.shallows) return 'Wading';
-  if (c.sheltered) return 'Under cover';
-  if (c.hot) return 'Near heat';
-  if (c.rain) return c.soak > 0 ? 'Exposed' : 'Waterproof';
-  return c.weather === 'fog' ? 'Low visibility' : 'Outdoors';
+  return c.sheltered ? 'Under cover' : 'No cover';
 }
-function weatherBar(time = G.timeReading()) {
-  const c = G.conditions(),
-    extra = wetLoad(),
+// The HUD uses the same heat rate and individual item effects as the clock
+// and the Effects screen. Different containers can dry and take on water at once.
+function fieldChanges(c, counts) {
+  const tags = [];
+  const add = (label, tone) => tags.push('<b class="' + tone + '">' + label + '</b>');
+  add(fieldStatus(c), c.sheltered ? 'safe' : 'outside');
+  const gap = roofExposure(c);
+  if (gap) add(gap, 'damp');
+  if (c.shallows) add('Wading', 'damp');
+  if (c.heatRate < 0) add(S.heat > 0 ? 'Cooling' : 'Freezing', 'cold');
+  else if (c.heatRate > 0 && S.heat < 100) add('Warming', 'warm');
+  else if (c.hot) add('Heated', 'warm');
+  if (counts.drying) add('Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
+  if (counts.wetting) add('Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
+  for (const k of ['rusting', 'corroding', 'softening', 'contactWear', 'wetWear']) {
+    if (counts[k]) add(ItemEffects.catalog[k].label, 'wear');
+  }
+  if (G.ground === 't') add('Mist · ' + pct(G.stat('filter')) + ' filtered', 'wear');
+  if (G.ground === 'j') add(G.equipped('feet') ? 'Feet protected' : 'Cut hazard', 'outside');
+  return tags.join(' ');
+}
+function weatherBar(time, { c, counts }) {
+  const extra = wetLoad(),
     gap = roofExposure(c);
-  const heat = round(c.heatRate * 60);
-  const active = extra > 0 || c.rain || c.shallows;
-  const risk =
-    gap ||
-    c.shallows ||
-    c.rain ||
-    (c.sheltered && c.weather !== 'clear') ||
-    c.heatRate < -0.005 ||
-    c.weather === 'fog' ||
-    G.ground === 't' ||
-    G.ground === 'j';
-  let impact =
-    c.heatRate < -0.005
-      ? 'Warmth −' + Math.max(1, -heat) + '/h'
-      : c.hot && extra
-        ? 'Drying near heat'
-        : c.weather === 'fog'
-          ? 'Survey ' + G.visibility + ' tiles'
-          : c.sheltered
-            ? 'Under cover'
-            : c.shallows
-              ? 'Wading'
-              : c.rain
-                ? 'Outdoors'
-                : '';
-  if (G.ground === 't') impact = 'Mist · ' + pct(G.stat('filter')) + ' filtered';
-  if (G.ground === 'j') impact = G.equipped('feet') ? 'Feet protected' : 'Cut hazard';
-  if (gap) impact = gap;
   const env = $('#env');
-  env.classList.toggle('exposed', !!risk);
+  env.classList.toggle('exposed', !c.sheltered || c.heatRate < 0 || !!counts.wetting);
   env.classList.toggle('roof-gap', !!gap);
   const reading =
     time.source === 'estimate' ? '≈ ' + time.phase : time.source === 'watch' ? clockTime(S.t) : time.phase;
@@ -79,25 +65,15 @@ function weatherBar(time = G.timeReading()) {
     'Rain protection ' +
     pct(c.dry) +
     '<b>' +
-    (extra ? '+' + extra + ' g' : active && c.soak && !c.hot ? 'Getting wet' : 'Dry') +
+    (extra ? '+' + extra + ' g' : counts.wetting || counts.drying ? '' : 'Dry') +
     '</b>' +
     key('Q') +
     svg('next') +
     '</span>' +
-    (impact && risk
-      ? '<span class="impact">' +
-        impact +
-        (c.shallows || c.rain
-          ? c.hot
-            ? extra
-              ? ''
-              : ' · Heat nearby'
-            : c.soak
-              ? ' · Exposed'
-              : ' · Protected'
-          : '') +
-        '</span>'
-      : '');
+    '<span class="impact">' +
+    fieldChanges(c, counts) +
+    '</span>';
+  env.setAttribute('aria-label', 'Weather and protection (Q). ' + env.querySelector('.impact').textContent);
 }
 function weatherConsequences(c) {
   const sky = {
@@ -125,7 +101,12 @@ function weatherConsequences(c) {
         : 'Broken scrap cuts bare feet. Equip footwear.'
     );
   notes.push(sky[c.weather]);
-  if (c.hot) notes.push('Nearby heat warms you and dries gear.');
+  if (c.hot)
+    notes.push(
+      G.heaterAt() && G.enclosed()
+        ? 'A powered heater warms the whole building and dries gear in your pack and in storage.'
+        : 'Nearby heat warms you and dries gear.'
+    );
   const lot = G.lotAt();
   if (G.isOpenRoof(lot)) {
     notes.push(
@@ -503,8 +484,7 @@ function carriedEffects() {
   }
   return { c, counts, entries };
 }
-function effectAlert() {
-  const { counts } = carriedEffects();
+function effectAlert(counts) {
   const id = [
     'broken',
     'contactWear',

@@ -2,19 +2,12 @@
 from play import Player, sync_playwright
 
 
-def centre(u, p):
-    u.page.wait_for_function("cam.hero.p===S.p && !cam.hero.moving")
-    return u.js("""p=>[(Coast.x(p)*32+16-cam.left)*innerWidth/cam.width,
-                        (Coast.y(p)*32+16-cam.top)*innerHeight/cam.height]""", p)
-
-
-def hover(u, p, *labels):
-    u.page.mouse.move(*centre(u, p))
-    facts = u.page.locator("#inspect").text_content()
-    assert u.js("p=>cam.aim===p && !$('#inspect').hidden", p), (p, facts, u.errors)
-    for label in labels:
-        assert label in facts, (label, facts)
-    return facts
+def inspect_tile(u, p, *labels):
+    with u.held_tile(p) as card:
+        facts = card.text_content()
+        for label in labels:
+            assert label in facts, (label, facts)
+        return facts
 
 
 def coast(u):
@@ -77,7 +70,7 @@ def crossings(u):
             const c=G.conditions('walk',G.climate(),undefined,S.p+1)
             return [S.p+1,S.t,S.heat,Math.round(c.soak),c.water]
         })()""")
-        facts = hover(u, p, f"{minutes} min / tile", *labels)
+        facts = inspect_tile(u, p, f"{minutes} min / tile", *labels)
         if water:
             assert f"Water past clothing{soak}%" in facts, facts
         key("ArrowRight")
@@ -87,7 +80,7 @@ def crossings(u):
 
     js("S.p--; play()")
     step(1, "Walk")
-    hover(u, js("S.p+1"), "Coracle required")
+    inspect_tile(u, js("S.p+1"), "Coracle required")
     js("S.bag.find(o=>o.i==='raft').d=100; play()")
     step(3, "Paddle")
     assert js("G.give(G.create('motor','Fixture',100,100))")
@@ -120,23 +113,26 @@ def survey(u):
         G.change(S.p+1,{k:'garden',built:true,crop:'kale',growth:33,moist:90})
         G.change(S.p+Coast.W,{k:'net',built:true,trap:{due:S.t+61}})
         S.beasts=[{type:'dog',p:S.p+Coast.W+1,hp:6,max:10,anger:1}]
-        G.change(S.p+13,{k:'chest',pool:'timber',nickname:'Hidden'})
+        // The earlier pier crossing permanently uncovered part of the east bank.
+        G.change(S.p+24,{k:'chest',pool:'timber',nickname:'Hidden'})
         play(); clearTimeout(lazy); save(); setWorldScale(0.15); clearTimeout(zoomSave)
         window.before=JSON.stringify([S,localStorage]); [S.p,Coast.W]""")
-    hover(u, p-w-1, "Unsearched")
-    hover(u, p-1, "Workshop", "New salvage")
-    hover(u, p+1, "33%", "90%")
-    hover(u, p+w+1, "Alert", "6 / 10")
-    assert "Hidden" not in hover(u, p+13, "Survey radius")
-    hover(u, p+w, "2 h left")
-    assert js("before===JSON.stringify([S,localStorage]) && !G.get(S.p-Coast.W-1).items")
-    js("S.t++")
-    page.wait_for_function("$('#inspect').textContent.includes('1 h left')")
+    inspect_tile(u, p-w-1, "Unsearched")
+    inspect_tile(u, p-1, "Workshop", "New salvage")
+    inspect_tile(u, p+1, "33%", "90%")
+    inspect_tile(u, p+w+1, "Alert", "6 / 10")
+    assert js("!G.visible(S.p+24)")
+    assert "Hidden" not in inspect_tile(u, p+24, "Survey radius")
+    with u.held_tile(p+w) as card:
+        assert "2 h left" in card.text_content()
+        assert js("before===JSON.stringify([S,localStorage]) && !G.get(S.p-Coast.W-1).items")
+        js("S.t++")
+        page.wait_for_function("!$('#inspect').hidden && $('#inspect').textContent.includes('1 h left')")
     u.key("0")
     js("S.beasts=[]; S.t=6600; S.p=G.world.lots[9].tiles.find(p=>G.roofGap(p)&&G.pass(p)); G.reveal(); play()")
     hole = js("S.p")
-    hover(u, hole, "Roof leaking here", "Water past clothing")
-    hover(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p)&&G.visible(p))"), "Under cover")
+    inspect_tile(u, hole, "Roof leaking here", "Water past clothing")
+    inspect_tile(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p)&&G.visible(p))"), "Under cover")
     for job in ("claim", "roof", "stove", "stoke"):
         assert js("""job=>{
             for (const [i,n] of Object.entries(G.basePlans()[job].req))
@@ -145,18 +141,26 @@ def survey(u):
         }""", job), job
         js("play()")
         if job == "roof":
-            assert "Water past clothing" not in hover(u, hole, "Under cover")
-    hover(u, hole, "Warmth · heated")
+            assert "Water past clothing" not in inspect_tile(u, hole, "Under cover")
+    js("S.heat=42; G.tool('coat').w=60; play()")
+    inspect_tile(u, hole, "Warmth · heated")
+    for label in ("Under cover", "Warming", "Drying"):
+        assert label in page.locator("#env").text_content()
     print("Inspection, sight, live updates and shelter passed")
 
 
 def pointer(u):
     page, js = u.page, u.js
-    js("S.p=G.world.start+4*Coast.W; G.reveal(); play()")
-    centre(u, js("S.p"))
+    p, t = js("S.p=G.world.start+4*Coast.W; G.reveal(); play(); [S.p,S.t]")
+    with u.held_tile(p+1):
+        assert js("!route.length && !$('#inspect').hidden")
+    assert js("[S.p,S.t]") == [p,t]
+    assert js("mode==='play' && !route.length && goal===null && $('#tileOrders').hidden")
+    # Hover still aims a furniture move or placement, without opening any details.
     page.mouse.move(805, 360)
+    assert js("$('#inspect').hidden")
     u.key("ArrowDown")
-    centre(u, js("S.p"))
+    u.tile_centre(js("S.p"))
     assert js("cam.aim===cam.coord(805,360)")
     u.key("=")
     assert js("cam.aim===cam.coord(805,360)")
@@ -165,12 +169,18 @@ def pointer(u):
     page.set_viewport_size({"width": 1024, "height": 576})
     js("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))")
     assert js("cam.aim===cam.coord(805,360)"), js("[cam.aim,cam.coord(805,360)]")
+    assert js("$('#inspect').hidden")
+    page.mouse.move(2, 285)
+    page.mouse.down()
     for x in (2, 1021):
         page.mouse.move(x, 285)
-        assert js("""(()=>{const r=$('#inspect').getBoundingClientRect();
-                return r.width && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight})()""")
+        assert js("""x=>{const r=$('#inspect').getBoundingClientRect();
+                return cam.aim===cam.coord(x,285) && r.width && r.left>=0 && r.right<=innerWidth &&
+                       r.top>=0 && r.bottom<=innerHeight}""", x)
+    page.mouse.up()
+    assert js("$('#inspect').hidden && !route.length && !S.haul")
     js("building='garden'; play()")
-    hover(u, js("S.p"), "Cannot place")
+    inspect_tile(u, js("S.p"), "Cannot place")
     u.key("Escape")
     print("Stationary focus, zoom, resize, edges and placement passed")
 
@@ -185,30 +195,41 @@ def gestures(u):
         cdp.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": [
             {"x": x, "y": y, "id": i} for i,(x,y) in enumerate(points)]})
 
-    # A first tap has no cost. Slow taps, small swipes and changing targets
-    # must leave an inspectable card rather than moving the player.
-    tap(*centre(u, p-1))
+    # Releasing one finger leaves just the available actions. A slow pair
+    # of taps, changing targets and comparing tiles should incur no cost.
+    tap(*u.tile_centre(p-1))
     page.wait_for_timeout(520)
-    assert js("TileInspector.focused()===S.p-1 && !route.length")
-    tap(*centre(u, p-1))
-    tap(*centre(u, p+1))
+    assert js("TileInspector.focused()===S.p-1 && !route.length && $('#inspect').hidden")
+    assert js("!$('#tileOrders').hidden")
+    tap(*u.tile_centre(p-1))
+    tap(*u.tile_centre(p+1))
     assert js("[S.p,S.t]") == [p,t]
     u.click("unfocus")
-    gesture("touchStart", centre(u, p+1))
-    page.wait_for_function("cam.aim===S.p+1")
-    gesture("touchMove", centre(u, p-1))
-    page.wait_for_function("cam.aim===S.p-1")
+    gesture("touchStart", u.tile_centre(p+1))
+    page.wait_for_function("cam.aim===S.p+1 && !$('#inspect').hidden")
+    gesture("touchMove", u.tile_centre(p-1))
+    page.wait_for_function("cam.aim===S.p-1 && !$('#inspect').hidden")
     gesture("touchEnd")
-    assert js("TileInspector.focused()===S.p-1 && !route.length")
+    assert js("TileInspector.focused()===S.p-1 && !route.length && $('#inspect').hidden")
+    assert js("!$('#tileOrders').hidden")
     assert js("[S.p,S.t]") == [p,t]
     u.click(f"tileOrder:{p-1}:walk")
     page.wait_for_function("p=>S.p===p",arg=p-1)
     u.tile(p)
     page.wait_for_function("p=>S.p===p",arg=p)
 
+    # No automatic touch attacks, even on a quick pair of taps.
+    js("S.beasts=[{type:'dog',p:S.p+1,hp:6,max:10,anger:0}]; play()")
+    stamp = js("S.t")
+    u.tile(p+1)
+    assert js("S.t") == stamp and js("S.beasts[0].hp===6 && !route.length && $('#inspect').hidden")
+    assert u.button(f"tileOrder:{p+1}:attack").count()
+    u.click("unfocus")
+    js("S.beasts=[]")
+
     # A bag on the ground is both a container and a place to stand.
     js("G.change(S.p+1,{k:'pile',items:[G.create('glass','Fixture')]});play()")
-    tap(*centre(u,p+1))
+    tap(*u.tile_centre(p+1))
     assert u.button(f"tileOrder:{p+1}:use").count()
     u.click(f"tileOrder:{p+1}:walk")
     page.wait_for_function("p=>S.p===p+1",arg=p)
@@ -224,16 +245,16 @@ def gestures(u):
     page.wait_for_function("p=>S.p===p",arg=p)
     u.click("viewToggle:walkPad")
     assert js("!route.length && !opts.walkPad")
-    centre(u,p)
-    gesture("touchStart",centre(u,p+1))
+    u.tile_centre(p)
+    gesture("touchStart",u.tile_centre(p+1))
     gesture("touchCancel")
-    assert js("$('#inspect').hidden && !route.length")
+    assert js("$('#inspect').hidden && $('#tileOrders').hidden && !route.length")
     for event, r in (("touchStart", 42), ("touchMove", 72)):
         gesture(event, (195-r,425), (195+r,425))
     gesture("touchEnd")
     assert js("cam.zoom>1 && !route.length && $('#inspect').hidden")
     cdp.detach()
-    print("Pinned inspection, separate actions, double tap, walk pad, one-finger zoom and pinch passed")
+    print("Hold to inspect, separate actions, double tap, walk pad, one-finger zoom and pinch passed")
 
 
 def run(browser, touch):

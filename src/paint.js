@@ -789,14 +789,7 @@ const Paint = (() => {
     if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
-    Props.draw(
-      c,
-      { pegRail: 'table', mantel: 'shelf' }[f.k] || f.k,
-      u,
-      v,
-      frame,
-      !!f.items && !f.items.length
-    );
+    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length);
     HomeLife.surface(c, f, u, v, time, minute);
   }
 
@@ -1113,7 +1106,8 @@ const Paint = (() => {
       const live = (q) => sight.mask[q];
       for (const part of chunks) c.drawImage(part.image, part.left - L, part.top - T, part.size, part.size);
       const time = reduced ? 1 : t,
-        aim = this.aim;
+        aim = this.aim,
+        inspected = this.inspecting ? aim : -1;
       for (const q of surfaces) {
         const k = g.groundAt(q),
           a = hash(q),
@@ -1128,7 +1122,7 @@ const Paint = (() => {
             // storage, the player's square and any gap under the pointer.
             const sample = !g.isOpenRoof(lot) || a % 53 === 0;
             if (sample) leakFloor(c, u, v, rainy, snow, sun);
-            if (sample || q === p || q === aim || g.get(q)?.items) leaks.push(q);
+            if (sample || q === p || q === inspected || g.get(q)?.items) leaks.push(q);
           }
         }
         const fine = stride === 1 || range(p, q) <= 12;
@@ -1238,7 +1232,7 @@ const Paint = (() => {
           if (f.k === 'fire' || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
             lights.push([u, v - (f.k === 'lamp' ? 41 : 9), f.k === 'fire']);
           if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
-          if (interactive(f) && (!f.decor || hints || q === aim)) {
+          if (interactive(f) && (!f.decor || hints || q === inspected)) {
             const done =
               (f.action === 'log' && s.notes.includes(f.s)) ||
               (f.action === 'trade' && s.standing[f.s >> 2] > 0);
@@ -1254,13 +1248,13 @@ const Paint = (() => {
             if (f.items && !f.items.length && !f.action) col = '#788477';
             if (
               (hints ||
-                q === aim ||
+                q === inspected ||
                 range(p, q) <= 1 ||
                 (f.first && !f.items) ||
                 f.action === 'log' ||
                 f.action === 'trade' ||
                 f.k === 'bag') &&
-              (!['tree', 'rock'].includes(f.k) || hints || q === aim)
+              (!['tree', 'rock'].includes(f.k) || hints || q === inspected)
             ) {
               const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
               marks.push([

@@ -438,7 +438,7 @@ function guide() {
     ],
     [
       'Explore',
-      'Click to walk. On a touchscreen, tap a tile to inspect it. Choose an action or double-tap the same tile to walk or interact. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
+      'Press and hold to inspect a tile. Release to hide the details. Double-click or double-tap to walk or interact. On a touchscreen you can also tap once and choose an action above the toolbar. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
     ],
     [
       'Telling the time',
@@ -474,7 +474,7 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'Select the weather under the mini map or press Q. Compare insulation, water protection and the damp weight of your kit. A roof keeps rain off. Heat helps gear dry. Worn clothing protects your kit and the roll-top dry bag adds another layer for items inside it. Inspect gear to see its next hour in current conditions. Oil or pitch can seal it for three days.',
+      'Under the mini map, check cover, body warmth and changes to your gear. Press Q for weather and shelter. Compare insulation, water protection and the damp weight of your kit. A roof keeps rain off. Wet gear dries in your pack or in storage. A powered heater reaches the whole building once the doors and walls are secured, the roof is intact and both windows are shut. Worn clothing protects your kit and the roll-top dry bag adds another layer for items inside it. Inspect gear to see its next hour in current conditions. Oil or pitch can seal it for three days.',
     ],
     [
       'Improvised arms',
@@ -510,7 +510,7 @@ function guide() {
     ],
     [
       'Inspect the ground',
-      'Point at a tile or tap it once to see details. Slide one finger across the ground to compare walking time, exposure and hazards. Lift to keep a tile selected. Use the cross to dismiss its details. On touch, select a piece of furniture before dragging it. To attack an animal, choose Attack. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
+      'Press a tile to see walking time, exposure and hazards. Slide across the ground to compare tiles. Release to hide details. Hold still briefly before sliding across furniture to avoid dragging it. On touch, select a piece of furniture before dragging it. To attack an animal, choose Attack. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
     ],
     [
       'Go further',
@@ -591,6 +591,7 @@ function paintHud() {
     target = actionTarget(),
     d = G.site;
   const torch = G.burningTorch();
+  const effects = carriedEffects();
   const stains = [
     S.bleed > 0 ? 'Bleeding' : '',
     S.sick > 8 ? 'Ill' : '',
@@ -611,7 +612,7 @@ function paintHud() {
     stains.map((a) => tag(a)).join('') +
     (torch ? btn('gear:' + torch.n, svg('flame') + torch.fuel + ' min', 'torch-read') : '') +
     baseAlert() +
-    effectAlert() +
+    effectAlert(effects.counts) +
     '</div>';
   $('#place').innerHTML =
     tag(Tales.districts[G.zone]) +
@@ -619,7 +620,7 @@ function paintHud() {
     (G.vicinity() ? G.outName(G.vicinity().n) : Tales.sites[d][0]) +
     '</b>';
   const time = G.timeReading();
-  weatherBar(time);
+  weatherBar(time, effects);
   radioHud(time);
   Paint.atlas($('#mini'), G, true);
   const workshop = buildingInRange();
@@ -693,7 +694,7 @@ function paintHud() {
     if (building) guide.textContent = 'Tap a site to preview, then confirm placement.';
     else if (S.haul) guide.textContent = 'Tap Place to set down your load.';
     else if (G.threat) guide.textContent = 'Tap Attack to strike a nearby threat.';
-    else if (S.steps < 8) guide.textContent = 'Tap to inspect · Double-tap to walk';
+    else if (S.steps < 8) guide.textContent = 'Hold to inspect · Double-tap to walk';
   }
   const a = S.pin;
   $('#hint').innerHTML =
@@ -1545,11 +1546,11 @@ function showIntro() {
         'Live here for as many seasons as you like. ' +
           (S.rules?.live ? 'The live clock pauses in menus.' : 'Time moves when you do.')
       ) +
-      (TouchWorld.active()
-        ? text(
-            'Tap a tile to inspect it. Double-tap to walk or use it, or choose a button at your own pace. Open View for zoom and a walking pad.'
-          )
-        : '') +
+      text(
+        TouchWorld.active()
+          ? 'Hold a tile to inspect it and lift to hide the details. Double-tap to walk or interact, or choose an action above the toolbar. Open View for zoom and a walking pad.'
+          : 'Hold the mouse button to inspect a tile. Release to hide the details. Double-click to walk or interact, or move with WASD.'
+      ) +
       row(mainBtn('play', 'Step ashore'), btn('guide', 'Field guide')),
     'story'
   );
@@ -2061,12 +2062,6 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (b && !b.disabled) {
     respond(b.dataset.a);
-    return;
-  }
-  if (e.target === world && mode === 'play') {
-    // Direct pointers are handled on pointerup. Ignore their synthetic click.
-    if (TouchWorld.synthetic(e)) return;
-    clickWorld(cam.coord(e.clientX, e.clientY));
     return;
   }
   if (

@@ -110,8 +110,19 @@ function passage(p) {
     );
   } else if (k === 'beehive') {
     op = btn('honey:' + p, 'Harvest', 'primary', f.honey < 100);
-  } else if (k === 'heater') op = switches('heater', f.on ? 'Switch off' : 'Switch on');
-  else if (['battery', 'windmill', 'fence'].includes(k)) op = '';
+  } else if (k === 'heater') {
+    op = switches('heater', f.on ? 'Switch off' : 'Switch on');
+    const lot = G.lotAt(p);
+    const issue = lot ? G.enclosureIssue(lot) : '';
+    const coverage = lot && !issue ? 'Whole building' : 'Within five tiles';
+    details = line('Heating', !f.on ? 'Off' : f.active ? coverage : 'No power');
+    if (issue)
+      details += text(
+        'For whole-building heat, ' +
+          (issue === 'Wall gap' ? 'close the wall gap' : issue.toLowerCase()) +
+          '.'
+      );
+  } else if (['battery', 'windmill', 'fence'].includes(k)) op = '';
   else if (Object.values(Almanac.stations).includes(k)) {
     op = btn('machine:' + k, 'View recipes', 'primary');
   }
@@ -126,7 +137,7 @@ function passage(p) {
       : '';
   if (HomeLife.capacity(f)) {
     const arrange = btn('hmsurface:' + p, 'Arrange display');
-    if (['mantel', 'pegRail'].includes(k) && !goods) op = arrange;
+    if (k === 'mantel' && !goods) op = arrange;
     else actions += row(arrange);
   }
   if (goods) {
@@ -479,6 +490,10 @@ function buildingProjects(lot) {
 
 function buildingSurvey(lot, base, project) {
   const heated = base?.heatUntil > S.t;
+  const heaters = G.structures('heater').filter((p) => G.lotAt(p) === lot);
+  const powered = heaters.some((p) => G.get(p).on && G.get(p).active);
+  const issue = powered ? G.enclosureIssue(lot) : '';
+  const reach = issue ? 'Local · ' + issue : 'Whole building';
   const storage = lot.tiles.filter((p) => {
     const f = G.get(p);
     return f && !f.lock && (f.action === 'store' || (f.opened && Stock.cabinets.includes(f.k)));
@@ -503,6 +518,7 @@ function buildingSurvey(lot, base, project) {
           ? '<span class="good">Sealed · Dry</span>'
           : 'Intact'
     ) +
+    (heaters.length ? line('Heater', powered ? reach : 'Inactive') : '') +
     line('Insulation', '+' + G.baseWarmth(lot.tiles[0])) +
     line('Stove', heated ? heatDuration(base.heatUntil - S.t) : base?.stove ? 'Cold' : 'Unfitted') +
     line('Bunk', G.lotAt(S.home) === lot ? 'Home' : bunk ? 'Available' : 'None') +

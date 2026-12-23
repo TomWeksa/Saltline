@@ -9,6 +9,7 @@ No game saves, network services or external test fixtures are needed.
 import json
 import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from time import monotonic
 
@@ -60,13 +61,11 @@ class Player:
         self.page.wait_for_function("mode !== 'work'")
         assert not self.errors, self.errors
 
-    def tile(self, target):
-        # A directional key may have just confirmed a construction site.
-        self.wait_for_work()
+    def tile_centre(self, target):
         # Derive the location of the rendered tile. The pointer goes through
         # the same HUD hit testing, zoom and camera as a normal click or tap.
         self.page.wait_for_function("cam.hero.p === S.p && !cam.hero.moving")
-        x, y = self.js(
+        return self.js(
             """p => {
                 const rect=world.getBoundingClientRect();
                 return [rect.left + (Coast.x(p)*32+16-cam.left)*rect.width/cam.width,
@@ -74,13 +73,31 @@ class Player:
             }""",
             target,
         )
+
+    @contextmanager
+    def held_tile(self, target):
+        mouse = self.page.mouse
+        mouse.move(*self.tile_centre(target))
+        assert self.js("$('#inspect').hidden"), "Hover opened the identification window"
+        mouse.down()
+        try:
+            self.page.wait_for_function("q=>cam.aim===q && !$('#inspect').hidden", arg=target)
+            yield self.page.locator("#inspect")
+        finally:
+            mouse.up()
+        assert self.js("$('#inspect').hidden"), "Identification remained after release"
+
+    def tile(self, target):
+        # A directional key may have just confirmed a construction site.
+        self.wait_for_work()
+        x, y = self.tile_centre(target)
         if self.touch:
             # Use the normal double-tap shortcut. Single taps and the slower
             # explicit controls have separate cases in tiles.py.
             self.page.touchscreen.tap(x, y)
             self.page.touchscreen.tap(x, y)
         else:
-            self.page.mouse.click(x, y)
+            self.page.mouse.dblclick(x, y)
         self.wait_for_work()
 
     def start(self):
@@ -621,17 +638,23 @@ def conditions(browser):
     click("close")
     # The HUD reports this square's exposure separately from the building.
     js("""S.p=G.world.lots[9].tiles.find(q => G.roofGap(q) && G.pass(q)); G.reveal(); play()""")
-    assert "Roof gap overhead" in page.locator("#env").text_content()
-    js("S.t=6600; play()")
-    assert js("G.conditions().soak > 0") and "Roof leaking here" in page.locator("#env").text_content()
+    status = page.locator("#env")
+    assert "Roof gap overhead" in status.text_content() and "No cover" in status.text_content()
+    js("S.t=6600; S.heat=60; play()")
+    assert js("G.conditions().soak > 0 && G.conditions().heatRate < 0")
+    for label in ("Roof leaking here", "No cover", "Getting wetter", "Cooling"):
+        assert label in status.text_content(), status.text_content()
     key("q")
     assert "under a gap" in page.locator(".left").text_content()
     click("baseplan:roof")
     p.mode("base")
     assert page.locator(".roof-repair").is_visible()
     click("close")
-    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); play()")
+    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); G.tool('coat').w=55; play()")
     assert js("G.conditions().sheltered && !G.conditions().soak")
+    assert "Under cover" in status.text_content() and "Drying" in status.text_content()
+    assert "Getting wetter" not in status.text_content() and "No cover" not in status.text_content()
+    js("G.tool('coat').w=0")
     assert not page.locator("#env.roof-gap").count() and p.button("baseplan:roof").count()
     js("S.p=G.world.start; play()")
     # Give Mae a dry bag and a wound during the first rainy afternoon.
