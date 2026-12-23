@@ -26,12 +26,14 @@ def script(match):
 
 def standalone():
     notices = "\n\n".join(read(p) for p in sorted((ROOT / "assets").glob("*OFL.txt")))
-    css = re.sub(r"\.\./assets/([\w.-]+)", media, read("src/style.css"))
-    style = "<style>\n/*\n" + notices + "\n*/\n" + css + "\n</style>"
-    page, links = re.subn(r'<link\s+rel="stylesheet"\s+href="src/style.css"\s*/?>',
-                          lambda _: style, read("index.html"))
+    def sheet(match):
+        css = re.sub(r"\.\./assets/([\w.-]+)", media, read(match.group(1)))
+        notice = "/*\n" + notices + "\n*/\n" if match.group(1) == "src/style.css" else ""
+        return "<style>\n" + notice + css + "\n</style>"
+    page, links = re.subn(r'<link\s+rel="stylesheet"\s+href="(src/[\w.-]+\.css)"\s*/?>',
+                          sheet, read("index.html"))
     page, scripts = re.subn(r'<script\s+src="(src/[\w.-]+\.js)"\s*>\s*</script>', script, page)
-    if links != 1 or not scripts or 'src="src/' in page or '../assets/' in page:
+    if not links or 'href="src/' in page or not scripts or 'src="src/' in page or '../assets/' in page:
         raise ValueError("Unresolved game assets in portable build")
     return page
 

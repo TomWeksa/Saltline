@@ -1,17 +1,40 @@
 'use strict';
 
 function chartDestination(p) {
+  if (!G.seen[p] && !G.visible(p)) {
+    const station = G.stationBearing(p);
+    const title =
+      station != null
+        ? Tales.sites[station][0] + ' · ' + G.merchant(station >> 2)
+        : G.known(p)
+          ? 'Reported position'
+          : 'Uncharted';
+    return (
+      '<div class="sub"><div><strong>' +
+      title +
+      '</strong>' +
+      tag(x(p) + ' / ' + y(p) + ' · Explore on foot or by boat') +
+      '</div>' +
+      row(
+        btn('pin', 'Pin bearing'),
+        btn('findhome', 'Home bunk'),
+        btn('unpin', 'Clear pin', '', S.pin == null)
+      ) +
+      '</div>'
+    );
+  }
   const n = G.world.site(p);
-  const near = G.world.remote.find((u) => range(u.p, p) <= 6);
+  const near = G.world.remote.find((u) => G.known(u.p) && range(u.p, p) <= 6);
   const dest = near ? G.outName(near.n) : Tales.sites[n][0];
   return (
     '<div class="sub"><div><strong>' +
     dest +
+    (S.archive.notes.some((a) => a.p === p) ? ' · Field note' : '') +
     '</strong>' +
     tag(Tales.districts[n >> 2] + ' · ' + Coast.dist(S.p, p) + ' steps direct') +
     '</div>' +
     row(
-      btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook'),
+      G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',
       btn('pin', 'Pin'),
       mainBtn('go', 'Walk here', p === S.p)
     ) +

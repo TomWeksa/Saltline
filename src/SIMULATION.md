@@ -2,6 +2,16 @@
 
 Consider two identical belt knives. Put one in a roll-top dry bag and keep the other in hand. Wade through the marsh, then step inside. Both may now be **drying out** and **rusting**. The first effect describes the direction of moisture change. The second describes damage from the moisture still on the steel. The two knives can lose different amounts of condition. An oil seal stops further wet wear while a repair restores condition.
 
+## What persists on the coast
+
+The world seed fixes the land, coastal elevation, two tidal banks, household profiles and paired photographs. A save holds only changes and observations for those systems. The modules run as classic scripts in the order in [index.html](../index.html). Their model hooks run from the Journey constructor and its action clock. Menus and drawing do not advance the clock.
+
+- [Sight](sight.js) builds a temporary visibility mask around the player. Rays stop at masonry and closed corners. The reusable mask changes when position or sight radius changes. The survey stores seen terrain as bits and remembered obstacles as a list. Player routes use that knowledge and recheck each step. A radio bearing can mark a destination without surveying it.
+- [Tides](tides.js) compares each flat’s elevation against a 744-minute cycle with a fortnightly variation and a storm surge. At low water, parcels arrive by district. Items released to the current keep their serials and contents. Fishing pressure recovers by elapsed time. Recorded observations, specimens, visitor familiarity, creels and escaped fish survive reloading.
+- [Households](home.js) split a claim into two bays along its longer axis. Windows, partitions and furnishings are saved on the base. A display slot lives on the actual item inside its fixture. A temporary index tracks active surfaces. Dragging preserves the original contents. Mug volume contributes to weight and heat falls with elapsed time.
+- [Restoration](restoration.js) keeps installed parts, hull state, cargo and position with each project. [Shortwave](airwaves.js) keeps a tuning log and stores a bulletin on its cassette. Packet mail remains in [mesh](mesh.js). [Local history](history.js) handles heirlooms, personal writing, contact prints, individual lock keys and powered quays.
+- The ingredient pass in [Journey](journey.js) skips protected items, their descendants and display pieces. Move the real object between containers to keep its history, condition and markings. A rendered photograph is a seeded illustration of recorded scene properties, so revisiting it does not query the current world.
+
 ## Where the behaviour lives
 
 | Layer | Responsibility | Example |

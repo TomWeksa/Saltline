@@ -4,6 +4,23 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Life on the Wash
+
+- [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. These cover features added after the December report.
+- [ ] Import a pre-expansion save, revisit a claimed room and an emptied cupboard, then export and reload twice. Check serials, seen tiles, carried furniture, power, fish, active jobs, mail and weather. Include quotes, angle brackets and apostrophes in a nickname, pocket label, inscription, note and boat name.
+- [ ] Read both copies of a photograph. Compare the negative, household, date and caption across changes in search order, moving furniture and reloading. Verify supplies match the household. Try a numbered key at the right and wrong lockers.
+- [ ] Follow the Jubilee Row and White Marsh accounts. Examine both heirlooms, copy the markings, repair the upright, play it and move it. Check that emptying, moving or salvaging it never duplicates a keepsake.
+- [ ] Protect one part, a nested bag and a display. Check recipe previews, repair, barter, bait and fuel against inventory and storage. Compare personal notes before and after moving an object to a shelf or vessel.
+- [ ] Photograph a room, the shore, dry land and a night scene. Try development with a leaking roof, at noon, at a bench and with a toolkit. Try a full bag, interruption and protection. Compare the resulting print after moving the photographed furniture. Check old film and scrapbook entries persist.
+- [ ] Complete all three market upgrades with one and two banks, including at the nine-tile limit. Check first light, standing, pennant, 40-tile radio gain, night use, solar reserve and a visit after days away. Compare repeated short steps with one long rest.
+
+### Sight, radio and navigation
+
+- [ ] Check the world at 30%, 100% and 200% and the chart at Fit and 12×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
+- [ ] Put distinct animals, storage, a roof gap, a tide parcel and a work site behind walls and solid diagonal corners. Check the main view, tile inspector, highlights, minimap, atlas, journal and furniture preview at day, night, dawn, dusk and in fog. Check compass, sextant, lantern, headlamp, restored light and local power.
+- [ ] Step out of view and alter a remembered fixture, tide or animal. Only the charted landscape should remain. Test an unknown gap and a stale route. The player must learn about an obstruction only once within sight. Confirm no rest popup at deep water.
+- [ ] Pick up a powered mesh transceiver. All seven stations should give distances and chart bearings, including beyond range. Test pinning, moving, discharge and reloading. Terrain stays dark around a remote station. Send, reply, receive tide forecasts, check the unread OLED and compare a shortwave recording. Surveying must never overwrite a radio packet.
+
 ### Inventory and storage
 
 - [ ] Use two matching drinks in a filtered nested bag, then consume the last item. Keep the same bag, tab and scroll position. Repeat in a pocket, loot, First aid and a narrow touch layout. Check the meter, selection, empty state, locked input, double taps, keyboard repeat, flare, illness, collapse and reload during feedback.

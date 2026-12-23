@@ -502,5 +502,5 @@ const Work = (() => {
     c.restore();
   }
 
-  return { craft, build, base, improve, generator, dig, update, paint, end, delayMessage };
+  return { custom: run, craft, build, base, improve, generator, dig, update, paint, end, delayMessage };
 })();

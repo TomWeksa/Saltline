@@ -15,11 +15,15 @@ function drawFixtures() {
     if (!f) continue;
     const c = canvas.getContext('2d');
     c.imageSmoothingEnabled = false;
+    if (f.k === 'piano') {
+      HistoryBook.upright(c, 24, 31, f.tuned);
+      continue;
+    }
     if (f.k === 'windmill') c.scale(0.7, 0.7);
     const u = f.k === 'windmill' ? 34 : 24;
     Props.draw(
       c,
-      f.k === 'garden' && f.built ? 'crop' : f.k,
+      f.k === 'garden' && f.built ? 'crop' : { mantel: 'shelf', pegRail: 'table' }[f.k] || f.k,
       u,
       2 * u - 16,
       f.variant ?? Coast.hash(p),
@@ -57,7 +61,9 @@ function layoutPanel(preferred) {
   const lot = buildingInRange();
   const places = new Set(G.nearby(min(G.visibility, 5)).map(([p]) => p));
   if (lot) for (const p of lot.tiles) places.add(p);
-  const list = [...places].filter((p) => G.movable(G.get(p))).sort((a, b) => range(a, S.p) - range(b, S.p));
+  const list = [...places]
+    .filter((p) => (G.visible(p) || (G.baseAt(p) && G.lotAt(p) === G.lotAt())) && G.movable(G.get(p)))
+    .sort((a, b) => range(a, S.p) - range(b, S.p));
   const p = list.includes(preferred) ? preferred : list[0];
   const rows = list
     .map((q) => {
@@ -186,6 +192,8 @@ function layoutDetail(p) {
     '</h3></div></div>' +
     survey +
     gridReadout(grid) +
+    HistoryBook.heirloom(p) +
+    HomeLife.link(p) +
     contents +
     (description ? text(description) : '') +
     (f.built && !grid && !loaded ? line('Status', G.status(p)) : '') +
@@ -227,6 +235,7 @@ function unload() {
 }
 function placeFixture(p) {
   if (!Number.isInteger(p) || p < 0 || p >= Coast.N) return;
+  if (!G.visible(p)) return note('Move into sight before placing.', 'warn');
   if (building !== 'relocate') return Work.build(building, p, buildingLot);
   if (range(S.p, p) > 1) return carryTo(p);
   if (!G.setDown(p)) return;

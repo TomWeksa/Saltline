@@ -277,11 +277,12 @@ def desktop(browser):
     key("j")
     p.mode("book")
     click("tab:coast")
-    click("find:0")
+    assert not p.button("find:0").count(), "Remote notebook visible before exploration"
+    click("find:2")
     p.mode("map")
     click("pin")
     p.mode("play")
-    assert js("S.pin===G.world.marks[0]")
+    assert js("S.pin===G.world.marks[2]")
     key("m")
     atlas = page.locator("#atlas")
     rect = atlas.bounding_box()
@@ -1037,6 +1038,13 @@ def chart_zoom(browser, touch=False):
     p.key("-")
     p.key("0")
     assert js("cam.zoom") == 1
+    survey = js("G.snapshot().seen")
+    for _ in range(8):
+        p.key("-")
+    assert js("cam.zoom") == 0.3
+    assert js("G.snapshot().seen") == survey
+    assert js("[S.p,S.t]") == position
+    p.key("0")
     p.click("map")
     p.mode("map")
     atlas = page.locator("#atlas")
@@ -1048,6 +1056,8 @@ def chart_zoom(browser, touch=False):
     select(x, y)
     target = js("mapSpot")
     assert target != js("S.p")
+    assert js("!G.seen[mapSpot] && !G.visible(mapSpot)")
+    assert not p.button("go").count()
 
     # Zoom around a selected point, then drag from empty map space. Neither
     # gesture should move the selection. The same tile must follow the pan.
@@ -1093,6 +1103,7 @@ def chart_zoom(browser, touch=False):
     p.click("pin")
     p.mode("play")
     assert js("S.pin") == target
+    assert js("G.snapshot().seen") == survey
     print(f"{'Touch' if touch else 'Mouse'} chart zoom, pan, fit and pin passed.", flush=True)
     page.close()
 

@@ -1610,6 +1610,67 @@
     }
   });
 
+  test('Remote radio bearings survive discharge without surveying the destination', () => {
+    const g = quiet(31);
+    const remote = g.world.marks[26];
+    const start = g.snapshot().seen;
+    assert(!g.known(remote) && !g.visible(remote), 'Remote station known before receiving a fix');
+    const set = give(g, 'radio');
+    g.recordSurvey();
+    for (let n = 2; n < 28; n += 4) equal(g.stationBearing(g.world.marks[n]), n, 'Missing harbour bearing');
+    assert(g.listen(), 'No packet received');
+    const mail = JSON.stringify(g.s.messages);
+    g.recordSurvey();
+    equal(JSON.stringify(g.s.messages), mail, 'Survey changed a radio packet');
+    assert(g.known(remote) && !g.seen[remote], 'The station revealed its surroundings');
+    assert(g.path(remote, true, true) === null, 'A radio bearing gave a route across unknown land');
+    equal(g.snapshot().seen, start, 'The survey changed while standing still');
+    set.battery = 0;
+    const saved = restore(g);
+    equal(saved.snapshot().seen, start, 'Reload changed the survey');
+    equal(saved.stationBearing(remote), 26, 'Lost a recorded station bearing');
+    equal(JSON.stringify(saved.s.messages), mail, 'Lost a packet during reload');
+  });
+
+  test('Survey rays stop at walls and closed corners and keep a memory of old obstructions', () => {
+    const g = quiet(11),
+      p = g.s.p;
+    const ground = g.world.ground;
+    ground[p + 1] = ground[p + W] = 'h';
+    ground[p + 2] = ground[p + W + 1] = 'g';
+    g._sight = null;
+    g.seen.fill(0);
+    g.recordSurvey();
+    assert(g.visible(p + 1) && !g.visible(p + 2) && !g.visible(p + W + 1), 'Sight passed through masonry');
+    assert(!g.seen[p + 2] && !g.seen[p + W + 1], 'Survey recorded hidden ground');
+    const fixture = p - 1;
+    g.change(fixture, { k: 'chest', items: [] });
+    g.recordSurvey();
+    g.s.p = g.world.marks[26];
+    g.recordSurvey();
+    g.change(fixture, null);
+    assert(
+      g.seen[fixture] && !g.visible(fixture) && g.rememberedBlock(fixture),
+      'Distant change became visible'
+    );
+    g.s.p = p;
+    g.recordSurvey();
+    assert(!g.rememberedBlock(fixture), 'Returning did not update the chart');
+  });
+
+  test('A protected bag reserves its ingredients by serial', () => {
+    const g = quiet(31),
+      bag = g.tool('sling'),
+      item = give(g, 'wire');
+    assert(g.moveItem(item, bag), 'No room for wire');
+    bag.protected = true;
+    assert(!g.ingredients({ wire: 1 }), 'Protected contents entered a recipe');
+    bag.protected = false;
+    equal(g.ingredients({ wire: 1 })?.[0].n, item.n, 'Wrong serial after releasing a bag');
+    item.protected = true;
+    assert(!restore(g).ingredients({ wire: 1 }), 'Protection lost during reload');
+  });
+
   test('A radio receives once a watch on its own but every transmission needs a working terminal', () => {
     const g = quiet(31);
     const phone = give(g, 'phone');

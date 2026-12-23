@@ -1,0 +1,177 @@
+/* The household ledger follows the inventory palette and its compact controls. */
+.home-panel .home-readings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: #0e1c20;
+  border-bottom: 2px solid #35645d;
+}
+.home-readings > div {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.home-readings b {
+  font:
+    22px/1.3 Block,
+    sans-serif;
+  color: var(--paper);
+}
+.home-panel .home-fit .tag:last-child,
+.home-collection em {
+  font:
+    14px/1.15 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #abccc3;
+}
+.home-panel .entry b {
+  font:
+    12px/1.2 Mono,
+    monospace;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.home-panel .home-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.home-space {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 82px;
+  padding: 8px;
+  background: #112124;
+  color: #91a7a0;
+  font:
+    15px/1.15 Barlow,
+    sans-serif;
+  text-align: center;
+  border: 1px dashed #739786;
+}
+.home-space.full {
+  border: 1px solid #5b7567;
+  border-bottom: 3px solid #956441;
+  color: var(--paper);
+}
+.home-space.current {
+  border: 1px solid var(--gold);
+  color: var(--gold);
+}
+.home-space > b {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font:
+    11px Mono,
+    monospace;
+  color: #91a7a0;
+}
+.home-space img,
+.home-collection article img {
+  width: 44px;
+  height: 44px;
+}
+.home-placed,
+.home-collection article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.home-placed > span,
+.home-collection article > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.home-placed small,
+.home-collection small {
+  color: var(--gold);
+  display: block;
+}
+.home-placed .tag,
+.home-collection .tag {
+  display: block;
+  font-size: 10px;
+  margin: 4px 0;
+}
+.home-item {
+  margin-top: 8px;
+}
+.home-item .row {
+  margin: 8px 0;
+}
+@media (max-width: 520px) {
+  .home-panel.guide .scroll {
+    padding-right: 4px;
+  }
+  .home-panel .home-readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-readings > div {
+    padding: 5px 8px;
+  }
+  .home-readings b {
+    font-size: 18px;
+  }
+  .home-space {
+    padding: 4px;
+    min-height: 72px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .home-placed {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .home-placed > span {
+    min-width: 100px;
+  }
+  .home-placed .small {
+    min-height: 38px;
+  }
+  .home-panel .entry .pixel {
+    width: 30px;
+    height: 30px;
+  }
+  .home-panel .entry {
+    gap: 6px;
+  }
+  .home-panel .entry > span:first-of-type {
+    font-size: 15px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .home-panel .tabs {
+    gap: 2px;
+  }
+  .home-panel .tabs button {
+    font-size: 13px;
+    padding: 0 8px;
+  }
+  .home-panel .row {
+    gap: 5px;
+  }
+}
+.home-collection .home-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 0 1 min-content;
+}
+.home-collection p {
+  color: #efcf91;
+  line-height: 1.25;
+  margin: 6px 0;
+}
+.home-item .home-temperature {
+  color: var(--gold);
+}

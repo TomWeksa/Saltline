@@ -124,10 +124,18 @@ function passage(p) {
             row(btn('improve:' + p, 'Upgrade · 45 min', '', !G.ingredients(improve[1])))
         )
       : '';
+  if (HomeLife.capacity(f)) {
+    const arrange = btn('hmsurface:' + p, 'Arrange display');
+    if (['mantel', 'pegRail'].includes(k) && !goods) op = arrange;
+    else actions += row(arrange);
+  }
   if (goods) {
     const open = switches('station', 'Open storage');
     if (k === 'machinery') actions += row(open);
-    else op = open;
+    else if (Object.values(Almanac.stations).includes(k) || ['bench', 'chair', 'sofa', 'table'].includes(k)) {
+      if (k === 'bench') op = btn('craft', 'Craft', 'primary');
+      actions += row(open);
+    } else op = open;
   }
   show(
     'structure',
@@ -151,7 +159,7 @@ function passage(p) {
 function shore() {
   if (S.line) return linePanel();
   const ready = G.onWater(),
-    bait = Almanac.bait.filter((i) => G.tool(i));
+    bait = Almanac.bait.filter((i) => G.fishingBait(i));
   const waters = G.waters();
   const forecast = Almanac.waters[waters] + ' waters · ' + (G.tide ? 'High' : 'Low') + ' tide · ' + when(S.t);
   const options = bait
@@ -183,11 +191,17 @@ function shore() {
     heading('Fishing', forecast, 'rod') +
       '<div class="scroll">' +
       fishingView +
+      CoastLife.fishingInfo(G) +
       cast +
       text(
         'A cast takes 18 minutes. Dawn and dusk bring fish to the surface. Eels feed at night. Try meat on the flats or a lure offshore.'
       ) +
-      row(btn('dig', 'Dig bait · 20 min'), btn('fill', 'Collect runoff', '', !ready), knowHow('lure')) +
+      row(
+        btn('coast', 'Explore coast' + key('O')),
+        btn('dig', 'Dig bait · 20 min'),
+        btn('fill', 'Collect runoff', '', !ready),
+        knowHow('lure')
+      ) +
       '</div>',
     'guide'
   );
@@ -339,7 +353,7 @@ function baseLink() {
 }
 function propertyEntry(lot) {
   const base = S.bases[lot.key],
-    p = base?.p ?? lot.gates.find((q) => G.pass(q)) ?? lot.gates[0];
+    p = base?.p ?? lot.gates.find((q) => G.seen[q]) ?? lot.tiles.find((q) => G.seen[q]);
   if (p == null) return '';
   const label = lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[G.world.site(p)][0];
   return btn(
@@ -616,6 +630,11 @@ function buildingList(lot, selected, filter) {
   const detail =
     '<div class="scroll">' +
     survey +
+    row(
+      btn('homelife', 'Household', 'small'),
+      btn('rstShow', 'Restoration', 'small'),
+      btn('fieldbook', 'Fieldbook', 'small')
+    ) +
     (choice ? projectDescription(lot, base, choice) : text('Gather supplies or check the other projects.')) +
     '</div>' +
     (action ? '<div class="foot">' + action + '</div>' : '');
@@ -664,6 +683,7 @@ function drawFloorPlan(lot, target) {
   const half = floor(grid / 2),
     size = max(2, floor(grid / 5));
   for (const p of lot.tiles) {
+    if (!G.seen[p] && !G.baseAt(p)) continue;
     const a = left + grid * (x(p) - X),
       b = top + grid * (y(p) - Y);
     const terrain = G.world.ground[p],

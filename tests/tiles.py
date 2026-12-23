@@ -121,7 +121,7 @@ def survey(u):
         G.change(S.p+Coast.W,{k:'net',built:true,trap:{due:S.t+61}})
         S.beasts=[{type:'dog',p:S.p+Coast.W+1,hp:6,max:10,anger:1}]
         G.change(S.p+13,{k:'chest',pool:'timber',nickname:'Hidden'})
-        play(); clearTimeout(lazy); save(); setWorldScale(0.6); clearTimeout(zoomSave)
+        play(); clearTimeout(lazy); save(); setWorldScale(0.3); clearTimeout(zoomSave)
         window.before=JSON.stringify([S,localStorage]); [S.p,Coast.W]""")
     hover(u, p-w-1, "Unsearched")
     hover(u, p-1, "Workshop", "New salvage")
@@ -136,7 +136,7 @@ def survey(u):
     js("S.beasts=[]; S.t=6600; S.p=G.world.lots[9].tiles.find(p=>G.roofGap(p)&&G.pass(p)); G.reveal(); play()")
     hole = js("S.p")
     hover(u, hole, "Roof leaking here", "Water past clothing")
-    hover(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p))"), "Under cover")
+    hover(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p)&&G.visible(p))"), "Under cover")
     for job in ("claim", "roof", "stove", "stoke"):
         assert js("""job=>{
             for (const [i,n] of Object.entries(G.basePlans()[job].req))

@@ -1,6 +1,6 @@
 // Read the same material and climate values that the simulation uses.
 function wetLoad() {
-  return S.bag.reduce((grams, o) => grams + mass(o) - defs[o.i].m, 0);
+  return S.bag.reduce((grams, o) => grams + mass(o) - Stock.dryMass(o) - (o.waterMl || 0), 0);
 }
 const signed = (v) => (v > 0 ? '+' : '') + v;
 const changeLabel = (n) => '<span class="' + (n < 0 ? 'warn' : 'good') + '">' + signed(n) + '</span>';

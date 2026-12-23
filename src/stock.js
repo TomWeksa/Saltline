@@ -304,7 +304,7 @@ const Stock = (() => {
     155,
     140,
     { survey: 1 },
-    'Doubles survey radius. Helpful in fog.',
+    'Survey one tile further, even in fog. Walls still block your view.',
     ['glass', 'wire']
   );
   gear(
@@ -551,7 +551,7 @@ const Stock = (() => {
     620,
     690,
     { survey: 1 },
-    'Extends surveying and helps find distant workshops.',
+    'Survey three tiles further. Walls still block your view.',
     ['glass', 'lens', 'scrap']
   );
   tool(
@@ -1230,7 +1230,10 @@ const Stock = (() => {
           ? Math.round(v * quality(o))
           : v;
   }
-  const mass = (o) => Math.round(defs[o.i].m * (1 + o.w * 0.01 * materials[defs[o.i].material].absorption));
+  const dryMass = (o) => o.catchGrams ?? defs[o.i].m;
+  const volumeOf = (o) => o.catchMl ?? defs[o.i].v;
+  const mass = (o) =>
+    (o.waterMl || 0) + Math.round(dryMass(o) * (1 + o.w * 0.01 * materials[defs[o.i].material].absorption));
   // Unattended stock catches up in one elapsed-time step.
   function age(o, now, wet = 0, chill = 1) {
     return ItemEffects.advance(o, now, { wet, chill });
@@ -1246,6 +1249,8 @@ const Stock = (() => {
     generatorRepair,
     quality,
     effective,
+    dryMass,
+    volumeOf,
     mass,
     age,
     clamp,

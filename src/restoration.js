@@ -1,0 +1,977 @@
+// Projects sit on the walking surface, so old doorways, roads and save files
+// remain usable. Installed parts retain the serial, day and grade of each input.
+const Restoration = (() => {
+  'use strict';
+  const { range, dist, neighbours, hash, id, x, y } = Coast;
+  for (const [i, name, m, v, desc] of [
+    [
+      'cabochon',
+      'Polished sea glass',
+      32,
+      36,
+      'A rounded, translucent pebble. Wire-wrap it at the barrel polisher in Glasshaven.',
+    ],
+    [
+      'pendant',
+      'Glass pendant',
+      55,
+      60,
+      'A coil of copper follows the edge of the glass. Keep it, put it on display or offer it at Mill Wharf.',
+    ],
+  ])
+    Stock.defs[i] = { i, name, m, v, material: 'glass', cat: 'Salvage', desc };
+
+  const designs = {
+    cycle: {
+      name: 'Post round bicycle',
+      icon: 'bearings',
+      region: 'Ropewalk · Lampwick',
+      site: 1,
+      hint: 'A postie left a black roadster near the middle of Ropewalk. There’s a brass bell under all that rust.',
+      note: 'The post office number has been filed off, but you can still see a bright streak where the delivery bag rubbed.',
+      ready: 2,
+      parts: [
+        ['Free the chain', 'The links have set hard around the cog.', { oil: 1, chain: 1 }, 30, 'turn'],
+        [
+          'Patch both tubes',
+          'Ride roads, paths, hardstanding and bridges faster. Riding saves energy.',
+          { rubber: 1, tape: 1 },
+          28,
+          'turn',
+        ],
+        [
+          'Rear panniers',
+          'Two post bags. Carry 16 L up to 12 kg separately from your kit.',
+          { leather: 2, cord: 2, wire: 1 },
+          55,
+          'stitch',
+        ],
+        [
+          'Hub dynamo',
+          'A hundred ridden tiles tops up a carried shortwave receiver by ten points.',
+          { coil: 1, bearings: 1, wire: 1 },
+          60,
+          'weld',
+        ],
+      ],
+    },
+    tumbler: {
+      name: 'Barrel polisher',
+      icon: 'dynamo',
+      region: 'Jubilee Row · Glasshaven',
+      site: 5,
+      hint: 'The beachcomber at Bell Sands mentions a barrel polisher. A neighbour remembers the noise near the middle of Jubilee Row.',
+      note: 'There’s a scrap of paper under the rubber feet. “Ruth likes the green ones from Bottle Works. Go down to Bell Sands after a blow.”',
+      ready: 2,
+      parts: [
+        [
+          'Seat the bearings',
+          'The shaft has worn two long grooves in the mounting.',
+          { bearings: 1, wire: 1 },
+          35,
+          'turn',
+        ],
+        [
+          'Line the barrel',
+          'Turn it by hand to polish glass from the beaches.',
+          { rubber: 1, resin: 1, plank: 1 },
+          55,
+          'hammer',
+        ],
+        [
+          'Wind the motor',
+          'Use one unit from a bank within nine tiles for a quicker finish.',
+          { coil: 1, belt: 1, fuse: 1 },
+          70,
+          'weld',
+        ],
+      ],
+    },
+    cutter: {
+      name: 'Sailing dinghy',
+      icon: 'raft',
+      region: 'Breakers Quay · Herringby',
+      site: 18,
+      hint: 'A fourteen-foot clinker dinghy lies on the nearest strand to the centre of Breakers Quay. There’s red paint under the tar.',
+      note: 'An old hull under two coats of pitch. On the inside of the transom, someone has picked out the name Nell in brass tacks.',
+      ready: 3,
+      parts: [
+        [
+          'Sister the ribs',
+          'A split runs from the stern to the centre thwart.',
+          { plank: 3, nails: 2 },
+          100,
+          'saw',
+        ],
+        [
+          'Caulk the hull',
+          'Seal the seams before the tide lifts her.',
+          { resin: 3, cloth: 2, rope: 1 },
+          85,
+          'stitch',
+        ],
+        [
+          'Hang the rudder',
+          'Launch under oars with a 36 L open hold and 28 kg capacity.',
+          { plank: 2, scrap: 1, parts: 1 },
+          95,
+          'hammer',
+        ],
+        [
+          'Rig a patchwork sail',
+          'Shorten crossings. The sail draws best outside storms.',
+          { fabric: 3, rope: 2, wood: 2 },
+          140,
+          'stitch',
+        ],
+        [
+          'Fit a deck locker',
+          'Keep cargo dry. Capacity rises to 96 L and 72 kg.',
+          { plank: 3, sheet: 2, tape: 1, nails: 1 },
+          105,
+          'hammer',
+        ],
+        [
+          'Fit the outboard',
+          'Motor through deep water in one minute per tile, even in a storm.',
+          { motor: 1, parts: 1, oil: 1 },
+          95,
+          'turn',
+        ],
+      ],
+    },
+    light: {
+      name: 'East Pier light',
+      icon: 'lens',
+      region: 'Lantern House · Last Light',
+      site: 26,
+      remote: 79,
+      hint: 'Find Lantern House near East Pier. Sid Coates still describes every stair from memory.',
+      note: 'There are two sets of footprints worn into the gallery. One runs right up to the lens. The other stops beside the kettle.',
+      ready: 4,
+      parts: [
+        [
+          'Shore up the gallery',
+          'The last stair and half the landing have gone.',
+          { brickwork: 2, ingot: 1, plank: 3 },
+          120,
+          'hammer',
+        ],
+        [
+          'Free the carriage',
+          'A broken bearing and a seized reduction gear.',
+          { bearings: 2, parts: 2, oil: 2 },
+          100,
+          'turn',
+        ],
+        [
+          'Rebuild the optic',
+          'Three sections of the Fresnel have fallen out of the frame.',
+          { lens: 3, resin: 2, glass: 2 },
+          135,
+          'turn',
+        ],
+        [
+          'Connect the lamps',
+          'Run on a charged bank or a reserve cell. Gain four tiles of sight after dark in Last Light.',
+          { accumulator: 1, cable: 2, fuse: 2, coil: 1 },
+          145,
+          'weld',
+        ],
+        [
+          'Commission the beacon',
+          'Restore the 7,180 kHz identification signal while the lamp is operational.',
+          { circuit: 2, wire: 2, cable: 1 },
+          105,
+          'weld',
+        ],
+        [
+          'Replace the solar roof',
+          'Charge the reserve automatically by daylight.',
+          { panel: 2, cable: 2, ingot: 1 },
+          180,
+          'hammer',
+        ],
+      ],
+    },
+  };
+  const names = Object.keys(designs);
+  function spot(g, k, design) {
+    const anchor = design.remote != null ? g.world.remote[design.remote].p : g.world.home[design.site];
+    let choice = null,
+      score = Infinity;
+    // Select public frontage, never a resident's home or a passage.
+    for (let r = 0; r <= 58; r++) {
+      for (let dx = -r; dx <= r; dx++)
+        for (let dy = -r; dy <= r; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const X = x(anchor) + dx,
+            Y = y(anchor) + dy;
+          if (X < 1 || Y < 1 || X >= Coast.W - 1 || Y >= Coast.H - 1) continue;
+          const p = id(X, Y),
+            ch = g.world.ground[p];
+          if (
+            !'dgcsruabf'.includes(ch) ||
+            g.s.coast.parcels[p] ||
+            g.s.coast.pots[p] ||
+            g.s.coast.posts[p] ||
+            g.get(p) ||
+            g.lotAt(p)?.owner ||
+            g.lotAt(p)?.gates.includes(p)
+          )
+            continue;
+          const ns = neighbours(p),
+            water = ns.some((q) => 'wm'.includes(g.world.ground[q]));
+          if (k === 'cutter' && !water) continue;
+          if (!ns.some((q) => g.pass(q, false))) continue;
+          const points =
+            dist(p, anchor) +
+            (g.lotAt(p) ? 7 : 0) +
+            (k === 'cycle' && ch !== 'r' && ch !== 'd' ? 3 : 0) +
+            (k === 'cutter' && !ns.some((q) => g.world.ground[q] === 'w') ? 3 : 0) +
+            (hash(g.s.seed ^ p) % 100) / 100;
+          if (points < score) {
+            choice = p;
+            score = points;
+          }
+        }
+      if (score < r + 1) break;
+    }
+    return choice ?? anchor;
+  }
+  function init(g) {
+    const world = (g.s.restorations ??= {});
+    world.sites ??= {};
+    for (const [key, d] of Object.entries(designs)) {
+      world.sites[key] ??= { key, p: spot(g, key, d), parts: [], items: [], wet: 7 };
+    }
+    const boat = world.sites.cutter;
+    boat.hull ??= { i: 'raft', d: 100, q: 110, w: 0, uses: 0 };
+    boat.name ??= 'Nell';
+    world.sites.light.reserve ??= 0;
+    world.air ??= { frequency: 6030, log: [] };
+  }
+  function label(a) {
+    return a.key === 'cutter' && a.parts.length >= 3
+      ? designs.cutter.name + ' · ' + a.name
+      : designs[a.key].name;
+  }
+  const ready = (a) => a.parts.length >= designs[a.key].ready;
+  const nearby = (g, a) => range(g.s.p, a.p) <= 1 && (a.p === g.s.p || g.visible(a.p));
+  const known = (g, a) => !!g.seen[a.p] || a.parts.length > 0 || nearby(g, a);
+  function at(g, p) {
+    const a = g.s.restorations?.sites;
+    if (!a) return;
+    // Called on every rendered tile, including distant zooms.
+    if (a.cycle.p === p) return a.cycle;
+    if (a.cutter.p === p) return a.cutter;
+    if (a.tumbler.p === p) return a.tumbler;
+    if (a.light.p === p) return a.light;
+  }
+  const boat = (g) => (g.s.restorations?.ride === 'cutter' ? g.s.restorations.sites.cutter.hull : null);
+  const riding = (g) => g.s.restorations?.ride === 'cycle';
+  const light = (g) => (g.s.restorations?.sites.light.reserve > 0 && g.zone === 6 && g.night ? 4 : 0);
+  const park = (g) => {
+    if (g.s.restorations) delete g.s.restorations.ride;
+  };
+  const road = (g, p) => 'drbc'.includes(g.world.ground[p]);
+  const beach = (g, p) =>
+    'wmus'.includes(g.world.ground[p]) || neighbours(p).some((q) => 'wm'.includes(g.world.ground[q]));
+  function cost(g, p, raw) {
+    if (riding(g) && road(g, p)) return 1 + (g.s.stealth ? 1 : 0) + (g.s.haul ? 1 : 0);
+    if (!boat(g) || g.groundAt(p) !== 'w') return raw;
+    const a = g.s.restorations.sites.cutter;
+    const fast = a.hull.d >= 20 && (a.parts.length === 6 || (a.parts.length >= 4 && g.weather !== 'storm'));
+    // A loose motor is only fitted automatically to the folding coracle.
+    return Math.max(1, raw + (g.tool('motor') ? 2 : 0) - (fast ? 2 : 0));
+  }
+  function move(g, p) {
+    const s = g.s,
+      w = s.restorations;
+    if (!w?.ride) return;
+    const a = w.sites[w.ride];
+    if (w.ride === 'cycle' && road(g, p) && !s.haul) {
+      a.distance = (a.distance || 0) + 1;
+      // At ordinary load the roadster saves much of the exertion of each step.
+      s.energy = Math.min(100, s.energy + 0.045);
+      if (a.parts.length >= 4 && a.distance % 10 === 0) {
+        const radio = g.tool('wireless');
+        if (radio) radio.power = Math.min(100, (radio.power ?? 100) + 1);
+      }
+    } else if (w.ride === 'cycle' || !beach(g, p)) {
+      g.log(
+        (w.ride === 'cycle' ? 'Parked the bicycle' : 'Beached the sailing dinghy') +
+          ' at ' +
+          x(a.p) +
+          ' / ' +
+          y(a.p) +
+          '.',
+        'pack'
+      );
+      park(g);
+      return;
+    }
+    a.p = p;
+  }
+  function advance(g, previousTime) {
+    const w = g.s.restorations;
+    if (!w) return;
+    const lamp = w.sites.light;
+    if (ready(lamp)) {
+      // One unit on the bank buys six hours, drawn only in darkness.
+      const bank = g.bank(lamp.p);
+      for (let t = previousTime; t < g.s.t; ) {
+        const dt = Math.min(g.s.t - t, 60 - (t % 60));
+        if (g.climate(t).sun) {
+          if (lamp.parts.length >= 6) lamp.reserve = Math.min(1440, lamp.reserve + dt * 2);
+        } else {
+          if (lamp.reserve <= dt && bank?.charge >= 1) {
+            bank.charge -= 1;
+            lamp.reserve += 360;
+          }
+          lamp.reserve = Math.max(0, lamp.reserve - dt);
+        }
+        t += dt;
+      }
+    }
+    for (const a of [w.sites.cycle, w.sites.cutter])
+      if (a.items.length) {
+        const exposed = g.world.roofs[a.p] == null;
+        a.wet =
+          a.parts.length >= 5
+            ? 3
+            : exposed && ['rain', 'snow', 'storm'].includes(g.weather)
+              ? 55
+              : exposed && beach(g, a.p)
+                ? 22
+                : 6;
+        g.freshen(a);
+      }
+  }
+
+  // A cleared slot can be revisited indefinitely. Every action validates
+  // again before removing real copies so recipe previews and costs agree.
+  function projectJob(a, name, icon, kind, minutes, req, apply, back = () => menu(a.key)) {
+    Work.custom(
+      { p: a.p, site: label(a), name, icon, kind },
+      () => {
+        if (!nearby(G, a)) return G.fail('Stand beside the project first.');
+        const ingredients = G.ingredients(req);
+        if (!ingredients) return G.fail('Gather the missing materials first.');
+        const grade = ingredients.length
+          ? Math.round(ingredients.reduce((v, o) => v + 100 * Stock.quality(o), 0) / ingredients.length)
+          : 100;
+        for (const o of ingredients) G.remove(o);
+        apply(ingredients, grade);
+        G.gain('craft', 2);
+        G.log(name + ' · ' + designs[a.key].name, 'repair');
+        G.advance(minutes);
+        return true;
+      },
+      back
+    );
+  }
+  function restore(a) {
+    const n = a.parts.length,
+      d = designs[a.key],
+      part = d.parts[n];
+    if (!part) return;
+    const [name, , required, minutes, kind] = part;
+    const req = a.motorRemoved && n === 2 ? { motor: 1, belt: 1, fuse: 1 } : required;
+    projectJob(a, name, d.icon, kind, minutes, req, (items, grade) => {
+      a.parts.push({ day: G.day, grade, serials: items.map((o) => o.n) });
+      if (a.key === 'light' && n === 3) a.reserve = 1440;
+      if (a.key === 'cutter' && n === 2) a.hull.q = Math.max(65, grade);
+      if (a.key === 'tumbler' && n === 2) delete a.motorRemoved;
+    });
+  }
+  function glass(a, wrap) {
+    if (!ready(a)) return;
+    const bank = G.bank(a.p);
+    const fast = !wrap && a.parts.length >= 3 && bank?.charge >= 1;
+    const i = wrap ? 'pendant' : 'cabochon';
+    projectJob(
+      a,
+      wrap ? 'Wrap the pendant' : 'Polish sea glass',
+      i,
+      'turn',
+      wrap ? 15 : fast ? 12 : 50,
+      wrap ? { cabochon: 1, wire: 1 } : { seaglass: 1 },
+      (items, grade) => {
+        if (fast) bank.charge--;
+        const first = items[0],
+          o = G.create(i, 'Jubilee Row · from ' + first.h, grade, 100);
+        o.colour = first.colour || 'Bottle green';
+        o.marking = first.marking || 'Rounded by the tide';
+        o.from = items.map((t) => Stock.defs[t.i].name + ' #' + t.n).join(', ');
+        G.give(o);
+      }
+    );
+  }
+  function salvage(a) {
+    if (a.motorRemoved || a.parts.length >= 3) return;
+    projectJob(a, 'Lift out the motor', 'motor', 'turn', 35, {}, () => {
+      G.give(G.create('motor', 'Jubilee Row · barrel polisher', 89, 67));
+      a.motorRemoved = true;
+    });
+  }
+  function exchange() {
+    const offer = G.ingredients({ pendant: 1 });
+    if (!offer || range(S.p, G.world.marks[6]) > 1 || !G.visible(G.world.marks[6])) return;
+    G.remove(offer[0]);
+    G.give(G.create('oil', 'Mill Wharf · exchanged for a pendant', 100, 100));
+    G.give(G.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
+    G.advance(5);
+    if (!finish()) menu('tumbler');
+  }
+  function capacity(a) {
+    if (a.key === 'cycle') return a.parts.length >= 3 ? [16000, 12000] : null;
+    if (a.key === 'cutter' && ready(a)) return a.parts.length >= 5 ? [96000, 72000] : [36000, 28000];
+    return null;
+  }
+  function space(a) {
+    const used = a.items.reduce((total, o) => total + Stock.volumeOf(o), 0);
+    const [ml, g] = capacity(a);
+    return [ml - used, g - G.grams(a.items)];
+  }
+  function loadError(a, o) {
+    if (G.worn(o)) return 'Equipped';
+    const [ml, g] = space(a);
+    if (G.packedVolume(o) > ml) return 'Full';
+    if (G.grams(G.bundle(o)) > g) return 'Too heavy';
+    return G.moveError(o, null, S.bag, a.items);
+  }
+  function transfer(a, n, dest) {
+    if (!capacity(a) || !nearby(G, a)) return;
+    const o = G.item(n);
+    if (o) {
+      if (o.virtual || loadError(a, o)) return;
+      if (!G.moveItem(o, null, S.bag, a.items)) return;
+    } else {
+      const item = a.items.find((v) => v.n === n);
+      if (!item) return;
+      const bag = G.item(Number(dest));
+      if (!bag && !G.isBag(item)) return;
+      if (!G.moveItem(item, bag, a.items, S.bag)) return;
+    }
+    Sound.play('pack');
+    queueSave();
+    cargo(a);
+  }
+  function cargo(a, target) {
+    if (!capacity(a) || !nearby(G, a)) return menu(a.key);
+    const [ml, g] = space(a),
+      targetItem = a.items.find((o) => o.n === target);
+    const entry = (id, o, items, desc, disabled = false) =>
+      btn(
+        id,
+        picture(o.i) + '<span>' + itemName(o, items) + tag(desc) + '</span>' + svg('next'),
+        'entry',
+        disabled
+      );
+    const stash = S.bag
+      .map((o) => {
+        const block = loadError(a, o);
+        return entry(
+          'rstLoad:' + a.key + ':' + o.n,
+          o,
+          S.bag,
+          block || 'Stow · ' + G.packedVolume(o) + ' ml',
+          !!block
+        );
+      })
+      .join('');
+    const stored = a.items
+      .map((o) =>
+        entry(
+          'rstCargo:' + a.key + ':' + o.n,
+          o,
+          a.items,
+          (o.bagId ? 'Inside ' + itemName(G.container(o.bagId, a.items), a.items) + ' · ' : '') +
+            G.grams(G.bundle(o, a.items)) +
+            ' g'
+        )
+      )
+      .join('');
+    const targets = targetItem
+      ? section(
+          'Take ' + itemName(targetItem, a.items) + ' into',
+          (G.isBag(targetItem)
+            ? btn('rstTake:' + a.key + ':' + target, 'Carry by the straps', '', !G.fits(targetItem, a.items))
+            : '') +
+            G.containers()
+              .map((b) => {
+                const err = G.moveError(targetItem, b, a.items, S.bag);
+                return btn(
+                  'rstTake:' + a.key + ':' + target + '~' + b.n,
+                  bagName(b) + tag(err || 'Take'),
+                  'entry',
+                  !!err
+                );
+              })
+              .join('')
+        )
+      : '';
+    show(
+      'restoration',
+      heading(
+        escapedText(label(a)),
+        'Cargo · ' + ml + ' ml and ' + fmt(g / 1000) + ' kg free',
+        designs[a.key].icon
+      ) +
+        row(btn('rstShow:' + a.key, 'Back to project')) +
+        split(
+          section('Carried · choose one to stow', stash),
+          '<div class="scroll">' +
+            (targets || section('Stowed · choose one to take', stored || text('Empty'))) +
+            '</div>'
+        ),
+      'wide salvage-bay',
+      !targetItem
+    );
+  }
+  function toggle(a) {
+    if (!ready(a) || !nearby(G, a) || S.haul) return;
+    const w = S.restorations;
+    if (w.ride === a.key) {
+      if (G.ground === 'w') return G.fail('Reach dry land before leaving the boat.');
+      park(G);
+      play();
+      return;
+    }
+    if (w.ride || G.ground === 'w') return G.fail('Park the current vehicle on shore first.');
+    // Board from a neighbouring tile. Movement starts at the existing mooring.
+    if (a.key === 'cycle' && !road(G, S.p) && !neighbours(S.p).some((q) => road(G, q)))
+      return G.fail('Step onto a nearby road or path to mount.');
+    w.ride = a.key;
+    if (a.key === 'cycle') a.p = S.p;
+    play();
+    note(
+      a.key === 'cycle'
+        ? 'Riding · leaving a road or path parks the bike.'
+        : 'Aboard ' + a.name + ' · sail along the water. Go inland to beach her.'
+    );
+  }
+  function actions(a) {
+    const n = a.parts.length;
+    if (a.key === 'tumbler') {
+      const fast = n >= 3 && G.bank(a.p)?.charge >= 1;
+      const buttons = [];
+      if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor · 35 min'));
+      if (ready(a))
+        buttons.push(
+          btn(
+            'rstGlass',
+            fast ? 'Polish · 12 min · 1 unit' : 'Hand polish · 50 min',
+            '',
+            !G.ingredients({ seaglass: 1 })
+          ),
+          btn('rstWire', 'Make pendant · 15 min', '', !G.ingredients({ cabochon: 1, wire: 1 }))
+        );
+      return (
+        (buttons.length ? row(...buttons) : '') +
+        (a.motorRemoved
+          ? text('Motor removed. Hand polishing still works after you line the barrel.')
+          : text(
+              !ready(a)
+                ? 'You can salvage the motor now. A replacement will be needed to automate the barrel.'
+                : 'Polish one piece of sea glass. Wrap the polished stone with copper wire. Exchange a pendant for oil and a dry cell at Mill Wharf through Projects.'
+            )) +
+        (ready(a)
+          ? section('Polish', needs({ seaglass: 1 })) + section('Pendant', needs({ cabochon: 1, wire: 1 }))
+          : '')
+      );
+    }
+    if (!ready(a)) return '';
+    if (a.key === 'light')
+      return (
+        line('Night reserve', Math.ceil(a.reserve / 60) + ' h') +
+        text(
+          'One unit from a nearby battery bank powers the lantern for six hours. One dry cell runs it for twelve.'
+        ) +
+        row(
+          btn('rstFill', 'Add dry cell · 5 min', '', a.reserve > 720 || !G.ingredients({ cell: 1 })),
+          Airwaves.button()
+        ) +
+        (a.reserve <= 720 ? needs({ cell: 1 }) : '')
+      );
+    const active = S.restorations.ride;
+    const ride = active === a.key ? 'Park here' : a.key === 'cycle' ? 'Ride bicycle' : 'Cast off';
+    let content = row(
+      mainBtn('rstRide:' + a.key, ride, !!S.haul || !!(active && active !== a.key)),
+      capacity(a) ? btn('rstCargo:' + a.key, 'Cargo · ' + a.items.length) : ''
+    );
+    if (S.haul) content += text('Set down the furniture before travelling.');
+    if (a.key === 'cutter') {
+      content +=
+        line('Hull', pct(a.hull.d)) +
+        text('Under 20% condition only the oars work. Walk inland to beach her. Supplies stay in the hold.') +
+        '<div class="row rst-name"><input id="rstName" autocomplete="off" maxlength="26" aria-label="Dinghy name">' +
+        btn('rstName', 'Rename') +
+        '</div>' +
+        row(
+          btn(
+            'rstHull',
+            'Patch hull · pitch + timber · 40 min',
+            '',
+            a.hull.d >= 100 || !G.ingredients({ resin: 1, wood: 1 })
+          )
+        ) +
+        (a.hull.d < 100 ? needs({ resin: 1, wood: 1 }) : '');
+    } else
+      content += text(
+        'Leaving a road, path or bridge parks the bike. Distance ridden · ' + (a.distance || 0) + ' tiles.'
+      );
+    return content;
+  }
+  function menu(key) {
+    const w = S.restorations,
+      all = names.map((k) => w.sites[k]);
+    const a =
+      w.sites[key] ||
+      all.find((o) => nearby(G, o)) ||
+      w.sites[w.ride] ||
+      all.find((o) => known(G, o)) ||
+      w.sites.cycle;
+    const d = designs[a.key],
+      seen = known(G, a),
+      near = nearby(G, a);
+    const rows = all
+      .map((o) => {
+        const def = designs[o.key],
+          found = known(G, o);
+        const status = nearby(G, o) ? 'Here' : found ? dist(S.p, o.p) + ' tiles' : 'Word of mouth';
+        return btn(
+          'rstShow:' + o.key,
+          picture(def.icon) +
+            '<span>' +
+            escapedText(label(o)) +
+            tag(def.region) +
+            '<small>' +
+            status +
+            (found ? ' · ' + o.parts.length + ' / ' + def.parts.length + ' parts' : '') +
+            '</small></span>' +
+            svg('next'),
+          'entry' + (o === a ? ' sel' : '')
+        );
+      })
+      .join('');
+    const n = a.parts.length;
+    let details =
+      '<div class="rst-brief"><canvas id="rstArt" width="64" height="52"></canvas><div>' +
+      tag(seen ? (ready(a) ? 'In service' : 'Under repair') : 'Rumour') +
+      '<h3>' +
+      escapedText(label(a)) +
+      '</h3>' +
+      (seen ? x(a.p) + ' / ' + y(a.p) : d.region) +
+      '</div></div>';
+    const here = range(S.p, G.world.marks[6]) <= 1 && G.visible(G.world.marks[6]);
+    if (here && a.key === 'tumbler')
+      details += section(
+        'Len’s counter',
+        needs({ pendant: 1 }) +
+          row(btn('rstTrade', 'Pendant for oil and a cell', '', !G.ingredients({ pendant: 1 })))
+      );
+    details += text(seen ? d.note : d.hint);
+    if (seen) {
+      if (!near) details += row(btn('rstPin:' + a.key, svg('pin') + 'Mark location'));
+      else details += actions(a);
+      if (n < d.parts.length) {
+        const [name, why, materials, minutes] = d.parts[n];
+        const req = a.motorRemoved && n === 2 ? { motor: 1, belt: 1, fuse: 1 } : materials;
+        details += section(
+          name + (ready(a) ? ' · optional' : ''),
+          text(why) +
+            needs(req) +
+            row(
+              mainBtn(
+                'rstFix:' + a.key,
+                near ? 'Fit parts · ' + minutes + ' min' : 'Move closer to fit parts',
+                !near || !G.ingredients(req)
+              )
+            )
+        );
+      }
+      details += section(
+        'Service book',
+        d.parts
+          .map(([name], i) => {
+            const part = a.parts[i];
+            return (
+              line(
+                name,
+                part
+                  ? '<span class="good">Day ' + part.day + ' · ' + part.grade + '%</span>'
+                  : i === n
+                    ? 'Next'
+                    : 'Pending'
+              ) +
+              (part
+                ? '<div class="rst-sources">Stock ' + part.serials.map((n) => '#' + n).join(' · ') + '</div>'
+                : '')
+            );
+          })
+          .join('')
+      );
+    }
+    show(
+      'restoration',
+      heading('Projects', 'Repair & transport · U', 'toolkit') +
+        '<div class="tabs">' +
+        btn('fieldbook', 'Fieldbook') +
+        btn('rstShow:' + a.key, 'Restoration', 'on') +
+        Airwaves.button() +
+        '</div>' +
+        split(rows, '<div class="scroll">' + details + '</div>'),
+      'wide salvage-bay',
+      key === a.key && mode === 'restoration'
+    );
+    const input = $('#rstName');
+    if (input) input.value = a.name;
+    const c = $('#rstArt').getContext('2d');
+    render(c, a, 32, 36, 0, seen);
+  }
+  function focus(p) {
+    const a = at(G, p);
+    if (!a || !nearby(G, a) || G.beast(p) || G.get(p) || S.restorations.ride === a.key || building)
+      return false;
+    menu(a.key);
+    return true;
+  }
+  function handle(k, v, u) {
+    if (Airwaves.handle(k, v)) return true;
+    if (!k.startsWith('rst')) return false;
+    const sites = S.restorations.sites,
+      a = names.includes(v) ? sites[v] : null;
+    switch (k) {
+      case 'rstShow':
+        menu(a?.key);
+        break;
+      case 'rstFix':
+        if (a) restore(a);
+        break;
+      case 'rstStrip':
+        salvage(sites.tumbler);
+        break;
+      case 'rstGlass':
+      case 'rstWire':
+        glass(sites.tumbler, k === 'rstWire');
+        break;
+      case 'rstTrade':
+        exchange();
+        break;
+      case 'rstPin':
+        if (a && known(G, a)) {
+          S.pin = a.p;
+          play();
+          note('Marked ' + label(a) + '.');
+        }
+        break;
+      case 'rstRide':
+        if (a) toggle(a);
+        break;
+      case 'rstLoad':
+        if (a) transfer(a, Number(u));
+        break;
+      case 'rstTake':
+        if (a) {
+          const [n, target] = u.split('~');
+          transfer(a, Number(n), target);
+        }
+        break;
+      case 'rstCargo':
+        if (a) cargo(a, Number(u));
+        break;
+      case 'rstName': {
+        const name = $('#rstName')?.value?.trim().replace(/\s+/g, ' ').slice(0, 26);
+        if (name && nearby(G, sites.cutter)) {
+          sites.cutter.name = name;
+          queueSave();
+          menu('cutter');
+        }
+        break;
+      }
+      case 'rstHull':
+        if (sites.cutter.hull.d < 100 && ready(sites.cutter)) {
+          projectJob(sites.cutter, 'Pitch the seams', 'resin', 'hammer', 40, { wood: 1, resin: 1 }, () => {
+            sites.cutter.hull.d = 100;
+          });
+        }
+        break;
+      case 'rstFill':
+        if (sites.light.reserve <= 720 && ready(sites.light)) {
+          projectJob(sites.light, 'Connect battery', 'cell', 'turn', 5, { cell: 1 }, () => {
+            sites.light.reserve += 720;
+          });
+        }
+        break;
+    }
+    return true;
+  }
+  function facts(g, p) {
+    const a = at(g, p);
+    return a
+      ? '<span>' +
+          escapedText(label(a)) +
+          '</span><b class="good">' +
+          (ready(a) ? 'Working' : 'Repair') +
+          ' · U</b>'
+      : '';
+  }
+  function render(c, a, u, v, t, visible = true) {
+    c.save();
+    c.translate(Math.round(u), Math.round(v));
+    if (!visible) c.globalAlpha = 0.35;
+    const ink = '#0c181e',
+      pine = '#ac7145',
+      gold = '#ffc071',
+      brass = '#cd9554',
+      shade = '#445350',
+      cherry = '#b45235',
+      sea = '#61b1a3',
+      sail = '#f1e4c5',
+      n = visible ? a.parts.length : 0;
+    function box(x, y, w, h, col = ink) {
+      c.fillStyle = col;
+      c.fillRect(x, y, w, h);
+    }
+    function line(x, y, X, Y, col = ink, size = 1) {
+      const steps = Math.max(1, Math.abs(x - X), Math.abs(y - Y));
+      for (let i = 0; i <= steps; i++)
+        box(Math.round(x + ((X - x) * i) / steps), Math.round(y + ((Y - y) * i) / steps), size, size, col);
+    }
+    function ring(x, y, r, col) {
+      for (let i = 0; i < 36; i++) {
+        const z = (i * Math.PI) / 18;
+        box(x + Math.round(r * Math.cos(z)), y + Math.round(r * Math.sin(z)), 1, 1, col);
+      }
+    }
+    box(-14, 6, 28, 3, '#0d161890');
+    if (a.key === 'cycle') {
+      for (const x of [-9, 9]) {
+        ring(x, 2, 6, ink);
+        ring(x, 2, 5, n >= 2 ? '#c7cdab' : '#9a6644');
+        if (n < 2) box(x - 4, 6, 9, 3, ink);
+        line(x, 2, x > 0 ? 4 : -4, -6, cherry, 2);
+      }
+      line(-9, 2, 0, 2, ink, 2);
+      line(-4, -6, 0, 2, ink, 2);
+      line(0, 2, 5, -5, ink, 2);
+      line(-4, -6, 5, -6, n ? '#879e86' : pine, 2);
+      box(-6, -8, 5, 2);
+      line(5, -6, 4, -10, ink, 2);
+      box(3, -10, 6, 2);
+      box(6, -11, 2, 2, n === 4 ? sail : brass);
+      ring(0, 2, 2, n ? gold : pine);
+      if (n >= 3) {
+        box(-14, -5, 7, 8);
+        box(-13, -4, 5, 6, cherry);
+        box(-12, -2, 3, 1, gold);
+      }
+    } else if (a.key === 'cutter') {
+      line(0, 1, 0, -24, pine, 2);
+      if (n >= 4) {
+        const wind = Math.round(Math.sin(t * 2));
+        for (let j = 0; j < 17; j++) {
+          const w = 1 + Math.floor(j * 0.64);
+          box(-w + wind, -22 + j, w, 1, j === 9 ? '#c09765' : j > 9 && w > 8 ? '#c4bc99' : sail);
+          if (j > 3) box(3, -22 + j, w - 2, 1, j > 10 ? '#d87146' : sail);
+        }
+        line(-12, -5, 10, -5, pine);
+        line(1, -24, 9, -24, cherry, 2);
+      } else line(-11, 1, 0, -22, '#594534');
+      for (let j = 0; j < 8; j++)
+        box(
+          -15 + j,
+          -1 + j,
+          31 - j * 2,
+          1,
+          j === 0 || j === 7 ? ink : j === 1 ? gold : j > 4 ? cherry : n ? pine : shade
+        );
+      if (n < 2) box(-4, 2, 4, 3);
+      if (n >= 3) box(11, 1, 3, 7, pine);
+      if (n >= 5) {
+        box(4, -4, 7, 4, shade);
+        box(4, -4, 7, 1, sea);
+      }
+      if (n >= 6) {
+        box(12, -4, 4, 7);
+        box(12, -3, 4, 3, cherry);
+      }
+    } else if (a.key === 'tumbler') {
+      box(-13, 1, 26, 6);
+      box(-12, 2, 24, 3, pine);
+      box(-11, -9, 17, 11);
+      box(-10, -8, 15, 8, n >= 2 ? sea : pine);
+      for (const x of [-9, 1]) box(x, -9, 2, 10, n ? gold : shade);
+      box(-9, -8, 13, 1, '#f2d69c');
+      if (!a.motorRemoved) {
+        box(6, -5, 7, 8);
+        box(7, -4, 5, 6, cherry);
+      }
+      ring(8, -2, 3, n === 3 ? gold : shade);
+      if (n >= 3) box(8 + Math.round(Math.cos(t * 3) * 2), -2 + Math.round(Math.sin(t * 3) * 2), 1, 2, sail);
+    } else {
+      for (let j = 0; j < 22; j++) {
+        const w = 4 + Math.floor(j / 5);
+        box(-w, -15 + j, w * 2 + 1, 1);
+        box(-w + 1, -15 + j, w * 2 - 1, 1, j > 4 && j < 10 ? cherry : n ? sail : '#9e9078');
+        box(2, -15 + j, w - 2, 1, j > 4 && j < 10 ? '#743833' : '#8b8975');
+      }
+      box(-2, -2, 4, 8);
+      box(-8, -16, 16, 2);
+      box(-5, -25, 11, 9, ink);
+      const lit = n >= 4 && a.reserve > 0;
+      box(-4, -24, 9, 7, lit ? gold : n >= 3 ? sea : shade);
+      if (lit) {
+        box(-2, -23, 5, 5, '#fffce5');
+        box(-9, -21, 3, 1, gold);
+        box(7, -21, 4, 1, gold);
+      }
+      box(-6, -26, 13, 2, cherry);
+      box(-4, -28, 9, 2, pine);
+      box(-1, -30, 3, 2);
+      if (n >= 5) line(-6, -17, -6, -33, brass);
+      if (n === 6) box(7, 2, 8, 4, sea);
+    }
+    c.restore();
+  }
+  function draw(c, g, p, u, v, t) {
+    const a = at(g, p);
+    if (a) {
+      render(c, a, u, v, t);
+      if (a.key === 'light' && a.reserve > 0 && g.night) {
+        const beam = c.createRadialGradient(u, v - 20, 2, u, v - 20, 25);
+        beam.addColorStop(0, '#fff4b088');
+        beam.addColorStop(1, '#fbe97c00');
+        c.fillStyle = beam;
+        c.fillRect(u - 25, v - 45, 50, 50);
+      }
+    }
+    if (g.baseAt(p)?.aerial && g.lotAt(p)?.flue === p) {
+      c.fillStyle = '#b8d2bb';
+      c.fillRect(u + 8, v - 30, 1, 26);
+      for (let j = 0; j < 3; j++) c.fillRect(u + 2 + j, v - 28 + 4 * j, 13 - j * 2, 1);
+      c.fillStyle = '#ff8448';
+      c.fillRect(u + 8, v - 32, 2, 2);
+    }
+  }
+  return {
+    init,
+    advance,
+    facts,
+    draw,
+    menu,
+    handle,
+    boat,
+    riding,
+    park,
+    light,
+    cost,
+    move,
+    focus,
+    occupies: (g, p) => !!at(g, p),
+    radioButton: Airwaves.button,
+    item: Airwaves.item,
+  };
+})();

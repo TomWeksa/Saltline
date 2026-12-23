@@ -1,0 +1,209 @@
+/* Emulsion green + brass meters, loosely based on a marine receiver. */
+.salvage-bay .left,
+.salvage-bay .right,
+.salvage-bay .entry > span,
+.rst-brief > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.salvage-bay .entry small {
+  display: block;
+  color: var(--gold);
+  font:
+    12px/1.4 Mono,
+    monospace;
+  margin-top: 4px;
+}
+.salvage-bay .right > .scroll > .row {
+  flex-wrap: wrap;
+}
+.salvage-bay .row button {
+  white-space: normal;
+}
+.salvage-bay .tag {
+  white-space: normal;
+}
+.salvage-bay .line {
+  gap: 10px;
+}
+.salvage-bay .line b {
+  text-align: right;
+}
+.rst-brief {
+  background: linear-gradient(110deg, #142f32, #143535 20%, #142124);
+  border: 1px solid #89b7a849;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-right: 10px;
+  color: #c0e5ce;
+  font:
+    12px/1.45 Mono,
+    monospace;
+}
+.rst-brief canvas {
+  width: min(36%, 132px);
+  flex-shrink: 0;
+  aspect-ratio: 64/52;
+  border-right: 1px solid #89b7a849;
+  background:
+    linear-gradient(#76bca210 1px, transparent 1px), linear-gradient(90deg, #76bca210 1px, transparent 1px);
+  background-size: 12.5% 15.38%;
+}
+.rst-brief h3 {
+  font:
+    22px/1.1 Block,
+    sans-serif;
+  color: var(--paper);
+  margin: 4px 0 6px;
+}
+.rst-name {
+  flex-wrap: nowrap;
+}
+.rst-name input {
+  min-width: 0;
+  width: 115px;
+  flex: 1;
+  background: #09181b;
+  border: 1px solid #82ae9e;
+  padding: 6px 9px;
+  font-size: 16px;
+  user-select: text;
+}
+.rst-sources {
+  font:
+    11px/1.3 Mono,
+    monospace;
+  color: #baccbf;
+  margin: 0 0 10px;
+}
+.sw-dial {
+  box-shadow:
+    inset 0 0 16px #031410,
+    0 2px 0 #071111;
+  border: 2px solid #536a61;
+  border-radius: 4px;
+  background: linear-gradient(#0d2826, #133e37);
+  color: #c5ffba;
+  padding: 12px 15px 8px;
+  margin-bottom: 10px;
+}
+.sw-dial > div {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 64px;
+  border-bottom: 1px solid #8ab29d;
+  background: repeating-linear-gradient(0deg, #a2d4a01c 0 1px, transparent 1px 16px);
+}
+.sw-dial i {
+  flex: 1;
+  position: relative;
+  background: #92d9a3aa;
+}
+.sw-dial i:nth-child(15)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  height: 70px;
+  border-left: 2px solid #ffc071;
+}
+.sw-dial b {
+  text-align: center;
+  display: block;
+  padding-top: 10px;
+  font:
+    24px/1 Mono,
+    monospace;
+  letter-spacing: 2px;
+  text-shadow: 0 0 10px #8dfebe88;
+}
+.sw-controls {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 12px;
+}
+.sw-controls button {
+  min-width: 0;
+  padding: 0;
+  font:
+    14px/1 Mono,
+    monospace;
+}
+.sw-controls button:nth-child(3) {
+  background: #195248;
+  color: #d8edbe;
+}
+.sw-log {
+  padding: 12px;
+  margin: 0 0 12px;
+  background: #182b26;
+  border-left: 3px solid #c99755;
+  color: #dbe6cb;
+  overflow-wrap: anywhere;
+}
+.sw-log h3 {
+  margin: 6px 0;
+}
+.sw-log p {
+  font:
+    14px/1.5 Mono,
+    monospace;
+  margin: 0;
+}
+@media (max-width: 690px) {
+  .shortwave .left {
+    flex-basis: 56%;
+  }
+  .shortwave .right {
+    flex-basis: 42%;
+  }
+  .sw-dial > div {
+    height: 45px;
+  }
+  .sw-dial i {
+    max-height: 42px;
+  }
+  .sw-dial i:nth-child(15)::after {
+    height: 55px;
+  }
+  .sw-dial b {
+    font-size: 19px;
+  }
+  .salvage-bay .entry small {
+    font-size: 11px;
+  }
+  .rst-brief h3 {
+    font-size: 18px;
+  }
+}
+@media (max-height: 460px) {
+  .salvage-bay.wide {
+    height: 96vh;
+    padding: 8px;
+  }
+  .salvage-bay .split {
+    display: grid;
+    grid-template-columns: 39% minmax(0, 1fr);
+  }
+  .salvage-bay .tabs {
+    margin-bottom: 6px;
+  }
+  .salvage-bay header {
+    margin-bottom: 3px;
+  }
+  .salvage-bay header h2 {
+    font-size: 22px;
+  }
+  .salvage-bay .entry .pixel {
+    display: none;
+  }
+  .sw-controls {
+    gap: 2px;
+  }
+  .sw-controls button {
+    font-size: 11px;
+  }
+}

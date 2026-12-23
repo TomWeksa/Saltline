@@ -1,0 +1,74 @@
+.tidal-guide .scroll {
+  padding-right: 6px;
+}
+.tidal-guide .entry {
+  min-height: 50px;
+}
+.tidal-guide .entry span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tidal-guide .entry .tag {
+  white-space: normal;
+}
+.tidal-guide .tidal-note {
+  background: #0a1c2185;
+  border-left: 2px solid #76bbac;
+  margin: 8px 0 11px;
+  padding: 10px 12px;
+  line-height: 1.35;
+}
+.tidal-guide .tidal-note > .tag {
+  color: #9edccd;
+  margin: 0 0 4px;
+}
+.tidal-guide .tidal-note p {
+  margin: 6px 0;
+}
+.tidal-guide svg.tidal-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 165px;
+  margin-bottom: 6px;
+  border: 1px solid #67817d7a;
+}
+.tidal-chart text {
+  font:
+    10px Mono,
+    monospace;
+}
+.tidal-guide .row {
+  flex-wrap: wrap;
+}
+.tidal-guide input#coast-note {
+  background: #0d1c20;
+  border: 1px solid #486a65;
+  min-width: 0;
+  min-height: 38px;
+  flex: 1;
+  padding: 5px 8px;
+}
+.tidal-sounding {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: #a0d9c7;
+  font-size: 15px;
+  background: #0c1e2470;
+  padding: 5px 8px;
+  margin: 6px 0 10px;
+}
+@media (max-width: 540px) {
+  .tidal-guide .tabs button {
+    padding: 6px 7px;
+    font-size: 14px;
+  }
+  .tidal-guide .tidal-note {
+    padding: 7px 8px;
+  }
+  .tidal-sounding {
+    font-size: 14px;
+  }
+}

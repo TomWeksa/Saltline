@@ -243,7 +243,11 @@ function mesh(page = 'mail', target = null) {
           'Find a transceiver in a substation or build one at a work bench. Its screen shows received and sent messages. Pair a phone or laptop to transmit.'
         ) +
         needs(plans[projectId('radio')].req) +
-        row(mainBtn('recipe:' + projectId('radio'), 'Radio recipe'), btn('build', 'Build relay')),
+        row(
+          mainBtn('recipe:' + projectId('radio'), 'Radio recipe'),
+          btn('build', 'Build relay'),
+          Restoration.radioButton()
+        ),
       'compact'
     );
   if (!radio.battery)
@@ -253,9 +257,13 @@ function mesh(page = 'mail', target = null) {
         text(
           'The display is dark. Fit a dry cell or use six units of stored power near a battery bank. Your messages are saved.'
         ) +
-        row(mainBtn('charge', 'Recharge')),
+        row(mainBtn('charge', 'Recharge'), Restoration.radioButton()),
       'compact'
     );
+  if (!S.stationDirectory) {
+    S.stationDirectory = true;
+    queueSave();
+  }
   const tabs = tabList(
     [
       ['mail', 'Display'],
@@ -268,7 +276,8 @@ function mesh(page = 'mail', target = null) {
   const footer = row(
     btn('charge', 'Recharge', '', radio.battery >= 100),
     btn('relay', 'Build relay'),
-    btn('map', 'Coverage map')
+    btn('map', 'Coverage map'),
+    Restoration.radioButton()
   );
   const scroll = $('.history')?.scrollTop || 0;
   const net = G.links();

@@ -2510,6 +2510,9 @@ const Props = (() => {
 
   function draw(ctx, key, x, y, seed = 0, opened = false) {
     if (!key) return;
+    if (key === 'piano') return HistoryBook.upright(ctx, x, y);
+    if (key === 'pegRail') key = 'table';
+    if (key === 'mantel') key = 'shelf';
     // Most props have four visual states. Trader seeds are district numbers.
     const variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
     const index = key + (variant + (opened ? 8 : 0));

@@ -4,7 +4,22 @@
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInThisContext } = require('node:vm');
-for (const script of ['stock', 'effects', 'coast', 'tales', 'journey', 'survival', 'mesh', 'base']) {
+for (const script of [
+  'stock',
+  'effects',
+  'coast',
+  'tales',
+  'journey',
+  'survival',
+  'mesh',
+  'base',
+  'sight',
+  'tides',
+  'home',
+  'airwaves',
+  'restoration',
+  'history',
+]) {
   const filename = join(__dirname, '..', 'src', script + '.js');
   runInThisContext(readFileSync(filename, 'utf8'), { filename });
 }

@@ -23,6 +23,7 @@ Object.assign(Journey.prototype, {
     const f = this.get(p);
     if (!this.movable(f)) return 'Fixed in place';
     if (!this.canAlter(p)) return 'This building is occupied';
+    if (this.s.restorations?.ride) return 'Park or moor first';
     if (this.s.haul) return 'Set down your current load first';
     if (f.lock) return 'Unlock first';
     if (f.pool && (!f.items || this.canSearchAgain(f))) return 'Search first';

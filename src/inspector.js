@@ -45,11 +45,11 @@ const TileInspector = (() => {
       '</span></div>';
     const raw = G.world.ground[p],
       ground = Coast.labels[raw] || 'Open sea';
-    if (distance > G.visibility) {
+    if (!G.visible(p)) {
       return (
         header +
         '<h3>' +
-        (G.seen[p] ? ground : 'Out of sight') +
+        (G.seen[p] ? ground + ' · Charted' : 'Unexplored') +
         '</h3>' +
         '<div class="tile-facts">' +
         datum('Visibility', G.visibility + ' tiles') +
@@ -62,7 +62,7 @@ const TileInspector = (() => {
       f = G.get(p),
       lot = G.lotAt(p);
     const stove = G.baseAt(p)?.stove && lot?.flue === p;
-    const title = b || f ? Paint.here(G, p) : stove ? 'Flue stove' : ground;
+    const title = b || f ? Paint.here(G, p) : stove ? 'Flue stove' : Coast.labels[k] || ground;
     const name = !b && containerLabel(f);
     const c = G.conditions('walk', G.climate(), undefined, p);
     const leak = roofExposure(c, p),
@@ -85,7 +85,8 @@ const TileInspector = (() => {
     if (raw === 'u' || k === 'w' || k === 'm') {
       facts += datum(
         'Tide',
-        (G.tide ? 'High' : 'Low') + (raw === 'u' ? (G.tide ? ' · Flooded' : ' · Exposed') : '')
+        (G.tide ? 'High' : 'Low') +
+          (raw === 'u' ? (k === 'm' || k === 'w' ? ' · Flooded' : ' · Exposed') : '')
       );
     }
     if (!b) {
@@ -96,7 +97,8 @@ const TileInspector = (() => {
       } else if (G.pass(p)) {
         const travel = k === 'w' ? (G.tool('motor') ? 'Outboard' : 'Paddle') : k === 'm' ? 'Wade' : 'Walk';
         facts += datum(travel, G.stepMinutes(p) + ' min / tile');
-        if (k === 'w') facts += datum('Coracle', pct(G.tool('raft').d) + ' condition');
+        if (k === 'w' && G.tool('raft'))
+          facts += datum(Restoration.boat(G) ? 'Dinghy' : 'Coracle', pct(G.tool('raft').d) + ' condition');
       } else if (!Paint.interactive(f)) facts += datum('Movement', 'Blocked', 'warn');
     }
 
@@ -125,6 +127,9 @@ const TileInspector = (() => {
     } else if (k === 'm' && G.world.site(p) >> 2 === 6 && !G.stat('wade')) {
       facts += datum('Cold water', '−6 warmth / tile', 'warn');
     }
+    facts += CoastLife.facts(G, p) + HomeLife.facts(G, p) + Restoration.facts(G, p);
+    if (CoastLife.context(G, p)) hint = 'O · Examine the strand';
+    if (HistoryBook.at(G, p)) hint = 'Y · Look closer';
     if (building) {
       warning = !cam.canPlace(p);
       hint = (warning ? 'Cannot place ' : distance > 1 ? 'Drag here and place ' : 'Place ') + placementName();

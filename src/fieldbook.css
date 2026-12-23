@@ -1,0 +1,211 @@
+/* Personal pages in the same ink and paper palette as the chart. */
+.life-panel {
+  width: min(890px, 96vw);
+  max-height: 94dvh;
+  padding: clamp(11px, 2vw, 26px);
+  background: #172c2c;
+  border-top: 4px solid #dca05c;
+}
+.life-pages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.life-panel .scroll {
+  padding: 0 4px 6px 0;
+}
+.life-card {
+  min-height: 96px;
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  position: relative;
+  justify-content: stretch;
+  text-align: left;
+  gap: 10px;
+  padding: 16px 10px;
+  color: #f9e6bf;
+  background: linear-gradient(125deg, #2b4744, #203737);
+  border: 1px solid #92baa24f;
+  box-shadow: inset 0 -2px #102022;
+}
+.life-card img {
+  width: 100%;
+  height: auto;
+}
+.life-card .tag {
+  display: block;
+  white-space: normal;
+  color: #b4cec2;
+  font:
+    14px/1.2 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.life-card > kbd,
+.life-card > svg {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 11px;
+  color: #a4c6b8;
+}
+.life-card > svg {
+  width: 14px;
+  height: 14px;
+}
+.life-card strong {
+  font:
+    22px/1.04 Block,
+    sans-serif;
+  display: block;
+  margin-bottom: 6px;
+}
+.life-card:hover,
+.life-card:focus-visible {
+  background: #375854;
+  border-color: #f1c386;
+}
+.life-panel > .row {
+  margin-top: 8px;
+}
+.pencil {
+  background: repeating-linear-gradient(transparent 0 23px, #8f846739 23px 24px), #eddfbf;
+  border-left: 4px solid #d6956a;
+  color: #303c39;
+  padding: 15px 19px;
+  margin: 8px 0;
+  font:
+    italic 17px/24px Georgia,
+    serif;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.pencil button {
+  font:
+    14px Barlow,
+    sans-serif;
+  color: var(--paper);
+}
+#contact {
+  display: block;
+  width: min(100%, 440px);
+  margin: 0 auto 15px;
+  border: 10px solid #ece1c7;
+  border-bottom-width: 24px;
+  box-shadow: 2px 5px 10px #0007;
+}
+#scribble {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: #132524;
+  color: var(--paper);
+  font:
+    18px/1.4 Barlow,
+    sans-serif;
+  border: 1px solid #81aa9e;
+  padding: 12px;
+  user-select: text;
+}
+.unmapped {
+  display: flex;
+  align-items: center;
+  color: var(--dim);
+  padding: 10px;
+  gap: 12px;
+}
+.history-tools {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+.history-tools button {
+  min-height: 31px;
+  padding: 3px 9px;
+}
+.keepsake,
+.history-tools .protected {
+  color: var(--gold);
+}
+.provenance {
+  border-top: 1px solid var(--rule);
+  margin-top: 10px;
+  padding: 9px 0;
+}
+.provenance .line b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#toolbar .tool[data-a='fieldbook'] {
+  border-color: #c99e6e85;
+  background-color: #413d31;
+}
+#inspect {
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+@media (max-width: 920px) {
+  #toolbar .tool {
+    min-width: 0;
+    width: clamp(28px, calc((97vw - 49px) / 11), 67px);
+  }
+  #toolbar .tool img,
+  #toolbar .tool svg {
+    max-width: 100%;
+    object-fit: contain;
+  }
+  .life-pages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 610px), (max-height: 550px) {
+  .life-panel .scroll {
+    scrollbar-gutter: auto;
+  }
+  .life-pages {
+    gap: 5px;
+  }
+  .life-card {
+    grid-template-columns: 32px 1fr;
+    min-height: 76px;
+    gap: 7px;
+    padding: 7px;
+  }
+  .life-card strong {
+    font-size: 19px;
+    margin: 0 0 4px;
+  }
+  .life-card .tag {
+    font-size: 12px;
+  }
+  .life-card > kbd,
+  .life-card > svg {
+    display: none;
+  }
+  #toolbar .tool,
+  #toolbar:has(.base-tool) .tool {
+    width: calc((98vw - 26px) / 11);
+    font-size: clamp(7px, 2.24vw, 12px);
+    min-width: 0;
+  }
+}
+@media (max-width: 420px) {
+  .life-card {
+    grid-template-columns: 25px 1fr;
+    gap: 5px;
+    padding: 4px;
+    min-height: 80px;
+  }
+  .life-card strong {
+    font-size: 17px;
+  }
+  .life-panel > .row button {
+    min-height: 34px;
+    flex: 1;
+    padding: 4px;
+    font-size: 14px;
+  }
+}

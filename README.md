@@ -4,6 +4,17 @@ September 1987, on a fictional stretch of the Wash. The sea has broken through t
 
 Choose a life here. Try to feed the quay through winter, chart the offshore workshops, build a radio route between the seven harbours or live out of your pack. There is no final day or extraction mission.
 
+## Life on the Wash
+
+Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the shore almanac, household, restoration projects, broadcasts, collections and your own notes. All of these activities are optional. There is no deadline.
+
+- **Try a morning walk.** Press **O** by the shore. Watch the next low water, search the pools, look for drift after a storm and watch for returning gulls and seals. A tide staff takes a local reading. Add a gauge to transmit readings to a powered mesh set in the district. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
+- **Keep a favourite object.** Look inside a desk or suitcase for the previous occupant’s letters, photographs and equipment. Read a postcard to keep a copy in the scrapbook. Some households shared a negative. Use **Protect** on an object or a whole bag to exclude it from automatic recipe and trade selection. Add your own inscription. A box camera uses one roll of film. Develop it inside after dark, under a sound roof with a workbench or toolkit, clean water and charcoal.
+- **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Try a rail beside the stove, put a storm lantern on a table, or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
+- **Take up angling.** Use **O → Catches** to choose a float or weighted rig, compare records and revisit a big fish that escaped. Fish vary in size and weight, and fishing pressure recovers if you leave a stretch alone. Set a baited creel through high water or bring salt to preserve the catch.
+- **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
+- **Spend an evening listening.** Open **Shortwave** from **V** or the fieldbook. Try the forecast on 6030 kHz. Reception depends on the set, aerial, weather, location and programme schedule. Make a cassette recording to replay later. A mesh set works separately. Its screen receives messages on its own. Sending or replying requires a phone or laptop.
+
 ## Play offline
 
 Open **dist/Saltline.html** in a desktop browser. If you have the source ZIP, extract it and open **Saltline/index.html**. Either version runs locally without a server, installation or network connection. Audio starts after your first interaction.
@@ -49,7 +60,10 @@ Click or tap the ground to walk. Select an object to approach and use it. Use th
 | L | Find a vacant building, claim it or work on your base |
 | G | Drag furniture or choose where to place it |
 | F | Fish, dig bait or collect water |
-| V | Open the shore mesh |
+| Y | Open the Life fieldbook, household, scrapbook and notes |
+| O | Open the shore almanac, tides, catches and wildlife records |
+| U | Check restoration projects and vehicle cargo |
+| V | Open the shore mesh or switch to shortwave |
 | Q | Weather, shelter and item protection |
 | K | View and filter item effects |
 | R | Sleep, first aid and camp actions |
@@ -63,9 +77,13 @@ Closing an active fight with a fish cuts the line. To interrupt a long walk befo
 
 ## Zoom and navigation
 
-Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 12×. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Select a tile, then choose **Pin** or **Walk here**. Panning and zooming leave the destination in place.
+Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 12×. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Pin a bearing anywhere. Choose **Walk here** on explored ground to follow a surveyed route. Panning and zooming leave the destination in place.
 
-When walking, use **+**, **−**, the wheel or a pinch to adjust how much ground you see around Mae. **0** resets this view. The walking camera and chart have separate scales.
+When walking, use **+**, **−**, the wheel or a pinch to adjust the view from 30% to 200%. **0** resets this view. The walking camera and chart have separate scales.
+
+The dark grid is unexplored. Faded terrain is Mae’s memory of a place. Only ground in sight shows current animals, objects, water and weather effects. Walls block vision, fog and darkness shorten it, and light and surveying gear can extend it. Zooming, pointing or planning a walk never explores new tiles. Move towards the edge of the surveyed area to see further.
+
+A powered mesh transceiver provides the seven harbour station locations and distances even before you reach them. Those bearings stay on the chart. You can pin a station and head towards it without seeing the terrain or a safe route in advance. Out-of-range operators cannot receive your messages yet.
 
 ### Inspecting a tile
 
@@ -187,7 +205,7 @@ Try using the supplies from the starter chest for a walking staff or nail bat. S
 
 ## Life on the coast
 
-**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites in a folding coracle. Eastern districts have better salvage and greater risks from animals, broken scrap and fumes. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
+**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Eastern districts have better salvage and greater risks from animals, broken scrap and fumes. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
 
 **Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet fabric adds weight. Wet components deteriorate according to their material. Condition, grade and wetness change the effectiveness of protection and weapons. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
 
@@ -230,7 +248,7 @@ This is an offline, single-player simulation inspired by Meshtastic. Messages st
 
 Settings include world scale, permanent interaction markers, reduced motion, mute and independent music and ambience levels. A desktop or laptop gives more space for the inventory and map. Touch controls are supported. On small screens, scroll the lists and detail panes to see all actions. Map and world navigation rely on the visual canvas.
 
-The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
+The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. Listen for the stove, shutters in a storm, the shore and individual station signatures. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
 
 ## Development and checks
 

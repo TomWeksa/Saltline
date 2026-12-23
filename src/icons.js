@@ -4079,6 +4079,511 @@ const Icons = (() => {
         steam();
       });
     },
+    // The first row of glassware follows one find from the strand to the
+    // polisher and the wire wrapping bench. A pale stripe marks the bottle lip.
+    seaglass() {
+      layer(() => {
+        poly(Sea[0], 4, 16, 11, 8, 20, 5, 26, 9, 27, 18, 22, 25, 12, 27, 6, 24);
+        poly(Sea[2], 4, 16, 11, 8, 20, 5, 25, 9, 26, 17, 21, 23, 12, 26, 6, 23);
+        poly(Sea[1], 9, 20, 20, 7, 25, 10, 24, 17, 20, 21, 13, 24);
+        poly(Sea[3], 6, 15, 12, 8, 19, 6, 13, 14, 7, 21);
+        line(Sea[4], 5, 16, 11, 9, 17, 7);
+        line(Sea[3], 10, 24, 16, 22, 21, 19, 25, 14);
+        line(Sea[2], 13, 21, 19, 12, 22, 13);
+        line(Sea[4], 20, 22, 24, 18);
+        spots(glint, 7, 15, 10, 11, 20, 7, 22, 17);
+        spots(Sea[3], 12, 18, 15, 17, 20, 13, 11, 22, 15, 23);
+      });
+    },
+    cabochon() {
+      layer(() => {
+        oval(Sea[0], 16, 16, 10, 12);
+        oval(Sea[2], 15, 15, 9, 11);
+        oval(Sea[1], 16, 16, 7, 9);
+        oval(Sea[2], 17, 18, 6, 6);
+        oval(Sea[3], 17, 20, 5, 3);
+        line(Sea[4], 15, 23, 19, 22, 22, 18);
+        line(Sea[3], 7, 15, 8, 10, 12, 6, 17, 5, 21, 7);
+        oval(Sea[4], 12, 10, 3, 3);
+        oval(Sea[3], 13, 11, 2, 2);
+        sheen(11, 9);
+        spots(glint, 8, 14, 21, 21, 16, 6);
+      });
+    },
+    pendant() {
+      layer(() => {
+        line(Wood[3], 3, 4, 7, 8, 15, 12, 21, 9, 28, 3);
+        line(Wood[1], 4, 6, 9, 10, 15, 13, 22, 10, 27, 6);
+        spots(Sun[4], 4, 5, 7, 8, 10, 10, 19, 11, 22, 9, 25, 6);
+      });
+      loop(15, 11, Sun, 3, 4);
+      layer(() => {
+        poly(Sea[0], 15, 12, 21, 18, 23, 23, 20, 27, 14, 29, 9, 26, 8, 22, 11, 16);
+        poly(Sea[2], 15, 13, 20, 18, 22, 22, 20, 26, 14, 28, 10, 25, 9, 22, 11, 17);
+        poly(Sea[1], 15, 15, 19, 20, 17, 24, 11, 24, 14, 18);
+        oval(Sea[3], 14, 24, 4, 2);
+        line(Sea[4], 10, 21, 11, 18, 14, 15);
+        sheen(12, 18);
+        line(Wood[2], 10, 21, 16, 20, 20, 17);
+        line(Sun[3], 9, 20, 16, 19, 20, 16);
+        line(Sun[2], 10, 25, 17, 23, 21, 20);
+        line(Sun[4], 12, 25, 17, 23);
+        box(Wood[1], 12, 12, 7, 3);
+        box(Sun[3], 12, 12, 6, 2);
+        dot(glint, 13, 12);
+      });
+    },
+    seashell() {
+      layer(() => {
+        poly(
+          Dusk[1],
+          4,
+          14,
+          6,
+          9,
+          10,
+          6,
+          16,
+          4,
+          21,
+          6,
+          25,
+          8,
+          28,
+          13,
+          27,
+          18,
+          20,
+          25,
+          22,
+          28,
+          10,
+          28,
+          11,
+          25,
+          4,
+          18
+        );
+        poly(Salt[2], 4, 13, 7, 8, 12, 6, 17, 5, 23, 6, 27, 11, 28, 16, 18, 25, 13, 25, 5, 17);
+        // Each rib fans out from the hinge with its own scalloped edge.
+        for (const [x, y] of [
+          [6, 15],
+          [8, 11],
+          [11, 8],
+          [15, 7],
+          [19, 8],
+          [23, 10],
+          [26, 14],
+        ]) {
+          poly(Dusk[3], 15, 25, x - 2, y, x, y - 2, x + 2, y);
+          line(Salt[4], 15, 24, x - 1, y + 1, x, y - 1);
+          line(Salt[1], 16, 24, x + 2, y + 2);
+          dot(glint, x, y - 1);
+        }
+        line(Red[3], 5, 16, 10, 13, 16, 12, 22, 13, 27, 16);
+        line(Salt[4], 8, 20, 14, 18, 20, 18, 24, 20);
+        poly(Salt[3], 11, 27, 13, 23, 17, 23, 21, 27);
+        line(Salt[4], 12, 26, 15, 24, 18, 26);
+      });
+    },
+    strandfloat() {
+      layer(() => {
+        line(Salt[3], 8, 23, 4, 27, 5, 29, 8, 29, 11, 26, 10, 23);
+        diagonal(Wood, 7, 23, 26, 4, 3);
+        line(Red[3], 22, 8, 27, 3);
+        line(Red[1], 23, 9, 28, 4);
+        spots(glint, 26, 4, 27, 4);
+      });
+      layer(() => {
+        poly(Wood[0], 7, 21, 9, 14, 15, 8, 20, 7, 25, 12, 23, 18, 16, 24, 11, 25);
+        poly(Salt[3], 7, 20, 9, 14, 15, 8, 20, 7, 24, 11, 22, 17, 15, 23, 11, 24);
+        poly(Wood[3], 8, 18, 11, 19, 15, 23, 13, 24, 8, 21);
+        poly(Rust[2], 12, 11, 16, 7, 20, 7, 24, 11, 23, 16, 21, 18, 17, 13);
+        line(Red[1], 16, 13, 21, 18, 24, 14, 24, 11);
+        line(Red[3], 13, 10, 17, 7, 20, 7);
+        line(Salt[4], 11, 14, 14, 16, 18, 20);
+        line(Tar[1], 10, 15, 13, 17, 17, 21);
+        line(glint, 11, 13, 15, 9, 18, 8);
+        spots(Salt[1], 11, 20, 12, 22, 18, 19);
+      });
+    },
+    tidepost() {
+      layer(() => {
+        box(Wood[1], 10, 3, 11, 25);
+        box(Wood[3], 10, 3, 9, 25);
+        box(Salt[3], 11, 4, 7, 23);
+        box(Wood[4], 10, 4, 1, 19);
+        for (let n = 0; n < 5; n++) {
+          const y = 5 + n * 4;
+          box(n % 2 ? Blue[0] : Red[1], 11, y, 6, 1);
+          box(n % 2 ? Blue[1] : Red[2], 11, y + 1, 2, 2);
+          box(n % 2 ? Blue[1] : Red[2], 11, y + 2, 4, 1);
+        }
+        box(Tar[1], 9, 3, 13, 2);
+        line(Iron[4], 9, 3, 20, 3);
+        pin(20, 8);
+        pin(20, 19);
+      });
+      layer(() => {
+        poly(Blue[1], 4, 23, 10, 21, 16, 23, 24, 21, 28, 23, 26, 28, 6, 28);
+        line(Blue[4], 4, 23, 10, 21, 16, 23, 24, 21, 28, 23);
+        line(Sea[3], 6, 26, 10, 24, 16, 26, 22, 24);
+        line(Blue[3], 16, 28, 25, 26);
+      });
+    },
+    buoyreader() {
+      layer(() => {
+        line(Iron[4], 25, 13, 25, 3);
+        pin(25, 3, Rust);
+        line(Tar[3], 7, 18, 4, 20, 4, 26, 9, 28, 16, 26);
+        box(Tar[1], 5, 23, 4, 6);
+        box(Rust[2], 5, 22, 3, 5);
+        dot(Sun[4], 5, 23);
+      });
+      layer(() => {
+        box(Tar[1], 8, 10, 19, 15);
+        box(Rust[1], 8, 10, 18, 14);
+        box(Rust[3], 8, 11, 16, 12);
+        line(Rust[4], 8, 22, 8, 11, 24, 11);
+        box(ink, 11, 13, 12, 7);
+        box(Sea[2], 12, 14, 10, 5);
+        line(Sea[4], 13, 17, 15, 15, 17, 17, 19, 15, 21, 17);
+        spots(ink, 12, 21, 14, 21, 16, 21);
+        box(Red[0], 19, 21, 4, 1);
+        poly(Iron[3], 6, 10, 9, 4, 22, 4, 24, 10);
+        for (let x = 9; x <= 20; x += 4) {
+          box(Blue[0], x, 5, 3, 4);
+          box(Blue[2], x, 5, 3, 1);
+          box(Blue[1], x, 7, 3, 1);
+        }
+      });
+    },
+    creel() {
+      layer(() => {
+        line(Salt[3], 9, 12, 12, 5, 17, 3, 22, 5, 23, 11);
+        line(Wood[2], 12, 11, 14, 6, 18, 5, 22, 8);
+        oval(Red[1], 21, 5, 3, 3);
+        box(Rust[3], 19, 3, 4, 3);
+        line(Salt[4], 18, 5, 23, 5);
+      });
+      layer(() => {
+        poly(Wood[0], 3, 16, 7, 10, 22, 9, 27, 13, 29, 23, 24, 26, 6, 27, 3, 24);
+        poly(Wood[2], 4, 16, 8, 11, 21, 10, 26, 13, 27, 22, 22, 25, 6, 26, 4, 23);
+        for (let i = 0; i < 6; i++) line(Wood[1], 4, 15 + 2 * i, 22, 14 + 2 * i, 27, 12 + 2 * i);
+        for (let x = 5; x <= 21; x += 4) {
+          line(Wood[4], x + 3, 11, x, 16, x + 1, 25);
+          line(Salt[2], x + 4, 11, x + 1, 16, x + 2, 25);
+        }
+        oval(Tar[0], 15, 13, 5, 2);
+        line(Wood[4], 10, 13, 11, 11, 17, 11, 20, 12);
+        line(Salt[3], 4, 17, 22, 16, 27, 14);
+        line(Salt[3], 5, 23, 22, 22, 28, 20);
+        pin(14, 19, Sun);
+      });
+    },
+    mug() {
+      loop(23, 16, Blue, 6, 6);
+      layer(() => {
+        oval(Blue[0], 13, 24, 9, 3);
+        oval(Salt[1], 13, 23, 9, 3);
+        box(Salt[2], 4, 10, 19, 14);
+        oval(Salt[3], 12, 23, 8, 2);
+        box(Salt[3], 4, 10, 17, 14);
+        box(Salt[4], 6, 12, 6, 12);
+        line(glint, 6, 14, 6, 21, 7, 23);
+        box(Salt[1], 21, 12, 2, 10);
+        line(Salt[2], 16, 24, 19, 23, 20, 18);
+        oval(Blue[0], 13, 10, 10, 4);
+        oval(Blue[2], 13, 9, 10, 4);
+        oval(Salt[1], 13, 9, 9, 3);
+        oval(Salt[2], 13, 10, 8, 2);
+        line(Salt[4], 8, 11, 12, 12, 18, 11, 21, 9);
+        line(Blue[4], 4, 9, 6, 7, 11, 5, 17, 5);
+        box(Tar[1], 17, 12, 2, 2);
+        line(Wood[2], 17, 13, 19, 14, 19, 16);
+        spots(Wood[1], 18, 17, 17, 15, 9, 23);
+        dot(glint, 5, 11);
+      });
+    },
+    handlamp() {
+      loop(16, 10, Tar, 8, 8);
+      layer(() => {
+        box(Tar[0], 9, 10, 15, 15);
+        box(Sun[0], 10, 10, 13, 14);
+        oval(Sun[2], 16, 17, 6, 7);
+        oval(Sun[3], 16, 17, 5, 6);
+        oval(Sun[4], 16, 17, 3, 5);
+        oval(glint, 16, 17, 2, 4);
+        line(Tar[2], 10, 11, 22, 23);
+        line(Iron[1], 10, 23, 22, 11);
+        line(glint, 12, 13, 12, 18);
+        box(Rust[1], 8, 8, 17, 3);
+        box(Rust[3], 9, 8, 14, 2);
+        box(Rust[2], 12, 5, 9, 3);
+        line(Rust[4], 12, 6, 13, 5, 19, 5);
+        box(Tar[0], 8, 23, 17, 5);
+        box(Rust[1], 8, 23, 16, 4);
+        box(Rust[2], 9, 23, 12, 3);
+        line(Rust[4], 9, 23, 20, 23);
+        pin(21, 25, Iron);
+        for (const x of [7, 24]) {
+          box(Iron[0], x, 9, 2, 17);
+          box(Iron[3], x, 10, 1, 13);
+          dot(glint, x, 11);
+        }
+      });
+    },
+    wireless() {
+      layer(() => {
+        line(Iron[4], 7, 12, 19, 2);
+        line(Iron[1], 8, 12, 20, 2);
+        pin(20, 2, Iron);
+        box(Wood[0], 8, 6, 17, 7);
+        box(Wood[3], 8, 6, 16, 6);
+        box(null, 10, 8, 12, 4);
+        line(Wood[4], 8, 10, 8, 6, 23, 6);
+      });
+      layer(() => {
+        box(Tar[0], 3, 11, 26, 16);
+        box(Wood[1], 3, 11, 25, 15);
+        box(Wood[3], 3, 11, 24, 14);
+        box(Tar[1], 4, 12, 14, 12);
+        for (let y = 13; y < 24; y += 2) box(Salt[2], 5, y, 12, 1);
+        line(Salt[4], 5, 20, 5, 13, 15, 13);
+        box(Tar[0], 18, 12, 9, 12);
+        box(Sun[1], 19, 13, 7, 4);
+        box(Sun[3], 19, 13, 7, 2);
+        for (let x = 20; x < 26; x += 2) dot(Wood[0], x, 14);
+        box(Rust[1], 23, 13, 1, 4);
+        pin(20, 21, Salt);
+        pin(25, 21, Iron);
+        box(Rust[3], 6, 21, 4, 2);
+        line(Wood[4], 3, 24, 3, 11, 26, 11);
+      });
+    },
+    reelTape() {
+      layer(() => {
+        box(Tar[0], 3, 7, 26, 18);
+        box(Tar[2], 3, 7, 25, 17);
+        box(Salt[2], 5, 9, 21, 11);
+        box(Salt[4], 5, 9, 21, 4);
+        box(Red[2], 5, 10, 21, 2);
+        box(ink, 7, 13, 17, 6);
+        box(Wood[1], 12, 14, 7, 4);
+        for (const x of [10, 21]) {
+          oval(ink, x, 16, 3, 3);
+          oval(Salt[3], x, 16, 2, 2);
+          box(Tar[1], x - 1, 15, 2, 2);
+          dot(glint, x - 1, 14);
+        }
+        poly(Tar[0], 7, 24, 9, 21, 22, 21, 24, 24);
+        box(Red[1], 10, 22, 12, 1);
+        spots(Iron[4], 4, 8, 26, 8, 4, 23, 26, 23, 10, 22, 21, 22);
+        line(Iron[3], 3, 21, 3, 7, 26, 7);
+      });
+    },
+    fieldbook() {
+      layer(() => {
+        poly(Wood[0], 5, 5, 23, 3, 26, 5, 26, 25, 8, 28, 5, 27);
+        poly(Salt[2], 6, 7, 25, 4, 25, 24, 8, 27, 6, 25);
+        line(Salt[4], 8, 26, 24, 24);
+        poly(Sea[0], 5, 5, 23, 3, 25, 5, 25, 22, 6, 25);
+        poly(Sea[1], 7, 5, 23, 3, 24, 21, 7, 23);
+        line(Sea[3], 7, 5, 22, 3, 24, 5);
+        line(Sea[2], 8, 22, 22, 20);
+        box(Tar[0], 5, 5, 3, 20);
+        for (let j = 7; j <= 21; j += 3) {
+          box(Salt[1], 4, j, 5, 2);
+          line(Salt[4], 4, j, 7, j);
+        }
+        // The maker's crest is a small coastal light on a printed label.
+        poly(Salt[3], 11, 8, 21, 7, 21, 17, 11, 18);
+        box(Rust[2], 15, 11, 3, 4);
+        box(Sea[2], 12, 15, 9, 1);
+        box(Sea[3], 16, 16, 4, 1);
+        line(Tar[1], 14, 11, 16, 9, 18, 11);
+        dot(glint, 16, 12);
+        poly(Red[2], 16, 24, 20, 24, 20, 29, 18, 27, 16, 29);
+      });
+      layer(() => {
+        diagonal(Sun, 11, 25, 26, 10, 3);
+        diagonal(Rust, 25, 11, 27, 9, 3);
+        line(Salt[3], 11, 25, 9, 28, 12, 27);
+        dot(ink, 9, 28);
+      });
+    },
+    print() {
+      layer(() => {
+        poly(Salt[1], 4, 7, 23, 3, 28, 24, 9, 28);
+        poly(Salt[3], 4, 7, 23, 3, 27, 23, 9, 27);
+        line(Salt[4], 8, 26, 4, 7, 23, 3);
+        poly(Wood[0], 6, 8, 22, 5, 25, 18, 9, 22);
+        poly(Wood[3], 7, 9, 21, 6, 24, 17, 10, 20);
+        oval(Salt[4], 11, 11, 2, 2);
+        poly(Wood[1], 8, 16, 15, 13, 19, 13, 23, 10, 24, 17, 10, 20);
+        line(Salt[2], 9, 17, 18, 15, 24, 15);
+        line(Wood[3], 12, 19, 20, 17);
+        poly(Salt[3], 16, 15, 16, 10, 18, 9, 20, 14);
+        line(Wood[1], 15, 10, 17, 8, 19, 9);
+        line(Salt[1], 12, 24, 16, 23, 17, 24, 22, 22);
+        spots(Salt[4], 10, 18, 19, 18, 21, 9, 23, 19);
+      });
+    },
+    postcard() {
+      layer(() => {
+        box(Salt[1], 3, 7, 26, 18);
+        box(Salt[3], 3, 7, 25, 17);
+        line(Salt[4], 3, 23, 3, 7, 27, 7);
+        box(Salt[2], 16, 9, 1, 13);
+        box(Salt[4], 21, 8, 6, 6);
+        box(Sea[2], 22, 9, 4, 4);
+        spots(Sea[4], 24, 9, 23, 10, 23, 11, 24, 12);
+        for (let n = 0; n < 3; n++) {
+          line(Salt[1], 18, 16 + n * 2, 25, 16 + n * 2);
+          line(Salt[1], 18, 10 + 2 * n, 21, 11 + 2 * n, 23, 10 + 2 * n);
+        }
+        line(Wood[1], 5, 11, 7, 9, 8, 11, 11, 10);
+        for (let n = 0; n < 3; n++)
+          line(Tar[2], 5, 14 + 2 * n, 8, 13 + 2 * n, 10, 14 + 2 * n, 13, 13 + 2 * n);
+        line(Wood[2], 8, 21, 9, 19, 11, 21, 14, 20);
+        box(Salt[2], 3, 20, 1, 3);
+        dot(Wood[3], 4, 23);
+      });
+    },
+    cutkey() {
+      layer(() => {
+        diagonal(Sun, 5, 22, 20, 7, 5);
+        line(Wood[1], 6, 26, 20, 12);
+        line(Sun[4], 6, 23, 18, 11);
+        for (const x of [6, 10, 13]) {
+          const y = 31 - x;
+          line(Sun[1], x, y, x + 3, y + 3);
+          line(Sun[3], x + 1, y - 1, x + 4, y + 2);
+          line(Sun[4], x + 2, y - 2, x + 4, y);
+        }
+      });
+      loop(21, 10, Sun, 6, 6, false, 3);
+      layer(() => {
+        line(Iron[3], 21, 10, 26, 12, 26, 17);
+        poly(Red[0], 20, 18, 24, 15, 28, 18, 28, 26, 20, 26);
+        poly(Red[2], 20, 18, 24, 15, 27, 18, 27, 25, 20, 25);
+        line(Red[4], 20, 23, 20, 18, 24, 15);
+        line(Salt[4], 22, 19, 25, 19, 23, 23);
+        dot(ink, 24, 17);
+      });
+    },
+    boxcamera() {
+      layer(() => {
+        line(Wood[3], 4, 18, 2, 17, 2, 12, 9, 6, 21, 5, 25, 9);
+        line(Wood[1], 4, 18, 3, 13, 9, 7, 20, 6, 25, 10);
+        box(Tar[1], 6, 8, 6, 4);
+        box(Iron[3], 6, 8, 5, 2);
+        box(Rust[3], 22, 8, 3, 4);
+      });
+      layer(() => {
+        poly(Wood[0], 4, 12, 9, 9, 25, 9, 28, 12, 28, 24, 24, 27, 6, 27, 4, 25);
+        poly(Wood[1], 4, 12, 9, 9, 24, 9, 26, 12, 24, 26, 5, 26);
+        box(Wood[2], 5, 12, 19, 13);
+        box(Tar[0], 5, 12, 19, 3);
+        box(Iron[2], 8, 10, 16, 2);
+        line(Iron[4], 6, 11, 9, 9, 23, 9);
+        box(Tar[1], 6, 16, 17, 9);
+        for (let i = 6; i < 24; i += 2) box(Wood[0], i, 17, 1, 7);
+        box(ink, 14, 8, 7, 6);
+        box(Iron[3], 15, 9, 5, 3);
+        box(Blue[1], 16, 10, 3, 2);
+        dot(glint, 16, 10);
+        box(Sun[3], 7, 13, 4, 1);
+        line(Wood[3], 25, 13, 25, 23);
+        pin(21, 17, Sun);
+        dial(13, 20, 5, Iron);
+        oval(Blue[0], 13, 20, 3, 3);
+        oval(Blue[2], 12, 19, 2, 2);
+        dot(glint, 11, 18);
+        line(Blue[4], 13, 22, 15, 21);
+      });
+    },
+    negative() {
+      layer(() => {
+        poly(Wood[0], 2, 12, 27, 5, 30, 20, 5, 27);
+        poly(Wood[1], 2, 12, 26, 5, 29, 19, 5, 26);
+        line(Wood[3], 3, 12, 26, 5);
+        for (let i = 0; i < 8; i++) {
+          const y = 13 - Math.round(i * 0.86);
+          box(Salt[2], 4 + 3 * i, y, 2, 1);
+          box(Salt[2], 6 + 3 * i, y + 11, 2, 1);
+        }
+        for (const [x, y] of [
+          [4, 15],
+          [12, 13],
+          [20, 11],
+        ]) {
+          poly(ink, x, y, x + 6, y - 2, x + 8, y + 6, x + 2, y + 8);
+          poly(Dusk[1], x + 1, y, x + 5, y - 1, x + 7, y + 5, x + 2, y + 7);
+          line(Dusk[3], x + 2, y + 5, x + 4, y + 3, x + 6, y + 4);
+          dot(Dusk[4], x + 3, y + 1);
+        }
+        line(Sun[2], 5, 26, 29, 19);
+      });
+    },
+    blankfilm() {
+      layer(() => {
+        poly(Wood[0], 18, 10, 27, 11, 28, 25, 16, 23);
+        box(Wood[2], 20, 11, 7, 12);
+        box(Wood[1], 21, 13, 6, 8);
+        spots(Salt[3], 22, 12, 25, 12, 22, 22, 25, 22);
+      });
+      layer(() => {
+        oval(ink, 13, 24, 8, 3);
+        box(Tar[1], 5, 9, 17, 16);
+        oval(Iron[2], 13, 23, 8, 2);
+        oval(Sun[1], 13, 21, 7, 2);
+        box(Sun[2], 6, 11, 15, 11);
+        box(Sun[3], 7, 11, 10, 11);
+        box(Sun[4], 8, 12, 3, 10);
+        box(Red[1], 6, 16, 15, 3);
+        box(Red[3], 7, 16, 9, 2);
+        line(ink, 12, 14, 18, 14);
+        box(Tar[1], 15, 20, 4, 1);
+        oval(Tar[0], 13, 9, 8, 3);
+        oval(Iron[2], 13, 8, 8, 3);
+        oval(Tar[0], 13, 8, 6, 2);
+        box(Tar[1], 9, 5, 8, 3);
+        oval(Iron[3], 13, 5, 4, 2);
+        oval(ink, 13, 5, 2, 1);
+        line(Iron[4], 6, 9, 8, 7);
+      });
+    },
+    pennant() {
+      layer(() => {
+        line(Salt[4], 4, 27, 7, 4);
+        line(Wood[2], 5, 28, 8, 4);
+        pin(8, 4, Sun);
+        line(Rust[3], 5, 5, 3, 8, 4, 12);
+        line(Rust[2], 5, 25, 8, 29, 10, 28);
+      });
+      layer(() => {
+        poly(Red[0], 8, 6, 14, 7, 21, 11, 29, 11, 24, 17, 17, 19, 11, 24, 6, 25);
+        poly(Red[2], 8, 6, 14, 7, 21, 11, 29, 11, 24, 16, 17, 18, 11, 23, 6, 24);
+        poly(Red[1], 16, 9, 22, 12, 25, 12, 21, 17, 17, 18);
+        line(Red[4], 9, 6, 14, 7, 21, 11, 28, 11);
+        line(Salt[3], 9, 7, 7, 23);
+        line(Salt[2], 10, 8, 8, 23);
+        poly(Salt[4], 11, 16, 14, 11, 14, 16);
+        poly(Salt[3], 16, 10, 20, 14, 16, 15);
+        line(Blue[0], 11, 17, 19, 15, 17, 17, 13, 18);
+        spots(Salt[4], 13, 19, 18, 16, 21, 15);
+      });
+    },
+    leger() {
+      drawings.hook();
+    },
+    floatrig() {
+      drawings.lure();
+    },
+    saltfish() {
+      drawings.smoked();
+    },
     unknown() {
       layer(() => {
         box(Wood[0], 5, 6, 22, 21);
@@ -4096,6 +4601,7 @@ const Icons = (() => {
   // Canvas cache is lazy so unpublished recipes cost nothing on startup.
   const cache = new Map();
   function sprite(id) {
+    if (!Object.prototype.hasOwnProperty.call(drawings, id)) id = Stock.defs[id]?.icon;
     if (!Object.prototype.hasOwnProperty.call(drawings, id)) id = 'unknown';
     if (!cache.has(id)) {
       const canvas = document.createElement('canvas');

@@ -218,6 +218,22 @@ const Sound = (() => {
       scrape(crack, t, 190, 0.74, 0.26, 0.14, 5.1, 48);
       scrape(crack, t + 0.4, 67, 0.7, 0.38, 0.95, 6.6);
     }
+    if (mode === 'camp') {
+      // Quiet domestic sounds have their own irregular timing under the score.
+      if (view.stove) {
+        scrape(fx.dry, t, 360, 0.82, 0.023, 0.09, 0.85, 180);
+        if (rand() < 0.37) plate(fx, t + 0.2, between(240, 325), 0.012, 0.55, -0.4, 0.42);
+      }
+      if (view.window && storm && rand() < 0.42) {
+        for (let i = 0; i < 4; i++) scrape(fx.dry, t + i * 0.09, 335 + i * 36, 1.9, 0.048, 0.005, 0.085, 170);
+      }
+      if (view.clock && night)
+        for (let i = 0; i < 3; i++) scrape(fx.dry, t + i, 1320 + 130 * (i % 2), 3, 0.025, 0.001, 0.025, 645);
+    }
+    if (view.shoreline && !view.tideHigh && !storm && rand() < 0.64)
+      scrape(fx.dry, t + 0.1, 420, 1.6, 0.04, 0.85, 1.7, 980);
+    if (view.shoreline && view.tideHigh && rand() < 0.24)
+      plate(fx, t + 0.2, between(430, 467), 0.018, 2.4, 0.64);
     if (far) return;
     if (rand() < 0.51) {
       const tide = place(fx, between(-0.6, 0.55), 0.1);
@@ -747,5 +763,20 @@ const Sound = (() => {
     last.set(id, t);
     effect(name, t);
   }
-  return Object.freeze({ unlock, mix, scene, play });
+  function shortwave(level, tones = []) {
+    if (!ctx || !fxVolume || document.hidden) return;
+    const t = ctx.currentTime + 0.012,
+      q = limit(level);
+    // A narrow speaker resonance and tuning noise under each station ident.
+    const out = filter('bandpass', 1050, 0.84, place(fx, -0.14, 0.11));
+    if (q < 1) scrape(out, t, 1950, 0.74, 0.068 * (1 - q) + 0.016, 0.012, 0.35 + tones.length * 0.12, 780);
+    for (const [n, f] of tones.slice(0, 12).entries()) {
+      if (!Number.isFinite(f) || f <= 0) continue;
+      const at = t + 0.14 + n * 0.245;
+      note(out, at, null, f, 0.095 * q, 0.012, 0.32);
+      note(out, at, null, f * 2.001, 0.026 * q, 0.006, 0.19);
+      if (q === 1) plate(fx, at, f, 0.029, 0.69, 0.05);
+    }
+  }
+  return Object.freeze({ unlock, mix, scene, play, shortwave });
 })();

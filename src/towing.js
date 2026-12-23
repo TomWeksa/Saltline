@@ -18,7 +18,7 @@ const FurnitureDrag = (() => {
     if (!e.isPrimary) return cancel();
     if (mode !== 'play' || building || e.button !== 0 || route.length) return;
     const q = cam.coord(e.clientX, e.clientY);
-    if (q < 0) return;
+    if (q < 0 || !G.visible(q)) return;
     if (S.haul ? q !== S.p && q !== S.haul.trail : G.moveBlock(q)) return;
     grab = {
       id: e.pointerId,
@@ -76,7 +76,7 @@ const FurnitureDrag = (() => {
 function carryTo(p) {
   if (!S.haul || !cam.canPlace(p))
     return note('Choose clear ground in sight. Keep doors and exits open.', 'warn');
-  const path = G.path(p, true);
+  const path = G.path(p, true, true);
   if (!path?.length) return note('No open route to that spot.', 'warn');
   const load = S.haul;
   building = '';

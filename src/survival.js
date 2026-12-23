@@ -151,7 +151,9 @@ Object.assign(Journey.prototype, {
     return Tales.outposts[Math.floor(n / 3)][n % 3];
   },
   vicinity() {
-    return this.world.remote.find((a) => Coast.range(a.p, this.s.p) <= 10);
+    return this.world.remote.find(
+      (a) => Coast.range(a.p, this.s.p) <= 10 && (this.s.explored.includes(a.n) || this.known(a.p))
+    );
   },
   timeSource() {
     if (this.radio()?.battery > 0) return 'radio';
@@ -201,13 +203,13 @@ Object.assign(Journey.prototype, {
   // The focus panel must not age actual storage. Check stored fuel on a
   // copy, including the effect of any nested bags and an expiring stove.
   generatorFuel() {
-    const usable = (o) => o.i === 'charcoal' && o.d > 0 && !this.worn(o);
-    if (this.s.bag.some(usable)) return true;
+    const hasFuel = (items, all = items) => items.some((o) => o.i === 'charcoal' && this.available(o, all));
+    if (hasFuel(this.s.bag)) return true;
     for (const [p, f] of this.stores()) {
-      if (!this.storeItems(p, f).some(usable)) continue;
+      if (!hasFuel(this.storeItems(p, f), f.items)) continue;
       const copy = { ...f, items: f.items.map((o) => ({ ...o })) };
       this.freshen(copy);
-      if (this.storeItems(p, copy).some(usable)) return true;
+      if (hasFuel(this.storeItems(p, copy), copy.items)) return true;
     }
     return false;
   },
@@ -440,11 +442,12 @@ Object.assign(Journey.prototype, {
       for (const q of this.structures('garden', p, can ? 5 : 0)) this.get(q).moist = 100;
       this.wear(can);
     } else if (op === 'feed') {
+      const stock = this.stock();
       const waste =
-        this.stock().find((o) => Stock.defs[o.i].cat === 'Food' && !o.d) ||
-        this.tool('bone') ||
-        this.tool('herb');
-      if (!waste) return this.fail('Carry spoiled food, bone or sea nettles.');
+        stock.find((o) => Stock.defs[o.i].cat === 'Food' && !o.d && !this.reserved(o, stock)) ||
+        stock.find((o) => o.i === 'bone' && this.available(o, stock)) ||
+        stock.find((o) => o.i === 'herb' && this.available(o, stock));
+      if (!waste) return this.fail('Use unprotected spoiled food, bone or sea nettles.');
       this.remove(waste);
       f.fertile = 100;
     } else if (op === 'reap') {
@@ -472,7 +475,7 @@ Object.assign(Journey.prototype, {
         const q = p + i + j * Coast.W;
         if (Coast.range(q, p) > 5) continue;
         if (['tree', 'bush'].includes(this.get(q)?.k)) woods++;
-        if ('wm'.includes(this.world.ground[q])) water++;
+        if ('wm'.includes(this.groundAt(q))) water++;
       }
     return { woods, water };
   },
@@ -541,9 +544,8 @@ Object.assign(Journey.prototype, {
   },
   onWater() {
     return (
-      Coast.neighbours(this.s.p).some(
-        (p) => ['w', 'm'].includes(this.world.ground[p]) || (this.tide && this.world.ground[p] === 'u')
-      ) || ['w', 'm'].includes(this.ground)
+      Coast.neighbours(this.s.p).some((p) => ['w', 'm'].includes(this.groundAt(p))) ||
+      ['w', 'm'].includes(this.ground)
     );
   },
   dig() {
@@ -575,8 +577,10 @@ Object.assign(Journey.prototype, {
     if ((i === 'lure' && water === 2) || (cold && water > 0)) shoal.push('cod', 'cod');
     if (i === 'bait' && water === 0) shoal.push('perch', 'perch');
     const feeding = (this.hour >= 5 && this.hour < 8) || (this.hour >= 17 && this.hour < 20);
+    const ecology = CoastLife.shoal(this, shoal, i);
     const chance = Stock.clamp(
       51 +
+        ecology +
         this.tier('angler') * 3 +
         (feeding ? 18 : 0) +
         (i === 'lure' || i === 'bait' ? 15 : 0) +
@@ -588,12 +592,16 @@ Object.assign(Journey.prototype, {
     );
     return { shoal, chance };
   },
+  fishingBait(i) {
+    return this.s.bag.find((o) => o.i === i && this.available(o));
+  },
   cast(i) {
     if (this.s.line || !this.tool('rod') || !this.onWater() || !Almanac.bait.includes(i))
       return this.fail('Stand at the water with a sea rod.');
-    const bait = this.tool(i);
-    if (!bait) return this.fail('Bring bait or make a lure.');
+    const bait = this.fishingBait(i);
+    if (!bait) return this.fail('Bring unprotected bait or make a lure.');
     const { shoal, chance } = this.stockFish(i);
+    const rig = CoastLife.useRig(this);
     if (i !== 'lure') this.remove(bait);
     else this.wear(bait);
     const falls = this.s.falls;
@@ -608,21 +616,29 @@ Object.assign(Journey.prototype, {
     const target = shoal[Math.floor(this.random() * shoal.length)];
     this.s.line = {
       target,
+      rig,
       dist: target === 'cod' ? 38 : 28,
       strain: 38,
-      force: Math.floor(this.random() * 32) + 8,
+      force: Math.floor(this.random() * (rig === 'leger' ? 24 : 32)) + 8,
     };
+    CoastLife.hooked(this, this.s.line, i);
     this.emit('discovery');
     return true;
   },
   reelDistance() {
     const rod = this.tool('rod');
-    return 9 + (rod ? Stock.effective(rod, 'catch') : 0) + Math.floor(this.tier('angler') / 2);
+    return (
+      9 +
+      (this.s.line?.rig === 'floatrig' ? 2 : 0) +
+      (rod ? Stock.effective(rod, 'catch') : 0) +
+      Math.floor(this.tier('angler') / 2)
+    );
   },
   reel(action) {
     const f = this.s.line;
     if (!f) return false;
     if (action === 'cut') {
+      CoastLife.escape(this, f);
       this.s.line = null;
       return false;
     }
@@ -631,11 +647,12 @@ Object.assign(Journey.prototype, {
     const [strain, metres] = levels[action];
     f.strain += f.force + strain;
     f.dist -= metres;
-    f.force = 4 + Math.floor(this.random() * 39);
+    f.force = 4 + Math.floor(this.random() * (f.rig === 'leger' ? 30 : 39));
     this.advance(2);
     if (!this.s.line) return false;
     if (f.strain >= 100 || f.strain < 0 || f.dist > 65) {
       this.log(f.strain >= 100 ? 'The line snapped.' : 'The line went slack.', 'warn');
+      CoastLife.escape(this, f);
       this.s.line = null;
       return false;
     }
@@ -648,7 +665,11 @@ Object.assign(Journey.prototype, {
       );
       this.s.line = null;
       this.gain('angler', 5);
-      this.log('Landed ' + Stock.defs[f.target].name + '.', 'loot');
+      CoastLife.landed(this, f, o);
+      this.log(
+        'Landed ' + Stock.defs[f.target].name + ' · ' + o.length + ' cm · ' + o.catchGrams + ' g.',
+        'loot'
+      );
       this.give(o);
       return false;
     }

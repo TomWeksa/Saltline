@@ -183,6 +183,11 @@ function scene() {
     zone: G?.zone || 0,
     night: !!G?.night,
     weather: G?.weather === 'snow' ? 'fog' : G?.weather || 'clear',
+    window: G ? !!G.baseAt() : false,
+    tideHigh: !!G?.tide,
+    shoreline: G ? G.onWater() : false,
+    stove: G ? G.baseAt()?.heatUntil > G.s.t : false,
+    clock: G ? !!G.tool('watch') : false,
     danger: G ? max(G.threat ? 1 : 0, 1 - S.hp / 100) : 0,
   });
 }
@@ -422,6 +427,10 @@ function credits() {
 function guide() {
   const a = [
     [
+      'Life on the Wash',
+      'Press Y for your fieldbook. O opens the coast and U opens restoration projects. Explore near the strand at low water, follow leads from old letters and keep a personal record. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
+    ],
+    [
       'Explore',
       'Tap or click the ground to walk. Select an object to approach and interact. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
     ],
@@ -499,7 +508,7 @@ function guide() {
     ],
     [
       'Go further',
-      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Pick a point and choose Walk here. Cross the mainland on foot. Carry a coracle to reach islands. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. The faded chart shows old terrain. Only squares in sight reveal live details. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
     ],
     [
       'Move furniture',
@@ -552,7 +561,9 @@ function bar(k, ic, title, colour) {
 function actionTarget() {
   const b = nearest();
   if (b && range(S.p, b.p) <= 1 && b.type !== 'hare') return b.p;
-  const f = G.nearby(1).filter(([p, a]) => Paint.interactive(a) && (!a.decor || G.canAlter(p))),
+  const f = G.nearby(1).filter(
+      ([p, a]) => G.visible(p) && Paint.interactive(a) && (!a.decor || G.canAlter(p))
+    ),
     first = f.find(([, a]) => a.first && !a.items);
   return (
     first?.[0] ??
@@ -565,7 +576,7 @@ function actionTarget() {
 function nearest() {
   if (G.protectedAt()) return null;
   return S.beasts
-    .filter((a) => a.hp > 0 && range(S.p, a.p) <= max(1, G.stat('reach')))
+    .filter((a) => a.hp > 0 && G.visible(a.p) && range(S.p, a.p) <= max(1, G.stat('reach')))
     .sort((a, b) => (a.type === 'hare') - (b.type === 'hare') || range(S.p, a.p) - range(S.p, b.p))[0];
 }
 function paintHud() {
@@ -614,6 +625,7 @@ function paintHud() {
     ...(workshop && !workshop.owner ? [['base', 'house', 'L', 'Base']] : []),
     ['map', 'chart', 'M', 'Map'],
     ['book', 'log', 'J', 'Journal'],
+    ['fieldbook', 'fieldbook', 'Y', 'Life'],
     ['radio', 'radio', 'V', 'Radio'],
     ['rest', 'tent', 'R', 'Rest'],
     ['pause', null, 'Esc', 'Menu'],
@@ -670,7 +682,15 @@ function paintHud() {
       ? ''
       : btn(
           'unpin',
-          svg('pin') + Tales.sites[G.world.site(a)][0] + ' · ' + Coast.dist(S.p, a) + svg('close'),
+          svg('pin') +
+            (G.seen[a]
+              ? Tales.sites[G.world.site(a)][0]
+              : G.stationBearing(a) != null
+                ? Tales.sites[G.stationBearing(a)][0]
+                : 'Bearing') +
+            ' · ' +
+            Coast.dist(S.p, a) +
+            svg('close'),
           'pin'
         );
   scene();
@@ -679,7 +699,8 @@ function play() {
   idleAt = tick + 3;
   show('play');
   cam.build = building;
-  cam.buildTiles = building ? G.buildSites(buildingLot) : [];
+  G.recordSurvey();
+  cam.buildTiles = building ? G.buildSites(buildingLot).filter((p) => G.visible(p)) : [];
   cam.draw(tick, opts.markers, route, opts.reduce);
   paintHud();
   queueSave();
@@ -707,6 +728,7 @@ function finish() {
     );
     return true;
   }
+  G.recordSurvey();
   paintHud();
   queueSave();
   return false;
@@ -799,6 +821,7 @@ function itemDesc(o, f = null) {
     '<h3>' +
     itemName(o, f?.items) +
     '</h3></div></div>' +
+    HistoryBook.quick(o) +
     (G.isBag(o) ? bagSummary(o, f?.items) : '') +
     itemProtection(o, f) +
     (a.burn && !f && !o.lit && G.ignitionError(o)
@@ -809,8 +832,8 @@ function itemDesc(o, f = null) {
     line('Condition', pct(o.d)) +
     line('Grade', o.q + ' / 125') +
     line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
-    line(G.isBag(o) ? 'Empty size' : 'Volume', a.v + ' ml') +
-    line('Dry weight', a.m + ' g') +
+    line(G.isBag(o) ? 'Empty size' : 'Volume', Stock.volumeOf(o) + ' ml') +
+    line('Dry weight', Stock.dryMass(o) + ' g') +
     line('Material', m.name) +
     (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
     (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
@@ -829,13 +852,19 @@ function itemDesc(o, f = null) {
     '<div class="fine">' +
     tag('Origin · #' + o.n) +
     '<p>' +
-    o.h +
+    escapedText(o.h) +
     ' · Day ' +
     day(o.b) +
     '</p>' +
-    (o.from ? tag('Components') + text(o.from) : '') +
+    (o.from ? tag('Components') + text(escapedText(o.from)) : '') +
     (uses.length ? tag('Used in') + text(uses.join(', ')) : '') +
-    text('At full saturation · +' + Math.round(m.absorption * a.m) + ' g · ' + m.wetWear + '% wear per day') +
+    text(
+      'At full saturation · +' +
+        Math.round(m.absorption * Stock.dryMass(o)) +
+        ' g · ' +
+        m.wetWear +
+        '% wear per day'
+    ) +
     '</div>'
   );
 }
@@ -882,10 +911,12 @@ function storageNote() {
   const scope = G.baseAt()
     ? 'Storage throughout this base and supplies within four tiles are available.'
     : 'Supplies in storage within four tiles are available. Claim a building to share storage across its rooms.';
-  return '<p class="fine">' + scope + ' The best materials are selected first.</p>';
+  return (
+    '<p class="fine">' + scope + ' Best quality first. Protected and displayed items stay where they are.</p>'
+  );
 }
 function needs(req, stock = G.stock()) {
-  const pool = stock.filter((o) => o.d > 0 && !G.worn(o));
+  const pool = stock.filter((o) => G.available(o, stock));
   const selected = G.materials(req, null, pool);
   const stores = G.stores();
   function sources(i) {
@@ -1086,6 +1117,7 @@ function bedMenu(p = -1) {
       line('Water', pct(S.water)) +
       line('Food', pct(S.hunger)) +
       '</div>' +
+      (p >= 0 ? HomeLife.link(p) : '') +
       sleepAdvice() +
       (G.restMode() === 'sit' && G.seating()
         ? line('Short rest', G.seating() === 2 ? 'Seat and table · +6 energy / h' : 'Seated · +3 energy / h')
@@ -1141,6 +1173,15 @@ function coastList(z) {
       const n = z * 4 + j,
         read = S.notes.includes(n),
         place = Tales.sites[n][0];
+      if (!G.known(G.world.marks[n]) && !read)
+        return (
+          '<div class="unmapped">' +
+          svg('pin') +
+          '<span>' +
+          place +
+          tag('Location uncharted') +
+          '</span></div>'
+        );
       return (
         btn(
           'find:' + n,
@@ -1159,7 +1200,8 @@ function coastList(z) {
       G.world.remote
         .filter((a) => a.s >> 2 === z)
         .map((a) => {
-          const known = S.explored.includes(a.n) || S.messages.some((b) => b.pin === a.p);
+          const known = S.explored.includes(a.n) || G.known(a.p);
+          if (!known) return '';
           return btn(
             'point:' + a.p,
             svg('pin') +
@@ -1247,7 +1289,9 @@ function journal(where = 'status', z = G.zone) {
   } else if (tab === 'events') {
     body =
       '<div class="scroll">' +
-      S.journal.map((a) => line('Day ' + day(a.t) + ' · ' + when(a.t, a.estimated), a.text)).join('') +
+      S.journal
+        .map((a) => line('Day ' + day(a.t) + ' · ' + when(a.t, a.estimated), escapedText(a.text)))
+        .join('') +
       '</div>';
   } else if (tab === 'home') {
     body =
@@ -1270,7 +1314,7 @@ function journal(where = 'status', z = G.zone) {
               Paint.here(G, p) +
               tag(Tales.sites[G.world.site(p)][0] + ' · ' + x(p) + ' / ' + y(p)) +
               '</span>' +
-              tag(range(p, S.p) <= 12 ? G.status(p) : 'Out of sight') +
+              tag(G.visible(p) ? G.status(p) : 'Out of sight') +
               svg('next'),
             'entry'
           );
@@ -1298,7 +1342,7 @@ function journal(where = 'status', z = G.zone) {
   );
 }
 function interact(p, direct = false) {
-  if (p < 0) return note('Nothing in reach. Select a nearby object.');
+  if (p < 0 || !G.visible(p)) return note('Nothing in reach. Select a nearby object.');
   const b = G.beast(p),
     f = G.get(p);
   if (b) {
@@ -1312,6 +1356,10 @@ function interact(p, direct = false) {
   if (f?.cargo) {
     if (G.recoverCart(p) && !finish()) play();
     return;
+  }
+  if (direct && f?.items?.length && HomeLife.capacity(f)) {
+    G.freshen(f);
+    return inventory(0, p);
   }
   if (direct && f?.action === 'offline' && f.items?.length) {
     G.freshen(f);
@@ -1342,6 +1390,21 @@ function interact(p, direct = false) {
   if (!finish()) inventory(0, p);
 }
 function beginWalk(p) {
+  if (p < 0 || p >= Coast.N) return;
+  const live = G.visible(p);
+  if (!live && !G.seen[p]) return note('Uncharted ground. Move closer to survey it.', 'warn');
+  if (!live) {
+    const known = G.path(p, G.rememberedBlock(p), true);
+    if (!known?.length) return note('No charted route. Explore the gap first.', 'warn');
+    route = known;
+    goal = () => {
+      if (G.visible(p) && Paint.interactive(G.get(p)) && range(S.p, p) <= 1) interact(p);
+    };
+    return paintHud();
+  }
+  if (Restoration.focus(p)) return;
+  if (HistoryBook.focus(p)) return;
+  if (range(S.p, p) <= 1 && CoastLife.context(G, p)) return CoastLife.menu();
   if (G.lotAt()?.flue === p && G.baseAt()?.stove) return basePanel('stoke');
   if (p < 0 || p >= Coast.N) return;
   const b = G.beast(p),
@@ -1353,13 +1416,12 @@ function beginWalk(p) {
   // A bare water tile can be approached from shore. Fishing and rest
   // remain explicit actions, including when travelling from the chart.
   const shore = !act && G.needsBoat(p);
-  // No reachable bank beside this square. Avoid flooding the whole map.
-  if (shore && (range(S.p, p) <= 1 || !Coast.neighbours(p).some((q) => G.pass(q, false)))) {
+  if (shore && range(S.p, p) <= 1) {
     G.waterWarning();
     paintHud();
     return;
   }
-  const a = G.path(p, !!act || shore);
+  const a = G.path(p, !!act || shore, true);
   if (!a) {
     if (shore) G.waterWarning();
     else note('No open route. Try the other side or find a boat.', 'warn');
@@ -1381,11 +1443,16 @@ function move(t) {
     walking = route.length > 0;
   if (d == null && !walking) return;
   let q = walking ? route.shift() : S.p + Coast.directions[d];
-  movingAt = t + (opts.reduce ? 0.112 : 0.14);
+  movingAt = t + (opts.reduce ? 0.112 : 0.14) * (Restoration.riding(G) ? 0.67 : 1);
   if (building) {
     stop();
     placeFixture(q);
     return;
+  }
+  if (walking && (!G.visible(q) || !G.pass(q))) {
+    stop();
+    note('The route has changed. Check the next tile.', 'warn');
+    return paintHud();
   }
   if (walking && G.beast(q)) {
     stop();
@@ -1393,7 +1460,7 @@ function move(t) {
     return;
   }
   const prev = { hp: S.hp, energy: S.energy, water: S.water, hunger: S.hunger };
-  if (!walking && !G.pass(q) && Paint.interactive(G.get(q))) {
+  if (!walking && G.visible(q) && !G.pass(q) && Paint.interactive(G.get(q))) {
     stop();
     interact(q);
     return;
@@ -1472,9 +1539,18 @@ function importSave() {
       const file = input.files[0];
       if (file.size > 5000000) throw Error();
       const src = await file.text();
-      const data = JSON.parse(src, (k, v) => {
+      // Player writing is always rendered as text. Keep punctuation intact
+      // in these fields while retaining the stricter rules for game IDs.
+      const savedText = new Set(['seen', 'copy', 'nickname', 'personal', 'note', '-1', '-2', '-3', '-4']);
+      const data = JSON.parse(src, function (k, v) {
         if (['__proto__', 'prototype', 'constructor'].includes(k) || /[<>"']/u.test(k)) throw Error();
-        if (typeof v === 'string' && k !== 'seen' && k !== 'copy' && /[<>"']/u.test(v)) throw Error();
+        if (
+          typeof v === 'string' &&
+          !savedText.has(k) &&
+          !(k === 'name' && this.key === 'cutter') &&
+          /[<>"']/u.test(v)
+        )
+          throw Error();
         if (k === 'n' && !Number.isSafeInteger(v)) throw Error();
         return v;
       });
@@ -1516,6 +1592,14 @@ function respond(a) {
     o = G?.item(n);
   if (!['inspect', 'choose', 'switch', 'mute', 'act', 'attack'].includes(k))
     Sound.play(k === 'close' ? 'back' : 'select');
+  if (
+    G &&
+    (HistoryBook.handle(k, v, u) ||
+      HomeLife.handle(k, v, u) ||
+      Restoration.handle(k, v, u) ||
+      CoastLife.handle(k, v, u))
+  )
+    return;
   switch (k) {
     case 'new':
       setup(slot, true);
@@ -1862,6 +1946,9 @@ function respond(a) {
 }
 const moveKeys = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
 const shortcuts = {
+  y: 'fieldbook',
+  u: 'rstShow',
+  o: 'coast',
   q: 'weather',
   l: 'base',
   g: 'unload',
@@ -1879,7 +1966,7 @@ const shortcuts = {
   p: 'pause',
 };
 // The walking view follows Mae. The chart keeps its own independent zoom.
-const worldScales = [0.6, 0.8, 1, 1.25, 1.5, 2];
+const worldScales = [0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.25, 1.5, 2];
 function nextWorldScale(direction, cycle = false) {
   if (direction === 0) return 1;
   if (direction > 0) return worldScales.find((n) => n > opts.zoom) ?? (cycle ? worldScales[0] : opts.zoom);
@@ -1887,7 +1974,7 @@ function nextWorldScale(direction, cycle = false) {
 }
 let zoomSave;
 function setWorldScale(value) {
-  const zoom = min(2, max(0.6, round(value * 100) / 100));
+  const zoom = min(2, max(worldScales[0], round(value * 100) / 100));
   if (opts.zoom === zoom) return;
   opts.zoom = zoom;
   if (cam) {

@@ -174,7 +174,7 @@ Object.assign(Journey.prototype, {
     const market = o
       ? 'We can swap ' + o.m + ' ' + Stock.defs[o.a].name + ' for ' + o.n + ' ' + Stock.defs[o.i].name + '.'
       : 'We’re low on stock. Check again after the next delivery.';
-    const tides = this.tide ? 'High water. Mind the flats.' : 'Tide’s out. Watch your footing on the flats.';
+    const tides = CoastLife.forecast(this);
     const local = [
       'Lampwick listening. The post goes out by boat these days.',
       'Glasshaven here. We’ve got the workshop bell working again.',
@@ -243,15 +243,17 @@ Object.assign(Journey.prototype, {
         name: 'Relay ' + Coast.x(p) + ' / ' + Coast.y(p),
         relay: true,
       });
-    for (let z = 0; z < 7; z++)
-      nodes.push({ p: this.world.marks[z * 4 + 2], r: 160, z, name: this.merchant(z) });
+    for (let z = 0; z < 7; z++) {
+      const gain = HistoryBook.gridState(this, z) ? 40 : 0;
+      nodes.push({ p: this.world.marks[z * 4 + 2], r: 160 + gain, gain, z, name: this.merchant(z) });
+    }
     if (!r) return nodes;
     const queue = [nodes[0]];
     for (const src of queue) {
       if (src.hop >= 7) continue;
       for (const n of nodes) {
         if (n.hop != null || !n.r) continue;
-        const limit = Math.min(src.r, n.r);
+        const limit = Math.min(src.r + (n.gain || 0), n.r);
         if (Coast.range(src.p, n.p) > limit) continue;
         const d = this.loss(src.p, n.p);
         if (d > limit) continue;
@@ -286,7 +288,8 @@ Object.assign(Journey.prototype, {
       outgoing = typeof body === 'string' ? body.trim() : '';
       if (!outgoing || outgoing.length > 160) return this.fail('Write a message of 1 to 160 characters.');
       // Operators listen for a few topics and acknowledge everything else.
-      if (/\b(forecast|weather|snow|rain|storm|wind|fog|temperature)\b/i.test(outgoing)) channel = 'weather';
+      if (/\b(forecast|weather|snow|rain|storm|wind|fog|temperature|tide|tides)\b/i.test(outgoing))
+        channel = 'weather';
       else if (/\b(market|trades?|trading|offers?|stock|barter|sell|buy)\b/i.test(outgoing))
         channel = 'trade';
       else if (/\b(lockers?|salvage|scrap|loot|supplies|wrecks?|leads?)\b/i.test(outgoing))
@@ -303,13 +306,18 @@ Object.assign(Journey.prototype, {
         });
       copy = pieces.join(' · ') || 'No equipment within twelve squares.';
     } else if (channel === 'weather') {
-      copy = [0, 300, 600, 900]
-        .map((dt) => {
-          const c = this.climate(s.t + dt),
-            time = s.t + dt;
-          return String(Math.floor(time / 60) % 24).padStart(2, '0') + 'h ' + c.weather + ' ' + c.temp + '°';
-        })
-        .join(' · ');
+      copy =
+        [0, 300, 600, 900]
+          .map((dt) => {
+            const c = this.climate(s.t + dt),
+              time = s.t + dt;
+            return (
+              String(Math.floor(time / 60) % 24).padStart(2, '0') + 'h ' + c.weather + ' ' + c.temp + '°'
+            );
+          })
+          .join(' · ') +
+        ' · ' +
+        CoastLife.forecast(this);
     } else if (channel === 'trade') {
       const offers = this.offers(key).filter((o) => o.left > 0);
       copy =

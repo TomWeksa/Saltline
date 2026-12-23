@@ -448,12 +448,12 @@ const Paint = (() => {
   }
   // Follow the simulation's roof tiles, including gaps in damaged buildings.
   // Spans stop rain and haze at the walls without testing each particle.
-  function openSky(world, left, top, w, h) {
+  function openSky(world, left, top, w, h, mask) {
     const sky = new Path2D();
     for (let j = Math.floor(top / tile); j * tile < top + h; j++) {
       let edge = 0;
       for (let i = Math.floor(left / tile); i * tile < left + w; i++) {
-        if (i < 0 || i >= W || j < 0 || j >= H || world.roofs[id(i, j)] == null) continue;
+        if (i >= 0 && i < W && j >= 0 && j < H && mask[id(i, j)] && world.roofs[id(i, j)] == null) continue;
         const start = i * tile - left;
         if (edge < start) sky.rect(edge, j * tile - top, start - edge, tile);
         edge = start + tile;
@@ -569,7 +569,7 @@ const Paint = (() => {
     const object = objectLabel(g, p);
     if (object) return object;
     const lot = g.lotAt(p);
-    if (!lot) return Coast.labels[g.world.ground[p]] || 'Open sea';
+    if (!lot) return Coast.labels[g.groundAt(p)] || 'Open sea';
     if (g.baseAt(p)?.stove && lot.flue === p) return 'Flue stove';
     const status = lot.owner || (g.protectedAt(p) ? 'Secure base' : g.baseAt(p) ? 'Your base' : 'Vacant');
     return lot.label + ' · ' + status + (g.roofGap(p) ? ' · Exposed' : '');
@@ -653,6 +653,7 @@ const Paint = (() => {
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
   function fixture(c, f, u, v, seed, time, minute) {
+    if (f.k === 'piano') return HistoryBook.upright(c, u, v, f.tuned);
     if (f.k === 'garden') {
       const stage = !f.crop ? 0 : f.growth >= 100 ? 3 : f.growth > 38 ? 2 : 1;
       return Props.draw(c, 'crop', u, v, stage);
@@ -660,7 +661,15 @@ const Paint = (() => {
     if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
-    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length);
+    Props.draw(
+      c,
+      { pegRail: 'table', mantel: 'shelf' }[f.k] || f.k,
+      u,
+      v,
+      frame,
+      !!f.items && !f.items.length
+    );
+    HomeLife.surface(c, f, u, v, time, minute);
   }
 
   // The load follows the last walked tile, including the inside of turns.
@@ -784,13 +793,16 @@ const Paint = (() => {
       s.moving = f < 1;
     }
     sky(left, top, w, h) {
-      const prev = this.roofMask;
-      if (prev && prev.left === left && prev.top === top && prev.w === w && prev.h === h) return prev.path;
-      const path = openSky(this.g.world, left, top, w, h);
-      this.roofMask = { path, left, top, w, h };
+      const prev = this.roofMask,
+        sight = this.g.sight();
+      if (prev?.sight === sight && prev.left === left && prev.top === top && prev.w === w && prev.h === h)
+        return prev.path;
+      const path = openSky(this.g.world, left, top, w, h, sight.mask);
+      this.roofMask = { path, left, top, w, h, sight };
       return path;
     }
     canPlace(p) {
+      if (p < 0 || !this.g.visible(p)) return false;
       if (this.buildTiles.includes(p)) return true;
       if (this.build !== 'relocate' || p < 0 || p === this.g.s.p || range(this.g.s.p, p) > this.g.visibility)
         return false;
@@ -848,7 +860,7 @@ const Paint = (() => {
         V = (q) => y(q) * 32 - T + 16;
       const { weather, phase: season, sun, temp } = g.climate(),
         night = !sun,
-        tide = g.tide,
+        sight = g.sight(),
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
@@ -858,22 +870,78 @@ const Paint = (() => {
         leaks = [],
         actors = {};
       let torch;
-      c.fillStyle = '#245565';
+      // The terrain cache is never used outside the actual field of view.
+      // Draw remembered geography underneath it like a faded printed chart.
+      const chart = this.chart || (this.chart = makeCanvas(W, H));
+      const atlas = chart.getContext('2d');
+      if (this.lastSurvey !== sight) {
+        const update = (q) => {
+          const terrain = g.world.ground[q];
+          atlas.fillStyle = g.rememberedBlock(q)
+            ? '#37484a'
+            : terrain === 'h'
+              ? '#677069'
+              : colours[terrain] || '#254751';
+          atlas.fillRect(x(q), y(q), 1, 1);
+        };
+        if (!this.lastSurvey) {
+          for (let q = 0; q < Coast.N; q++) if (g.seen[q]) update(q);
+        } else for (const q of this.lastSurvey.tiles) update(q);
+        for (const q of sight.tiles) update(q);
+        this.lastSurvey = sight;
+      }
+      c.fillStyle = '#101f28';
       c.fillRect(0, 0, w, h);
-      for (let a = Math.floor(u0 / 8); a <= Math.floor(u1 / 8); a++)
-        for (let b = Math.floor(v0 / 8); b <= Math.floor(v1 / 8); b++)
-          c.drawImage(paintChunk(g, a, b), a * 256 - L, b * 256 - T);
+      c.globalAlpha = 0.52;
+      c.drawImage(chart, -L, -T, W * 32, H * 32);
+      c.globalAlpha = 1;
+      for (let i = Math.floor(u0 / 4) * 4; i <= u1; i += 4) {
+        rect(c, '#739c9e12', i * 32 - L, 0, 1, h);
+        for (let j = Math.floor(v0 / 4) * 4; j <= v1; j += 4) {
+          const dx = i * 32 - L,
+            dy = j * 32 - T;
+          rect(c, '#73aaa739', dx - 3, dy, 7, 1);
+          rect(c, '#73aaa739', dx, dy - 3, 1, 7);
+        }
+      }
+      for (let j = Math.floor(v0 / 4) * 4; j <= v1; j += 4) rect(c, '#739c9e12', 0, j * 32 - T, w, 1);
+      const live = (q) => sight.mask[q];
+      c.save();
+      // Clip runs rather than the whole map. At wide zoom the number of
+      // full-resolution ground chunks depends on eyesight, not screen width.
+      c.beginPath();
+      const chunks = new Set();
+      for (let j = Math.max(0, v0); j <= Math.min(H - 1, v1); j++) {
+        let start = -1;
+        for (let i = Math.max(0, u0); i <= Math.min(W - 1, u1) + 1; i++) {
+          if (i < W && i <= u1 && live(id(i, j))) {
+            if (start < 0) start = i;
+            chunks.add((j >> 3) * 1024 + (i >> 3));
+          } else if (start >= 0) {
+            c.rect(start * 32 - L, j * 32 - T, (i - start) * 32, 32);
+            start = -1;
+          }
+        }
+      }
+      c.clip();
+      for (const z of chunks) {
+        const a = z % 1024,
+          b = Math.floor(z / 1024);
+        c.drawImage(paintChunk(g, a, b), a * 256 - L, b * 256 - T);
+      }
+      c.restore();
       const time = reduced ? 1 : t,
         aim = this.aim;
       for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
         for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
-          const q = id(i, j),
-            k = g.world.ground[q],
+          const q = id(i, j);
+          if (!live(q)) continue;
+          const k = g.groundAt(q),
             a = hash(q),
             u = U(q),
             v = V(q);
           const exposed = g.world.roofs[q] == null,
-            sea = wet(k) || (k === 'u' && tide);
+            sea = wet(k);
           if (exposed && k !== 'h') {
             const lot = g.lotAt(q);
             if (lot) {
@@ -910,7 +978,7 @@ const Paint = (() => {
           if (season === 3 && 'ga'.includes(k)) rect(c, '#c7b73530', u - 16, v - 16, 32, 32);
           if (season === 2 && 'ga'.includes(k)) rect(c, '#8ede3930', u - 16, v - 16, 32, 32);
           if (sea) {
-            if (k === 'u') rect(c, '#276c70af', u - 16, v - 16, 32, 32);
+            if (g.world.ground[q] === 'u') rect(c, '#276c70af', u - 16, v - 16, 32, 32);
             for (let n = 0; n < 3; n++) {
               const l = (a >> (n * 4)) & 15,
                 m = (a >> (n * 3)) & 7;
@@ -929,6 +997,7 @@ const Paint = (() => {
               glow(c, u + Math.sin(n * 3 + time) * 9, v - ((time * 8 + n * 13) % 26), 14, '#d2ed6866');
             rect(c, '#d4e67b', u - 2, v, 5, 2);
           }
+          CoastLife.draw(c, g, q, u, v, time);
           if (rainy && exposed && u > -16 && v > -16 && u < w + 16 && v < h + 16)
             wetSurface(c, k, u, v, a, time, sea, storm);
         }
@@ -936,6 +1005,7 @@ const Paint = (() => {
       for (const q of route) rect(c, '#ffe89dbe', U(q) - 2, V(q) - 2, 4, 4);
       if (this.build) {
         for (const q of this.buildTiles) {
+          if (!sight.mask[q]) continue;
           const u = U(q),
             v = V(q);
           rect(c, '#9cecb739', u - 15, v - 15, 30, 30);
@@ -947,7 +1017,7 @@ const Paint = (() => {
         }
       }
       for (const b of s.beasts) {
-        if (b.hp <= 0 || range(p, b.p) > g.visibility + 1) continue;
+        if (b.hp <= 0 || !sight.mask[b.p]) continue;
         if (!this.ai.has(b)) this.ai.set(b, {});
         const a = this.ai.get(b);
         this.smooth(a, b.p, t, 0.16);
@@ -955,9 +1025,10 @@ const Paint = (() => {
       }
       for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
         for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
-          const q = id(i, j),
-            f = g.get(q),
-            k = g.world.ground[q],
+          const q = id(i, j);
+          if (!live(q)) continue;
+          const f = g.get(q),
+            k = g.groundAt(q),
             u = U(q),
             v = V(q),
             a = hash(q),
@@ -1058,6 +1129,9 @@ const Paint = (() => {
             }
           }
           c.globalAlpha = 1;
+          HomeLife.draw(c, g, q, u, v, time, lights, true);
+          Restoration.draw(c, g, q, u, v, time);
+          HistoryBook.draw(c, g, q, u, v, time, lights);
           if (actors[q]) {
             const [b, r] = actors[q],
               X = Math.round(r.u * 32 + 16) - L,
@@ -1080,7 +1154,7 @@ const Paint = (() => {
           if (q === p && !job) {
             const X = Math.round(cx) - L,
               Y = Math.round(cy) - T;
-            if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
+            if (k === 'w' && !Restoration.boat(g)) Props.draw(c, 'dinghy', X, Y + 2, 0);
             const hauling = s.haul;
             let load = null;
             if (hauling && (this.build !== 'relocate' || aim < 0)) {
@@ -1113,7 +1187,7 @@ const Paint = (() => {
               torch = tip;
               pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
             }
-            if (k === 'm' || (k === 'u' && tide)) rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
+            if (k === 'm') rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
             if (!reduced && temp <= 3 && !g.inside && s.dir !== 0) {
               const phase = (time % 3) / 1.35;
               if (phase < 1) {
@@ -1163,6 +1237,7 @@ const Paint = (() => {
         const lot = g.world.lots[key];
         if (
           room.heatUntil > s.t &&
+          live(lot.flue) &&
           lot.X <= u1 &&
           lot.Y <= v1 &&
           lot.X + lot.width >= u0 &&
@@ -1258,6 +1333,7 @@ const Paint = (() => {
   function atlas(cv, g, local = false, terrainOnly = false) {
     const c = cv.getContext('2d'),
       s = g.s;
+    const mask = g.sight().mask;
     const scale = local ? 3 : 2;
     const cx = local ? x(s.p) - Math.floor(cv.width / 6) : 0,
       cy = local ? y(s.p) - Math.floor(cv.height / 6) : 0;
@@ -1268,10 +1344,10 @@ const Paint = (() => {
     for (let j = Math.max(0, cy); j < Math.min(H, cy + cv.height / scale); j++)
       for (let i = Math.max(0, cx); i < Math.min(W, cx + cv.width / scale); i++) {
         const p = id(i, j),
-          k = g.world.ground[p],
-          f = g.get(p),
-          seen = g.seen[p];
-        if (!seen && local) continue;
+          k = mask[p] ? g.groundAt(p) : g.world.ground[p],
+          f = mask[p] ? g.get(p) : null,
+          seen = mask[p] || g.seen[p];
+        if (!seen) continue;
         const colour =
           f?.k === 'tree'
             ? '#345545'
@@ -1280,7 +1356,7 @@ const Paint = (() => {
               : k === 'r' || k === 'b'
                 ? '#bba885'
                 : colours[k];
-        c.globalAlpha = seen ? 1 : 0.48;
+        c.globalAlpha = mask[p] ? 1 : 0.55;
         rect(c, colour, (i - cx) * scale, (j - cy) * scale, scale, scale);
       }
     c.globalAlpha = 1;
@@ -1303,6 +1379,7 @@ const Paint = (() => {
   function atlasMarks(c, g, local, X, Y) {
     const s = g.s;
     g.world.marks.forEach((p, i) => {
+      if (!g.known(p) && !s.notes.includes(i)) return;
       const signal = i % 4 === 2,
         done = signal ? false : s.notes.includes(i);
       badge(
@@ -1315,7 +1392,7 @@ const Paint = (() => {
       );
     });
     for (const a of g.world.remote) {
-      if (!local || g.seen[a.p])
+      if (g.known(a.p) || s.explored.includes(a.n))
         badge(
           c,
           X(a.p),
@@ -1327,8 +1404,9 @@ const Paint = (() => {
     }
     if (!local && g.radio()) {
       for (const n of g.links())
-        if (n.parent != null) line(c, '#78e3cc', X(n.p), Y(n.p), X(n.parent), Y(n.parent), 3);
+        if (n.hop && n.parent != null) line(c, '#78e3cc', X(n.p), Y(n.p), X(n.parent), Y(n.parent), 3);
     }
+    if (!local) for (const note of s.archive.notes) badge(c, X(note.p), Y(note.p), '#f5d7a6', 6, 'key');
     for (const p of s.stations)
       badge(c, X(p), Y(p), g.get(p).k === 'relay' ? '#65ffe5' : '#a7ddbd', local ? 3 : 6, '');
     for (const base of Object.values(s.bases))
@@ -1338,8 +1416,7 @@ const Paint = (() => {
     if (s.pin != null) badge(c, X(s.pin), Y(s.pin), '#ff8a48', 7, 'cross');
     if (local)
       for (const b of s.beasts)
-        if (b.hp && b.type !== 'hare' && range(s.p, b.p) <= g.visibility)
-          rect(c, '#fb6f53', X(b.p) - 2, Y(b.p) - 2, 5, 5);
+        if (b.hp && b.type !== 'hare' && g.visible(b.p)) rect(c, '#fb6f53', X(b.p) - 2, Y(b.p) - 2, 5, 5);
     const r = local ? 3 : 6;
     c.beginPath();
     c.arc(X(s.p), Y(s.p), r + 1, 0, Math.PI * 2);

@@ -92,9 +92,11 @@ function renameContainer(id) {
   field.select();
 }
 function itemName(o, items = S.bag) {
-  return G.isBag(o) ? bagName(o, items) : defs[o.i].name;
+  const normal = G.isBag(o) ? bagName(o, items) : defs[o.i].name;
+  return (o.protected ? '<span class="keepsake" title="Protected">★</span> ' : '') + normal;
 }
 function itemPlace(o, items) {
+  if (o.displaySlot) return 'On display · ' + o.displaySlot;
   const parent = o.bagId && G.container(o.bagId, items);
   if (parent) return bagName(parent, items) + (G.worn(o) ? ' · Active' : '');
   return G.worn(o) ? 'Equipped' : items === S.bag ? 'Slung' : 'Stored';
@@ -182,7 +184,7 @@ function itemRow(o, items) {
   if (bag) {
     const { used, capacity } = G.bagLoad(o, items);
     info.push(used / 1000 + ' / ' + volume(capacity));
-  } else info.push(volume(defs[o.i].v));
+  } else info.push(volume(Stock.volumeOf(o)));
   info.push(
     bag && !openBagId && items === S.bag
       ? mass(o) / 1000 + ' kg empty'
@@ -265,7 +267,7 @@ function itemActions(o, f) {
   }
   if (a.slot && !(o.seal > S.t) && G.ingredients({ [G.treatment(o)]: 1 }))
     actions += btn('treat:' + o.n, 'Seal · 1 ' + defs[G.treatment(o)].name);
-  if (a.recycle && !full) actions += btn('strip:' + o.n, 'Strip');
+  if (a.recycle && !full && !G.reserved(o)) actions += btn('strip:' + o.n, 'Strip');
   if (!f) actions += btn('drop:' + o.n, full ? 'Drop bag' : 'Drop');
   return row(actions);
 }
@@ -442,6 +444,10 @@ function inventoryDetail(o, f, picker) {
   return (
     '<div class="scroll">' +
     itemDesc(o, location) +
+    HistoryBook.details(o, location) +
+    CoastLife.itemInfo(o) +
+    HomeLife.item(o, location) +
+    Restoration.item(o, location) +
     '</div><div class="foot">' +
     (location && defs[o.i].use ? supplyControl(o, false) : '') +
     itemActions(o, f) +
