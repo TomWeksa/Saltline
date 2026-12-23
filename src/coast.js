@@ -87,6 +87,7 @@ const Coast = (() => {
     chest: 'Wooden chest',
     locker: 'Locker',
     cupboard: 'Cupboard',
+    clothesRack: 'Clothes rack',
     fridge: 'Icebox',
     shelf: 'Shelves',
     crates: 'Freight crates',

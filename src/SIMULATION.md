@@ -21,6 +21,7 @@ The world seed fixes the land, coastal elevation, two tidal banks, household pro
 | --- | --- | --- |
 | [Stock](stock.js) | Shared item definitions and named material properties | Steel loses six condition points per day at full saturation. Copper corrodes at a different rate. |
 | [Journey](journey.js) | Clock, individual copies, locations, actions and exposure | A knife has its own serial, condition, wetness, bag link and last update minute. |
+| [Wardrobe](wardrobe.js) | Resolves selected garments by serial and verifies a change before moving anything | Exchanging a coat on a full rack frees one place. Removing a garment from a bag also frees space in its parent bags. |
 | [Buildings](base.js) | Persistent ownership, floor plans, insulation, local heat and drying | A sealed cottage protects supplies and a stove dries them until the last log burns out. |
 | [ItemSimulation](effects.js) | An ordered list of rules for moisture, surface damage, freshness, combustion and durability | A rule can advance the item, report an effect, or do both. |
 | [Inventory](inventory.js) and [conditions](conditions.js) | Display the rule results and route actions back to the world | The inspector, K list and HUD all use the same effect identifiers. |
@@ -36,6 +37,10 @@ Item mass uses the stock definition or the recorded mass of the catch, plus the 
 Waterproofing is a binary property. An intact waterproof bag protects all of its contents at any nesting depth. An outer canvas bag can still get wet around a dry inner bag. Worn waterproof outerwear protects the wearer and pockets in rain. Waders protect them in shallows. Hands remain exposed. Breaking a waterproof item disables its protection until repaired. A temporary seal protects the treated item alone for its duration.
 
 Each building has a stable key for its map version and seed. The building index includes open doorways and holes in the roof. A claim changes the same footprint used by wildlife movement, material exposure, storage, rendering and the map. Rebuilding the world restores the original geography before applying improvements. Saves from before the new survey generator retain version 1.
+
+The [clothes panel](clothes.js) keeps a temporary preview. The save retains only the physical garments, equipment links, containers and Mae’s skin dampness. Old saves estimate skin dampness from worn fabric. A change immediately removes contact with wet clothing. Over subsequent clock steps, skin moisture approaches the greater of environmental exposure and half the moisture in worn fabric. Socks and headwear contribute less than a wet torso. Packed garments can be drying while Mae gets wet, or the reverse.
+
+A clothes rack owns up to four items. Their order determines the world art. [HomeLife](home.js) tracks loaded racks through clock steps, even off screen. A rack under cover gets twice the normal evaporation rate. Active heat accelerates drying further. Rain, snow and shallow water reaching the fabric cancel both benefits. When hauling, use the trailing tile for exposure. Racks bypass ordinary cabinet catch-up and the crafting stock list.
 
 ## Time, saves and costs
 

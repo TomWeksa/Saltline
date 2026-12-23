@@ -20,6 +20,7 @@ const fmt = (v) => Number(v.toFixed(2));
 const picture = (i, cl = '') =>
   '<img class="pixel ' + cl + '" src="' + Icons.url(i) + '" draggable="false" alt="">';
 const paths = {
+  clothes: 'M8 4c0 5 8 5 8 0l6 4-3 5-2-1v9H7v-9l-2 1-3-5z',
   view: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 7 7M7 10h6M10 7v6',
   mail: 'M2 5h20v14H2zM2 6l10 8L22 6',
   pencil: 'M14 5l5 5M4 15 16 3l5 5L9 20l-6 1zM13 21h8',
@@ -443,6 +444,10 @@ function guide() {
     [
       'Telling the time',
       'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display by the mini map to open the newest unread message.',
+    ],
+    [
+      'Change clothes',
+      'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. Build a clothes rack to display four pieces and air them under cover. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
     ],
     [
       'Carry and loot',
@@ -1450,6 +1455,7 @@ function interact(p, direct = false) {
     if (G.recoverCart(p) && !finish()) play();
     return;
   }
+  if (f?.k === 'clothesRack' && direct) return Clothes.open(p);
   if (direct && f?.items?.length && HomeLife.capacity(f)) {
     G.freshen(f);
     return inventory(0, p);
@@ -1578,6 +1584,7 @@ function move(t) {
 }
 function close() {
   if (mode === 'title') return;
+  if (mode === 'clothes') return Clothes.back();
   if (mode === 'line') {
     G.reel('cut');
     play();
@@ -1694,7 +1701,8 @@ function respond(a) {
     Sound.play(k === 'close' ? 'back' : 'select');
   if (
     G &&
-    (HistoryBook.handle(k, v, u) ||
+    (Clothes.handle(k, v) ||
+      HistoryBook.handle(k, v, u) ||
       HomeLife.handle(k, v, u) ||
       Restoration.handle(k, v, u) ||
       CoastLife.handle(k, v, u))
@@ -2050,6 +2058,7 @@ function respond(a) {
 }
 const moveKeys = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
 const shortcuts = {
+  t: 'clothes',
   y: 'fieldbook',
   u: 'rstShow',
   o: 'coast',
@@ -2152,6 +2161,7 @@ document.addEventListener('click', (e) => {
       'rest',
       'structure',
       'effects',
+      'clothes',
       'base',
       'layout',
     ].includes(mode)
@@ -2232,6 +2242,11 @@ document.addEventListener('keydown', (e) => {
     }
   } else {
     if (e.repeat) return;
+    if (k === 't' && ['pack', 'loot', 'weather'].includes(mode)) {
+      e.preventDefault();
+      respond('clothes');
+      return;
+    }
     if (k === 'k' && ['pack', 'loot', 'weather'].includes(mode)) {
       e.preventDefault();
       respond('effects');

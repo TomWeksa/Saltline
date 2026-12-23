@@ -124,11 +124,22 @@ const Stock = (() => {
     cat: 'Aid',
     use: 'Ignite',
   });
-  function gear(i, name, mat, m, v, slot, { waterproof = false, ...stats }, desc, recycle) {
+  function gear(
+    i,
+    name,
+    mat,
+    m,
+    v,
+    slot,
+    { waterproof = false, hardSoles = false, ...stats },
+    desc,
+    recycle
+  ) {
     def(i, name, mat, m, v, desc, {
       cat: slot === 'hand' ? 'Arms' : slot === 'tool' ? 'Tools' : slot === 'bag' ? 'Bags' : 'Wear',
       slot,
       waterproof,
+      hardSoles,
       stats,
       recycle,
     });
@@ -335,7 +346,7 @@ const Stock = (() => {
     850,
     1300,
     'feet',
-    { armour: 7 },
+    { armour: 7, hardSoles: true },
     'Steel caps prevent cuts on broken fittings.',
     ['leather']
   );
@@ -346,7 +357,7 @@ const Stock = (() => {
     1450,
     1800,
     'feet',
-    { armour: 4, waterproof: true, wade: 1 },
+    { armour: 4, waterproof: true, hardSoles: true, wade: 1 },
     'Walk the flooded flats as quickly as a dry road.',
     ['rubber', 'cloth']
   );
@@ -639,7 +650,7 @@ const Stock = (() => {
     1490,
     1310,
     'feet',
-    { armour: 13, warm: 22, waterproof: true, wade: 1 },
+    { armour: 13, warm: 22, waterproof: true, hardSoles: true, wade: 1 },
     'Sealed waders with felt lining.',
     ['rubber', 'wool']
   );
@@ -989,6 +1000,34 @@ const Stock = (() => {
   plan('stew', { fish: 1, kelp: 1, water: 1 }, 15, 'Fire', 2);
   plan('ration', { oats: 1, berries: 1, honey: 1 }, 24, 'Dryer', 2);
 
+  gear(
+    'cardigan',
+    'Harbour cardigan',
+    'wool',
+    445,
+    810,
+    'body',
+    { warm: 42 },
+    'Soft wool with a shawl collar and brass buttons. Keep it dry to change into after a wet walk.',
+    ['wool', 'cloth']
+  );
+  gear(
+    'socks',
+    'Wool socks',
+    'wool',
+    155,
+    280,
+    'feet',
+    { warm: 20 },
+    'Thick hand-knit socks for cold floorboards. Change into boots before crossing sharp scrap.',
+    ['wool']
+  );
+  // The wardrobe module runs after the other recipe lists so their indexes stay stable.
+  function addHomeRecipes() {
+    plan('cardigan', { wool: 2, cloth: 1 }, 36);
+    plan('socks', { wool: 1 }, 22);
+  }
+
   const cabinets = [
     'chest',
     'cupboard',
@@ -1004,6 +1043,8 @@ const Stock = (() => {
     'drum',
   ];
   const generatorRepair = { parts: 1, wire: 2, oil: 1 };
+  // Only the wardrobe can put garments here. Cabinets also supply crafting.
+  const rackCapacity = 4;
   const structures = {
     machinery: [
       'Charcoal generator',
@@ -1034,6 +1075,14 @@ const Stock = (() => {
       'storeBox',
       { plank: 2, nails: 2 },
       'Craft from its contents within four tiles or throughout your claimed building. Shelter it under a sound roof.',
+    ],
+    clothesRack: [
+      'Clothes rack',
+      'clothesRack',
+      { wood: 2, cord: 1, nails: 1 },
+      'Hang up to ' +
+        rackCapacity +
+        ' garments to dry. Keep the rack under cover and near heat for faster drying. Clothes stay set aside from crafting.',
     ],
 
     relay: [
@@ -1235,6 +1284,7 @@ const Stock = (() => {
   // the projected mass of a transfer.
   const mass = (o) => dryMass(o) + (o.waterMl || 0);
   const waterproof = (o) => !!o && o.d > 0 && defs[o.i]?.waterproof === true;
+  const hardSoles = (o) => !!o && o.d > 0 && defs[o.i]?.hardSoles === true;
   const wetLabel = (wet = 0) => (wet < 0.5 ? 'Dry' : wet < 35 ? 'Damp' : wet < 70 ? 'Wet' : 'Soaked');
   // Earlier saves recorded trace moisture even in dry cupboards.
   const storageDamp = (f) => f?.wet > 7;
@@ -1246,7 +1296,9 @@ const Stock = (() => {
     defs,
     materials,
     plans,
+    addHomeRecipes,
     structures,
+    rackCapacity,
     improvements,
     fittings,
     cabinets,
@@ -1255,6 +1307,7 @@ const Stock = (() => {
     effective,
     dryMass,
     waterproof,
+    hardSoles,
     wetLabel,
     storageDamp,
     volumeOf,

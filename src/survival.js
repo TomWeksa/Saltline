@@ -139,6 +139,7 @@ const Almanac = (() => {
     bait,
     trapBait,
     weatherPeriod,
+    precipitation: { rain: 75, storm: 95, snow: 35 },
     forecast,
     season,
     seasons,
@@ -365,15 +366,25 @@ Object.assign(Journey.prototype, {
   heated(p = this.s.p) {
     return this.baseAt(p)?.heatUntil > this.s.t || this.heaterAt(p);
   },
+  // A campfire or free-standing iron stove can warm a nearby chest.
+  // Heating through a wall still requires a heater inside that building.
+  dryingFire(p) {
+    const lot = this.lotAt(p);
+    for (let j = -2; j <= 2; j++)
+      for (let i = -2; i <= 2; i++) {
+        const q = p + i + Coast.W * j;
+        if (this.get(q)?.action === 'fire' && this.lotAt(q) === lot && Coast.range(p, q) <= 2) return true;
+      }
+    return false;
+  },
   // Extend the existing cabinet drying interval only for minutes actually
-  // powered. Settle the previous, colder interval first. Display objects
-  // have their own per-slice weather history in HomeLife.
+  // powered. Settle the previous, colder interval first. Hanging clothes
+  // and display objects have their own weather history in HomeLife.
   dryStores(dt) {
     const active = this.s.stations.filter((q) => {
       const f = this.get(q);
       return f?.k === 'heater' && f.active && f.on;
     });
-    if (!active.length) return;
     const through = this.s.t + dt;
     // Avoid scanning unrelated workshops or rechecking every wall once
     // per cabinet. Also group outdoor heaters under the undefined lot.
@@ -384,9 +395,11 @@ Object.assign(Journey.prototype, {
       coverage.get(lot).sources.push(q);
     }
     for (const [f, p] of this.storedAt) {
-      if (!f.items?.length || f.dryUntil >= through || this.get(p) !== f) continue;
+      if (f.k === 'clothesRack' || !f.items?.length || f.dryUntil >= through || this.get(p) !== f) continue;
       const zone = coverage.get(this.lotAt(p));
-      if (!zone || !(zone.whole || zone.sources.some((q) => Coast.range(p, q) <= Almanac.heaterRange)))
+      const electric =
+        zone && (zone.whole || zone.sources.some((q) => Coast.range(p, q) <= Almanac.heaterRange));
+      if (!electric && ((!Stock.storageDamp(f) && !f.items.some((o) => o.w >= 0.5)) || !this.dryingFire(p)))
         continue;
       if (!(f.dryUntil >= this.s.t)) this.freshen(f);
       f.dryUntil = through;

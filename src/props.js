@@ -24,6 +24,8 @@ const Props = (() => {
     amber = '#ffe283',
     paper = '#fff2d0';
   const cache = new Map();
+  const pegs = [5, 12, 19, 26];
+  const plum = ['#352741', '#4e3965', '#896099', '#c68eae', '#f7c7c4'];
 
   function paint(key, v, open) {
     const canvas = document.createElement('canvas');
@@ -204,6 +206,43 @@ const Props = (() => {
         r(18, 19, 2, 1, boards[4]);
         if (!open) latch(16, 12);
         else r(14, 14, 5, 2, iron[1]);
+        break;
+      }
+      case 'clothesRack': {
+        shade(0, 12, 31, 13, 39);
+        // The diagonal stays show through gaps in the clothes.
+        for (const x of [0, 27]) {
+          box(x - 1, 13, 7, 13, 8, wood);
+          post(x, -16, 38);
+          r(x + 1, -8, 3, 4, wood[1]);
+          trim(x, 12, 5, 5, iron);
+          bolt(x + 2, 13);
+        }
+        for (const x of [3, 28]) {
+          const end = x === 3 ? 11 : 20;
+          line(x, 1, end, -9, ink);
+          line(x, 0, end, -10, wood[2]);
+          line(x, -1, end, -11, wood[4]);
+          bolt(x, 0);
+        }
+        // A slatted drip tray spans the feet, below the rail.
+        cut(1, 13, 30, 10, ink);
+        for (let y = 14; y < 20; y += 2) {
+          r(2, y, 28, 1, wood[3]);
+          r(3, y, 24, 1, wood[4]);
+          r(4, y + 1, 24, 1, wood[0]);
+        }
+        r(2, 20, 28, 2, wood[1]);
+        r(2, 20, 28, 1, wood[2]);
+        for (const x of [3, 28]) bolt(x, 20);
+        box(-1, -15, 34, 7, 2, wood);
+        r(2, -11, 28, 1, wood[1]);
+        for (const x of pegs) {
+          cut(x - 2, -13, 5, 5, ink);
+          r(x - 1, -12, 3, 3, gold[1]);
+          r(x - 1, -12, 3, 2, gold[3]);
+          dot(x - 1, -12, paper);
+        }
         break;
       }
       case 'locker': {
@@ -2508,7 +2547,159 @@ const Props = (() => {
     return canvas;
   }
 
-  function draw(ctx, key, x, y, seed = 0, opened = false) {
+  // Cache each piece separately so four changing garments never need a
+  // new rack image for every combination. A rail slot is seven pixels wide.
+  function hanging(item) {
+    const k = item.i;
+    const wet = Stock.wetLabel(item.w);
+    const key = 'hanger:' + k + ':' + wet;
+    if (cache.has(key)) return cache.get(key);
+    const sprite = document.createElement('canvas');
+    sprite.width = 7;
+    sprite.height = 30;
+    const c = sprite.getContext('2d');
+    const r = (x, y, w, h, colour) => {
+      c.fillStyle = colour;
+      c.fillRect(x, y, w, h);
+    };
+    const palette =
+      {
+        coat: red,
+        oilcoat: red,
+        vest: moss,
+        poncho: gold,
+        jumper: salt,
+        cardigan: plum,
+        socks: salt,
+        hood: plum,
+        boots: oak,
+        waders: sea,
+        snowboots: iron,
+        mask: iron,
+        lamp: gold,
+      }[k] || zinc;
+    const shades = [ink, ...palette];
+    const stamp = (y, rows) => {
+      for (let j = 0; j < rows.length; j++)
+        for (let x = 0; x < rows[j].length; x++) {
+          const pixel = rows[j][x];
+          if (pixel !== '.') r(x, y + j, 1, 1, shades[pixel]);
+        }
+    };
+    const boots = ['boots', 'waders', 'snowboots'].includes(k);
+    if (boots) {
+      // Each pair sits toe-out, resting on the front slat.
+      const y = k === 'boots' ? 19 : 15;
+      for (const x of [1, 4]) {
+        r(x - 1, y, 4, 28 - y, ink);
+        r(x, y + 1, 2, 26 - y, palette[2]);
+        r(x, y + 1, 1, 25 - y, palette[3]);
+        r(x, y + 1, 2, 1, k === 'snowboots' ? salt[4] : palette[4]);
+        r(x, y + 3, 2, 1, palette[0]);
+      }
+      stamp(25, ['0200020', '0430340', '0320230', '0000000']);
+    } else {
+      // Brass hook, bent wire hanger and a darker fold at the neck.
+      stamp(0, ['..040..', '..030..', '..232..', '.32123.']);
+      if (k === 'socks') {
+        stamp(4, [
+          '0520520',
+          '0430430',
+          '0430430',
+          '0430430',
+          '0430430',
+          '0430430',
+          '0430430',
+          '0520430',
+          '5300430',
+          '3300520',
+          '00..035',
+          '....033',
+          '.....00',
+        ]);
+        for (const x of [1, 4]) {
+          r(x, 5, 2, 1, plum[2]);
+          r(x, 8, 1, 2, paper);
+        }
+        r(0, 13, 2, 1, plum[2]);
+        r(5, 15, 2, 1, plum[2]);
+      } else if (k === 'hood') {
+        stamp(4, [
+          '..000..',
+          '.04430.',
+          '0444420',
+          '0455540',
+          '0450050',
+          '0450050',
+          '0350050',
+          '0355550',
+          '0223320',
+          '0321120',
+          '0422320',
+          '0022000',
+          '..00...',
+        ]);
+        r(2, 7, 3, 1, paper);
+      } else if (k === 'lamp' || k === 'mask') {
+        stamp(4, [
+          '.0...0.',
+          '.1...1.',
+          '.2...2.',
+          '0122210',
+          '0234320',
+          '0333320',
+          '0222210',
+          '.01110.',
+          '..000..',
+        ]);
+        if (k === 'lamp') r(2, 8, 3, 2, paper);
+        else for (const x of [0, 5]) r(x, 9, 2, 3, sea[3]);
+      } else {
+        const knit = k === 'jumper' || k === 'cardigan';
+        const hem = knit ? 18 : k === 'vest' ? 16 : 22;
+        stamp(4, ['.04130.', '0451240', '0431320', '0313120']);
+        r(0, 8, 7, hem - 11, ink);
+        r(1, 8, 5, hem - 7, ink);
+        r(2, 8, 3, hem - 8, palette[2]);
+        r(2, 8, 1, hem - 10, palette[3]);
+        r(1, 8, 1, hem - 13, palette[3]);
+        r(5, 8, 1, hem - 13, palette[1]);
+        r(2, hem - 1, 3, 1, palette[1]);
+        if (k === 'cardigan') {
+          r(2, 6, 3, 1, salt[4]);
+          r(3, 7, 1, 10, plum[1]);
+          for (const y of [8, 11, 14]) r(3, y, 1, 1, gold[4]);
+          r(2, 16, 3, 1, salt[3]);
+        } else if (k === 'jumper') {
+          for (const y of [9, 12]) r(1, y, 5, 1, sea[2]);
+          for (const x of [2, 4]) r(x, 10, 1, 1, sea[1]);
+        } else if (k === 'vest') {
+          for (const y of [9, 12]) r(2, y, 3, 2, iron[2]);
+        } else {
+          r(3, 8, 1, hem - 9, palette[0]);
+          for (const x of [1, 4]) r(x, 11, 2, 1, salt[4]);
+          if (k === 'oilcoat') r(1, 6, 5, 2, salt[3]);
+          if (k === 'poncho') stamp(16, ['0431320', '0431320', '0431320', '0431320', '0221220', '0000000']);
+        }
+      }
+    }
+    if (wet !== 'Dry') {
+      c.globalCompositeOperation = 'source-atop';
+      r(0, 8, 7, 22, wet === 'Damp' ? '#163c542b' : wet === 'Wet' ? '#163c545e' : '#163c548c');
+      c.globalCompositeOperation = 'source-over';
+      if (wet !== 'Damp') {
+        const y = boots ? 24 : 23;
+        r(3, y, 1, 3, zinc[3]);
+        r(3, y + 1, 1, 1, '#b6f1ff');
+        r(1, 29, 4, 1, sea[3]);
+        r(2, 29, 2, 1, zinc[4]);
+      }
+    }
+    cache.set(key, sprite);
+    return sprite;
+  }
+
+  function draw(ctx, key, x, y, seed = 0, opened = false, items) {
     if (!key) return;
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
@@ -2518,6 +2709,10 @@ const Props = (() => {
     if (!cache.has(index)) cache.set(index, paint(key, variant, opened));
     const canvas = cache.get(index);
     if (canvas) ctx.drawImage(canvas, Math.round(x) - 32, Math.round(y) - 64);
+    if (key === 'clothesRack' && items) {
+      for (let i = 0; i < pegs.length && i < items.length; i++)
+        ctx.drawImage(hanging(items[i]), Math.round(x) - 19 + pegs[i], Math.round(y) - 27);
+    }
   }
   return { draw };
 })();

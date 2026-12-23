@@ -21,6 +21,7 @@ for (const script of [
   'airwaves',
   'restoration',
   'history',
+  'wardrobe',
 ]) {
   const filename = join(__dirname, '..', 'src', script + '.js');
   runInThisContext(readFileSync(filename, 'utf8'), { filename });

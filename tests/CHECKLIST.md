@@ -4,6 +4,14 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Clothes, comfort and racks
+
+- [ ] Run `node tests/comfort.js`, `node tests/wardrobe.js` and core simulation checks. Compare the starter cottage on new maps with one already searched. Load older saves with wet gear, old rails, bags inside bags and gear on display. Check hand recipes, stable plan IDs and that using the preview leaves the save and clock alone.
+- [ ] Check **T**, Inventory, open luggage, a named nested bag, Weather and a rack on desktop and single-touch portrait and landscape. Verify the panel opens on worn pieces with no presets, shows destinations, protection, conditions and final weight, allows removing the last layer, and returns to the previous view. Try reset, cancel and rapid repeats. Confirm the tool and belt stay put.
+- [ ] Build via **B** and **L**, hang worn and packed pieces and exchange a coat for a jumper on a full rack. Check two individually named racks, pack targets, one gram and one millilitre shortfalls, stale previews, missing items and inaccessible rooms. Confirm four real pieces, no duplicates and no crafting access. Inspect the loaded rack in-world before and after moving, collapsing, recovering and reloading.
+- [ ] Follow **Wet through → Damp → Dry** and **Cold → Snuggly**, including cold wet socks, protective outerwear, wading, sleep and getting dry while gear in the pack stays wet. Compare the tile readout, clothes panel, weather, kit effects and actual garment moisture under a leak, outdoors, across a wall, by a fire and with limited heater power. Check drying while off screen and in tow.
+- [ ] Check Mae’s clothes, tool grip, wet colours, walk, work, hurt and hauling poses in each direction. Inspect the four hanging pieces, boots and water drops at every zoom. Check the minimap status, active radio and touch controls together in a storm.
+
 ### Settlement geography, history and inland travel
 
 - [ ] Run `node tests/districts.js`, `node tests/wildlife.js` and the existing `node tests/logic.js --coasts` connectivity checks. Compare non-intersecting footprints, walking access, loading yards, industrial spills, paired and linear terraces, harbours, scrub corridors, 84 named outposts and seven island channels. Measure map creation and patrol cost, including in rain, during sleep and at minimum zoom.

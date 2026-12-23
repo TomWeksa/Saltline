@@ -45,9 +45,37 @@ const Actors = (() => {
     P: '#efa489',
   };
 
-  function brush(c) {
+  // Only the fabric brush changes palette. Skin, gloves, pack, tools and
+  // fire keep their own colours when drawn across a different sleeve.
+  const fabrics = {
+    shirt: { r: '#173641', R: '#205661', o: '#428683', O: '#78b7a3', Y: '#a6e0bb' },
+    jumper: {
+      r: '#544a50',
+      R: '#897667',
+      o: '#b9ab8a',
+      O: '#e4d6b2',
+      Y: '#fff2c9',
+      c: '#1d5562',
+      C: '#258381',
+      w: '#57bb9e',
+    },
+    cardigan: {
+      r: '#352741',
+      R: '#4e3965',
+      o: '#896099',
+      O: '#c68eae',
+      Y: '#f7c7c4',
+      c: '#b9ab8a',
+      C: '#e4d6b2',
+      w: '#fff2c9',
+    },
+    poncho: { r: '#653624', R: '#a45926', o: '#d99027', O: '#f4bb39', Y: '#fce883' },
+    vest: { r: '#363835', R: '#5d5b41', o: '#848359', O: '#aca775', Y: '#d6ce8c' },
+  };
+
+  function brush(c, fabric) {
     function rect(x, y, w, h, colour) {
-      c.fillStyle = p[colour] || colour;
+      c.fillStyle = fabric?.[colour] || p[colour] || colour;
       c.fillRect(x, y, w, h);
     }
     function dot(x, y, col) {
@@ -81,15 +109,16 @@ const Actors = (() => {
 
   // The active area of the frame is 32×41. Leave 16px either side of
   // the shoulders for long tools and space below the boots for the shadow.
-  function frame(key, mirror, flash, build) {
-    const id = key + (flash ? ':hit' : '');
+  function frame(key, mirror, flash, build, body, socks) {
+    // Identical garments share frames across item serials and saves.
+    const id = key + (body ? ':' + body : '') + (socks ? ':socks' : '') + (flash ? ':hit' : '');
     if (sprites.has(id)) return sprites.get(id);
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
     const c = canvas.getContext('2d');
     if (flash) {
-      const base = frame(key, mirror, false, build);
+      const base = frame(key, mirror, false, build, body, socks);
       c.drawImage(base, 0, 0);
       canvas.torch = base.torch;
       c.globalCompositeOperation = 'source-atop';
@@ -99,11 +128,18 @@ const Actors = (() => {
       c.translate(mirror ? 48 : 16, 8);
       if (mirror) c.scale(-1, 1);
       const b = brush(c);
+      if (body) {
+        b.body = body;
+        b.socks = socks;
+        b.fabric = fabrics[body] ? brush(c, fabrics[body]) : b;
+      }
       build(b);
       // Cache the attachment point with each pose. Account for the width
       // of the reflected pixel on the west-facing sprite.
       if (b.torch) canvas.torch = { x: mirror ? 47 - b.torch.x : 16 + b.torch.x, y: 8 + b.torch.y };
     }
+    // Bound the canvas pool across outfit changes and long workshop sessions.
+    if (sprites.size >= 768) sprites.delete(sprites.keys().next().value);
     sprites.set(id, canvas);
     return canvas;
   }
@@ -369,6 +405,17 @@ const Actors = (() => {
     r(knee - 2, k - 2, 3, 1, 't');
     r(knee - 1, k, 3, 1, 't');
     dot(knee - 2, k - 1, 'l');
+    if (b.socks) {
+      // Keep the knitted cuff at the moving knee and the toe on the floor.
+      line(knee, k + 1, ankle, y, '#b9ab8a', 4);
+      line(knee - 1, k + 1, ankle - 1, y, near ? '#fff2c9' : '#e4d6b2', 2);
+      r(knee - 2, k + 1, 4, 1, '#896099');
+      r(ankle - 3, y, side ? 8 : 6, 4, '#');
+      r(ankle - 2, y, side ? 6 : 4, 3, '#896099');
+      r(ankle - 1, y, 3, side ? 3 : 1, '#e4d6b2');
+      dot(ankle + (side ? 3 : 0), y + 1, '#c68eae');
+      return;
+    }
     line(knee, k + 1, ankle, y, 'k', 4);
     line(knee - 1, k + 1, ankle - 1, y, light);
     r(knee - 2, k + 1, 4, 1, '#');
@@ -388,7 +435,87 @@ const Actors = (() => {
     }
   }
 
+  function knit(b, dir, y) {
+    const f = b.fabric;
+    const side = dir === 1 || dir === 3;
+    // A close waist and short ribbed hem leave the hip visible as Mae steps.
+    f.stamp(
+      side ? 10 : 8,
+      y + 12,
+      side
+        ? [
+            '..#########..',
+            '.#YOOOOoooR#.',
+            '#YOoooOooRrR#',
+            '#OoggOOooRrr#',
+            '#oomggoOOoRr#',
+            '#RooggoOooRr#',
+            '.#oooggoOoRr#',
+            '.#ROoooOooRr#',
+            '.#OooooooRor#',
+            '.#RoooOooRor#',
+            '.#oRoooooRr#.',
+            '.#oORooroRr#.',
+            '.#RoRoooRRr#.',
+            '.#OoOoOoORr#.',
+            '.#Rorororro#.',
+            '..#########..',
+          ]
+        : [
+            '..############..',
+            '.#YOooooooooOR#.',
+            '#YOggOorrrroggR#',
+            '#OomggorrrRggmR#',
+            '#oommgooooRgmor#',
+            '#RooagOOooRgaor#',
+            '#OoocgOOooRgcoR#',
+            '.#OooOOoooRooR#.',
+            '.#OoooOOooRooR#.',
+            '.#RooOooooRooR#.',
+            '.#oOooOoooRooR#.',
+            '.#oRoOoooRoooR#.',
+            '.#ROooOoRoooRr#.',
+            '.#OoOoOoOoOoOR#.',
+            '.#RorororororR#.',
+            '..############..',
+          ]
+    );
+    if (dir === 0) return;
+    if (b.body === 'cardigan') {
+      const seam = side ? 21 : 16;
+      f.line(seam - 1, y + 17, seam - 1, y + 26, 'r');
+      f.line(seam, y + 17, seam, y + 25, 'C');
+      for (let j = 18; j <= 24; j += 3) f.dot(seam - 1, y + j, 'A');
+      f.line(seam - 4, y + 15, seam - 1, y + 18, 'w', 2);
+      if (!side) f.line(seam + 3, y + 15, seam, y + 18, 'C', 2);
+    } else if (b.body === 'jumper') {
+      const start = side ? 12 : 10;
+      f.rect(start, y + 21, 11, 1, 'c');
+      for (let j = 0; j < 11; j++) {
+        const peak = j % 2 === 1;
+        f.dot(start + j, y + (peak ? 19 : 18), 'C');
+        f.dot(start + j, y + (peak ? 23 : 24), 'C');
+      }
+    }
+  }
+
   function hood(b, dir, y, walk) {
+    if (b.body === 'cardigan' || b.body === 'jumper' || b.body === 'shirt') {
+      knit(b, dir, y);
+      return;
+    }
+    oilskin(b.fabric, dir, y, walk);
+    if (b.body === 'oilcoat') {
+      const side = dir === 1 || dir === 3;
+      b.stamp(side ? 12 : 10, y + 13, ['.QQC....CCQ.', '.wCCQ..QCcw.', '..CwCCCCCc..', '...QCwCCQ...']);
+      b.rect(10, y + 25, 12, 2, 'k');
+      b.rect(side ? 20 : 15, y + 25, 3, 2, 'c');
+    } else if (b.body === 'vest' && dir === 2) {
+      b.stamp(11, y + 19, ['#VVVV#VVV#', '#viii#iii#', '#TiiT#TiT#', '##########']);
+    }
+  }
+
+  function oilskin(b, dir, y, walk) {
     if (dir === 2) {
       b.stamp(7, y + 11, [
         '..####......####..',
@@ -580,7 +707,7 @@ const Actors = (() => {
   }
 
   function sleeve(b, dir, pose, near, dy, hand) {
-    const { line, rect: r, dot } = b;
+    const { line, rect: r, dot } = b.fabric;
     const side = dir === 1 || dir === 3;
     const holding = !!(side && hand);
     const swing = (pose < 8 ? [-4, -3, 0, 2, 4, 3, 0, -2][pose] : 0) * (near ? 1 : -1);
@@ -620,7 +747,7 @@ const Actors = (() => {
   // shoulder-to-wrist line as the hand comes in. The reflective strip follows
   // the upper arm, and the dark cuff stays clear of the tool.
   function workArm(b, x, y, hx, hy, near, outward = false) {
-    const { line, dot } = b;
+    const { line, dot } = b.fabric;
     const dx = hx - x,
       dy = hy - y,
       reach = Math.max(1, Math.hypot(dx, dy));
@@ -849,13 +976,13 @@ const Actors = (() => {
     glove(b, hx, hy);
   }
 
-  function work(ctx, x, y, dir, kind, phase, progress) {
+  function work(ctx, x, y, dir, kind, phase, progress, body = 'coat', socks = false) {
     // Quantise only the sprite key, never the action timer. Each cycle
     // includes a contact frame at exactly halfway.
     const pose = Math.round(phase * 24) % 24;
     const blink = progress >= 0.64 && progress < 0.665;
     const key = 'work:' + kind + ':' + dir + ':' + pose + (blink ? ':blink' : '');
-    const sprite = frame(key, dir === 3, false, (b) => workPose(b, kind, pose, blink));
+    const sprite = frame(key, dir === 3, false, (b) => workPose(b, kind, pose, blink), body, socks);
     ctx.drawImage(sprite, Math.round(x) - 32 + (dir === 3 ? 1 : 0), Math.round(y) - 39);
   }
 
@@ -902,12 +1029,31 @@ const Actors = (() => {
     if (dir === 0) kit(b, false, y, wind);
   }
 
-  function player(ctx, x, y, dir, t, moving, hand, flash = false, dragging = false) {
+  function player(
+    ctx,
+    x,
+    y,
+    dir,
+    t,
+    moving,
+    hand,
+    flash = false,
+    dragging = false,
+    body = 'coat',
+    socks = false
+  ) {
     const phase = (t + 1.02) % 3.4;
     const pose = moving ? Math.floor(t * 13) % 8 : phase < 0.11 ? 10 : phase > 1.15 && phase < 2.63 ? 9 : 8;
     const shown = dragging && hand !== 'torch' ? '' : hand;
     const key = (dragging ? 'drag:' : 'person:') + dir + ':' + pose + ':' + (shown || '');
-    const sprite = frame(key, dir === 3, flash, (b) => playerPose(b, dir, pose, shown, dragging));
+    const sprite = frame(
+      key,
+      dir === 3,
+      flash,
+      (b) => playerPose(b, dir, pose, shown, dragging),
+      body,
+      socks
+    );
     const left = Math.round(x) - 32,
       top = Math.round(y) - 39;
     ctx.drawImage(sprite, left, top);

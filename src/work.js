@@ -462,8 +462,10 @@ const Work = (() => {
     }
     c.restore();
     const working = opts.reduce || (t > 0.06 && t < 0.9);
-    if (working) Actors.work(c, u - side * 23, v + height + 3, side > 0 ? 1 : 3, kind, phase, t);
-    else Actors.player(c, u - side * 25, v + 4, side > 0 ? 1 : 3, time, false, '', false);
+    const body = G.equipped('body')?.i || 'shirt';
+    const socks = G.equipped('feet')?.i === 'socks';
+    if (working) Actors.work(c, u - side * 23, v + height + 3, side > 0 ? 1 : 3, kind, phase, t, body, socks);
+    else Actors.player(c, u - side * 25, v + 4, side > 0 ? 1 : 3, time, false, '', false, false, body, socks);
     c.save();
     c.translate(u, v + height);
     c.scale(side, 1);

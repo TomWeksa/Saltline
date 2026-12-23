@@ -851,7 +851,7 @@ const Paint = (() => {
     if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
-    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length);
+    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length, f.items);
     HomeLife.surface(c, f, u, v, time, minute);
   }
 
@@ -878,7 +878,7 @@ const Paint = (() => {
     if (front && f.k === 'windmill') c.globalAlpha = 0.67;
     fixture(c, f, u, v - 1, hash(load.source), f.k === 'windmill' ? 0 : time, minute);
     c.restore();
-    if (f.items?.length) {
+    if (f.items?.length && f.k !== 'clothesRack') {
       rect(c, '#18282a', u - 5, v, 10, 6);
       rect(c, '#edc47d', u - 4, v + 1, 8, 4);
       rect(c, '#855335', u - 1, v + 1, 2, 4);
@@ -1382,7 +1382,9 @@ const Paint = (() => {
             hero.moving,
             { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
             t - this.hurt < 0.18,
-            !!load
+            !!load,
+            g.equipped('body')?.i || 'shirt',
+            g.equipped('feet')?.i === 'socks'
           );
           if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
           if (tip && g.burningTorch()) {

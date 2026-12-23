@@ -73,9 +73,14 @@ Object.assign(Journey.prototype, {
     // Test the trailing tile. Mae can already be under cover while the
     // furniture behind her is still outside. Its insulation and bags travel too.
     const p = this.s.haul.trail ?? this.s.p;
+    if (f.k === 'clothesRack') {
+      for (const item of f.items)
+        ItemEffects.advance(item, this.s.t, HomeLife.rackEnvironment(this, p, exposure, item.t));
+      return;
+    }
     const outside = this.world.roofs[p] == null;
     const rain = outside && ['rain', 'storm', 'snow'].includes(exposure.weather);
-    const heat = !!this.near('fire', 2, p) || this.heated(p);
+    const heat = this.dryingFire(p) || this.heated(p);
     if (this.groundAt(p) === 'm') f.wet = 90;
     else if (rain || this.roofGap(p)) f.wet = 36;
     else f.wet = this.baseAt(p)?.roof ? 0 : outside ? 5 : 7;
@@ -107,7 +112,7 @@ Object.assign(Journey.prototype, {
     }
     if (f.action === 'store') f.items ??= [];
     delete f.dryUntil;
-    if (f.items) f.wet = this.roofGap(p) ? 36 : this.world.roofs[p] != null ? 7 : 5;
+    if (f.items && f.k !== 'clothesRack') f.wet = this.roofGap(p) ? 36 : this.world.roofs[p] != null ? 7 : 5;
     if (f.built) s.stations.push(p);
     this.change(p, f);
     delete s.haul;
@@ -290,7 +295,7 @@ Object.assign(Journey.prototype, {
   },
   shelterStore(p, f) {
     const base = this.baseAt(p);
-    if (!f.items) return;
+    if (!f.items || f.k === 'clothesRack') return;
     if (!base?.roof) {
       if (f.action === 'store' && this.roofGap(p)) f.wet = 36;
       return;

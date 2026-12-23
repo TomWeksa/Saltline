@@ -13,7 +13,8 @@ function passage(p) {
     improve = Stock.improvements[k];
   const goods = f.items?.length;
   const grid = G.powerInfo(k, p, f);
-  let actions = '',
+  let status = grid ? 'Facility · ' + grid.label : G.status(p),
+    actions = '',
     details = '',
     op = btn('station:' + p, 'Use', 'primary');
   const switches = (op, copy) => btn(op + ':' + p, copy, 'primary');
@@ -22,6 +23,12 @@ function passage(p) {
     details = line('Fuel per run', '1 charcoal') + knowHow('charcoal', 'Make charcoal');
   } else if (['chair', 'sofa', 'table'].includes(k)) {
     op = mainBtn('rest', 'Rest');
+  } else if (k === 'clothesRack') {
+    op = switches('clothesRack', 'Manage clothes');
+    status = goods + ' / ' + Stock.rackCapacity + ' hanging';
+    const cover = G.roofGap(p) ? 'Roof gap' : G.world.roofs[p] == null ? 'Outdoors' : 'Under cover';
+    details = line('Shelter', cover);
+    for (const o of f.items) details += line(defs[o.i].name, Stock.wetLabel(o.w));
   } else if (k === 'garden') {
     const seasons = Almanac.seasons;
     op = f.crop && f.growth >= 100 ? switches('reap', 'Harvest') : '';
@@ -140,7 +147,7 @@ function passage(p) {
     if (k === 'mantel' && !goods) op = arrange;
     else actions += row(arrange);
   }
-  if (goods) {
+  if (goods && k !== 'clothesRack') {
     const open = switches('station', 'Open storage');
     if (k === 'machinery') actions += row(open);
     else if (Object.values(Almanac.stations).includes(k) || ['bench', 'chair', 'sofa', 'table'].includes(k)) {
@@ -150,11 +157,7 @@ function passage(p) {
   }
   show(
     'structure',
-    heading(
-      namedContainer(f.up ? improve[0] : plan[0], f),
-      grid ? 'Facility · ' + grid.label : G.status(p),
-      k === 'chest' ? 'storeBox' : plan[1]
-    ) +
+    heading(namedContainer(f.up ? improve[0] : plan[0], f), status, k === 'chest' ? 'storeBox' : plan[1]) +
       '<div class="scroll">' +
       gridReadout(grid) +
       text(f.up ? improve[2] : plan[3]) +
@@ -448,7 +451,7 @@ function buildingProjects(lot) {
     const object = G.get(p);
     if (object?.built) (installed[object.k] ??= []).push(p);
   }
-  const fittings = ['bed', 'chest', 'bench', 'fire', 'fence'];
+  const fittings = ['bed', 'chest', 'clothesRack', 'bench', 'fire', 'fence'];
   const rest = Object.keys(structures).filter((k) => !fittings.includes(k));
   rest.sort((a, b) => structures[a][0].localeCompare(structures[b][0]));
   for (const kind of [...fittings, ...rest]) {

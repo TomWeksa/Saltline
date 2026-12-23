@@ -76,6 +76,7 @@ const HomeLife = (() => {
   function init(g) {
     g.displayed = new Set();
     g.displaysByLot = new Map();
+    g.clothesRacks = new Map();
     g.homeSight = null;
     restoreDisplay(g.s.haul?.object);
     for (const p of Object.keys(g.s.changes)) {
@@ -108,6 +109,13 @@ const HomeLife = (() => {
   }
   function track(g, p, f) {
     if (!g.displayed) return;
+    // A rack is open to the air even when abandoned with a lost pack.
+    // Index the physical fixture, leaving the display and its slots separate.
+    g.clothesRacks.delete(p);
+    for (let layer = f; layer; layer = layer.under) {
+      const rack = layer.k === 'clothesRack' ? layer : layer.cargo?.object;
+      if (rack?.k === 'clothesRack') g.clothesRacks.set(p, rack);
+    }
     const key = g.lotAt(p)?.key;
     if (capacity(f) && f.items?.some((o) => o.displaySlot)) {
       f.surfaceAt = p;
@@ -258,7 +266,21 @@ const HomeLife = (() => {
     const moisture = outside && wet ? (climate.weather === 'storm' ? 95 : 72) : 0;
     return { wet: moisture, heat, chill: 1, source, quench: 'On display' };
   }
-  function advance(g, previousTime) {
+  function rackEnvironment(g, p, climate = g.climate(), time = g.s.t) {
+    const sheltered = g.world.roofs[p] != null;
+    const rain = sheltered ? 0 : Almanac.precipitation[climate.weather] || 0;
+    const wading = g.groundAt(p) === 'm';
+    const wet = max(rain, wading ? 90 : 0);
+    // Falling water reaches the fabric directly. Moving the rack one tile
+    // under a sound roof lets the stove or heater help again.
+    const heat = !wet && (g.dryingFire(p) || g.heaterAt(p) || g.baseAt(p)?.heatUntil > time);
+    let source = sheltered ? 'Hanging under cover' : 'Hanging outside';
+    if (heat) source = 'Near heat';
+    if (rain) source = g.roofGap(p) ? 'Roof leak' : climate.weather === 'snow' ? 'Snow' : 'Rain';
+    if (wading) source = 'Shallow water';
+    return { sheltered, wet, heat, source, airflow: wet ? 1 : 2 };
+  }
+  function advance(g, previousTime, sky = g.climate(previousTime)) {
     const s = g.s;
     if (!g.displayed || s.t <= previousTime) return;
     if (g.lastFoot !== s.p) {
@@ -271,8 +293,14 @@ const HomeLife = (() => {
       }
       g.lastFoot = s.p;
     }
-    // Only visible-on-furniture stock needs ongoing weather history. Shelved
-    // objects are still aged through ItemEffects and share the same timestamps.
+    // The clock splits at changes to weather, stove fuel and heater power.
+    // Use the same interval while away from home, asleep or recovering.
+    for (const [p, rack] of g.clothesRacks) {
+      if (!rack.items?.length) continue;
+      const exposure = rackEnvironment(g, p, sky, previousTime);
+      for (const o of rack.items) ItemEffects.advance(o, s.t, exposure);
+    }
+    // Shelved objects also use ItemEffects and share the same timestamps.
     for (const p of g.displayed) {
       const f = g.get(p),
         pieces = shown(f);
@@ -289,7 +317,7 @@ const HomeLife = (() => {
           (floor(start / 60) + 1) * 60,
           deadline > start ? deadline : Infinity
         );
-        const climate = g.climate(start);
+        const climate = start === previousTime ? sky : g.climate(start);
         const exposure = environment(g, p, f, pieces[0], climate, start);
         for (const o of pieces) {
           if (
@@ -1186,6 +1214,7 @@ const HomeLife = (() => {
     lift,
     advance,
     environment,
+    rackEnvironment,
     warmth,
     restBonus,
     extraSight,

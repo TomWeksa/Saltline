@@ -32,15 +32,20 @@ function fieldChanges(c, counts) {
   const gap = roofExposure(c);
   if (gap) add(gap, 'damp');
   if (c.shallows) add('Wading', 'damp');
+  const feel = G.comfort(c);
+  add(feel.moisture, feel.moisture === 'Dry' ? 'safe' : 'damp');
+  add(feel.warmth, S.heat <= 20 ? 'wear' : S.heat < 60 ? 'cold' : 'warm');
   const trend = warmthTrend(c);
-  add(trend, trend === 'Steady' ? 'steady' : c.heatRate > 0 ? 'warm' : 'cold');
-  if (counts.drying) add('Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
-  if (counts.wetting) add('Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
+  if (trend !== feel.warmth) add(trend, trend === 'Steady' ? 'steady' : c.heatRate > 0 ? 'warm' : 'cold');
+  if (feel.drying) add('Drying off', 'safe');
+  if (feel.wetting) add('Getting wet', 'damp');
+  if (counts.drying) add('Kit · Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
+  if (counts.wetting) add('Kit · Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
   for (const k of ['rusting', 'corroding', 'softening', 'contactWear', 'wetWear']) {
     if (counts[k]) add(ItemEffects.catalog[k].label, 'wear');
   }
   if (G.ground === 't') add('Mist · ' + pct(G.stat('filter')) + ' filtered', 'wear');
-  if (G.ground === 'j') add(G.equipped('feet') ? 'Feet protected' : 'Cut hazard', 'outside');
+  if (G.ground === 'j') add(Stock.hardSoles(G.equipped('feet')) ? 'Feet protected' : 'Cut hazard', 'outside');
   return tags.join(' ');
 }
 function weatherBar(time, { c, counts }) {
@@ -113,9 +118,9 @@ function weatherConsequences(c) {
     );
   if (G.ground === 'j')
     notes.push(
-      G.equipped('feet')
+      Stock.hardSoles(G.equipped('feet'))
         ? 'Your footwear protects against sharp debris.'
-        : 'Broken scrap cuts bare feet. Equip footwear.'
+        : 'Broken scrap cuts through socks. Put on boots or waders.'
     );
   notes.push(sky[c.weather]);
   if (c.hot)
@@ -199,6 +204,7 @@ function timeAdvice() {
 }
 function weatherPanel() {
   const c = G.conditions();
+  const feel = G.comfort(c);
   const exposure = S.bag
     .map((o) => ({ o, ...G.itemWeather(o, c) }))
     .sort((a, b) => b.loss - a.loss || b.wet - a.wet);
@@ -217,7 +223,9 @@ function weatherPanel() {
             '<span>' +
             defs[o.i].name +
             tag(
-              waterproofLabel(Stock.waterproof(o)) +
+              Stock.wetLabel(o.w) +
+                ' · ' +
+                waterproofLabel(Stock.waterproof(o)) +
                 (effective(o, 'warm') ? ' · ' + effective(o, 'warm') + ' insulation' : '')
             ) +
             '</span>' +
@@ -236,7 +244,21 @@ function weatherPanel() {
     '°C · ' +
     caps(c.weather) +
     '</strong></div></div>' +
+    line('How you feel', feel.moisture + ' · ' + feel.warmth) +
     line('Warmth', '<span class="' + (c.heatRate < 0 ? 'warn' : 'good') + '">' + warmthTrend(c) + '</span>') +
+    (feel.wetting
+      ? text(
+          c.shallows && !c.waders
+            ? 'You’re getting wet. Step out of the shallows or put on waders.'
+            : 'You’re getting wet. Find cover or put on waterproof outerwear.'
+        )
+      : feel.drying
+        ? text(
+            c.wetLayer >= 4
+              ? 'You’re drying off. Change into dry clothes to warm up sooner.'
+              : 'You’re drying off. Heat speeds it up.'
+          )
+        : '') +
     line('Rain gear', waterproofLabel(c.rainproof)) +
     line('Wading gear', waterproofLabel(c.waders)) +
     roofAlert(lot, true) +
@@ -263,10 +285,10 @@ function weatherPanel() {
     section(
       'Bags, pockets & hands',
       text(
-        'A waterproof coat covers your pockets in rain. Waders do the same in shallow water. Hands are exposed. A waterproof bag keeps everything inside dry.'
+        'A waterproof coat keeps rain off worn clothes and pockets. Waders do the same in shallow water. Hands are exposed. Bags need their own waterproofing.'
       ) + bags.map(weatherBag).join('')
     ) +
-    section('Protective layers', layersText);
+    section('Protective layers', layersText + btn('wear', 'Browse clothing', 'small'));
   const details =
     '<div class="scroll">' +
     '<div class="sub"><h3>Carried gear</h3>' +
@@ -276,7 +298,11 @@ function weatherPanel() {
     exposure.map(statusItem).join('') +
     '</div>' +
     '<div class="foot">' +
-    row(btn('wear', 'Wear'), btn('crafttab:Wear', 'Craft protection'), btn('crafttab:Bags', 'Craft bags')) +
+    row(
+      btn('clothes', 'Change clothes'),
+      btn('crafttab:Wear', 'Craft protection'),
+      btn('crafttab:Bags', 'Craft bags')
+    ) +
     '</div>';
   show(
     'weather',
@@ -310,6 +336,8 @@ function itemProtection(o, f) {
     const layer = G.waterBarrier(parent, items, c);
     if (layer) details.push('Protected by ' + bagName(layer, items));
   }
+  if (!f && a.shield && G.wornClothing(o) && !Stock.waterproof(o) && !a.sealed)
+    details.push('Protected by your outerwear');
   if (G.isBag(o)) details.push(G.bagShield(o, items) ? 'Contents protected' : 'Contents exposed');
   if (f && f === G.get(lootP) && G.roofGap(lootP)) details.push('Stored under a roof gap');
   if (o.w >= 0.5 && m.wetWear && !a.sealed && !Stock.waterproof(o)) {

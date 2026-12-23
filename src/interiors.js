@@ -101,7 +101,12 @@ const Interiors = (() => {
           bonus = '';
         }
         if (key === 9 && k === 'cupboard') f.bonus = 'pan oats milk';
-        if (key === 9 && k === 'suitcase') f.bonus = 'linen shard';
+        // A change of clothes travels in the luggage. Keep the starter set
+        // together and use an independent roll for other households and inns.
+        if (k === 'suitcase' && pool === 'house') {
+          const garment = Coast.hash(seed ^ key ^ 0x914e) % 2 ? 'cardigan' : 'socks';
+          f.bonus = key === 9 ? 'linen shard cardigan socks' : garment;
+        }
         if (key === 11 && k === 'shelf') f.bonus = 'file handle';
         if (phase === 'refuge' && k === 'chest') f.bonus = 'bandage water tea';
         if (lockPending && bay === 1) {

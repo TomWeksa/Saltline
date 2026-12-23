@@ -16,6 +16,22 @@ const TileInspector = (() => {
       }
       return info;
     }
+    if (f.k === 'clothesRack') {
+      const env = HomeLife.rackEnvironment(G, p);
+      const info =
+        datum('Hanging', f.items.length + ' / ' + Stock.rackCapacity) +
+        datum('Rack', env.source, env.wet ? 'warn' : 'good');
+      if (!f.items.length) return info;
+      const changes = new Set();
+      const exposure = G.conditions();
+      for (const o of f.items) {
+        const trend = G.itemWeather(o, exposure, f).effects.find(
+          (e) => e.id === 'drying' || e.id === 'wetting'
+        );
+        changes.add(trend ? (trend.id === 'drying' ? 'Drying' : 'Getting wetter') : Stock.wetLabel(o.w));
+      }
+      return info + datum('Clothes', [...changes].join(' · '));
+    }
     if (f.action === 'offline') return datum('Generator', 'Needs repair', 'warn');
     if (f.relief) {
       if (!f.opened || G.canSearchAgain(f)) return datum('Neighbourhood chest', 'New delivery', 'find');
@@ -144,7 +160,7 @@ const TileInspector = (() => {
     if (k === 't') {
       facts += datum('Mist filtered', pct(sat(G.stat('filter'))), G.stat('filter') < 100 ? 'warn' : 'good');
     } else if (k === 'j') {
-      const safe = !!G.equipped('feet') || G.stat('wade');
+      const safe = Stock.hardSoles(G.equipped('feet'));
       facts += datum('Footing', safe ? 'Protected' : 'Cut hazard', safe ? 'good' : 'warn');
     } else if (k === 'm' && G.world.site(p) >> 2 === 6 && !G.stat('wade')) {
       facts += datum('Cold water', 'Chilling', 'warn');

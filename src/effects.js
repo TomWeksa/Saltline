@@ -83,7 +83,9 @@ const ItemEffects = (() => {
       // Approach equilibrium continuously. Integrate moisture over the
       // interval so a long wait causes the same wear as many short ones.
       const target = Math.max(0, environment.wet - (environment.heat ? 42 : 0));
-      const k = target > item.w ? 1 / 65 : environment.heat ? 1 / 42 : 1 / 190;
+      // Air can circulate on both sides of a hanging garment. Airflow
+      // speeds evaporation without accelerating rain or shortening seals.
+      const k = target > item.w ? 1 / 65 : (environment.airflow ?? 1) / (environment.heat ? 42 : 190);
       const diff = item.w - target;
       step.wetMinutes = Math.max(0, target * dt - (diff * Math.expm1(-dt * k)) / k);
       item.w = Stock.clamp(target + diff * Math.exp(-dt * k));

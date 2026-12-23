@@ -1712,6 +1712,113 @@ const Icons = (() => {
       boot(5, 5, Wood);
       boot(15, 8, Wood);
     },
+    clothesRack() {
+      // Brass pegs above a slatted tray. Hang one oilskin and a matched
+      // pair of turned socks where the silhouette still reads at toolbar size.
+      layer(() => {
+        for (const x of [3, 26]) {
+          box(Wood[1], x, 3, 3, 25);
+          box(Wood[3], x, 3, 1, 24);
+          box(Wood[4], x, 3, 2, 1);
+          box(Wood[1], x - 1, 26, 5, 3);
+          box(Wood[3], x - 1, 26, 5, 1);
+        }
+        line(Wood[2], 5, 13, 11, 7);
+        line(Wood[2], 26, 13, 20, 7);
+        box(Wood[1], 2, 4, 28, 4);
+        box(Wood[4], 2, 4, 28, 1);
+        box(Wood[3], 2, 5, 27, 1);
+        for (const x of [7, 12, 18, 23]) pin(x, 6, Sun);
+        box(Wood[0], 4, 23, 24, 4);
+        for (const y of [23, 25]) box(Wood[3], 4, y, 24, 1);
+        for (const x of [4, 27]) pin(x, 25, Iron);
+      });
+      layer(() => {
+        line(Iron[4], 12, 6, 12, 8, 8, 10, 16, 10, 12, 8);
+        poly(Rust[1], 7, 11, 11, 9, 14, 9, 17, 11, 18, 17, 16, 18, 16, 22, 9, 22, 9, 18, 7, 17);
+        poly(Rust[2], 8, 11, 11, 9, 14, 9, 16, 11, 17, 16, 15, 16, 15, 21, 10, 21, 10, 17, 8, 16);
+        line(Rust[3], 8, 15, 8, 11, 11, 10, 11, 20);
+        line(Rust[0], 12, 11, 12, 21);
+        line(Rust[4], 9, 10, 12, 12, 15, 10);
+        for (const x of [7, 15]) box(Salt[4], x, 14, 3, 1);
+        box(Rust[1], 9, 18, 3, 1);
+      });
+      for (const [x, y] of [
+        [19, 10],
+        [23, 8],
+      ]) {
+        layer(() => {
+          line(Iron[4], x + 1, 7, x + 1, y);
+          box(Salt[2], x, y, 3, 8);
+          box(Salt[4], x, y, 2, 7);
+          box(Dusk[2], x, y + 1, 3, 1);
+          box(Salt[3], x - 1, y + 6, 4, 2);
+          box(Dusk[2], x - 2, y + 7, 2, 2);
+        });
+      }
+    },
+    socks() {
+      for (const [x, y] of [
+        [3, 4],
+        [14, 8],
+      ]) {
+        layer(() => {
+          // Turned cuffs and a rounded, reinforced heel and toe.
+          poly(
+            Salt[1],
+            x + 6,
+            y,
+            x + 15,
+            y,
+            x + 15,
+            y + 14,
+            x + 13,
+            y + 16,
+            x + 4,
+            y + 20,
+            x + 1,
+            y + 19,
+            x,
+            y + 17,
+            x + 1,
+            y + 15,
+            x + 6,
+            y + 11
+          );
+          poly(
+            Salt[2],
+            x + 6,
+            y + 1,
+            x + 13,
+            y + 1,
+            x + 13,
+            y + 14,
+            x + 4,
+            y + 19,
+            x + 1,
+            y + 17,
+            x + 6,
+            y + 11
+          );
+          box(Salt[3], x + 6, y + 2, 6, 10);
+          line(Salt[4], x + 7, y + 7, x + 7, y + 11, x + 3, y + 15);
+          line(Salt[3], x + 10, y + 11, x + 4, y + 17);
+          line(Salt[3], x + 10, y + 12, x + 5, y + 17);
+          poly(Dusk[1], x + 11, y + 14, x + 12, y + 11, x + 15, y + 11, x + 15, y + 14, x + 13, y + 16);
+          box(Dusk[2], x + 12, y + 12, 2, 3);
+          poly(Dusk[1], x, y + 16, x + 2, y + 14, x + 6, y + 19, x + 4, y + 20, x + 1, y + 19, x, y + 17);
+          poly(Dusk[2], x, y + 16, x + 2, y + 14, x + 5, y + 18, x + 2, y + 18);
+          line(Dusk[4], x + 1, y + 16, x + 2, y + 15);
+          box(Dusk[1], x + 6, y + 5, 10, 2);
+          box(Dusk[2], x + 6, y + 5, 6, 2);
+          box(Dusk[3], x + 6, y + 5, 3, 1);
+          box(Salt[1], x + 5, y, 12, 4);
+          box(Salt[3], x + 5, y, 10, 3);
+          for (let i = 6; i < 15; i += 2) box(i < 11 ? Salt[4] : Salt[2], x + i, y, 1, 3);
+          box(Salt[4], x + 5, y, 7, 1);
+        });
+      }
+    },
     waders() {
       layer(() => {
         box(Olive[1], 10, 3, 3, 7);
@@ -1747,6 +1854,31 @@ const Icons = (() => {
     },
     jumper() {
       jacket(Salt, 'jumper');
+    },
+    cardigan() {
+      jacket(Dusk, 'cardigan');
+      // Shawl collar, ribbed welt and a row of brass buttons.
+      layer(() => {
+        poly(Dusk[0], 8, 8, 11, 4, 20, 4, 23, 8, 16, 16, 14, 16);
+        poly(Dusk[3], 8, 8, 11, 4, 20, 4, 22, 8, 16, 14, 14, 14);
+        poly(Dusk[1], 11, 6, 20, 6, 16, 13, 15, 13);
+        poly(ink, 12, 6, 19, 6, 16, 10, 15, 10);
+        line(Salt[4], 9, 7, 11, 5, 20, 5, 22, 7);
+        line(Salt[3], 9, 8, 15, 14);
+        line(Salt[2], 22, 8, 16, 14);
+        spots(Dusk[2], 10, 7, 11, 8, 12, 9, 13, 10, 21, 7, 20, 8, 19, 9, 18, 10);
+      });
+      for (const x of [4, 24]) {
+        box(Dusk[1], x, 16, 4, 3);
+        box(Salt[3], x, 17, 4, 1);
+      }
+      box(Dusk[0], 9, 23, 14, 4);
+      box(Dusk[2], 9, 23, 13, 3);
+      for (let x = 9; x < 22; x += 2) box(Dusk[3], x, 24, 1, 2);
+      box(Salt[3], 9, 23, 13, 1);
+      box(Dusk[1], 14, 14, 4, 12);
+      box(Dusk[3], 14, 14, 1, 11);
+      for (const y of [15, 19, 23]) pin(16, y, Sun);
     },
     sling() {
       layer(() => {

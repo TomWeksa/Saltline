@@ -34,6 +34,7 @@ function bagName(bag, items = S.bag) {
   return namedContainer(defs[bag.i].name + (same ? ' #' + bag.n : ''), bag);
 }
 function containerIcon(f) {
+  if (f.k === 'clothesRack') return 'clothesRack';
   if (f.k === 'bag' || f.k === 'suitcase') return 'pack';
   if (f.k === 'medkit') return 'bandage';
   if (f.k === 'toolbox') return 'toolkit';
@@ -48,11 +49,11 @@ function renameButton(id) {
     'Rename container'
   );
 }
-function renameContainer(id) {
-  const f = lootP >= 0 ? G.get(lootP) : null;
+function renameContainer(id, place = lootP, afterRename = null) {
+  const f = place >= 0 ? G.get(place) : null;
   const o = id === 'store' ? f : G.item(id) || f?.items?.find((a) => a.n === id);
   if (!o || (o !== f && !G.isBag(o))) return;
-  const type = o === f ? Paint.here(G, lootP) : o.virtual ? o.name : defs[o.i].name;
+  const type = o === f ? Paint.here(G, place) : o.virtual ? o.name : defs[o.i].name;
   const dialog = document.createElement('dialog');
   dialog.className = 'panel nameplate';
   dialog.setAttribute('aria-labelledby', 'nameTitle');
@@ -65,7 +66,9 @@ function renameContainer(id) {
     type +
     '</h2></div></header>' +
     '<label for="containerName">Secondary name</label>' +
-    '<input id="containerName" maxlength="24" autocomplete="off" placeholder="e.g. Medical supplies">' +
+    '<input id="containerName" maxlength="24" autocomplete="off" placeholder="e.g. ' +
+    (f?.k === 'clothesRack' ? 'By the stove' : 'Medical supplies') +
+    '">' +
     text('The original name stays visible. Leave this blank to remove the label.') +
     '<div class="row"><button type="button">Cancel</button><button class="primary" type="submit" value="save">Save name' +
     svg('check') +
@@ -83,8 +86,9 @@ function renameContainer(id) {
     const key = o.virtual ? o.n : 'nickname';
     if (name) target[key] = name;
     else delete target[key];
-    if (o === f || f?.items?.includes(o)) G.change(lootP, f);
-    inventory(selected, lootP, currentTab, true, openBagId, packingPanel);
+    if (o === f || f?.items?.includes(o)) G.change(place, f);
+    if (afterRename) afterRename();
+    else inventory(selected, place, currentTab, true, openBagId, packingPanel);
     queueSave();
   });
   document.body.append(dialog);
@@ -612,6 +616,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   const loot = p !== -1,
     f = loot ? G.get(p) : null;
   if (loot && (!f?.items || f.cargo)) return play();
+  if (f?.k === 'clothesRack') return Clothes.open(p);
   if (f) G.freshen(f);
   lootP = p;
   const bag = scope ? G.item(scope) || f?.items.find((a) => a.n === scope) : null;
@@ -724,7 +729,8 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     '</h2></div>' +
     loadBar() +
     (bag && f ? layoutLink(p) : '') +
-    btn('effects', svg('effects') + 'Effects' + key('K'), 'effect-link') +
+    btn('clothes', svg('clothes') + 'Clothes' + key('T'), 'clothes-link', false, 'Change clothes (T)') +
+    btn('effects', svg('effects') + 'Effects' + key('K'), 'effect-link', false, 'Effects (K)') +
     closeBtn() +
     '</header>';
   const tabs = !loot

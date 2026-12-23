@@ -66,6 +66,7 @@ Hold the left mouse button to inspect a tile. Release to hide the details. Doubl
 | X | Toggle quiet movement |
 | Space | Attack a target in reach |
 | I | Open inventory, organise bags and equip gear |
+| T | Change clothes or manage a nearby clothes rack |
 | C / B | Craft an item or build a structure |
 | L | Find a vacant building, claim it or work on your base |
 | G | Drag furniture or choose where to place it |
@@ -213,13 +214,24 @@ Click the health bars or open **R → First aid**. Use **Treat** beside a field 
 
 Stand next to the bunk west of your starting position, or carry a bivvy. **R** shows predicted health change, energy and warmth after each rest option. A bunk under a roof gap can let the rain in while you sleep. A bivvy provides its own cover. Stove fuel runs down overnight. Keep food and water above 10 throughout sleep and stop bleeding first. Sleep normally restores about four health points per hour, or six with an upgraded bunk. Illness can offset the gain. Sitting without a bunk or bivvy restores energy only.
 
+## Changing clothes and drying gear
+
+Press **T** or tap **Clothes** in Inventory. The panel starts with exactly what Mae is wearing. Tap a layer to replace or remove it. You can use clothes you carry, garments in searched storage within reach, or the contents of stores and racks inside your claimed building. Tap the destination under the list to choose where the old pieces go. Check the weight and storage preview, then tap **Change clothes**. **Reset** clears your choices. Closing a preview leaves your clothes alone.
+
+Look for a **Harbour cardigan** and **Wool socks** in unsearched luggage in the cottage northeast of Home Quay on the latest maps. On any map, open **Craft → Wear**. A cardigan needs two spun yarn and a canvas strip. Socks need one spun yarn. Socks keep your feet warm but sharp scrap will cut through them.
+
+Build a **Clothes rack** with two driftwood, twine and a box of nails. Open **Manage clothes** at the rack or use the **Rack** tab in Clothes. **Rename** lets you label each rack. **Hang clothing** puts a piece on the rack immediately, even if you’re wearing it. **Pack** puts a piece away in the indicated bag, hand or pocket. **Try on** previews a change. You can exchange a coat for a jumper even with all four places full.
+
+You can see the garments on the rack in the world. Hold on its tile to check drying conditions. Under a sound roof, hanging clothes dry twice as fast as clothes in an ordinary cupboard at the same temperature. Rain can reach a rack through a roof gap. Drag the loaded rack to a dry spot near a fire or into a heated room. Its contents stay out of crafting supplies.
+
 ## Reading the weather
 
 Check the words below the minimap, press **Q** for weather and shelter or hold on a tile to inspect it.
 
+- **Dry**, **Damp**, **Wet** and **Wet through** describe Mae. **Drying off** means her skin and clothes are getting drier. A dry change helps straight away, but her skin takes time to dry. The warmth reading runs from **Freezing** through **Cold** and **Chilly** to **Comfortable** and **Warm**. When she’s dry and warm enough under cover or beside heat, you’ll see **Snuggly**.
 - **Warming** means you’re recovering warmth. **Steady** means your warmth is holding. **Cooling** means you’re losing warmth. If you see **Freezing**, get to a fire, stove or powered heater.
 - **No cover** means rain or snow can reach this square, even through a roof gap. **Under cover** means the roof keeps it off you.
-- **Drying** and **Getting wetter** refer to the gear you carry. Different items can change in opposite directions at once. Press **K** to check which ones. Each item’s state runs from **Dry** through **Damp** and **Wet** to **Soaked**.
+- **Kit · Drying** and **Kit · Getting wetter** refer to the gear you carry. Different items can change in opposite directions at once. Press **K** to check which ones. Each item’s state runs from **Dry** through **Damp** and **Wet** to **Soaked**.
 
 Wear an **Oilskin**, **Polar oilskin** or **Rain poncho** to keep yourself and your pockets dry in rain. In the shallows, wear **Chest waders** or **Marsh gaiters**. Your hands and ordinary bags stay exposed. Waterproof gear works until it breaks. Repair it to restore protection.
 

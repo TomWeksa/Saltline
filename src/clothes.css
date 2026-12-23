@@ -1,0 +1,476 @@
+/* The two halves of a line compare the same layer. Narrow screens keep
+   those pairs together while the change button stays within thumb reach. */
+.inventory .clothes-link {
+  color: var(--gold);
+  min-height: 40px;
+  padding: 0 12px;
+}
+.inventory header > div:first-of-type {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wardrobe {
+  width: min(92vw, 820px);
+  padding: clamp(14px, 2vw, 26px);
+  max-height: 93dvh;
+  background: linear-gradient(118deg, #24373a 0, #19292c 55%, #1a2528);
+}
+.wardrobe header {
+  margin-bottom: 14px;
+}
+.wardrobe header h2 {
+  line-height: 1;
+}
+.wardrobe header,
+.wardrobe .outfit-tabs,
+.wardrobe .clothes-actions {
+  flex-shrink: 0;
+}
+.outfit-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+.outfit-tab {
+  min-height: 61px;
+  gap: 12px;
+  justify-content: flex-start;
+  text-align: left;
+  background: #132227;
+  font: 25px/1 Block;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+}
+.outfit-tab img {
+  width: 42px;
+  height: 42px;
+}
+.outfit-tab.on,
+.outfit-tab.on:hover {
+  border-color: #d99058;
+  box-shadow: inset 4px 0 #ffbb69;
+  background: linear-gradient(90deg, #51392b, #302d26);
+  color: var(--gold);
+}
+.wardrobe .scroll {
+  scrollbar-gutter: auto;
+  padding: 0 3px 3px;
+  margin: 0 -3px;
+  overscroll-behavior: contain;
+}
+.outfit-titles,
+.layer-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px minmax(0, 1fr);
+  align-items: stretch;
+}
+.outfit-titles {
+  padding: 10px 0 7px;
+}
+.outfit-titles :last-child {
+  grid-column: 3;
+  color: var(--gold);
+}
+.layer-pair + .layer-pair {
+  margin-top: 4px;
+}
+.layer-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 10px Mono;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: #b8c2ad;
+}
+.layer {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  min-height: 59px;
+  padding: 6px 10px;
+  text-align: left;
+  background: #12212490;
+  border: 1px solid transparent;
+  justify-content: flex-start;
+}
+button.layer {
+  background: #24383b;
+  border-color: #a1bcb235;
+}
+.layer.current {
+  border-left: 2px solid #78bba0ab;
+}
+.layer.same {
+  background: #1d3033;
+  color: #ccdbd3;
+  font-size: 16px;
+}
+.layer.edited {
+  border-color: #cf925c;
+  background: #38322a;
+}
+.rack-list .layer + .layer {
+  margin-top: 5px;
+}
+.rack-list .layer:first-child {
+  background: #253b3c;
+  border-color: #48605c;
+  margin: 10px 0;
+}
+.rack-list .choice {
+  width: 100%;
+}
+.hanging {
+  padding-block: 11px;
+}
+.hanging > div {
+  display: flex;
+  gap: 5px;
+}
+.hanging button {
+  padding: 0 16px;
+  min-width: 86px;
+  min-height: 44px;
+}
+.hanging button:last-child {
+  color: var(--gold);
+}
+.outfit-tab > svg {
+  width: 30px;
+  height: 30px;
+}
+.layer img,
+.layer i {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.layer i {
+  display: grid;
+  place-items: center;
+  color: #728a88;
+  border: 1px dashed #a9bdab3d;
+  border-radius: 2px;
+}
+.layer > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.layer b {
+  font: 600 16px/1.15 Barlow;
+}
+.layer em {
+  display: inline-block;
+  font: 11px/1.35 Mono;
+  margin-left: 8px;
+}
+.layer small {
+  display: block;
+  font: 11px/1.3 Mono;
+  color: #c3cabd;
+  margin-top: 3px;
+}
+.layer .wet-state {
+  color: #98d3eb;
+}
+.layer.bare b {
+  color: #a8b8b2;
+  font-weight: 400;
+}
+.layer > svg:last-child {
+  flex: none;
+  width: 16px;
+  color: var(--gold);
+}
+.clothes-destination,
+.choosing-clothes .choice {
+  width: 100%;
+  margin-top: 5px;
+}
+.clothes-destination {
+  margin-top: 12px;
+  background: #172729;
+}
+.clothes-destination .tag {
+  font-size: 10px;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+.change-note {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  min-height: 30px;
+  color: #c2d0c7;
+}
+.change-note p {
+  font-size: 15px;
+  line-height: 1.3;
+  margin: 0;
+}
+.change-note button {
+  flex: none;
+}
+.clothes-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 10px;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.clothes-actions > span {
+  margin-right: auto;
+  font: 13px Mono;
+}
+.clothes-actions > span .tag {
+  font-size: 10px;
+}
+.clothes-actions button {
+  min-height: 46px;
+}
+.clothes-actions .primary {
+  min-width: 175px;
+  font-size: 20px;
+}
+.choosing-clothes {
+  width: min(92vw, 590px);
+}
+.choosing-clothes .choice.chosen {
+  background: #263e35;
+  border-color: var(--good);
+}
+.choosing-clothes .choice.chosen > svg {
+  color: var(--good);
+}
+.choosing-clothes > button {
+  margin-top: 14px;
+  flex-shrink: 0;
+}
+@media (max-width: 920px) {
+  .inventory .clothes-link kbd,
+  .inventory .clothes-link svg,
+  .inventory .effect-link kbd {
+    display: none;
+  }
+  .inventory .clothes-link {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 690px), (max-height: 550px) {
+  .inventory header > img {
+    display: none;
+  }
+  .inventory .clothes-link {
+    padding: 0 6px;
+    min-height: 35px;
+    font-size: 14px;
+  }
+  .wardrobe {
+    width: 100%;
+    max-height: calc(100dvh - 22px);
+    padding: 12px;
+  }
+  .wardrobe header {
+    margin-bottom: 8px;
+  }
+  .wardrobe header h2 {
+    font-size: 29px;
+  }
+  .wardrobe header .tag {
+    margin-bottom: 4px;
+  }
+  .outfit-tabs {
+    padding-bottom: 7px;
+    gap: 4px;
+  }
+  .outfit-tab {
+    min-height: 48px;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 21px;
+  }
+  .outfit-tab img {
+    width: 31px;
+    height: 31px;
+  }
+  .layer {
+    padding: 6px;
+    min-height: 54px;
+    gap: 6px;
+  }
+  .outfit-titles,
+  .layer-pair {
+    grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  }
+  .outfit-titles .tag {
+    font-size: 9px;
+  }
+  .layer-slot {
+    letter-spacing: 0;
+    font-size: 9px;
+  }
+  .layer img,
+  .layer i {
+    width: 31px;
+    height: 31px;
+  }
+  .layer b {
+    font-size: 15px;
+  }
+  .layer em {
+    font-size: 10px;
+    margin-left: 4px;
+  }
+  .layer small {
+    font-size: 10px;
+  }
+  .clothes-actions {
+    margin-top: 6px;
+    padding-top: 8px;
+    gap: 5px;
+  }
+  .clothes-actions > span {
+    font-size: 11px;
+  }
+  .clothes-actions button {
+    min-height: 42px;
+    padding: 0 8px;
+  }
+  .clothes-actions .primary {
+    font-size: 17px;
+    min-width: 0;
+    gap: 4px;
+  }
+  .change-note p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 540px) {
+  .inventory header .effect-link {
+    font-size: 0;
+    gap: 0;
+    min-width: 32px;
+  }
+  .inventory header .effect-link svg {
+    display: block;
+    width: 16px;
+  }
+  .inventory header h2 {
+    font-size: 21px;
+  }
+  .inventory header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .inventory header > div:first-of-type .tag {
+    display: none;
+  }
+  .inventory header .capacity {
+    width: auto;
+    flex: 1 0 76px;
+  }
+  .clothes-actions > span {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 6px;
+  }
+  .clothes-actions button {
+    flex: 1;
+  }
+  .layer.same {
+    font-size: 14px;
+  }
+  .hanging {
+    flex-wrap: wrap;
+  }
+  .hanging > div {
+    width: 100%;
+  }
+  .hanging button {
+    flex: 1;
+  }
+  .outfit-tab {
+    font-size: 18px;
+    padding-inline: 6px;
+  }
+  .outfit-tab img,
+  .outfit-tab > svg {
+    width: 24px;
+    height: 24px;
+  }
+  .wardrobe header .tag {
+    font-size: 10px;
+  }
+  .wardrobe header > img {
+    display: none;
+  }
+  .layer-pair .layer em {
+    display: block;
+    margin: 3px 0 0;
+  }
+  .layer-pair .layer svg:last-child {
+    width: 11px;
+  }
+  .layer-pair .layer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .layer-pair .layer img,
+  .layer-pair .layer i {
+    width: 24px;
+    height: 24px;
+  }
+  .outfit-titles,
+  .layer-pair {
+    grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
+  }
+  .layer-slot {
+    font-size: 8px;
+  }
+  .change-note {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+@media (max-height: 460px) {
+  .wardrobe {
+    max-height: calc(100dvh - 12px);
+    padding: 7px 12px;
+  }
+  .wardrobe header {
+    margin-bottom: 4px;
+  }
+  .wardrobe header h2 {
+    font-size: 22px;
+  }
+  .wardrobe header .tag {
+    margin: 0;
+  }
+  .wardrobe header img {
+    width: 32px;
+    height: 32px;
+  }
+  .outfit-tabs {
+    padding-bottom: 0;
+  }
+  .outfit-tab {
+    min-height: 37px;
+    padding: 2px 9px;
+    font-size: 19px;
+  }
+  .clothes-actions {
+    margin-top: 2px;
+    padding-top: 4px;
+  }
+}
