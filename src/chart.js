@@ -1,5 +1,7 @@
 'use strict';
 
+// Keep the two detail lines and the navigation row even on unvisited
+// ground. Changing the layout would shift the chart under the pointer.
 function chartDestination(p) {
   if (!G.visible(p)) {
     const gate = G.entrance(p);
@@ -16,14 +18,12 @@ function chartDestination(p) {
       '<div class="sub"><div><strong>' +
       title +
       '</strong>' +
-      tag(x(p) + ' / ' + y(p) + ' · Explore on foot or by boat') +
+      tag(x(p) + ' / ' + y(p)) +
+      tag('Explore on foot or by boat') +
       '</div>' +
-      row(
-        btn('pin', 'Pin bearing'),
-        gate != null ? mainBtn('go', 'Walk to door') : btn('findhome', 'Home bunk'),
-        btn('unpin', 'Clear pin', '', S.pin == null)
-      ) +
-      '</div>'
+      row(btn('pin', 'Pin bearing'), gate != null ? mainBtn('go', 'Walk to door') : '') +
+      '</div>' +
+      row(btn('findhome', 'Home bunk'), btn('unpin', 'Clear pin', '', S.pin == null), btn('radio', 'Radio'))
     );
   }
   const n = G.world.site(p);

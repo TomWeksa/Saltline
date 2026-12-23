@@ -1,4 +1,4 @@
-// Deferred until the next simulation pass. Run with node tests/traits.js.
+// Run with node tests/traits.js during a simulation check phase.
 (() => {
   'use strict';
   if (typeof Journey === 'undefined') require('./model');

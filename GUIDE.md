@@ -338,12 +338,21 @@ The [test report](tests/REPORT.md) records the last full simulation and the [rol
 node tests/logic.js --coasts
 node tests/facilities.js
 node tests/storage.js
+node tests/traits.js
+node tests/bonuses.js
+node tests/fixturetraits.js
+node tests/comfort.js
+node tests/wardrobe.js
+node tests/districts.js
+node tests/wildlife.js
+node tests/coastlife.js
 node tests/homestead.js
 node tests/homestead.js --standard
 node tests/workshop.js
+node tests/workshop.js --modern
 ```
 
-Both homestead runs start with the normal kit on seed 13. Each covers 85 nights and four seasonal reloads. The first uses peaceful wildlife and slower needs. The standard run adds a second daily fishing trip and boils extra water. The workshop route on seed 47 uses the default rules and known salvage locations.
+Both homestead runs start with the normal kit on seed 13. Each covers 85 nights and four seasonal reloads. The first uses peaceful wildlife and slower needs. The standard run adds a second daily fishing trip and boils extra water. The workshop runs on seed 47 use the default rules and known salvage locations. The first follows the original route on the second map generator. Use `--modern` to run the route on the current coast and check that a loaded generator keeps its cargo.
 
 The offline interface tests use Python Playwright with Chromium and temporary saves. Run these commands from the project folder after building. Omit the HTML path to test the separate source files.
 
@@ -354,6 +363,9 @@ python3 tests/play.py dist/Saltline.html
 python3 tests/supplies.py dist/Saltline.html
 python3 tests/tiles.py dist/Saltline.html
 python3 tests/field.py dist/Saltline.html
+python3 tests/choices.py dist/Saltline.html
 ```
 
-The browser tests cover the main controls, storage, bases, crafting, maps, radio, consumable feedback, water travel, the tile inspector, furniture and power. They include emulated touch. Set `SALTLINE_CAPTURES` to a folder path when running `field.py` to keep screenshots of the HUD, cart, placement preview and workshop.
+The browser tests cover the main controls, storage, bases, crafting, maps, radio, consumable feedback, water travel, the tile inspector, furniture, power, clothing racks and choosing exact components. They include emulated touch. Set `SALTLINE_CAPTURES` to a folder path when running `field.py` to keep screenshots of the HUD, cart, placement preview and workshop.
+
+Run `python3 tests/weather.py dist/Saltline.html` separately for canvas timings. Close other games and tests first. Set `SALTLINE_WEATHER_LOG` to a file path to save the individual samples as JSON Lines. The script reports both the time spent submitting draw commands and the time including a forced pixel read. Real screen refresh rates also depend on the device and browser.

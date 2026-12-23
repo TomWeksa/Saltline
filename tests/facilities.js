@@ -55,6 +55,8 @@
         g.world.ground[q] = 'g';
         g.change(q, null);
       }
+    // Teleporting a fixture bypasses the survey triggered by walking.
+    g.reveal();
     return p;
   }
   function install(g, k, p) {
@@ -127,12 +129,14 @@
     assert(!g.haulFixture(chair) && !g.salvage(chair));
     const p = id(64, 200);
     g.s.p = p;
+    g.reveal();
     const f = build(g, 'sofa', p - 1);
     assert(g.haulFixture(p - 1));
     const load = g.s.haul,
       t = g.s.t;
     const blocked = (q, from) => {
       g.s.p = from;
+      g.reveal();
       assert(!g.canBuild(q) && !g.setDown(q), 'Invalid target accepted at ' + q);
       assert.equal(g.s.haul, load);
       assert.equal(g.s.t, t);
@@ -189,6 +193,7 @@
       serials
     );
     g.s.p = destination - 1;
+    g.reveal();
     assert(g.fitBase('claim'));
     supply(g, g.basePlans().roof.req);
     assert(g.fitBase('roof') && g.setDown(destination));

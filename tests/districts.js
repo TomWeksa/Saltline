@@ -1,4 +1,4 @@
-// Run with node tests/districts.js during the next simulation check.
+// Run with node tests/districts.js during a simulation check phase.
 (function districts() {
   'use strict';
   if (typeof Journey === 'undefined') require('./model');

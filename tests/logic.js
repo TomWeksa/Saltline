@@ -147,6 +147,14 @@
       'cod',
       'eel',
       'crab',
+      // Wrack, tide pools and household keepsakes, outside the loot tables.
+      'strandfloat',
+      'seaglass',
+      'seashell',
+      'postcard',
+      'blankfilm',
+      'negative',
+      'cutkey',
     ]);
     for (const [i, d] of Object.entries(defs)) {
       assert(
@@ -161,6 +169,13 @@
     do {
       prev = available.size;
       for (const r of plans) if (Object.keys(r.req).every((i) => available.has(i))) available.add(r.i);
+      // Restoration, the darkroom and the quay use their own work menus.
+      if (available.has('seaglass')) available.add('cabochon');
+      if (available.has('cabochon') && available.has('wire')) available.add('pendant');
+      if (available.has('negative') && available.has('water') && available.has('charcoal'))
+        available.add('print');
+      if (['wood', 'cable', 'nails', 'lamp', 'circuit', 'fuse'].every((i) => available.has(i)))
+        available.add('pennant');
     } while (prev !== available.size);
     const requests = [
       ...plans.map((r) => r.req),
@@ -1730,17 +1745,29 @@
   });
 
   test('All locker supplies are real items and every radio component is obtainable', () => {
-    const j = quiet(5),
-      drops = new Set();
-    for (const f of Object.values(j.world.objects)) {
-      if (!f.bonus) continue;
-      for (const i of f.bonus.split(' ')) {
-        assert(defs[i], 'Unknown bonus item ' + i);
-        drops.add(i);
+    // The previous generator assigned all three devices as fixed extras.
+    // The current districts also put them in rolls tied to the premises.
+    const devices = ['phone', 'laptop', 'radio'];
+    for (const version of [2, 3]) {
+      const coast = new Journey(3, null, undefined, version);
+      coast.s.beasts = [];
+      const drops = new Set();
+      for (const [loc, f] of Object.entries(coast.world.objects)) {
+        if (!f.bonus) continue;
+        for (const i of f.bonus.split(' ')) assert(defs[i], 'Unknown bonus item ' + i);
+        if (f.k !== 'locker' || devices.every((i) => drops.has(i))) continue;
+        const p = Number(loc);
+        coast.s.p = neighbours(p).find((q) => coast.pass(q));
+        assert(coast.s.p != null, 'Inaccessible outpost locker ' + p);
+        coast.reveal();
+        if (f.lock) give(coast, 'key');
+        assert(coast.search(p), 'Could not open locker ' + p);
+        for (const o of f.items) drops.add(o.i);
       }
+      for (const i of devices) assert(drops.has(i), 'Missing outpost drop for ' + i + ' on v' + version);
     }
-    for (const i of ['phone', 'laptop', 'radio']) {
-      assert(drops.has(i), 'Missing outpost drop for ' + i);
+    const j = quiet(5);
+    for (const i of devices) {
       const k = recipe(i);
       supply(j, plans[k].req);
       assert(j.craft(k) && j.tool(i), 'Could not assemble ' + i);

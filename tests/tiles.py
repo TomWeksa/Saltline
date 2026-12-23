@@ -12,8 +12,8 @@ def inspect_tile(u, p, *labels):
 
 def coast(u):
     js, page = u.js, u.page
-    # Seed 3 has a north-south pier with a clear eastern bank.
-    pier, w = js("[G.world.start+4*Coast.W+1,Coast.W]")
+    # This pier section has no walkable flat beside the second deep tile.
+    pier, w = js("[G.world.start+5*Coast.W+1,Coast.W]")
     for chart in (False, True):
         js("p=>{S.beasts=[]; S.steps=25; S.p=p; G.reveal(); play()}", pier)
         if chart:
@@ -30,9 +30,9 @@ def coast(u):
             u.mode("play")
             assert "coracle" in page.locator("#notices").text_content()
             if delta <= 2:
-                assert js("[S.p,S.t]") == [pier, time]
+                assert js("[S.p,S.t]") == [pier, time], (chart, delta, pier, time, js("[S.p,S.t]"))
                 u.key("ArrowRight")
-                assert js("[S.p,S.t]") == [pier, time]
+                assert js("[S.p,S.t]") == [pier, time], (chart, delta, pier, time, js("[S.p,S.t]"))
                 u.mode("play")
             else:
                 assert js("p=>range(S.p,p)===1 && G.ground!=='w'", pier + delta)

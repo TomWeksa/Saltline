@@ -239,6 +239,10 @@ def desktop(browser):
     click(f"inspect:{wire}")
     before = js("G.get(lootP).items.length")
     key("t")
+    p.mode("clothes")
+    key("Escape")
+    p.mode("loot")
+    assert js("selected") == wire
     key("Space")
     assert js("G.get(lootP).items.length") == before
     click(f"moveitem:{wire}")

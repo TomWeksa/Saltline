@@ -1,54 +1,71 @@
 # Saltline simulation and playability report
 
-23 December 2026 · Offline desktop and emulated touch
+23 December 2026 · Material qualities, clothing, settlements and long-term survival
 
-This run predates persistent inventory after use, loaded furniture dragging, shared base storage and the new work scenes. See the [pending checks](CHECKLIST.md#pending) for the current build.
+**All four campaigns finished without a collapse.** Both homesteads survived 85 nights into year two. Both workshops reached powered production using the starting kit and items found on their routes. The checks exposed two gameplay problems, with the power problem affecting two different systems.
 
-**All 85 simulation checks passed.** Two separate 85-night homesteads survived into year two. A third run established a powered sawmill in a claimed building using the standard starter kit. All 38 Chromium browser scenarios passed, with an additional desktop and chart check in Firefox.
+## What changed
 
-## What the campaigns showed
+- **Overnight power.** On an eight-hour night with two one-unit batteries, a long rest could drain the first and ignore the second. Both the quay switchboard and East Pier beacon now check the fullest linked battery each time they draw power. Advancing from 21:00 to 05:00 in one call and advancing 480 times by one minute both left the banks empty and the same reserve at each site. The quay retained 120 minutes and East Pier retained 240. The tests cover both switchboard and solar-roof stages.
+- **Chart selection.** Selecting uncharted ground changed the height of the destination panel. The chart moved under the pointer, so zooming and panning could leave a different tile under the next click. Uncharted destinations now use the same two detail lines and navigation row as explored destinations. Mouse and pinch tests kept the exact selected tile through pan, Fit and pinning. An additional check at eight viewport sizes from 320 × 568 to 1440 × 900 found no chart movement when selecting uncharted ground. Keyboard zoom to 12×, pan and Fit preserved exploration and time.
+- **Test routes.** The new coastline changed where a character can fish at low tide and where the bank is reachable on foot. The campaigns now fish farther out, respond to pull as well as line strain and repair the pack as it wears. Furniture tests survey their destinations after moving the test character. Salvage checks include shore and restoration sources and search actual outpost lockers in two world generations. The loot test checks that **T** opens Clothes and returns to the selected item when dismissed.
 
-| Scenario | Settings | Steps | Crafted items | Fish landed | Harvests | Collapses |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Home Quay, seed 13, 85 nights | Peaceful wildlife, slower needs | 2,839 | 101 | 81 of 85 casts | 23 | 0 |
-| Home Quay, seed 13, 85 nights | Standard | 3,779 | 259 | 162 of 170 casts | 23 | 0 |
-| Cottage workshop, seed 47 | Standard | 497 | 10 | — | — | 0 |
+## Survival and workshop routes
 
-**The standard homestead needed a different routine.** Taking a second bottle every morning ran the barrel dry on day two, before its 24-hour refill. One daily bottle, boiling extra runoff and a second daily fishing trip sustained the survivor through autumn, winter, spring and summer. Both runs used real movement, inventory, hunger, thirst, rest, equipment wear, crop growth and trade. Each reloaded four times. Both had 100 health at the start of day 85 and completed the following night.
+| Seed and rules | Steps | Items crafted | Catches | Harvests | Repairs | Day 85 morning health |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 13 · Peaceful wildlife, slower needs | 3,029 | 105 | 80 / 85 | 23 | 5 | 100 |
+| 13 · Standard | 4,313 | 259 | 164 / 170 | 23 | 8 | 100 |
 
-**Getting a workshop online was costly but achievable.** The player packed individual items, made a saw and wrecking bar, stripped a lamp for components, fought wildlife, scavenged ten containers and claimed a cottage. The new bank and mill were initially offline. Hauling a damaged generator home, repairing it and burning charcoal delivered six units. Milling two logs into four planks used four units. Three reloads included one mid-haul and one after crafting. The final save retained the mill, repaired generator, four planks and two units of power.
+Both runs caught four species, grew all three crops and reloaded four times. The standard routine includes two fishing trips a day and extra water boiling. It landed 96.5% of casts once scripted to respond to the gauges. A useful next playtest would compare a new player’s catches and food surplus against that routine before changing the balance.
 
-The route took 16 hours and 12 minutes of game time. The survivor finished at 59 health, 54 hydration and 53 food, with no collapse. The route used known salvage coordinates, so this is evidence of feasibility. A first-time player will spend more time finding components.
+| Workshop on seed 47 | Steps | Searches | Elapsed game time | Final health |
+| --- | ---: | ---: | ---: | ---: |
+| Previous coast generator, v2 | 497 | 10 | 16 h 06 min | 48 |
+| Current coast generator, v3 | 376 | 8 | 13 h 40 min | 85 |
 
-**A balance question remains.** A scripted player following the tension gauge landed 162 of 170 casts on standard settings. This suggests fishing can become a reliable food source once the player understands the gauge. A blind playtest would help establish how quickly players learn it and whether they still feel a reason to leave the quay. No difficulty or loot rates were changed.
+Both routes built two structures, repaired a generator, crafted ten items including four planks and verified the bank went from six charge units to two. Each included three reloads. The current route also checked the generator's cargo through hauling, repair and a reload. The scripts know the supply locations. Their completion times describe these routes and do not estimate first-time player progression.
 
-## Fixes verified
+## Simulation coverage
 
-| Problem | Result after retesting |
+| Checks | Coverage |
 | --- | --- |
-| Long actions could give solar power for an entire dark period or miss the start of daylight. | Charging changes at the correct seasonal sunrise and sunset. |
-| A partly charged heater could miss its remaining runtime. Rounding could also drop the 60th minute. | A quarter unit heats for 15 minutes. One unit lasts 60 minutes. Rest previews agree with play. |
-| A full charging bank lost too much power during a long heater run. Two banks could draw unevenly. | The same 30-minute action and 30 live minutes leave 119.9833 units in the full solar bank. Two equal banks share the load. |
-| Two hours of solar charging could leave a mill just below four units due to floating-point error. | The mill remains unavailable at minute 119 and works at minute 120. |
-| The cursor could describe the wrong tile after a proportional resize. | Focus follows the displayed tile through walking, zooming and resize. |
-| Inventory offered treatment with no benefit, and the hydration label could wrap mid-word. | Inventory and First aid agree. The meter labels fit on desktop and phone. |
-| Notifications obscured the handset, map pin and weather. Short screens also had overlapping action and toolbar buttons. | Compact alerts display in sequence. HUD collision checks passed with rain, a pin, a long sender and 40 messages at six viewport sizes from 320 × 568 to 1280 × 720. |
+| [Core](logic.js) · 81 | Includes connectivity on 32 seeds, recipes, exploration, weather, navigation, radio, health, time, farming and fishing. |
+| [Facilities](facilities.js) · 17 and [storage](storage.js) · 3 | Loaded moves, collapse recovery, nested cargo, supply access, station reach, power, shelter and whole-building heat. |
+| [Coast and settlements](coastlife.js) · 19 | Tides, fish, pressure recovery, wrecks, creels, drift cargo, heirlooms, photos, shortwave broadcasts, four restoration projects, solar and linked banks. |
+| [Clothing](wardrobe.js) · 10 and [comfort](comfort.js) | Clothing identity, swaps at capacity, wetness, dry storage, heat, racks, old saves and recovery. |
+| [Materials](traits.js), [item bonuses](bonuses.js) and [fixture bonuses](fixturetraits.js) | 143 recipe variants, 83 material profiles and 35 distinct qualities. Every recipe accepted ordinary materials without a bonus, had a compatible special input and yielded only positive bonus values. Also checked exact serials, stale choices, separate batch copies, inherited qualities and useful effects. |
+| [Districts](districts.js) and [wildlife](wildlife.js) | Settlement layout and evidence on seeds 3, 47 and 4,294,967,295. Separate checks for patrols, pursuit, inland encounters, rests and save continuity. |
 
-## Coverage
+The targeted simulations sometimes set positions, supply components or construct old save states to isolate a rule. The four campaign scripts use in-game actions and costs. See the [run commands](../GUIDE.md#development-and-checks).
 
-| Suite | Passed | Highlights |
-| --- | ---: | --- |
-| [Simulation](logic.js) | 72 | A 32-seed map sample, mainland and island access, item identities, crafting, inventories, weather, combat, exposure, farming, traps, fishing, time, mesh messages and save compatibility |
-| [Facilities](facilities.js) | 13 | Cart travel, blocked exits, storage, home relocation, collapse recovery, equipment upgrades, power sources, fuel, machine range and heater runtime |
-| [Main browser flows](play.py) | 16 | Scavenging, mouse and touch transfers, building, chart, radio, time, weather, item effects, activities, settings, export and import |
-| [Consumables](supplies.py) | 7 | Predictions, final displayed values, illness, treatment, reload, collapse, drag, repeated input and reduced motion |
-| [Tiles and water](tiles.py) | 6 | Deep water, bridges, boats, tides, costs, exposure, sight limits, hold, slide, pinch and resize |
-| [Field interactions](field.py) | 9 | Live clock, last radio charge, older saves, crowded HUD, furniture controls, placement, generator repair, power links and audio output |
+## Browser checks
 
-The Chromium runs used the standalone HTML offline and temporary profiles. The Firefox smoke test covered the desktop opening, continued and imported saves, and chart interaction. After the last power adjustment the model suites, campaigns, field checks and affected browser scenarios were rerun. The source archive was extracted, rebuilt and compared byte for byte with the tested HTML.
+All **47 Chromium scenarios passed** using the portable HTML in offline temporary profiles. These include [16 main interactions](play.py), [eight consumable cases](supplies.py), [six water and pointer cases](tiles.py), [11 field checks](field.py) and [six material and clothing checks](choices.py). They cover mouse, keyboard, single-contact controls, pinch, reduced motion, audio output, saves, reloading and item transfers. The new flows included reserving a component, changing a recipe choice, building a rack, renaming it and swapping a coat with a full rack.
 
-## Limits
+Firefox 162.0.1 also passed the desktop journey, including a save export and import, and the chart zoom, pan, Fit and pin test. The main browser suite used Chromium 161.0.8219.4 and Playwright 1.66.1. The headless simulations ran on Node.js 26.15.1.
 
-The campaigns were scripted. They used normal game actions, starting equipment and time costs. Targeted edge cases used prepared inventories, positions, weather, clocks or equipment. Touch was emulated. The audio check measured output, mute and resume. Physical phones, listening quality, first-time discoverability and long-term player enjoyment still need human assessment. The map tests sampled 32 seeds.
+A fresh signed-out Chromium profile opened the play link from the GitHub README, started a game, refreshed and continued. A save exported from the offline build imported into the website. A second export after another step returned to a new offline profile. Both imports matched the full exported game state. These checks used temporary saves.
 
-See the [rolling checks](CHECKLIST.md) and [run instructions](../GUIDE.md#development-and-checks).
+## Weather and zoom
+
+**The biggest cost was viewing the widest area.** At normal desktop zoom, rain and clear weather took almost the same median time. At 15%, every weather condition cost considerably more and fog was slowest. Before making changes to rain effects, profile the fully explored view at 15% on an actual lower-powered phone.
+
+[The profiler](weather.py) measured 5,120 frames in 160 conditions on seed 3. For each condition it discarded eight warm-up frames and measured 32. Each table entry pools 128 frames across the town and shore, with the camera stationary and moving. The survey was filled for this stress test. The desktop viewport was 1280 × 720 and emulated touch was 390 × 844.
+
+Values are **median / 95th percentile / worst in milliseconds** for drawing plus a forced one-pixel canvas read. These timings exclude simulation updates, input, display presentation and frame pacing. They cannot establish actual frame rates or smoothness on a physical device.
+
+| View | Zoom | Clear | Rain | Storm | Fog | Snow |
+| --- | ---: | --- | --- | --- | --- | --- |
+| Desktop | 15% | 36.7 / 42.2 / 45.8 | 41.2 / 46.1 / 54.2 | 41.9 / 46.1 / 54.4 | 47.5 / 53.0 / 62.2 | 36.9 / 40.6 / 42.4 |
+| Desktop | 30% | 18.9 / 22.4 / 32.3 | 22.4 / 24.8 / 27.1 | 23.6 / 27.2 / 37.1 | 30.8 / 32.0 / 38.3 | 20.0 / 22.0 / 24.2 |
+| Desktop | 100% | 6.5 / 7.9 / 44.2 | 6.6 / 8.0 / 8.8 | 7.6 / 9.4 / 10.6 | 11.3 / 13.0 / 15.2 | 5.7 / 6.7 / 7.2 |
+| Desktop | 200% | 1.9 / 2.5 / 2.8 | 2.0 / 2.8 / 3.5 | 2.3 / 2.9 / 3.0 | 4.3 / 4.9 / 5.4 | 1.7 / 2.6 / 3.8 |
+| Touch | 15% | 23.2 / 28.5 / 34.0 | 24.8 / 30.6 / 36.9 | 26.8 / 29.5 / 53.9 | 29.0 / 31.4 / 35.0 | 22.8 / 26.0 / 36.6 |
+| Touch | 30% | 11.8 / 14.3 / 21.9 | 13.6 / 15.7 / 16.8 | 15.6 / 19.0 / 20.9 | 18.5 / 21.3 / 22.1 | 12.0 / 13.8 / 22.4 |
+| Touch | 100% | 4.0 / 5.3 / 36.3 | 4.3 / 6.0 / 9.7 | 5.1 / 6.5 / 7.4 | 7.7 / 9.0 / 15.0 | 3.6 / 4.6 / 5.1 |
+| Touch | 200% | 1.2 / 1.7 / 30.4 | 1.2 / 1.7 / 2.4 | 1.5 / 2.5 / 16.6 | 2.9 / 3.5 / 4.4 | 1.0 / 1.4 / 2.8 |
+
+## Remaining work
+
+Physical phone, stylus and hybrid input still need hands-on testing. Long campaigns used known routes. A blind expedition inland, real player saves from earlier versions and visual checks of animations and changing weather remain useful. See the [rolling checklist](CHECKLIST.md) and [earlier report](REPORT-earlier.md).

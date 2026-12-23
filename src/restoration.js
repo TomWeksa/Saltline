@@ -319,13 +319,13 @@ const Restoration = (() => {
     const lamp = w.sites.light;
     if (ready(lamp)) {
       // One unit on the bank buys six hours, drawn only in darkness.
-      const bank = g.bank(lamp.p);
       for (let t = previousTime; t < g.s.t; ) {
         const dt = Math.min(g.s.t - t, 60 - (t % 60));
         if (g.climate(t).sun) {
           if (lamp.parts.length >= 6) lamp.reserve = Math.min(1440, lamp.reserve + dt * 2);
         } else {
-          if (lamp.reserve <= dt && bank?.charge >= 1) {
+          const bank = lamp.reserve <= dt ? g.bank(lamp.p) : null;
+          if (bank?.charge >= 1) {
             bank.charge -= 1;
             lamp.reserve += 360;
           }

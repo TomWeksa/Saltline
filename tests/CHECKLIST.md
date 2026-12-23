@@ -4,16 +4,17 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+The remaining scenarios combine hands-on checks and wider variations of tested cases. Leave a box open until the full scenario has been verified.
+
 ### Material qualities and choosing components
 
-- [ ] Run `node tests/traits.js`, `node tests/bonuses.js` and `node tests/fixturetraits.js` with the existing logic, storage, facilities, workshop, history, coast and clothing checks. Confirm coverage of every recipe variant and at least one useful destination for every discoverable quality. Recheck baseline recipes with ordinary materials.
 - [ ] Compare the same seed before and after loading, with an old world, a new world and two independent saves. Inspect supplies in the pack, personal storage, a nested bag, a claimed building, cargo and a lost pack. Confirm inspecting, moving, reloading, stripping and dismantling never reroll the item. Verify no change to the weather or loot random stream.
 - [ ] On mouse, keyboard and single-touch screens, select **Choose components** in both Craft and Build and via **L**. Verify search, scroll, cancel, Escape, untick to swap, ordinary first, exact serial, origin, count, grade and live bonus preview. Protect an item and a whole bag. Reject stale or duplicated serials without spending power, time or any component. Check cancel during placement and immediate hand crafts. Confirm a completed batch resets the selection.
 - [ ] Follow linen through canvas and yarn into clothing, twine into rope, scrap into steel, glass into lenses, smoke into rations, and board components into radios. Verify compatible bonuses, unused and repeated qualities, caps, independent batch outputs, inventory labels, condition bars, trade at Mill Wharf, crop growth, quayside power and the crafting journal. Compare stored gear and fixtures across towing and reload. Check crafting menu response time with a large base full of supplies.
 
 ### Clothes, comfort and racks
 
-- [ ] Run `node tests/comfort.js`, `node tests/wardrobe.js` and core simulation checks. Compare the starter cottage on new maps with one already searched. Load older saves with wet gear, old rails, bags inside bags and gear on display. Check hand recipes, stable plan IDs and that using the preview leaves the save and clock alone.
+- [ ] Compare the starter cottage on new maps with one already searched. Load older saves with wet gear, old rails, bags inside bags and gear on display. Check hand recipes, stable plan IDs and that using the preview leaves the save and clock alone.
 - [ ] Check **T**, Inventory, open luggage, a named nested bag, Weather and a rack on desktop and single-touch portrait and landscape. Verify the panel opens on worn pieces with no presets, shows destinations, protection, conditions and final weight, allows removing the last layer, and returns to the previous view. Try reset, cancel and rapid repeats. Confirm the tool and belt stay put.
 - [ ] Build via **B** and **L**, hang worn and packed pieces and exchange a coat for a jumper on a full rack. Check two individually named racks, pack targets, one gram and one millilitre shortfalls, stale previews, missing items and inaccessible rooms. Confirm four real pieces, no duplicates and no crafting access. Inspect the loaded rack in-world before and after moving, collapsing, recovering and reloading.
 - [ ] Follow **Wet through → Damp → Dry** and **Cold → Snuggly**, including cold wet socks, protective outerwear, wading, sleep and getting dry while gear in the pack stays wet. Compare the tile readout, clothes panel, weather, kit effects and actual garment moisture under a leak, outdoors, across a wall, by a fire and with limited heater power. Check drying while off screen and in tow.
@@ -21,8 +22,8 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Settlement geography, history and inland travel
 
-- [ ] Run `node tests/districts.js`, `node tests/wildlife.js` and the existing `node tests/logic.js --coasts` connectivity checks. Compare non-intersecting footprints, walking access, loading yards, industrial spills, paired and linear terraces, harbours, scrub corridors, 84 named outposts and seven island channels. Measure map creation and patrol cost, including in rain, during sleep and at minimum zoom.
-- [ ] Verify v1 and v2 saves retain terrain, settlements, explored interiors, loot and stored gear. Continue the recorded v2 workshop route, then scout a v3 route to the first powered bench. Check the seed 3 cottage, loft and initial supplies and repeat in a fresh random world.
+- [ ] Compare non-intersecting footprints, walking access, loading yards, industrial spills, paired and linear terraces, harbours, scrub corridors, 84 named outposts and seven island channels. Measure map creation and patrol cost, including in rain, during sleep and at minimum zoom.
+- [ ] Verify v1 and v2 saves retain terrain, settlements, explored interiors, loot and stored gear. Check the seed 3 cottage, loft and initial supplies and repeat in a fresh random world.
 - [ ] On mouse and touch, inspect exterior signs and first entry at every kind of premises. Confirm the map and cursor keep unseen interiors hidden. Try each door, shift a cabinet and build in a small room. Check notebook access, household and restoration objects, ochre shelters, trader awnings, ownership, first-entry notices and the book under the minimap. Compare **J → Coast** before and after reloading. Verify an active pin, radio, weather and the building button fit together at narrow widths.
 - [ ] Follow a road from Home Quay through housing to a high-risk works site in each district. Compare available routes, difficulty, wildlife and the quality and type of salvage. Test locked reserves and hunting rewards. Try cuts, spills, stealth, long actions, barred bases, flares, peaceful play and an interrupted return walk. Ask a station about roads and deliveries. Confirm the bearings agree with the report without revealing terrain. Confirm deliveries never replace a deposit and stop on moving the chest.
 
@@ -35,7 +36,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Shelter, heating and inspection
 
-- [ ] Run the new cases in `tests/facilities.js`. Check a heater at either end of a long building with and without shutters, a missing wall, a leak in the opposite bay, an open window and an interior divider. Check a second building across a narrow alley. Compare the heater panel, tile readout, Base and Household against actual warmth, moisture, crop growth and power use.
+- [ ] Check a heater at either end of a long building with and without shutters, a missing wall, a leak in the opposite bay, an open window and an interior divider. Check a second building across a narrow alley. Compare the heater panel, tile readout, Base and Household against actual warmth, moisture, crop growth and power use.
 - [ ] Compare a long sleep with single-minute steps across battery depletion, recharge, stove expiry, weather changes, saving and loading. Try nested bags, wet clothes on a table, in a cabinet, worn and in transit. Check items moved into heat halfway through. Verify the rest preview leaves every container unchanged.
 - [ ] Check No cover, Under cover, Warming, Cooling, Drying, Getting wetter, rust and water damage below the minimap. Verify simultaneous changes across different bags, full warmth, a roof gap, moving to a dry square and the radio at narrow widths and in short landscape layouts.
 - [ ] Verify mouse hover shows no identification. Press and slide to inspect several tiles, then release on land, outside the canvas, over a control and after cancelling a drag. Test lost pointer capture and window blur. Double-click to walk, search, use or place. Confirm a single click costs no time and never issues a move.
@@ -43,7 +44,7 @@ Add new checks here during development. Wait for the player to request a simulat
 ### Single-contact touchscreen
 
 - [ ] Use one pointer from New world through the first drink, chest, rod, catch, base, furniture move, radio, boat and save. Repeat on a single-contact device, a phone and a hybrid laptop. Try pen and mouse emulation. Check 320 × 568, 390 × 844, 568 × 320, 768 × 1024, landscape safe areas and 200% text.
-- [ ] Run the new checks in `tests/tiles.py`, `tests/play.py` and `tests/field.py`. Compare one tap, two quick taps on the same square, slow taps, alternating targets, hold, slide and interruption by a second pointer or system gesture. Confirm one action at most and no change to time or carried furniture on inspection alone. First swipes must never lift a cabinet.
+- [ ] Compare one tap, two quick taps on the same square, slow taps, alternating targets, hold, slide and interruption by a second pointer or system gesture. Confirm one action at most and no change to time or carried furniture on inspection alone. First swipes must never lift a cabinet.
 - [ ] Place the target at each edge at 15%, 30%, 100% and 200%. The card must not cover the next tap. Lift to clear the readout immediately. Use the separate action buttons and close cross without a double tap. Check live-clock updates while inspecting a moving animal, changing tide and stored food. Check no hidden information leaks.
 - [ ] Verify View, zoom reset, markers, quiet movement and walk pad. Try single steps, holds, reversing, sliding off, losing focus, rotation, a blocked step and a threat. Interrupt a walk by tapping. Use Walk here on a passable pile, shore gear and vehicle. Confirm double-tapping a nearby animal never attacks.
 - [ ] Test placement preview, confirmation and cancellation, occupied ground, power run, full furniture, long haul, drag from an already selected fitting, collapse and retry. Compare desktop double-click, held inspection, keyboard focus, pinch and single-finger controls.
@@ -51,7 +52,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Life on the Wash
 
-- [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. These cover features added after the December report.
+- [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. Focus on the remaining hands-on scenarios and compare with the automated checks in [coastlife.js](coastlife.js).
 - [ ] Import a pre-expansion save, revisit a claimed room and an emptied cupboard, then export and reload twice. Check serials, seen tiles, carried furniture, power, fish, active jobs, mail and weather. Include quotes, angle brackets and apostrophes in a nickname, pocket label, inscription, note and boat name.
 - [ ] Read both copies of a photograph. Compare the negative, household and caption across changes in search order, moving furniture and reloading. Verify supplies match the household. Try a numbered key at the right and wrong lockers.
 - [ ] Follow the Jubilee Row and White Marsh accounts. Examine both heirlooms, copy the markings, repair the upright, play it and move it. Check that emptying, moving or salvaging it never duplicates a keepsake.
@@ -68,33 +69,46 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Weather and publication
 
-- [ ] Compare median, 95th percentile and worst frame times in clear weather, rain, fog, snow and storms at each zoom level. Repeat stationary and walking through a heavily explored town and along the shore on phone and desktop. Check transitions at roof repairs, leaks, time changes, resize and zoom. Verify rain avoids intact roofs and unexplored ground, with no seams, jumping actors or stale furniture.
-- [ ] Follow the public GitHub play link in a signed-out browser, start a game and save. Confirm local saves persist on refresh. Export a local game and import it in the web version and back. Check the intro, generated stories and both new and legacy photo captions for setting dates. Verify player notes, time of day, elapsed days and seasons survive.
+- [ ] Compare median, 95th percentile and worst frame times in clear weather, rain, fog, snow and storms at each zoom level. Repeat stationary and walking through a heavily explored town and along the shore on a physical phone and desktop with real input. Check transitions at roof repairs, leaks, time changes, resize and zoom. Verify rain avoids intact roofs and unexplored ground, with no seams, jumping actors or stale furniture.
+- [ ] Check the intro, generated stories and both new and legacy photo captions for setting dates. Verify player notes, time of day, elapsed days and seasons survive.
 
 ### Inventory and storage
 
 - [ ] With a store open, double-click and double-tap carried items into it and into an open stored bag. Double-click a stored item and accept the main pack by clicking at the same position. Check an open carried bag, full pack, overweight bundle, empty pile, pocket, hand, alternative bag and no bag. Verify focus, third click, Escape, edge positioning, narrow screens, long names, retained scroll and cancelled drags. Compare serials, elapsed time, weight, volume and contents after reload.
 
 - [ ] Use two matching drinks in a filtered nested bag, then consume the last item. Keep the same bag, tab and scroll position. Repeat in a pocket, loot, First aid and a narrow touch layout. Check the meter, selection, empty state, locked input, double taps, keyboard repeat, flare, illness, collapse and reload during feedback.
-- [ ] Run `node tests/storage.js`. Mix carried supplies, named bags and two cupboards across a room. Compare the previewed sources, resulting item history, quality, counts and save state. Verify four versus five tiles, a distant room inside one claim, nearby separate claims, an unsearched chest, deposited items, occupied property, an ordinary pile, equipped gear and a cabinet in tow.
+- [ ] Mix carried supplies, named bags and two cupboards across a room. Compare the previewed sources, resulting item history, quality, counts and save state. Verify four versus five tiles, a distant room inside one claim, nearby separate claims, an unsearched chest, deposited items, occupied property, an ordinary pile, equipped gear and a cabinet in tow.
 - [ ] Load a save from before cabinet deposit tracking. Confirm old supply chests work immediately and an unclaimed searched cabinet shares its contents after re-stashing, moving or claiming it. Check repair, trade, fuel, filters and large inventories alongside crafting.
 
 ### Loaded furniture
 
-- [ ] Run `node tests/facilities.js` and the furniture, dragging, generator, grid and touch cases in `tests/field.py`. Drag a full named cabinet directly to a distant tile. Compare tap, short drag, touch hold, pinch, pointer cancellation, repeated movement, G and Place. Check the preview over blocked ground, zoom, rain, darkness, corners and doorways.
+- [ ] Drag a full named cabinet directly to a distant tile. Compare tap, short drag, touch hold, pinch, pointer cancellation, repeated movement, G and Place. Check the preview over blocked ground, zoom, rain, darkness, corners and doorways.
 - [ ] Interrupt a route with Escape, a manual step, an animal, injury and a blocked exit. Verify one load remains, no teleport, six minutes at each end and one extra minute per step. Save and reload on the way between buildings. Test collapse and recovery with both gear rules.
 - [ ] Compare serials, nesting, condition, spoilage, wetness, active heat, nickname, upgrades, station timers and home after moving. Drag an icebox between roofs, a station full of output and a searched generator with salvage still inside. Open the contents before and after repair and running it. Recheck ownership, unopened salvage, planted crops and baited traps.
 
 ### Work scenes
 
-- [ ] Run the work case in `tests/field.py` and repeat the other interface scenarios. Check normal, touch and reduced motion. Inspect the framing, correct tool contact, lighting, direction, sound timing, particles and result at a table, work bench, portable tool roll, fire, stove, mill, loom, digging site, roof gap and building site. Try two machines with only one powered.
+- [ ] Check normal, touch and reduced motion. Inspect the framing, correct tool contact, lighting, direction, sound timing, particles and result at a table, work bench, portable tool roll, fire, stove, mill, loom, digging site, roof gap and building site. Try two machines with only one powered.
 - [ ] Time quick and long jobs against the 2–10 second range and reduced motion against two seconds. Craft field first aid without a scene. Confirm no scene on invalid placement or missing parts. Verify filtering, scroll, return screen, map zoom, pause and live-time behaviour.
 - [ ] Skip at the beginning, middle and end. Try repeated inputs, switching tabs, reloading mid-job, collapse and a full pack. Check one time charge, one output, one power draw, stable random state and no duplicate sounds or messages. Compare save files with and without Skip.
-- [ ] Rerun the longer campaigns and previous regression suite against the new build in the next requested simulation phase.
 
-## Completed · 23 December 2026 · Full simulation and playability
+## Completed · 23 December 2026 · Qualities and long-term survival
 
-See the [results, setups and limitations](REPORT.md). The campaigns, simulation tests and offline browser scenarios use temporary worlds.
+See [the current report](REPORT.md) for scenarios, campaign figures, measured timings, limitations and fixes. Use the [run instructions](../GUIDE.md#development-and-checks) during the next requested simulation phase.
+
+- [x] Run the 81 core checks with 32 generated coasts, three district seeds, wildlife, storage and 17 facilities scenarios. Exercise the previous and current powered workshop routes and both 85-night homesteads.
+- [x] Check ordinary and special ingredients, positive effects, item identity, batches, storage, inherited qualities, fixture bonuses and reloading. Select exact ingredients on desktop and emulated touch, reserve a component, cancel and reject a stale choice.
+- [x] Check comfort, clothing and racks, including taking off the last layer, nested capacity, wet weather, hanging clothes, renaming a rack, swapping at full capacity and loading a save.
+- [x] Test 19 coastal and settlement cases including legacy state, photographs, heirlooms, piano repairs, shortwave, mesh bearings, tide access, large fish, drift cargo and the four restoration projects.
+- [x] Compare an eight-hour night against 480 one-minute updates with two battery banks. Check the quay at both powered stages and the East Pier beacon.
+- [x] Exercise the portable build on desktop and emulated touch. Include deep water, held inspection, returning from Clothes, repeated use, nested transfers, dragging full furniture, power, work, audio, radio, zoom and pinning.
+- [x] Check a newly selected uncharted point stays under the pointer. Test Fit and 12× at eight viewport sizes. Confirm the time, position and survey are unchanged.
+- [x] Measure canvas costs under five weather conditions at four zoom levels with the camera stationary and moving in town and by the shore. Keep physical device tests pending.
+- [x] Use the play URL in the GitHub README in a fresh browser profile. Check saving, refreshing, continuing and an export from the portable build to the website and back.
+
+## Completed · 23 December 2026 · Earlier simulation and playability
+
+See the [results, setups and limitations](REPORT-earlier.md). The campaigns, simulation tests and offline browser scenarios use temporary worlds.
 
 ### Furniture and working facilities
 

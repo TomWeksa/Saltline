@@ -1,6 +1,6 @@
 # Household and collections
 
-Queued for the next requested simulation phase. The household uses the same item records as storage, the same material rules as crafting and the same clock as rest. No new tests have been run yet.
+The household uses the same item records as storage, the same material rules as crafting and the same clock as rest. See the [simulation report](REPORT.md) for automated coverage. The scenarios below include further hands-on checks.
 
 ## Displays
 

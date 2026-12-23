@@ -16,7 +16,9 @@
   const initialTime = game.s.t;
   const chest = start - W - 1;
   const garden = start + W - 1;
-  const pier = start + 3 * W + 1;
+  // At low tide, the inner end of the pier can be one tile too far
+  // from the water. Walk out to the first permanent channel instead.
+  const pier = start + 4 * W + 1;
   const water = game.near('pump')[0];
   const bunk = game.near('bed')[0];
   const storage = game.near('store')[0];
@@ -128,12 +130,20 @@
   }
 
   function drawWater() {
+    // A full rigger pack wears on every step. Use spare canvas at the
+    // workbench before the straps break on a later water run.
+    const pack = game.tool('pack');
+    check(pack, 'Lost the rigger pack');
+    if (pack.d < 20) {
+      walk(start);
+      check(game.repair(pack), 'No canvas for the pack');
+      stats.repairs++;
+    }
     walk(water, true);
     const pump = game.get(water);
     // Leave spare bottles in the barrel for the next morning.
     if (!pump.items?.length) check(game.harvest(water), 'Barrel still empty');
     const bottle = pump.items[0];
-    const pack = game.tool('pack');
     check(game.take(water, bottle.n, pack) && bottle.bagId === pack.n, 'Could not pack drinking water');
     stats.waterTrips++;
   }
@@ -195,10 +205,11 @@
     const packed = new Set(game.s.bag.map((o) => o.n));
     for (let n = 0; game.s.line; n++) {
       check(n < 60, 'Fish never resolved');
-      const { strain, dist } = game.s.line;
-      // Watch the strain gauge alone. Leave room for a strong tug and
-      // keep steady pressure when the catch is close enough to land.
-      const action = strain <= 33 ? 'reel' : strain <= (dist <= 4 ? 65 : 50) ? 'hold' : 'ease';
+      // The fishing panel shows both the pull and the change for each
+      // action. Take the largest safe gain, even for a trophy catch.
+      const { strain, force } = game.s.line;
+      const pull = strain + force;
+      const action = pull + 24 < 100 ? 'reel' : pull - 10 < 100 ? 'hold' : 'ease';
       game.reel(action);
     }
     const fish = game.s.bag.find((o) => !packed.has(o.n));

@@ -460,14 +460,16 @@ const HistoryBook = (() => {
     const s = g.s;
     for (const [z, a] of Object.entries(s.archive.grid)) {
       if (a.stage < 2) continue;
-      const bank = g.bank(g.world.marks[Number(z) * 4 + 2]);
+      const market = g.world.marks[Number(z) * 4 + 2];
       for (let t = previous; t < s.t; ) {
         const dt = Math.min(s.t - t, 60 - (t % 60));
         if (g.climate(t).sun) {
           if (a.stage === 3)
             a.reserve = Math.min(900, a.reserve + dt * 1.5 * (1 + (a.bonuses?.solarGain || 0) / 100));
         } else {
-          if (a.reserve < dt && bank?.charge >= 1) {
+          // Long rests can use several banks. Recheck the fullest at each draw.
+          const bank = a.reserve < dt ? g.bank(market) : null;
+          if (bank?.charge >= 1) {
             bank.charge--;
             a.reserve += 240 + (a.bonuses?.boardTime || 0);
           }

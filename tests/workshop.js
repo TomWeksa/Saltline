@@ -1,4 +1,5 @@
-// Run with node tests/workshop.js. A repeatable route through seed 47 on
+// Run with node tests/workshop.js for the original v2 coast, or add --modern
+// for the v3 districts. Both routes use the same starter kit and seed 47 on
 // standard survival rules. The player knows the locations of supplies but
 // must travel, search, carry and consume them using the usual actions.
 (function workshop() {
@@ -6,8 +7,8 @@
   if (typeof Journey === 'undefined') require('./model');
   const assert = require('node:assert/strict');
   const { range, dist } = Coast;
-  // This recorded supply route belongs to the second coast generator.
-  let g = new Journey(47, undefined, undefined, 2),
+  const modern = typeof process !== 'undefined' && process.argv.includes('--modern');
+  let g = new Journey(47, undefined, undefined, modern ? 3 : 2),
     s = g.s;
   const home = g.world.start;
   const checkpoint = (stage) => {
@@ -65,6 +66,43 @@
     g = new Journey(data.seed, data);
     s = g.s;
   }
+  function northernWorks() {
+    // The district layout puts spare parts in the northern works. Carry
+    // timber from the quay and use the toolkit found inside the generator.
+    gather(143466, 'wood');
+    gather(127450, 'scrap');
+    gather(75732, 'scrap', 'scrap', 'oil', 'wire', 'parts', 'belt');
+    checkpoint('Northern stores');
+    eat('water');
+    gather(69934, 'wire');
+    gather(57530, 'cable', 'firstaid');
+    gather(48804, 'cell');
+    gather(50258, 'parts');
+    eat('biscuit');
+    checkpoint('Salvage yard');
+    gather(31340, 'toolkit', 'wire');
+    if (s.bleed || s.hp < 65) eat('firstaid');
+    craft('accumulator');
+    // Leave spare parts in the casing through the move and
+    // check their serials again after restoring power and reloading.
+    const cargo = g.get(31340).items.map((o) => o.n);
+    assert(cargo.length, 'The generator should still be carrying supplies');
+    assert(g.haulFixture(31340));
+    reload();
+    walk(29152, false);
+    assert(g.setDown(28424));
+    assert(g.fitBase('claim'));
+    assert(g.build('battery', 29151));
+    assert(g.build('mill', 29153));
+    assert(!g.powered('Mill'));
+    checkpoint('Northern workshop');
+    reload();
+    powerMill(31340, 28424, 29151);
+    assert.deepEqual(
+      g.get(28424).items.map((o) => o.n),
+      cargo
+    );
+  }
   function playRoute() {
     // Pack the essentials and turn a salvaged lamp into cell and wire.
     gather(143459, 'cloth', 'cord', 'leather', 'scrap', 'wire', 'wood', 'nails');
@@ -75,13 +113,15 @@
     walk(home, false);
     craft('charcoal');
     gather(141266, 'scrap', 'wood');
-    gather(149282, 'scrap');
+    gather(modern ? 142707 : 149282, 'scrap');
+    if (modern) gather(144164, 'wood');
     walk(home, false);
     craft('bar');
     assert(g.equip(g.tool('bar')));
     walk(142730);
     assert(g.salvage(142730));
     checkpoint('Home Quay');
+    if (modern) return northernWorks();
     // The machine shop, stores and southern salvage supply most of the mill.
     gather(150725, 'wire', 'wood');
     gather(152941, 'parts');
@@ -118,14 +158,20 @@
     walk(139100, false);
     const gen = 138372;
     assert(g.setDown(gen));
+    powerMill(163832, gen, 139099);
+  }
+  function powerMill(source, gen, bank) {
     assert(g.repairGenerator(gen));
     assert(g.runGenerator(gen));
-    assert(g.powered('Mill') && g.get(139099).charge === 6);
+    assert(g.powered('Mill') && g.get(bank).charge === 6);
     craft('plank');
     reload();
-    assert.equal(g.get(139099).charge, 2);
-    assert(!g.powered('Mill') && !g.get(163832) && g.get(gen).built && g.baseAt());
+    assert.equal(g.get(bank).charge, 2);
+    assert(!g.powered('Mill') && !g.get(source) && g.get(gen).built && g.baseAt());
     assert.equal(s.bag.filter((o) => o.i === 'plank').length, 4);
+  }
+  try {
+    playRoute();
     checkpoint('PASS · Four planks');
     console.log(
       s.searches,
@@ -139,9 +185,6 @@
       s.kills,
       'kills'
     );
-  }
-  try {
-    playRoute();
   } catch (e) {
     checkpoint('Failed at ' + s.p);
     console.error(
