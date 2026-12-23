@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Saltline</title>
+    <meta name="theme-color" content="#111b1d" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23151e21'/%3E%3Cpath fill='%23fa8a45' d='M5 25h22v3H5zM13 14h6l3 9H10zm0-6h6v4h-6zm3-6 5 5H11zM2 7l9 2v2l-9 2zm28 0-9 2v2l9 2z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="src/style.css" />
+  </head>
+  <body>
+    <div id="poster"></div>
+    <canvas id="world" aria-label="The coast of Saltline"></canvas>
+    <div id="hud" hidden>
+      <div id="status"></div>
+      <div id="local">
+        <button data-a="map" id="locator">
+          <canvas id="mini" width="153" height="101"></canvas>
+          <div id="place"></div>
+        </button>
+        <button data-a="weather" id="env" aria-label="Weather and protection (Q)"></button>
+        <button id="radio-hud" hidden></button>
+        <div id="hint"></div>
+      </div>
+      <div id="toolbar"></div>
+      <div id="action"></div>
+      <div id="guide"></div>
+      <div id="inspect" role="tooltip" hidden></div>
+    </div>
+    <main id="screen" tabindex="-1"></main>
+    <div id="work" hidden></div>
+    <div id="notices" role="status"></div>
+    <noscript>Enable JavaScript to play Saltline.</noscript>
+    <script src="src/stock.js"></script>
+    <script src="src/effects.js"></script>
+    <script src="src/coast.js"></script>
+    <script src="src/tales.js"></script>
+    <script src="src/journey.js"></script>
+    <script src="src/survival.js"></script>
+    <script src="src/mesh.js"></script>
+    <script src="src/base.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="src/icons.js"></script>
+    <script src="src/props.js"></script>
+    <script src="src/actors.js"></script>
+    <script src="src/paint.js"></script>
+    <script src="src/activities.js"></script>
+    <script src="src/radio.js"></script>
+    <script src="src/receiver.js"></script>
+    <script src="src/consumables.js"></script>
+    <script src="src/conditions.js"></script>
+    <script src="src/inventory.js"></script>
+    <script src="src/drag.js"></script>
+    <script src="src/chart.js"></script>
+    <script src="src/layout.js"></script>
+    <script src="src/inspector.js"></script>
+    <script src="src/towing.js"></script>
+    <script src="src/work.js"></script>
+    <script src="src/game.js"></script>
+  </body>
+</html>

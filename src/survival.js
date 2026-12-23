@@ -1,0 +1,658 @@
+// Weather, shore ecology, stored power and unattended work share the world
+// clock. Leaving a district never unloads the farm's growing state.
+const Almanac = (() => {
+  const seasons = ['Autumn', 'Winter', 'Spring', 'Summer'];
+  const crops = {
+    potato: [5, 4, [0, 2, 3], 0.71],
+    carrot: [4, 4, [0, 2], 0.8],
+    onion: [3, 3, [0, 2, 3], 0.6],
+    kale: [3, 4, [0, 1, 2], 0.78],
+    wheat: [6, 7, [0, 2, 3], 0.93],
+  };
+  const stations = {
+    Kiln: 'kiln',
+    Loom: 'loom',
+    Mill: 'mill',
+    Forge: 'forge',
+    Dryer: 'dryer',
+    Still: 'still',
+  };
+  const watts = { Mill: 4, Forge: 6, Still: 2 };
+  const gridRange = 9;
+  const machineDraw = Object.fromEntries(Object.entries(watts).map(([at, cost]) => [stations[at], cost]));
+  function windOutput(weather) {
+    return { clear: 1.25, fog: 0.55, rain: 2, storm: 4, snow: 1.6 }[weather];
+  }
+  function bankOutput(turbines, solar, climate) {
+    return turbines * windOutput(climate.weather) + (solar && climate.sun ? 2 : 0);
+  }
+  function bankCapacity(f) {
+    return f?.up ? 120 : 60;
+  }
+  function storedCharge(value) {
+    // Generation and heater draw use multiples of 0.05 units per hour.
+    // Remove only rounding noise at those minute increments. Preserve
+    // custom or older charges that fall between the increments.
+    const steps = 60 * 20;
+    const nearest = Math.round(value * steps) / steps;
+    return Math.abs(value - nearest) < 1e-10 ? nearest : value;
+  }
+  function heaterReady(charge, minutes = 1) {
+    // Sixty separate 1/60 draws must last exactly as long as one full unit.
+    return charge + 1e-10 >= minutes / 60;
+  }
+  function unitLabel(amount) {
+    const n = Number(amount.toFixed(2));
+    return n ? n + (n === 1 ? ' unit' : ' units') : '<0.01 units';
+  }
+  const waters = ['Inland', 'Tidal', 'Offshore'];
+  const bait = ['bait', 'berries', 'meat', 'lure', 'bread'];
+  const trapBait = ['carrot', 'berries', 'meat', 'bait', 'potato', 'wheat'];
+  const names = {
+    field: 'Foraging',
+    craft: 'Fabrication',
+    fight: 'Combat',
+    radio: 'Radio',
+    angler: 'Fishing',
+    farmer: 'Husbandry',
+  };
+  function season(t) {
+    return Math.floor(t / (21 * 1440)) % 4;
+  }
+  const sunrise = [6, 8, 6, 5],
+    sunset = [20, 17, 19, 21];
+  // These broad names follow the same seasonal daylight as the world.
+  function dayPhase(minutes) {
+    const at = (((minutes % 1440) + 1440) % 1440) / 60;
+    const seasonIndex = season(Math.max(0, minutes));
+    const rise = sunrise[seasonIndex],
+      set = sunset[seasonIndex];
+    if (at < rise - 2) return 'Night';
+    if (at < rise - 0.5) return 'Before dawn';
+    if (at < rise + 0.75) return 'Dawn';
+    if (at < 10) return 'Morning';
+    if (at < 11.5) return 'Late morning';
+    if (at < 13) return 'Midday';
+    if (at < set - 2.5) return 'Afternoon';
+    if (at < set - 0.5) return 'Late afternoon';
+    if (at < set + 0.75) return 'Dusk';
+    if (at < 22) return 'Evening';
+    return 'Night';
+  }
+  // Interpolate between fixed observations so opening a menu or loading the
+  // game cannot reroll an estimate, change the simulation or move time backwards.
+  function estimate(seed, t) {
+    const span = 180,
+      n = Math.floor(t / span);
+    function bias(index) {
+      const sky = forecast(seed, index * span);
+      const limit = !sky.sun || sky.weather !== 'clear' ? 55 : 25;
+      const sample = Coast.hash(seed ^ Math.imul(0x61c88647, index + 1));
+      return (sample % (limit * 2 + 1)) - limit;
+    }
+    const f = (t % span) / span;
+    return Math.max(0, t + Math.round((1 - f) * bias(n) + f * bias(n + 1)));
+  }
+  const weatherPeriod = 300;
+  function forecast(seed, t) {
+    const phase = season(t),
+      slot = Math.floor(t / weatherPeriod);
+    const weather =
+      slot <= 1
+        ? 'clear'
+        : [
+            ['clear', 'clear', 'rain', 'fog', 'storm', 'clear', 'rain'],
+            ['snow', 'clear', 'snow', 'storm', 'fog', 'clear', 'snow'],
+            ['rain', 'rain', 'clear', 'fog', 'storm', 'rain', 'clear'],
+            ['clear', 'clear', 'clear', 'fog', 'storm', 'rain', 'clear'],
+          ][phase][Coast.hash(seed + slot) % 7];
+    const hour = (t % 1440) / 60,
+      sun = hour >= sunrise[phase] && hour < sunset[phase];
+    const temp =
+      [13, 2, 12, 21][phase] +
+      Math.round(4 * Math.sin(((hour - 9) / 24) * 2 * Math.PI)) +
+      { clear: 1, fog: -1, storm: -4, rain: -2, snow: -5 }[weather];
+    return {
+      phase,
+      temp,
+      weather,
+      sun,
+      year: Math.floor(t / (84 * 1440)) + 1,
+      date: (Math.floor(t / 1440) % 21) + 1,
+      name: seasons[phase],
+    };
+  }
+  return {
+    crops,
+    stations,
+    watts,
+    gridRange,
+    machineDraw,
+    windOutput,
+    bankOutput,
+    bankCapacity,
+    storedCharge,
+    heaterReady,
+    unitLabel,
+    waters,
+    bait,
+    trapBait,
+    weatherPeriod,
+    forecast,
+    season,
+    seasons,
+    names,
+    dayPhase,
+    estimate,
+  };
+})();
+Object.assign(Journey.prototype, {
+  outName(n) {
+    return Tales.outposts[Math.floor(n / 3)][n % 3];
+  },
+  vicinity() {
+    return this.world.remote.find((a) => Coast.range(a.p, this.s.p) <= 10);
+  },
+  timeSource() {
+    if (this.radio()?.battery > 0) return 'radio';
+    return this.tool('watch') ? 'watch' : 'estimate';
+  },
+  timeReading(t = this.s.t, estimated = false) {
+    const source = estimated ? 'estimate' : this.timeSource();
+    const minutes = source === 'estimate' ? Almanac.estimate(this.s.seed, t) : t;
+    return { source, minutes, phase: Almanac.dayPhase(minutes) };
+  },
+  climate(t = this.s.t) {
+    return Almanac.forecast(this.s.seed, t);
+  },
+  structures(type, p = this.s.p, r = Infinity) {
+    return this.s.stations.filter((q) => Coast.range(p, q) <= r && this.get(q)?.k === type);
+  },
+  bank(p = this.s.p, links = this.structures('battery', p, Almanac.gridRange)) {
+    let fullest;
+    for (const q of links) {
+      const bank = this.get(q);
+      if (!fullest || bank.charge > fullest.charge) fullest = bank;
+    }
+    return fullest;
+  },
+  // Animate the actual station supplying the upgrade or power. A portable
+  // tool roll and hand recipes have no fixed point in the world.
+  stationTile(at) {
+    const action = at === 'Fire' ? 'fire' : at === 'Bench' ? 'bench' : Almanac.stations[at];
+    if (!action) return null;
+    const sites = this.nearby(3).filter(([, f]) => f.action === action);
+    const cost = Almanac.watts[at];
+    if (cost) return sites.find(([p]) => this.bank(p)?.charge >= cost)?.[0] ?? null;
+    const site = sites.find(([, f]) => f.up) || sites[0];
+    if (site) return site[0];
+    return at === 'Fire' && this.baseAt()?.heatUntil > this.s.t ? this.lotAt().flue : null;
+  },
+  // Reach is measured from Mae to the station. The cable run starts at
+  // that station, even when Mae stands on the far side of its work area.
+  craftBank(at) {
+    if (!Almanac.watts[at]) return null;
+    const p = this.stationTile(at);
+    return p == null ? null : this.bank(p);
+  },
+  powered(at, bank = this.craftBank(at)) {
+    return !Almanac.watts[at] || (bank?.charge ?? 0) >= Almanac.watts[at];
+  },
+  // The focus panel must not age actual storage. Check stored fuel on a
+  // copy, including the effect of any nested bags and an expiring stove.
+  generatorFuel() {
+    const usable = (o) => o.i === 'charcoal' && o.d > 0 && !this.worn(o);
+    if (this.s.bag.some(usable)) return true;
+    for (const [p, f] of this.stores()) {
+      if (!this.storeItems(p, f).some(usable)) continue;
+      const copy = { ...f, items: f.items.map((o) => ({ ...o })) };
+      this.freshen(copy);
+      if (this.storeItems(p, copy).some(usable)) return true;
+    }
+    return false;
+  },
+  generatorPlan(links) {
+    let target = null;
+    let space = 0;
+    for (const q of links) {
+      const bank = this.get(q);
+      const room = Almanac.bankCapacity(bank) - bank.charge;
+      if (room > space) {
+        target = q;
+        space = room;
+      }
+    }
+    return { target, units: Math.min(6, space) };
+  },
+  runGenerator(p) {
+    const f = this.get(p);
+    if (f?.k !== 'machinery' || !f.built || Coast.range(this.s.p, p) > 1)
+      return this.fail('Stand beside a working generator.');
+    const links = this.structures('battery', p, Almanac.gridRange);
+    if (!links.length) return this.fail('Place a bank within nine tiles of the generator.');
+    const { target, units } = this.generatorPlan(links);
+    if (target == null) return this.fail('All linked battery banks are full.');
+    const fuel = this.ingredients({ charcoal: 1 });
+    if (!fuel) return this.fail('The generator needs one charcoal.');
+    this.remove(fuel[0]);
+    this.get(target).charge += units;
+    this.advance(15);
+    this.log('The generator supplied ' + Almanac.unitLabel(units) + ' to the battery bank.', 'craft');
+    return true;
+  },
+  // Read both installed and proposed layouts from the same connections.
+  // A removed station immediately drops out of s.stations during transport.
+  powerInfo(k, p, f = null) {
+    const { gridRange, machineDraw } = Almanac;
+    const cost = machineDraw[k];
+    if (!cost && !['battery', 'windmill', 'heater', 'machinery'].includes(k)) return null;
+    if (!f && this.get(p)?.k === k) f = this.get(p);
+    if (k === 'machinery' && (f ? !f.built : !!this.get(p))) return null;
+    const links = [];
+    const result = (online, label, detail) => ({ online, label, links, detail });
+    // A bank just short of a batch must not display a full batch of energy.
+    const units = (n) => Math.floor(n * 100) / 100;
+    if (k === 'battery') {
+      let turbines = 0,
+        generators = 0;
+      for (const q of this.s.stations) {
+        if (q === p || Coast.range(p, q) > gridRange) continue;
+        const station = this.get(q);
+        const type = station?.k;
+        if (type === 'windmill') turbines++;
+        else if (type === 'machinery' && station.built) generators++;
+        else if (type !== 'heater' && !machineDraw[type]) continue;
+        links.push(q);
+      }
+      const output = Almanac.bankOutput(turbines, f?.up, this.climate());
+      const charge = f?.charge ?? 0;
+      const loads = links.length - turbines - generators;
+      const input = output
+        ? 'Generation supplies ' + units(output) + ' units per hour.'
+        : f?.up
+          ? 'Solar generation resumes at dawn.'
+          : generators
+            ? 'Run a generator with charcoal.'
+            : 'Place a turbine or generator within ' + gridRange + ' tiles.';
+      const manual = generators
+        ? generators + (generators === 1 ? ' manual generator, ' : ' manual generators, ')
+        : '';
+      return result(
+        charge > 0 || output > 0,
+        (output ? 'Online' : charge ? 'Stored' : 'Empty') +
+          ' · ' +
+          units(charge) +
+          ' / ' +
+          Almanac.bankCapacity(f),
+        input + ' ' + manual + loads + (loads === 1 ? ' load in range.' : ' loads in range.')
+      );
+    }
+    links.push(...this.structures('battery', p, gridRange));
+    if (k === 'machinery') {
+      const plan = this.generatorPlan(links);
+      const count = links.length;
+      const ready = plan.units > 0 && this.generatorFuel();
+      const label = !count
+        ? 'No bank in range'
+        : !plan.units
+          ? 'Banks full'
+          : !ready
+            ? 'Needs charcoal'
+            : 'Ready · +' + Almanac.unitLabel(plan.units);
+      const banks = count + (count === 1 ? ' bank' : ' banks') + ' within ' + gridRange + ' tiles. ';
+      const action = plan.units
+        ? 'One charcoal supplies ' +
+          Almanac.unitLabel(plan.units) +
+          ' to the bank with the most room in 15 minutes.'
+        : 'One charcoal supplies up to 6 units in 15 minutes. A bank needs free capacity.';
+      return { ...result(ready, label, banks + action), ...plan };
+    }
+    if (!links.length)
+      return result(false, 'No bank in range', 'Place a battery bank within ' + gridRange + ' tiles.');
+    if (k === 'windmill') {
+      const count = links.length;
+      return result(
+        true,
+        'Online · ' + units(Almanac.windOutput(this.weather)) + ' units/h',
+        'Supplies ' +
+          count +
+          (count === 1 ? ' battery bank.' : ' battery banks.') +
+          ' Output changes with the weather.'
+      );
+    }
+    const charge = this.bank(p).charge;
+    const available =
+      'The fullest bank holds ' + units(charge) + (units(charge) === 1 ? ' unit.' : ' units.');
+    if (k === 'heater') {
+      const on = f?.on !== false;
+      const online = on && Almanac.heaterReady(charge);
+      return result(
+        online,
+        !on ? 'Switched off' : online ? 'Online · 1 unit/h' : 'Low charge',
+        available + ' Heating draws one unit per hour.'
+      );
+    }
+    const online = charge >= cost;
+    return result(
+      online,
+      online ? 'Online · ' + cost + ' units/batch' : 'Low · ' + units(charge) + ' / ' + cost + ' units',
+      available + ' Each batch needs ' + cost + ' units.'
+    );
+  },
+  service(p, f) {
+    if (f.k === 'battery') f.charge = 0;
+    if (f.k === 'relay') f.powerUntil = this.s.t + 14400;
+    if (f.k === 'beehive') f.honey = 0;
+    if (f.k === 'garden') {
+      f.moist = 55;
+      f.fertile = 62;
+      f.growth = 0;
+    }
+    this.s.stations.push(p);
+    if (f.k === 'heater') f.on = true;
+  },
+  heated(p) {
+    if (this.baseAt(p)?.heatUntil > this.s.t) return true;
+    return this.structures('heater', p, 5).some((q) => this.get(q).on && this.get(q).active);
+  },
+  tickBase(dt, climate) {
+    const s = this.s;
+    if (!s.stations.length) return;
+    const { weather, phase, temp } = climate,
+      wet = weather === 'rain' || weather === 'storm';
+    // A full bank can accept power again after each minute of heater use.
+    // Cache connections for the action, then choose the fullest linked bank
+    // on each draw. Emptying partway through an action is handled by timeSlice.
+    const banks = this.structures('battery').map((p) => {
+      const f = this.get(p);
+      const turbines = this.structures('windmill', p, Almanac.gridRange).length;
+      return { f, output: Almanac.bankOutput(turbines, f.up, climate), cap: Almanac.bankCapacity(f) };
+    });
+    const heaters = [];
+    for (const p of this.structures('heater')) {
+      const f = this.get(p);
+      f.active = false;
+      if (f.on) heaters.push({ p, f, links: this.structures('battery', p, Almanac.gridRange) });
+    }
+    for (let remaining = dt; remaining > 0 && banks.length; ) {
+      const step = heaters.length ? Math.min(1, remaining) : remaining;
+      remaining -= step;
+      for (const { f, output, cap } of banks)
+        f.charge = Almanac.storedCharge(Math.min(cap, f.charge + (output * step) / 60));
+      for (const { p, f, links } of heaters) {
+        const bank = this.bank(p, links);
+        f.active = !!bank && Almanac.heaterReady(bank.charge, step);
+        if (f.active) bank.charge = Almanac.storedCharge(Math.max(0, bank.charge - step / 60));
+      }
+    }
+    for (const p of s.stations) {
+      const f = this.get(p);
+      if (!f) continue;
+      if (f.k === 'beehive' && phase !== 1) f.honey = Math.min(100, f.honey + dt / 57.6);
+      else if (f.k === 'garden') {
+        const outdoors = this.world.roofs[p] == null;
+        const nearHeat = this.heated(p);
+        f.moist = Stock.clamp(
+          f.moist + (dt / 60) * (wet && outdoors ? 7 : -(f.up ? 0.42 : 1) * (0.6 + Math.max(1, temp) * 0.028))
+        );
+        if (!f.crop || f.growth >= 100) continue;
+        const spec = Almanac.crops[f.crop],
+          favoured = spec[2].includes(phase);
+        const needsHeat = !f.up && phase === 1 && f.crop !== 'kale';
+        if (needsHeat && !nearHeat) continue;
+        // The stove may go cold halfway through a turn while the player is away.
+        const expiry = needsHeat ? this.stoveMinutes(p) : Infinity;
+        const growing =
+          expiry < dt && !this.structures('heater', p, 5).some((q) => this.get(q).active) ? expiry : dt;
+        if (f.moist <= 0 || f.fertile <= 0) continue;
+        const speed =
+          (favoured ? 1 : 0.57) *
+          (f.up ? 1.35 : 1) *
+          (f.moist < 20 ? 0.48 : 1) *
+          (f.fertile < 15 ? 0.56 : 1) *
+          (1 + this.tier('farmer') * 0.04);
+        f.growth = Stock.clamp(f.growth + (growing * 100 * speed) / (spec[0] * 1440));
+        f.moist = Stock.clamp(f.moist - (growing * spec[3]) / 60);
+        if (f.growth >= 100)
+          this.log(
+            Stock.defs[f.crop].name + ' ready at ' + Tales.sites[this.world.site(p)][0] + '.',
+            'discovery'
+          );
+      }
+    }
+  },
+  farm(p, op, i) {
+    const f = this.get(p);
+    if (f?.k !== 'garden' || Coast.range(this.s.p, p) > 1) return false;
+    if (op === 'plant') {
+      if (f.crop || !Almanac.crops[i]) return false;
+      const a = this.ingredients({ seeds: 1 });
+      if (!a) return this.fail('Make a packet from nettles and brambles.');
+      f.crop = i;
+      f.grade = a[0].q;
+      this.remove(a[0]);
+      f.growth = 0;
+    } else if (op === 'water') {
+      const a = this.ingredients({ water: 1 }) || this.ingredients({ brine: 1 });
+      if (!a) return this.fail('Bring clean or ditch water.');
+      this.remove(a[0]);
+      const can = this.tool('watering');
+      for (const q of this.structures('garden', p, can ? 5 : 0)) this.get(q).moist = 100;
+      this.wear(can);
+    } else if (op === 'feed') {
+      const waste =
+        this.stock().find((o) => Stock.defs[o.i].cat === 'Food' && !o.d) ||
+        this.tool('bone') ||
+        this.tool('herb');
+      if (!waste) return this.fail('Carry spoiled food, bone or sea nettles.');
+      this.remove(waste);
+      f.fertile = 100;
+    } else if (op === 'reap') {
+      if (!f.crop || f.growth < 100 || f.items.length) return false;
+      const q = Math.min(125, Math.round(f.grade * 0.6 + f.fertile * 0.32 + 22 + this.tier('farmer') * 2));
+      const n = Almanac.crops[f.crop][1] + (f.up ? 1 : 0) + Math.floor(this.tier('farmer') / 3);
+      f.items = [...Array(n).fill(f.crop), 'seeds', ...(f.fertile >= 75 ? ['seeds'] : [])].map((i) =>
+        this.create(i, 'Home grown at ' + Tales.sites[this.site][0], q, 100)
+      );
+      f.fertile = Stock.clamp(f.fertile - 28);
+      f.crop = null;
+      f.growth = 0;
+      this.gain('farmer', 5);
+    } else return false;
+    this.gain('farmer');
+    this.advance(14);
+    this.emit('craft');
+    return true;
+  },
+  cover(p) {
+    let woods = 0,
+      water = 0;
+    for (let i = -5; i <= 5; i++)
+      for (let j = -5; j <= 5; j++) {
+        const q = p + i + j * Coast.W;
+        if (Coast.range(q, p) > 5) continue;
+        if (['tree', 'bush'].includes(this.get(q)?.k)) woods++;
+        if ('wm'.includes(this.world.ground[q])) water++;
+      }
+    return { woods, water };
+  },
+  trapOdds(p, bait) {
+    const { woods, water } = this.cover(p),
+      coast = water >= 4 && ['bait', 'meat'].includes(bait);
+    const animal = coast ? 'crab' : ['meat', 'potato'].includes(bait) ? 'boar' : 'hare';
+    const chance = Stock.clamp(
+      27 +
+        Math.min(40, coast ? water * 2 : woods * 3) +
+        (this.get(p).up ? 17 : 0) +
+        (this.night ? 9 : 0) +
+        this.tier('farmer') * 3 +
+        (bait === 'carrot' || bait === 'meat' ? 13 : 0),
+      10,
+      96
+    );
+    return { animal, chance };
+  },
+  setTrap(p, i) {
+    const f = this.get(p);
+    if (
+      f?.k !== 'net' ||
+      !f.built ||
+      f.trap ||
+      f.items.length ||
+      Coast.range(p, this.s.p) > 1 ||
+      !Almanac.trapBait.includes(i)
+    )
+      return false;
+    const agent = this.ingredients({ [i]: 1 });
+    if (!agent) return this.fail('Missing bait.');
+    const odds = this.trapOdds(p, i);
+    this.remove(agent[0]);
+    f.trap = { ...odds, i, due: this.s.t + (f.up ? 360 : 720), roll: Math.floor(this.random() * 100) };
+    this.gain('farmer');
+    this.advance(8);
+    this.emit('craft');
+    return true;
+  },
+  checkTrap(p) {
+    const f = this.get(p),
+      t = f?.trap;
+    if (!t || this.s.t < t.due || Coast.range(this.s.p, p) > 1) return false;
+    f.trap = null;
+    this.advance(5);
+    if (t.roll >= t.chance) {
+      this.log('Empty trap. Something took the bait.', 'warn');
+      return false;
+    }
+    const list =
+      t.animal === 'crab'
+        ? ['crab', 'crab']
+        : t.animal === 'boar'
+          ? ['meat', 'meat', 'bone', 'leather']
+          : ['meat', 'bone', 'leather'];
+    if (f.up) list.push(t.animal === 'crab' ? 'crab' : 'meat');
+    f.items = list.map((i) => {
+      const o = this.create(i, 'Trap · ' + t.animal, 96, 100);
+      o.b = o.t = t.due;
+      return Stock.age(o, this.s.t, 28);
+    });
+    this.gain('farmer', 4);
+    this.emit('loot');
+    return true;
+  },
+  onWater() {
+    return (
+      Coast.neighbours(this.s.p).some(
+        (p) => ['w', 'm'].includes(this.world.ground[p]) || (this.tide && this.world.ground[p] === 'u')
+      ) || ['w', 'm'].includes(this.ground)
+    );
+  },
+  dig() {
+    const soil = ['a', 'g', 'd', 'u', 's'].includes(this.ground);
+    if (!soil) return this.fail('Dig in soft soil or sand.');
+    const n = ['rain', 'storm'].includes(this.weather) ? 4 : 2;
+    for (let k = 0; k < n; k++)
+      this.give(this.create('bait', 'Dug at ' + Tales.sites[this.site][0], 95, 100));
+    this.advance(20);
+    this.gain('field');
+    this.emit('loot');
+    return true;
+  },
+  waters() {
+    return this.ground === 'w' || this.site % 4 === 3 ? 2 : this.site % 4 === 2 ? 1 : 0;
+  },
+  stockFish(i) {
+    const water = this.waters(),
+      cold = this.climate().phase === 1;
+    const species =
+      water === 2
+        ? ['cod', 'fish', 'crab']
+        : water === 1
+          ? ['fish', 'crab', 'eel']
+          : ['perch', 'fish', 'eel'];
+    let shoal = [...species];
+    if (this.night) shoal.push('eel', 'eel', 'eel');
+    if (i === 'meat' && water > 0) shoal.push('crab', 'crab', 'crab');
+    if ((i === 'lure' && water === 2) || (cold && water > 0)) shoal.push('cod', 'cod');
+    if (i === 'bait' && water === 0) shoal.push('perch', 'perch');
+    const feeding = (this.hour >= 5 && this.hour < 8) || (this.hour >= 17 && this.hour < 20);
+    const chance = Stock.clamp(
+      51 +
+        this.tier('angler') * 3 +
+        (feeding ? 18 : 0) +
+        (i === 'lure' || i === 'bait' ? 15 : 0) +
+        (this.tide && water ? 10 : 0) +
+        (this.weather === 'rain' ? 9 : this.weather === 'storm' ? -18 : 0) -
+        (cold ? 9 : 0),
+      20,
+      97
+    );
+    return { shoal, chance };
+  },
+  cast(i) {
+    if (this.s.line || !this.tool('rod') || !this.onWater() || !Almanac.bait.includes(i))
+      return this.fail('Stand at the water with a sea rod.');
+    const bait = this.tool(i);
+    if (!bait) return this.fail('Bring bait or make a lure.');
+    const { shoal, chance } = this.stockFish(i);
+    if (i !== 'lure') this.remove(bait);
+    else this.wear(bait);
+    const falls = this.s.falls;
+    this.wear(this.tool('rod'), 0.6);
+    this.advance(18);
+    if (this.s.falls !== falls) return false;
+    this.gain('angler');
+    if (this.random() * 100 >= chance) {
+      this.log('A ripple. No bite this time.', 'warn');
+      return false;
+    }
+    const target = shoal[Math.floor(this.random() * shoal.length)];
+    this.s.line = {
+      target,
+      dist: target === 'cod' ? 38 : 28,
+      strain: 38,
+      force: Math.floor(this.random() * 32) + 8,
+    };
+    this.emit('discovery');
+    return true;
+  },
+  reelDistance() {
+    const rod = this.tool('rod');
+    return 9 + (rod ? Stock.effective(rod, 'catch') : 0) + Math.floor(this.tier('angler') / 2);
+  },
+  reel(action) {
+    const f = this.s.line;
+    if (!f) return false;
+    if (action === 'cut') {
+      this.s.line = null;
+      return false;
+    }
+    const levels = { reel: [24, this.reelDistance()], hold: [-10, 4], ease: [-43, -3] };
+    if (!levels[action]) return false;
+    const [strain, metres] = levels[action];
+    f.strain += f.force + strain;
+    f.dist -= metres;
+    f.force = 4 + Math.floor(this.random() * 39);
+    this.advance(2);
+    if (!this.s.line) return false;
+    if (f.strain >= 100 || f.strain < 0 || f.dist > 65) {
+      this.log(f.strain >= 100 ? 'The line snapped.' : 'The line went slack.', 'warn');
+      this.s.line = null;
+      return false;
+    }
+    if (f.dist <= 0) {
+      const o = this.create(
+        f.target,
+        'Caught at ' + Tales.sites[this.site][0],
+        83 + Math.floor(this.random() * 30) + this.tier('angler'),
+        100
+      );
+      this.s.line = null;
+      this.gain('angler', 5);
+      this.log('Landed ' + Stock.defs[f.target].name + '.', 'loot');
+      this.give(o);
+      return false;
+    }
+    this.emit('select');
+    return true;
+  },
+});

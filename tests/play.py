@@ -1,0 +1,1123 @@
+"""Offline interaction checks. Run with Python Playwright and Chromium installed.
+
+    python3 tests/play.py
+    python3 tests/play.py dist/Saltline.html
+
+Each invocation uses temporary browser profiles and a temporary local download.
+No game saves, network services or external test fixtures are needed.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+from time import monotonic
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+GAME = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "index.html"
+
+
+class Player:
+    def __init__(self, browser, touch=False):
+        self.touch = touch
+        self.errors = []
+        self.page = browser.new_page(
+            offline=True,
+            accept_downloads=True,
+            viewport={"width": 390, "height": 844} if touch else {"width": 1280, "height": 720},
+            has_touch=touch,
+            is_mobile=touch,
+            reduced_motion="reduce",
+        )
+        self.page.set_default_timeout(15000)
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.on("request", lambda r: self.errors.append(r.url) if r.url.startswith("http") else None)
+        self.page.goto(GAME.as_uri())
+        self.js = self.page.evaluate
+        self.key = self.page.keyboard.press
+        self.mode("title")
+
+    def mode(self, value):
+        assert not self.errors, self.errors
+        actual = self.page.locator("body").get_attribute("data-mode")
+        assert actual == value, f"Expected {value}, reached {actual}"
+        assert self.js("document.documentElement.scrollWidth <= innerWidth + 1"), f"Overflow in {value}"
+
+    def button(self, action):
+        return self.page.locator(f'button[data-a="{action}"]:visible').first
+
+    def click(self, action):
+        button = self.button(action)
+        if self.touch:
+            button.tap()
+        else:
+            button.click()
+        if action.split(":")[0] in {"makeitem", "basework", "baseupgrade", "improve", "dig", "restoregen", "generator"}:
+            self.wait_for_work()
+
+    def wait_for_work(self):
+        self.page.wait_for_function("mode !== 'work'")
+        assert not self.errors, self.errors
+
+    def tile(self, target):
+        # A directional key may have just confirmed a construction site.
+        self.wait_for_work()
+        # Derive the location of the rendered tile. The pointer goes through
+        # the same HUD hit testing, zoom and camera as a normal click or tap.
+        self.page.wait_for_function("cam.hero.p === S.p && !cam.hero.moving")
+        x, y = self.js(
+            """p => {
+                const rect=world.getBoundingClientRect();
+                return [rect.left + (Coast.x(p)*32+16-cam.left)*rect.width/world.width,
+                        rect.top + (Coast.y(p)*32+16-cam.top)*rect.height/world.height];
+            }""",
+            target,
+        )
+        if self.touch:
+            self.page.touchscreen.tap(x, y)
+        else:
+            self.page.mouse.click(x, y)
+        self.wait_for_work()
+
+    def start(self):
+        self.click("new")
+        self.mode("setup")
+        # Use the in-game seed control for the same coast on desktop and touch.
+        self.page.locator("#worldSeed").fill("3")
+        self.click("begin")
+        self.mode("intro")
+        self.click("play")
+        self.mode("play")
+        assert self.js("S.seed === 3 && S.p === G.world.start && !S.steps && !S.searches")
+        assert self.js("world.width > 160 && world.height > 100 && world.getContext('2d').getImageData(0,0,1,1).data[3]")
+
+    def pack_individually(self, destination):
+        self.mode("loot")
+        assert not self.button("all").count()
+        self.click(f"openbag:{destination}")
+        count = self.js("G.get(lootP).items.length")
+        for serial in self.js("G.get(lootP).items.map(o=>o.n)"):
+            self.click(f"inspect:{serial}")
+            take = self.button(f"take:{serial}")
+            if take.is_disabled():
+                continue
+            self.click(f"take:{serial}")
+            count -= 1
+            assert self.js("G.get(lootP).items.length") == count
+            assert self.js("n => G.item(n).bagId", serial) == destination
+
+    def drag_item(self, serial, destination, cancel=False):
+        # Use actual pointer hit testing, including scrolled rows and rail chips.
+        source = self.page.locator(f'.left .entry[data-a="inspect:{serial}"]')
+        if destination == "store":
+            target = self.page.locator('[data-drop="store"]:visible').first
+        else:
+            target = self.page.locator(f'.bag-rail [data-a="openbag:{destination}"]')
+
+        def centre(element):
+            box = element.bounding_box()
+            return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+        source.scroll_into_view_if_needed()
+        target.scroll_into_view_if_needed()
+        x, y = centre(source)
+        end_x, end_y = centre(target)
+        if self.touch:
+            # Playwright's touchscreen only exposes tap. Chromium's raw touch
+            # input exercises long press, pointer capture and native scrolling.
+            session = self.page.context.new_cdp_session(self.page)
+
+            def finger(event, points):
+                session.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+
+            finger("touchStart", [{"x": x, "y": y}])
+            self.page.wait_for_timeout(310)
+            for step in range(1, 7):
+                finger("touchMove", [{"x": x + (end_x - x) * step / 6, "y": y + (end_y - y) * step / 6}])
+            finger("touchEnd", [])
+            session.detach()
+        else:
+            self.page.mouse.move(x, y)
+            self.page.mouse.down()
+            self.page.mouse.move(end_x, end_y, steps=8)
+            if cancel:
+                assert "left" in self.page.locator(".packing-ghost").inner_text()
+                delta, projected = self.js("""n => {
+                    const list=G.get(lootP).items;
+                    const item=list.find(o=>o.n===n);
+                    const grams=G.grams(G.bundle(item,list));
+                    return ['+'+grams/1000+' kg', (G.grams(S.bag)+grams)/1000+' / '+G.maxKg+' kg'];
+                }""", serial)
+                assert self.page.locator(".packing-ghost .carry-hint").text_content() == delta+" → "+projected
+                assert self.page.locator(".inventory header .capacity b").text_content() == projected
+                self.key("Escape")
+                assert not self.page.locator(".packing-ghost").count()
+            self.page.mouse.up()
+        self.mode("loot")
+
+    def export_save(self):
+        self.mode("pause")
+        with self.page.expect_download() as local:
+            self.click("export")
+        download = local.value
+        assert download.suggested_filename.endswith(".json")
+        blob = download.path().read_bytes()
+        exported = json.loads(blob)
+        assert exported["format"] == "saltline-1"
+        assert exported["s"] == self.js("S")
+        return {"name": download.suggested_filename, "mimeType": "application/json", "buffer": blob}
+
+    def import_save(self, file, slot):
+        self.mode("title")
+        self.click("worlds")
+        self.mode("worlds")
+        with self.page.expect_file_chooser() as chooser:
+            self.click("import")
+        chooser.value.set_files(file)
+        self.click(f"restore:{slot}")
+        self.mode("play")
+        assert self.js("slot") == slot
+        assert self.js("S") == json.loads(file["buffer"])["s"], "Imported world did not round-trip"
+
+    def craft_pack(self):
+        self.mode("craft")
+        self.click("crafttab:Ready")
+        pack = self.js("Stock.plans.findIndex(p=>p.i==='pack')")
+        self.click(f"choose:{pack}")
+        self.click(f"makeitem:{pack}")
+        assert self.js("S.crafted === 1 && !!G.tool('pack')?.from")
+        return self.js("G.tool('pack').n")
+
+    def move_item(self, item, destination):
+        before = self.js("G.load()")
+        self.click(f"inspect:{item}")
+        self.click(f"moveitem:{item}")
+        self.click(f"moveto:{item}:{destination}")
+        self.mode("pack")
+        assert self.js("n => G.item(n).bagId ?? 0", item) == destination
+        assert self.js("G.load()") == before, "Repacking changed the carried weight or limit"
+
+
+def desktop(browser):
+    p = Player(browser)
+    page, js, key, click = p.page, p.js, p.key, p.click
+    click("guide")
+    p.mode("guide")
+    key("Escape")
+    p.mode("title")
+    p.start()
+    key("d")
+    assert js("S.p===G.world.start+1")
+    key("ArrowLeft")
+    assert js("S.p===G.world.start && S.steps===2")
+    key("Tab")
+    p.tile(js("G.world.start - Coast.W - 1"))
+    p.mode("loot")
+    assert js("S.searches === 1")
+    wire = js("G.get(lootP).items.find(o=>o.i==='wire').n")
+    click(f"inspect:{wire}")
+    before = js("G.get(lootP).items.length")
+    key("t")
+    key("Space")
+    assert js("G.get(lootP).items.length") == before
+    click(f"moveitem:{wire}")
+    click(f"moveto:{wire}:-1")
+    assert js("n => G.item(n)?.bagId === -1", wire)
+    assert js("G.get(lootP).items.length") == before - 1
+    p.pack_individually(-3)
+    p.pack_individually(-4)
+    assert js("G.get(lootP).items.length===0 && !!G.tool('wood') && !!G.tool('nails')")
+    key("Escape")
+    key("c")
+    number = p.craft_pack()
+    key("Escape")
+    key("i")
+    p.mode("pack")
+    click("invtab:Bags")
+    click(f"inspect:{number}")
+    assert "Components" in page.locator(".right").text_content()
+    assert not p.button(f"equip:{number}").count()
+    assert js("!G.equipped('back') && G.load().maxKg === 20")
+    pack_load = js("G.bagLoad(G.tool('pack'))")
+    assert pack_load["used"] == 0 and pack_load["capacity"] == 13000
+
+    # Move just one of two identical bottles directly into the new pack.
+    sling = js("G.tool('sling').n")
+    bottle, other = js("G.contents(G.tool('sling')).filter(o=>o.i==='water').map(o=>o.n)")
+    used = js("G.bagLoad(G.tool('sling')).used")
+    click("invtab:All")
+    click(f"openbag:{sling}")
+    assert p.button(f"inspect:{other}").count()
+    p.move_item(bottle, number)
+    assert js("G.bagLoad(G.tool('pack')).used") == 600
+    assert js("G.bagLoad(G.tool('sling')).used") == used - 600
+    click(f"openbag:{number}")
+    assert p.button(f"inspect:{bottle}").count() and not p.button(f"inspect:{other}").count()
+    click("openbag:0")
+    key("Escape")
+    key("b")
+    p.mode("build")
+    click("choose:fence")
+    click("place:fence")
+    p.mode("play")
+    key("ArrowDown")
+    assert js("S.built===1 && G.get(G.world.start+Coast.W)?.built && !G.pass(G.world.start+Coast.W)")
+    p.tile(js("G.world.start+Coast.W"))
+    p.mode("structure")
+    key("Escape")
+    p.tile(js("G.world.start-1"))
+    page.wait_for_function("S.p===G.world.start-1")
+    key("r")
+    p.mode("rest")
+    click("home")
+    assert js("S.p===S.home")
+    key("x")
+    assert js("S.stealth")
+    key("j")
+    p.mode("book")
+    click("tab:coast")
+    click("find:0")
+    p.mode("map")
+    click("pin")
+    p.mode("play")
+    assert js("S.pin===G.world.marks[0]")
+    key("m")
+    atlas = page.locator("#atlas")
+    rect = atlas.bounding_box()
+    atlas.click(position={"x": rect["width"] * .4, "y": rect["height"] * .6})
+    new_pin = js("mapSpot")
+    assert new_pin != js("S.pin")
+    click("pin")
+    assert js("S.pin") == new_pin
+    key("Escape")
+    p.mode("pause")
+    paused_at = js("S.t")
+    click("guide")
+    p.mode("guide")
+    key("Escape")
+    p.mode("pause")
+    click("settings")
+    p.mode("settings")
+    page.locator('input[data-opt="music"]').press("Home")
+    assert js("opts.music===0")
+    click("switch:markers")
+    click("zoom")
+    click("credits")
+    p.mode("credits")
+    key("Escape")
+    key("Escape")
+    p.mode("pause")
+    assert js("S.t") == paused_at
+    save = p.export_save()
+    original = js("S")
+    print("Looted, crafted a pack, moved a bottle between bags, built a fence and exported a save.", flush=True)
+
+    page.reload()
+    p.mode("title")
+    click("continue")
+    p.mode("play")
+    assert js("S") == original, "Reload changed the saved world"
+    assert js("opts.music===0 && opts.markers && opts.zoom!==1")
+    assert js("G.get(G.world.start+Coast.W)?.k==='fence' && G.get(G.world.start-Coast.W-1).items.length===0")
+    key("p")
+    click("title")
+    p.import_save(save, 2)
+    assert js("read('save1')") == original, "Import overwrote a different slot"
+    key("i")
+    click(f"openbag:{number}")
+    assert p.button(f"inspect:{bottle}").count() and not p.button(f"inspect:{other}").count()
+    assert js("n => G.item(n).bagId", other) == sling
+    assert not p.errors, p.errors
+    print("Continued the original slot and imported the same save into a second slot.", flush=True)
+    page.close()
+
+
+def bag_storage(browser):
+    p = Player(browser)
+    js, click = p.js, p.click
+    p.start()
+    sling, water = js("[G.tool('sling').n, G.tool('water').n]")
+    p.tile(js("G.world.start-Coast.W-1"))
+    p.pack_individually(sling)
+    # Bulky timber stays outside even after taking the smaller supplies.
+    used = js("G.bagLoad(G.tool('sling')).used")
+    assert 3750 < used <= 5000
+    assert js("G.get(lootP).items.some(o=>o.i==='wood')")
+    log = js("G.get(lootP).items.find(o=>o.i==='wood').n")
+    click(f"additems:{sling}")
+    assert p.button(f"moveto:{log}:{sling}").is_disabled()
+    click(f"inspect:{sling}")
+    assert not p.button(f"strip:{sling}").count()
+    click(f"store:{sling}")
+    assert js("!G.tool('sling') && !G.tool('water') && !G.tool('wire')")
+    click(f"openbag:{sling}")
+    click(f"inspect:{water}")
+    click(f"moveitem:{water}")
+    click(f"moveto:{water}:-2")
+    assert js("n => G.item(n)?.bagId===-2", water)
+    click(f"inspect:{sling}")
+    click(f"take:{sling}")
+    assert js("G.bagLoad(G.tool('sling')).used") == used - 600
+    click(f"additems:{sling}")
+    click(f"moveto:{water}:{sling}")
+    assert js("G.bagLoad(G.tool('sling')).used") == used
+    assert js("S.bag.every(o=>!o.bagId || G.item(o.bagId))")
+    assert not p.errors, p.errors
+    print("Packed up to the volume limit and unpacked one bottle from a stored bag.", flush=True)
+    p.page.close()
+
+
+def named_storage(browser):
+    p = Player(browser, touch=True)
+    p.start()
+    page, click, js = p.page, p.click, p.js
+    chest, sling = js("[G.world.start - Coast.W - 1, G.tool('sling').n]")
+    p.tile(chest)
+
+    def nickname(container, name, cancel=False):
+        click(f"rename:{container}")
+        page.locator("#containerName").fill(name)
+        if cancel:
+            p.key("Escape")
+        else:
+            page.get_by_role("button", name="Save name").tap()
+        page.locator("dialog").wait_for(state="detached")
+        p.mode("loot")
+
+    nickname("store", "Pier stores")
+    nickname("store", "Discard this", cancel=True)
+    destination = page.locator('.packing-hint [data-drop="store"]')
+    assert "Wooden chest · Pier stores" in destination.text_content()
+    click(f"openbag:{sling}")
+    nickname(sling, "Line & <bait>")
+    head = page.locator(".left .container-top")
+    assert "Canvas satchel · Line & <bait>" in head.text_content() and not page.locator('bait').count()
+    before = head.bounding_box()["y"]
+    js("document.querySelector('.item-list').scrollTop = 9000")
+    assert js("document.querySelector('.item-list').scrollTop") > 50
+    assert head.bounding_box()["y"] == before
+    assert "Pier stores" in destination.text_content()
+    click("openbag:-1")
+    nickname(-1, "Keys")
+    click("openbag:0")
+    p.drag_item(sling, "store")
+    click(f"openbag:{sling}")
+    assert "Line & <bait>" in head.text_content()
+    nickname(sling, "Tackle")
+    click("close")
+    click("pause")
+    page.reload()
+    click("continue")
+    p.tile(chest)
+    assert "Wooden chest · Pier stores" in destination.text_content()
+    assert "Keys" in p.button("openbag:-1").text_content()
+    assert "Tackle" in p.button(f"openbag:{sling}").text_content()
+    click(f"openbag:{sling}")
+    click(f"inspect:{sling}")
+    click(f"take:{sling}")
+    assert js("G.tool('sling').nickname") == "Tackle"
+    nickname(sling, "")
+    assert "Tackle" not in p.button(f"openbag:{sling}").text_content()
+    print("Named storage, pinned contents, cancellation, transfers and save recovery passed.", flush=True)
+    page.close()
+
+
+def drag_loot(browser, touch=False):
+    p = Player(browser, touch=touch)
+    js, click, drag = p.js, p.click, p.drag_item
+    p.start()
+    p.tile(js("G.world.start-Coast.W-1"))
+    p.mode("loot")
+    sling, log, first, second = js("""() => {
+        const chest = G.get(lootP).items;
+        return [G.tool('sling').n, chest.find(o=>o.i==='wood').n,
+                ...chest.filter(o=>o.i==='cloth').slice(0,2).map(o=>o.n)];
+    }""")
+    start, count = js("[S.t, G.get(lootP).items.length]")
+    if not touch:
+        before = js("[S.bag, G.get(lootP).items, openBagId, selected]")
+        drag(log, -1, cancel=True)
+        assert js("[S.bag, G.get(lootP).items, openBagId, selected]") == before
+    drag(log, -1)
+    assert js("n => G.item(n)?.bagId===-1", log), "Log missed the left pocket"
+    assert js("G.get(lootP).items.length") == count - 1
+
+    # One log leaves 250 ml. The 320 ml canvas strip must stay in the chest.
+    inventory = "[S.bag, G.get(lootP).items]"
+    before = js(inventory)
+    drag(first, -1)
+    assert js(inventory) == before, "Rejected drop changed either inventory"
+    assert "needs 70 ml more space." in p.page.locator("#notices").inner_text()
+    click(f"inspect:{second}")
+    assert js("selected") == second, "Dropping swallowed the next inspection"
+    drag(first, sling)
+    assert js("n=>G.item(n)?.bagId", first) == sling and js("n=>!G.item(n)", second)
+    assert js("G.get(lootP).items.length") == count - 2
+
+    # Repack, return one log, then leave the loaded bag in storage.
+    click("openbag:0")
+    weight = js("G.load()")
+    drag(log, -3)
+    assert js("n=>G.item(n)?.bagId===-3", log) and js("G.load()") == weight
+    drag(log, "store")
+    assert js("n=>!G.item(n) && G.get(lootP).items.some(o=>o.n===n && !o.bagId)", log)
+    click("openbag:0")
+    drag(sling, "store")
+    assert js("n=>!G.item(n) && !G.tool('water')", sling)
+    weight = js("G.load()")
+    drag(second, sling)
+    assert js("n=>G.get(lootP).items.find(o=>o.n===n)?.bagId", second) == sling
+    assert js("G.load()") == weight, "Moving supplies within the chest changed carried weight"
+    click(f"openbag:{sling}")
+    drag(second, -2)
+    assert js("n=>G.item(n)?.bagId===-2", second)
+    assert js("n=>G.get(lootP).items.find(o=>o.n===n)?.bagId", first) == sling
+    assert js("S.t") == start, "Moving supplies advanced time"
+    assert not p.errors, p.errors
+    print(f"{'Touch' if touch else 'Mouse'} drags, storage, nested bags and capacity rejection passed.", flush=True)
+    p.page.close()
+
+
+def furnishing(browser):
+    p = Player(browser, touch=True)
+    js, click = p.js, p.click
+    p.start()
+    toolbar = p.page.locator('#toolbar [data-a="base"]')
+    assert not toolbar.count()
+    # Start just outside the cottage. The preview should work at its gate.
+    js("""S.beasts=[]; S.p=Coast.neighbours(G.world.lots[9].gates[0]).find(q=>!G.lotAt(q)&&G.pass(q));
+          G.reveal(); play()""")
+    assert toolbar.is_visible() and not js("G.lotAt()")
+    click("base")
+    click("baseplan:bed")
+    assert not p.button("place:bed").count()
+    click("enterbase")
+    p.page.wait_for_function("mode==='base' && G.lotAt()?.key===9")
+    assert p.button("place:bed").is_disabled()
+    click("baseplan:claim")
+    click("basework:claim")
+    click("close")
+
+    def supply(req):
+        assert js("""req => Object.entries(req).every(([i,n]) =>
+            Array.from({length:n},()=>G.give(G.create(i,'Fixture',100,100))).every(Boolean))""", js(req))
+
+    # Furnish a clear floor tile and upgrade that particular bunk from the same list.
+    js("""S.p=G.lotAt().tiles.find(q=>G.pass(q)&&Coast.neighbours(q).every(t=>G.lotAt(t)===G.lotAt()&&G.pass(t)));
+          G.reveal(); play()""")
+    supply("Stock.structures.bed[2]")
+    click("base")
+    for code in ("roof", "bed", "chest", "up-bed"):
+        assert p.button(f"baseplan:{code}").count()
+    click("basefilter:Ready")
+    click("baseplan:bed")
+    click("place:bed")
+    p.mode("play")
+    target = js("Coast.neighbours(S.p).find(q=>G.canBuild(q,G.lotAt()))")
+    p.tile(target)
+    assert js("q=>G.get(q)?.built && G.get(q).k==='bed'", target)
+    supply("Stock.improvements.bed[1]")
+    click("base")
+    click("basefilter:Upgrades")
+    click(f"baseplan:up-{target}")
+    click(f"baseupgrade:{target}")
+    p.mode("base")
+    assert js("q=>G.get(q).up", target)
+    print("Doorway preview, unified building list, bunk placement and warm berth upgrade passed.", flush=True)
+    p.page.close()
+
+
+def base_building(browser):
+    p = Player(browser, touch=True)
+    js, click = p.js, p.click
+    p.start()
+    click("build")
+    click("base")
+    p.mode("base")
+    assert not p.button("basework:claim").count()
+    # Walk into the cottage from the quay. Supply materials only, then do
+    # each job through the touch interface and confirm it survives a reload.
+    gate = js("G.world.lots[9].gates.find(q=>G.pass(q))")
+    click(f"point:{gate}")
+    p.mode("map")
+    click("go")
+    p.page.wait_for_function("q => S.p === q", arg=gate)
+    assert js("G.lotAt().key===9 && G.lotAt().holes>0 && !G.baseAt()")
+
+    def supply(op):
+        assert js("""op => Object.entries(G.basePlans()[op].req).every(([i,n]) =>
+            Array.from({length:n},()=>G.give(G.create(i,'Fixture',100,100))).every(Boolean))""", op)
+
+    # The HUD must point straight at roof repair, even on an unclaimed building.
+    holes = js("G.lotAt().holes")
+    assert f"{holes} leak" in p.button("baseplan:roof").inner_text().lower()
+    click("baseplan:roof")
+    p.mode("base")
+    assert p.page.locator("#floor-plan").is_visible()
+    materials = p.page.locator(".roof-repair .need")
+    assert materials.count() == js("Object.keys(G.basePlans().roof.req).length")
+    assert materials.locator(".warn").count(), "Missing repair materials should be marked"
+    supply("roof")
+    click("basework:claim")
+    assert js("!!G.baseAt()")
+    assert materials.locator(".good").count() == materials.count() > 0
+    click("basework:roof")
+    assert js("G.baseAt().roof && G.lotAt().holes===0")
+    click("close")
+    p.mode("play")
+    assert not p.button("baseplan:roof").count(), "Leak alert remained after sealing"
+    click("base")
+    for op in ("shutters", "insulation", "stove", "stoke"):
+        supply(op)
+        click(f"baseplan:{op}")
+        click(f"basework:{op}")
+        p.mode("base")
+    assert js("G.protectedAt() && G.inside && G.conditions().hot && G.baseWarmth()===54")
+    assert js("G.baseAt().heatUntil - S.t") > 600
+    assert js("G.station('Fire')")
+    click("close")
+    click("weather")
+    assert "Your base" in p.page.locator("main").text_content()
+    click("base")
+    click("close")
+    click("book")
+    click("tab:home")
+    assert p.button(f"point:{gate}").count()
+    click("close")
+    click("pause")
+    original = js("S.bases")
+    p.page.reload()
+    click("continue")
+    assert js("S.bases") == original and js("G.lotAt().key===9 && G.protectedAt() && G.conditions().hot")
+    js("S.p=G.world.lots[10].gates[0];play()")
+    p.key("l")
+    p.mode("base")
+    assert js("!!G.lotAt().owner") and not p.button("basework:claim").count()
+    assert not p.errors, p.errors
+    print("Claiming a cottage, securing, sealing, insulating, heating, reloading and ownership passed.", flush=True)
+    p.page.close()
+
+
+def conditions(browser):
+    p = Player(browser)
+    page, js, key, click = p.page, p.js, p.key, p.click
+    p.start()
+    key("c")
+    search = page.locator("#recipeQuery")
+    search.press_sequentially("linen")
+    assert "Field dressing" in page.locator(".left").text_content()
+    assert "First aid kit" in page.locator(".left").text_content()
+    search.fill("catapult")
+    catapult = js("projectId('catapult')")
+    click(f"choose:{catapult}")
+    assert search.input_value() == "catapult"
+    assert "Noise radius" in page.locator(".right").text_content()
+    click("close")
+    # The HUD reports this square's exposure separately from the building.
+    js("""S.p=G.world.lots[9].tiles.find(q => G.roofGap(q) && G.pass(q)); G.reveal(); play()""")
+    assert "Roof gap overhead" in page.locator("#env").text_content()
+    js("S.t=6600; play()")
+    assert js("G.conditions().soak > 0") and "Roof leaking here" in page.locator("#env").text_content()
+    key("q")
+    assert "under a gap" in page.locator(".left").text_content()
+    click("baseplan:roof")
+    p.mode("base")
+    assert page.locator(".roof-repair").is_visible()
+    click("close")
+    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); play()")
+    assert js("G.conditions().sheltered && !G.conditions().soak")
+    assert not page.locator("#env.roof-gap").count() and p.button("baseplan:roof").count()
+    js("S.p=G.world.start; play()")
+    # Give Mae a dry bag and a wound during the first rainy afternoon.
+    js("S.t=6600; S.hp=43; S.bleed=5; G.give(G.create('drybag','Fixture',100,100)); play()")
+    bag, dressing = js("[G.tool('drybag').n, G.tool('bandage').n]")
+    protection = "['bandage','water'].map(i => G.itemWeather(G.tool(i)).shield)"
+    before, water = js(protection)
+    key("q")
+    p.mode("weather")
+    assert "Rain" in page.locator(".forecast").text_content() and js("G.conditions().soak > 0")
+    click(f"gear:{dressing}")
+    p.mode("pack")
+    assert "in 1 h" in page.locator(".itemWeather").text_content()
+    p.move_item(dressing, bag)
+    click("close")
+    after, other = js(protection)
+    assert after > before and other == water
+    click("weather")
+    click(f"openbag:{bag}")
+    p.mode("pack")
+    click(f"inspect:{dressing}")
+    assert "Roll-top dry bag" in page.locator(".itemWeather").text_content()
+    click("close")
+
+    key("ArrowLeft")  # Bunk at the quay.
+    page.locator("button.bars").click()
+    p.mode("aid")
+    assert "Stop bleeding" in page.locator("main").text_content()
+    click(f"heal:{dressing}")
+    p.mode("aid")
+    assert js("n => !G.item(n) && S.hp>43 && !S.bleed", dressing)
+    now, hp = js("[S.t, Math.round(S.hp)]")
+    click("rest")
+    p.mode("rest")
+    assert js("S.t") == now
+    gain = int(p.button("sleep:4").locator("span.good").text_content())
+    click("sleep:4")
+    p.mode("play")
+    assert gain > 0 and js("[S.t, Math.round(S.hp)]") == [now + 240, hp + gain]
+    print("Rain, dry bag protection, first aid and the four-hour recovery preview passed.", flush=True)
+    page.close()
+
+
+def item_effects(browser):
+    p = Player(browser, touch=True)
+    page, js, click = p.page, p.js, p.click
+    p.start()
+    # At the quay fire the starter knife can dry and rust at the same time.
+    js("G.tool('knife').w=80")
+    assert js("G.give(G.create('torch','Fixture',100,100))")
+    knife, torch, start = js("[G.tool('knife').n,G.tool('torch').n,S.t]")
+    click("pack")
+    click(f"inspect:{knife}")
+    for effect in ("drying", "rusting"):
+        assert page.locator(f'.right [data-effect="{effect}"]').first.is_visible()
+    click("effects")
+    p.mode("effects")
+    summary = page.locator("main").text_content().lower()
+    assert "drying" in summary and "rusting" in summary
+    click(f"gear:{knife}")
+    p.mode("pack")
+    assert js("n => selected===n && G.item(n).w===80", knife)
+    assert js("S.t") == start, "Viewing effects advanced the clock"
+
+    click(f"inspect:{torch}")
+    click(f"ignite:{torch}")
+    p.mode("pack")
+    burning = page.locator('.right [data-effect="burning"]')
+    assert "burning" in burning.first.text_content().lower()
+    lit_at, fuel = js("[S.t,G.burningTorch().fuel]")
+    click("close")
+    p.tile(js("G.world.start+1"))
+    page.wait_for_function("S.p===G.world.start+1")
+    elapsed = js("S.t") - lit_at
+    assert elapsed > 0 and js("G.burningTorch().fuel") == fuel - elapsed
+    assert js("G.tool('knife').w < 80 && G.tool('knife').d < 97")
+    click("effectfilter:rusting")
+    p.mode("effects")
+    assert p.button(f"gear:{knife}").count()
+    click("pack")
+    click(f"inspect:{torch}")
+    assert burning.first.is_visible()
+    click(f"extinguish:{torch}")
+    p.mode("pack")
+    assert not burning.count() and js("!G.burningTorch()")
+    assert not p.errors, p.errors
+    print("Touch inspection, simultaneous drying and rusting, torch fuel and extinguishing passed.", flush=True)
+    page.close()
+
+
+def timekeeping(browser):
+    p = Player(browser)
+    page, js, click = p.page, p.js, p.click
+    p.start()
+    def check_estimate(panel="#hud"):
+        phase = js("G.timeReading().phase")
+        text = page.locator(panel).inner_text()
+        assert phase and js("G.timeReading().source") == "estimate"
+        assert phase.casefold() in text.casefold() and not re.search(r"\d{1,2}:\d\d", text), text
+
+    check_estimate()
+    for key, action in (("r", "rest"), ("q", "weather"), ("k", "effects")):
+        p.key(key)
+        p.mode(action)
+        check_estimate("main")
+        click("close")
+
+    # Search the cottage luggage and take the watch into a pocket. Leaving
+    # it in storage near Mae must not provide a clock.
+    luggage = js("""() => {
+        const target=G.world.lots[9].tiles.find(q=>G.get(q)?.k==='suitcase');
+        S.beasts=[];
+        S.p=Coast.neighbours(target).find(q=>G.pass(q));
+        G.reveal(); play();
+        return target;
+    }""")
+    p.tile(luggage)
+    p.mode("loot")
+    watch = js("G.get(lootP).items.find(o=>o.i==='watch').n")
+    assert js("G.timeReading().source") == "estimate"
+    click(f"inspect:{watch}")
+    click(f"moveitem:{watch}")
+    click(f"moveto:{watch}:-1")
+    click("close")
+    assert js("G.timeReading().source") == "watch"
+    minutes = js("S.t")
+    assert f"{minutes // 60 % 24:02}:{minutes % 60:02}" in page.locator("#hud").inner_text()
+    js("n => {G.item(n).d=0; play()}", watch)
+    check_estimate()
+    js("n => {G.item(n).d=100; play()}", watch)
+    p.tile(luggage)
+    click(f"inspect:{watch}")
+    click(f"store:{watch}")
+    assert js("n=>G.get(lootP).items.some(o=>o.n===n)", watch)
+    click("close")
+    p.mode("play")
+    check_estimate()
+    print("Day phases, menu clocks and working, broken and stored watches passed.", flush=True)
+    page.close()
+
+
+def radio_hud(browser):
+    p = Player(browser, touch=True)
+    page, js, click = p.page, p.js, p.click
+    p.start()
+    hud = page.locator("#radio-hud")
+    assert hud.is_hidden()
+    assert js("G.give(G.create('radio','Fixture',100,100)) && !G.terminal()")
+    js("G.radio().battery=0; play()")
+    assert hud.is_hidden() and js("G.timeReading().source") == "estimate"
+    js("G.radio().battery=80; play()")
+    assert hud.is_visible() and js("G.timeReading().source") == "radio"
+    assert "07:30" in hud.inner_text()
+
+    # Receive a real local bulletin, then make the newest packet outgoing.
+    # Previewing the inbox must neither mark it read nor display the sent copy.
+    js("G.listen(false)")
+    first = js("S.messages[0].copy")
+    js("""() => {
+        const peer = {name:'Ivy', z:0, hop:1, p:S.p};
+        G.remember(peer, 'message', 'Jetty clear', peer.p);
+        G.remember(peer, 'message', 'Copy that', peer.p, true);
+        play();
+    }""")
+    preview = hud.inner_text().casefold()
+    assert "ivy" in preview and "jetty clear" in preview and "copy that" not in preview
+    assert "2 unread" in preview and js("G.unread().length") == 2
+    hud.tap()
+    p.mode("radio")
+    assert "Jetty clear" in page.locator("#lcd").text_content()
+    assert js("G.unread().map(m=>m.copy)") == [first]
+    click("close")
+    click("pause")
+    page.reload()
+    click("continue")
+    p.mode("play")
+    assert hud.is_visible() and js("G.unread().map(m=>m.copy)") == [first]
+    assert "1 unread" in hud.inner_text().casefold()
+    hud.tap()
+    assert first in page.locator("#lcd").text_content()
+    click("close")
+    p.mode("play")
+    assert hud.is_visible() and js("G.unread().length") == 0
+    assert "0 unread" in hud.inner_text().casefold()
+    js("G.radio().battery=0; play()")
+    assert hud.is_hidden() and js("G.timeReading().source") == "estimate"
+    print("Powered handset time, mobile unread previews, individual reads and reload passed.", flush=True)
+    page.close()
+
+
+def receive_only(p):
+    p.mode("radio")
+    assert "Receive only" in p.page.locator("main").text_content()
+    assert p.js("!G.terminal()")
+    assert p.js("S.messages[0].copy") in p.page.locator("#lcd").text_content()
+    blocked = p.page.locator(
+        "main button:is([data-a=reply],[data-a=transmit],[data-a^='compose:'],[data-a^='send:']):enabled"
+    )
+    assert not blocked.count()
+    p.click("radioTab:links")
+    assert not blocked.count()
+
+
+def radio_mail(browser):
+    p = Player(browser, touch=True)
+    page, js, click = p.page, p.js, p.click
+    p.start()
+    assert js("['radio','laptop'].every(i => G.give(G.create(i,'Fixture',100,100)))")
+    laptop = js("G.terminal().n")
+    click("radio")
+    assert p.button("reply").is_enabled()
+
+    def send(action, message):
+        parent = js("S.messages[0].id") if action == "reply" else None
+        click(action)
+        p.mode("compose")
+        editor = page.locator("#meshText")
+        assert p.button("transmit").is_disabled()
+        assert editor.get_attribute("maxlength") == "160"
+        # Type real shortcuts, including v, to check the radio stays open during input.
+        editor.press_sequentially(message)
+        assert editor.input_value() == message
+        click("transmit")
+        p.mode("radio")
+        assert js("!S.messages[0].out && S.messages[1].out")
+        assert js("S.messages[0].parent===S.messages[1].id")
+        assert js("S.messages[1].parent") == parent
+        assert js("S.messages[0].copy") in page.locator("#lcd").text_content()
+        click("older")
+        assert message in page.locator("#lcd").text_content()
+
+    send("reply", "Over. Mae's at the quay. How's the weather?")
+    assert js("S.messages[0].channel==='weather'")
+    click("radioTab:links")
+    sent = """I've got spare wire & twine. Meet at "Shed <B>"?"""
+    send("compose:0", sent)
+    click("close")
+
+    # Leave the laptop behind and prove the radio retains both directions after a reload.
+    click("pack")
+    click(f"inspect:{laptop}")
+    click(f"drop:{laptop}")
+    click("close")
+    click("pause")
+    save = p.export_save()
+    page.reload()
+    p.import_save(save, 2)
+    click("radio")
+    receive_only(p)
+    click("close")
+    click("radio")
+    click("older")
+    assert sent in page.locator("#lcd").text_content()
+    assert js("G.radio().battery===92 && S.messages.length===5")
+    p.mode("radio")
+    print("Mobile replies, composing and importing handset history without a laptop passed.", flush=True)
+    page.close()
+
+
+def activities(browser):
+    p = Player(browser)
+    js, key, click = p.js, p.key, p.click
+    p.start()
+    key("v")
+    p.mode("radio")
+    assert "No handset" in p.page.locator("main").text_content()
+    assert not p.page.locator('button[data-a^="send:"]').count()
+    click("close")
+
+    # Supply equipment only. Use the controls for movement, time and each activity.
+    gear = ["radio", "wood", "wood", "nails", "seeds", "trap", "berries", "rod"]
+    assert js("gear => gear.every(i => G.give(G.create(i,'Fixture',100,100)))", gear)
+    start_clock = js("S.t")
+    key("v")
+    receive_only(p)
+    assert js("S.messages.length===1 && S.messages[0].channel==='bulletin'")
+    click("close")
+
+    assert js("G.give(G.create('phone','Fixture',100,100))")
+    key("v")
+    assert p.button("reply").is_enabled()
+    click("radioTab:links")
+    click("send:report:0")
+    click("radioTab:links")
+    click("send:weather:0")
+    assert js("S.messages.filter(m=>!m.out).slice(0,2).map(m=>m.channel)") == ["weather", "report"]
+    assert js("G.radio().battery===92") and js("S.t") == start_clock + 4
+    assert js("S.messages[0].copy") in p.page.locator("#lcd").text_content()
+    click("close")
+
+    def build(kind, direction, tile):
+        key("b")
+        click(f"choose:{kind}")
+        click(f"place:{kind}")
+        key(direction)
+        p.tile(tile)
+        p.mode("structure")
+
+    plot, trap = js("[S.p+1, S.p-Coast.W]")
+    build("garden", "ArrowRight", plot)
+    click(f"sow:{plot}:kale")
+    click(f"irrigate:{plot}")
+    assert js("p => G.get(p).crop==='kale' && G.get(p).moist>95 && !G.tool('seeds')", plot)
+    click("close")
+    build("net", "ArrowUp", trap)
+    click(f"bait:{trap}:berries")
+    assert js("p => G.get(p).trap.i==='berries' && !G.tool('berries')", trap)
+    assert not p.button(f"checktrap:{trap}").count()
+    click("close")
+
+    key("f")
+    click("dig")
+    click("dig")
+    click("close")
+    for _ in range(4):
+        key("ArrowDown")
+    key("ArrowLeft")
+    assert js("G.onWater()")
+    key("f")
+    for _ in range(4):
+        click("cast:bait")
+        if js("!!S.line"):
+            break
+    p.mode("line")
+    for _ in range(40):
+        if not js("S.line"):
+            break
+        pull = js("S.line.strain + S.line.force")
+        click("reel:reel" if pull < 76 else "reel:ease")
+    p.mode("shore")
+    assert js("!S.line && S.bag.some(o=>o.h.startsWith('Caught at '))")
+    click("close")
+
+    for _ in range(4):
+        key("ArrowUp")
+    for hours in (8, 4):
+        key("r")
+        click(f"sleep:{hours}")
+    p.tile(trap)
+    click(f"checktrap:{trap}")
+    assert js("([a,b]) => !G.get(a).trap && G.get(b).growth>0", [trap, plot])
+    click("close")
+    p.mode("play")
+    print("Radio, growing kale, baiting and checking a snare, casting and landing a catch passed.", flush=True)
+    p.page.close()
+
+
+def mobile(browser):
+    p = Player(browser, touch=True)
+    p.start()
+    for panel in ("weather", "aid"):
+        p.click(panel)
+        p.mode(panel)
+        p.click("close")
+    p.tile(p.js("G.world.start-Coast.W-1"))
+    p.mode("loot")
+    p.pack_individually(-3)
+    p.pack_individually(-4)
+    assert p.js("G.get(lootP).items.length===0")
+    p.click("close")
+    p.click("craft")
+    pack = p.craft_pack()
+    p.click("close")
+    p.click("pack")
+    p.mode("pack")
+    sling, dressing = p.js("[G.tool('sling').n, G.tool('bandage').n]")
+    p.click(f"openbag:{sling}")
+    p.move_item(dressing, -1)
+    p.click("openbag:-1")
+    p.move_item(dressing, pack)
+    p.click(f"openbag:{pack}")
+    assert p.button(f"inspect:{dressing}").count()
+    p.click("close")
+    p.click("map")
+    p.mode("map")
+    p.click("find:2")
+    p.click("pin")
+    p.mode("play")
+    assert p.js("S.pin===G.world.marks[2]")
+    p.click("pause")
+    p.mode("pause")
+    p.click("play")
+    p.tile(p.js("G.world.start+1"))
+    p.page.wait_for_function("S.p===G.world.start+1")
+    p.mode("play")
+    print("Touch controls passed on a 390 × 844 emulated phone.", flush=True)
+    p.page.close()
+
+
+def chart_zoom(browser, touch=False):
+    p = Player(browser, touch=touch)
+    page, js = p.page, p.js
+    p.start()
+    # Scaling the walking view changes neither game time nor the chart scale.
+    position = js("[S.p,S.t]")
+    if touch:
+        gesture = page.context.new_cdp_session(page)
+        for event, radius in (("touchStart", 42), ("touchMove", 72), ("touchEnd", 0)):
+            points = [{"x": 195 + sign * radius, "y": 425, "id": i}
+                      for i, sign in enumerate((-1,1))] if radius else []
+            gesture.send("Input.dispatchTouchEvent", {"type": event, "touchPoints": points})
+        gesture.detach()
+    else:
+        p.key("=")
+    page.wait_for_function("cam.zoom > 1")
+    p.mode("play")
+    assert js("[S.p,S.t]") == position and js("!route.length")
+    p.key("-")
+    p.key("0")
+    assert js("cam.zoom") == 1
+    p.click("map")
+    p.mode("map")
+    atlas = page.locator("#atlas")
+    box = atlas.bounding_box()
+    x = round(box["x"] + box["width"] * .43)
+    y = round(box["y"] + box["height"] * .58)
+    dx, dy = round(box["width"] / 10), -round(box["height"] / 8)
+    select = page.touchscreen.tap if touch else page.mouse.click
+    select(x, y)
+    target = js("mapSpot")
+    assert target != js("S.p")
+
+    # Zoom around a selected point, then drag from empty map space. Neither
+    # gesture should move the selection. The same tile must follow the pan.
+    if touch:
+        session = page.context.new_cdp_session(page)
+
+        def fingers(event, *points):
+            session.send("Input.dispatchTouchEvent", {
+                "type": event,
+                "touchPoints": [{"x": a, "y": b, "id": i} for i, (a, b) in enumerate(points)],
+            })
+
+        radius = round(box["width"] / 14)
+        fingers("touchStart", (x - radius, y), (x + radius, y))
+        for r in (2 * radius, 3 * radius):
+            fingers("touchMove", (x - r, y), (x + r, y))
+        fingers("touchEnd")
+    else:
+        page.mouse.move(x, y)
+        page.mouse.wheel(0, -300)
+    page.wait_for_function("Number(document.querySelector('#atlas').dataset.zoom) > 1.5")
+    assert js("mapSpot") == target
+
+    if touch:
+        fingers("touchStart", (x - dx, y))
+        fingers("touchMove", (x, y + dy))
+        fingers("touchEnd")
+        session.detach()
+    else:
+        page.mouse.move(x - dx, y)
+        page.mouse.down()
+        page.mouse.move(x, y + dy, steps=5)
+        page.mouse.up()
+    assert js("mapSpot") == target
+    select(x, y)
+    assert js("mapSpot") != target
+    select(x + dx, y + dy)
+    assert js("mapSpot") == target
+    fit = page.get_by_role("button", name="Fit", exact=True)
+    fit.tap() if touch else fit.click()
+    assert float(atlas.get_attribute("data-zoom")) == 1
+    assert js("mapSpot") == target
+    p.click("pin")
+    p.mode("play")
+    assert js("S.pin") == target
+    print(f"{'Touch' if touch else 'Mouse'} chart zoom, pan, fit and pin passed.", flush=True)
+    page.close()
+
+
+if __name__ == "__main__":
+    start = monotonic()
+    with sync_playwright() as pw:
+        chromium = pw.chromium.launch()
+        try:
+            desktop(chromium)
+            bag_storage(chromium)
+            named_storage(chromium)
+            drag_loot(chromium)
+            drag_loot(chromium, touch=True)
+            furnishing(chromium)
+            base_building(chromium)
+            conditions(chromium)
+            item_effects(chromium)
+            activities(chromium)
+            mobile(chromium)
+            timekeeping(chromium)
+            radio_hud(chromium)
+            radio_mail(chromium)
+            chart_zoom(chromium)
+            chart_zoom(chromium, touch=True)
+        finally:
+            chromium.close()
+    print(f"Passed offline UI checks in {monotonic()-start:.1f} s.")

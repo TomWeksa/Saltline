@@ -1,0 +1,937 @@
+// Panels for field work and local trade. All resources and timing belong to Journey.
+function projectId(i) {
+  return plans.findIndex((r) => r.i === i);
+}
+function knowHow(i, label) {
+  return btn('recipe:' + projectId(i), label || 'Make ' + defs[i].name, 'small');
+}
+function passage(p) {
+  const f = G.get(p);
+  if (!f) return play();
+  const k = f.k,
+    plan = structures[k],
+    improve = Stock.improvements[k];
+  const goods = f.items?.length;
+  const grid = G.powerInfo(k, p, f);
+  let actions = '',
+    details = '',
+    op = btn('station:' + p, 'Use', 'primary');
+  const switches = (op, copy) => btn(op + ':' + p, copy, 'primary');
+  if (k === 'machinery') {
+    op = btn('generator:' + p, 'Run · 15 min', 'primary', !grid?.online);
+    details = line('Fuel per run', '1 charcoal') + knowHow('charcoal', 'Make charcoal');
+  } else if (['chair', 'sofa', 'table'].includes(k)) {
+    op = mainBtn('rest', 'Rest');
+  } else if (k === 'garden') {
+    const seasons = Almanac.seasons;
+    op = f.crop && f.growth >= 100 ? switches('reap', 'Harvest') : '';
+    details =
+      '<div class="numbers">' +
+      line('Moisture', pct(ceil(f.moist))) +
+      line('Fertility', pct(f.fertile)) +
+      (f.crop ? line('Growth', pct(floor(f.growth))) + line('Crop', defs[f.crop].name) : '') +
+      '</div>';
+    if (f.crop) {
+      if (G.climate().phase === 1 && !f.up && f.crop !== 'kale' && !G.heated(p) && f.growth < 100)
+        details += text('Winter frost has stopped growth. Heat this plot or fit a glasshouse.');
+      details += text('A dry or exhausted plot stops growing until it is tended. Rain waters outdoor beds.');
+    } else if (!goods) {
+      const has = G.ingredients({ seeds: 1 });
+      details += section(
+        'Sow · one packet',
+        !has
+          ? text('Carry seeds or mix a packet from nettles and berries.') + knowHow('seeds', 'Make seeds')
+          : Object.entries(Almanac.crops)
+              .map(([i, r]) =>
+                btn(
+                  'sow:' + p + ':' + i,
+                  picture(i) +
+                    '<span>' +
+                    defs[i].name +
+                    tag(r[2].map((n) => seasons[n]).join(' · ')) +
+                    '</span>' +
+                    tag(r[0] + ' days') +
+                    svg('next'),
+                  'entry'
+                )
+              )
+              .join('')
+      );
+    }
+    actions = row(
+      btn('irrigate:' + p, 'Water ' + (G.tool('watering') ? 'nearby plots' : 'plot')),
+      btn('feed:' + p, 'Add compost')
+    );
+    details += text(
+      'Water with a clean bottle or runoff. Use spoiled provisions, bone or sea nettles to feed the soil. A harvest returns seed.'
+    );
+  } else if (k === 'net') {
+    const { water, woods } = G.cover(p),
+      baits = Almanac.trapBait.filter((i) => G.ingredients({ [i]: 1 }));
+    op = f.trap && f.trap.due <= S.t ? switches('checktrap', 'Check trap') : '';
+    details = line('Tree cover', woods + ' tiles') + line('Nearby water', water + ' tiles');
+    if (!goods)
+      details += f.trap
+        ? text(
+            'Set for ' +
+              f.trap.animal +
+              '. Chance ' +
+              pct(f.trap.chance) +
+              '. Check promptly to keep the catch fresh.'
+          )
+        : section(
+            'Bait the snare',
+            baits.length
+              ? baits
+                  .map((i) => {
+                    const { animal, chance } = G.trapOdds(p, i);
+                    return btn(
+                      'bait:' + p + ':' + i,
+                      picture(i) +
+                        '<span>' +
+                        defs[i].name +
+                        tag(animal + ' · ' + (f.up ? 6 : 12) + ' h') +
+                        '</span>' +
+                        pct(chance),
+                      'entry'
+                    );
+                  })
+                  .join('')
+              : text('Forage for berries, dig up worms or bring meat, carrots, wheat or potatoes.')
+          );
+    details += text(
+      'Use worms or meat near water for crabs. Wooded ground and nightfall improve your odds on land.'
+    );
+  } else if (k === 'relay') {
+    op = btn('radio', 'Open mesh', 'primary');
+    if (!f.up) actions = row(btn('charge:' + p, 'Refuel repeater', '', f.powerUntil > S.t + 9 * 1440));
+    details = text(
+      'A dry cell lasts ten days. Open the mesh to check which stations can route packets through this relay.'
+    );
+  } else if (k === 'beehive') {
+    op = btn('honey:' + p, 'Harvest', 'primary', f.honey < 100);
+  } else if (k === 'heater') op = switches('heater', f.on ? 'Switch off' : 'Switch on');
+  else if (['battery', 'windmill', 'fence'].includes(k)) op = '';
+  else if (Object.values(Almanac.stations).includes(k)) {
+    op = btn('machine:' + k, 'View recipes', 'primary');
+  }
+  const extra =
+    improve && !f.up
+      ? section(
+          'Upgrade to ' + improve[0],
+          text(improve[2]) +
+            needs(improve[1]) +
+            row(btn('improve:' + p, 'Upgrade · 45 min', '', !G.ingredients(improve[1])))
+        )
+      : '';
+  if (goods) {
+    const open = switches('station', 'Open storage');
+    if (k === 'machinery') actions += row(open);
+    else op = open;
+  }
+  show(
+    'structure',
+    heading(
+      namedContainer(f.up ? improve[0] : plan[0], f),
+      grid ? 'Facility · ' + grid.label : G.status(p),
+      k === 'chest' ? 'storeBox' : plan[1]
+    ) +
+      '<div class="scroll">' +
+      gridReadout(grid) +
+      text(f.up ? improve[2] : plan[3]) +
+      details +
+      actions +
+      extra +
+      '</div>' +
+      row(op, layoutLink(p), btn('dismantle:' + p, 'Dismantle', '', !!goods)),
+    'guide',
+    mode === 'structure'
+  );
+}
+function shore() {
+  if (S.line) return linePanel();
+  const ready = G.onWater(),
+    bait = Almanac.bait.filter((i) => G.tool(i));
+  const waters = G.waters();
+  const forecast = Almanac.waters[waters] + ' waters · ' + (G.tide ? 'High' : 'Low') + ' tide · ' + when(S.t);
+  const options = bait
+    .map((i) => {
+      const a = G.stockFish(i);
+      return btn(
+        'cast:' + i,
+        picture(i) +
+          '<span>' +
+          defs[i].name +
+          tag([...new Set(a.shoal)].map((k) => defs[k].name).join(' · ')) +
+          '</span><b>' +
+          a.chance +
+          '%</b>' +
+          svg('next'),
+        'entry'
+      );
+    })
+    .join('');
+  const cast = !ready
+    ? text('Walk to the edge of a river or the sea. A coracle lets you fish out in deep water.')
+    : !G.tool('rod')
+      ? text('Carry a working sea rod. You can make one by hand.') + knowHow('rod')
+      : !bait.length
+        ? text('Dig in soil or sand for worms. You can also use bread, berries, raw meat or a reusable lure.')
+        : section('Choose bait · chance of a bite', options);
+  show(
+    'shore',
+    heading('Fishing', forecast, 'rod') +
+      '<div class="scroll">' +
+      fishingView +
+      cast +
+      text(
+        'A cast takes 18 minutes. Dawn and dusk bring fish to the surface. Eels feed at night. Try meat on the flats or a lure offshore.'
+      ) +
+      row(btn('dig', 'Dig bait · 20 min'), btn('fill', 'Collect runoff', '', !ready), knowHow('lure')) +
+      '</div>',
+    'guide'
+  );
+}
+function linePanel() {
+  const l = S.line;
+  const meter = '<div class="gauge"><i style="width:' + pct(l.strain) + '"></i></div>';
+  const gauge = (id, verb, diff, dist) =>
+    btn(
+      'reel:' + id,
+      '<span>' +
+        verb +
+        tag(dist) +
+        '</span><b class="' +
+        (l.strain + l.force + diff >= 100 || l.strain + l.force + diff < 0 ? 'warn' : 'good') +
+        '">' +
+        (l.force + diff >= 0 ? '+' : '') +
+        (l.force + diff) +
+        '</b>',
+      'entry'
+    );
+  show(
+    'line',
+    heading('On the line', Almanac.waters[G.waters()] + ' · ' + when(S.t), 'rod') +
+      fishingView +
+      line('Distance to land', l.dist + ' m') +
+      line('Line tension', l.strain + ' / 100') +
+      meter +
+      text(
+        'The fish pulls with ' +
+          l.force +
+          ' strength. Each move shows the change in tension. Keep it between 0 and 99 while reeling the fish in.'
+      ) +
+      gauge('reel', 'Reel in', 24, 'Gain ' + G.reelDistance() + ' m') +
+      gauge('hold', 'Hold steady', -10, 'Gain 4 m') +
+      gauge('ease', 'Give line', -43, 'Lose 3 m') +
+      row(btn('reel:cut', 'Cut line')),
+    'compact'
+  );
+}
+function trade(z, remote = false) {
+  const offers = G.offers(z),
+    d = Tales.sites[z * 4 + 2],
+    standing = S.standing[z];
+  const goods = offers
+    .map((o, j) => {
+      const ok = G.ingredients({ [o.i]: o.n });
+      return btn(
+        'deal:' + z + ':' + j,
+        picture(o.i) +
+          '<span>' +
+          o.n +
+          ' ' +
+          defs[o.i].name +
+          tag(o.left ? o.left + ' trades left' : 'Sold out') +
+          '</span>' +
+          svg('next') +
+          picture(o.a) +
+          '<span>' +
+          o.m +
+          ' ' +
+          defs[o.a].name +
+          '</span>',
+        'entry deal',
+        !o.left || !ok || remote
+      );
+    })
+    .join('');
+  show(
+    'trade',
+    heading(d[1], d[0] + ' · Local market', 'sling') +
+      '<div class="scroll">' +
+      text(d[2]) +
+      line('Trust', standing < 4 ? standing + ' / 4 to unlock rare trades' : 'Regular customer') +
+      section('Give  →  Receive', goods) +
+      text(
+        'Offers change every two days. Traders accept usable goods from your pack or accessible storage. Equipped items stay with you.'
+      ) +
+      loadBar() +
+      '</div>' +
+      row(btn('pack', 'Inventory'), btn('radio', 'Radio')),
+    'guide',
+    mode === 'trade'
+  );
+}
+// Read the building at Mae's feet, including workshops with their roofs gone.
+function leakLabel(lot) {
+  return lot.holes + (lot.holes === 1 ? ' leak' : ' leaks');
+}
+function roofAlert(lot, survey = false) {
+  if (!lot?.holes || lot.owner) return '';
+  return btn(
+    'baseplan:roof',
+    svg('water') +
+      (G.isOpenRoof(lot) ? 'Open roof' : (survey ? 'Roof · ' : '') + leakLabel(lot)) +
+      ' <b>Fix roof</b>' +
+      svg('next'),
+    'roof-alert',
+    false,
+    'Fix roof · ' + leakLabel(lot) + ' in ' + lot.label
+  );
+}
+function roofGuide(lot, base, roof, ready) {
+  const scope = G.isOpenRoof(lot)
+    ? 'covers all ' + lot.holes + ' exposed tiles'
+    : lot.holes === 1
+      ? 'seals the leak'
+      : 'seals all ' + leakLabel(lot);
+  return (
+    '<div class="roof-repair"><h3>' +
+    svg('water') +
+    roof.name +
+    '<span>' +
+    roof.time +
+    ' min</span></h3>' +
+    text(
+      (base ? '' : '<strong>Claim this building first.</strong> ') +
+        'One repair from anywhere inside ' +
+        scope +
+        ', keeps storage dry and adds 12 insulation.'
+    ) +
+    '<div class="roof-needs">' +
+    (ready ? '<span class="good">Materials ready</span>' : '<span class="warn">Materials missing</span>') +
+    '<span>Have / need</span></div>' +
+    needs(roof.req) +
+    '</div>'
+  );
+}
+// The workshop can be previewed at a doorway. Work starts from inside.
+function buildingInRange() {
+  const here = G.lotAt();
+  if (here) return here;
+  for (const gate of Coast.neighbours(S.p)) {
+    const lot = G.lotAt(gate);
+    if (lot && !lot.owner && lot.gates.includes(gate) && G.pass(gate)) return lot;
+  }
+}
+function baseAlert() {
+  const lot = G.lotAt();
+  if (lot?.owner) return btn('base', svg('shield') + 'Occupied' + key('L'), 'base-alert');
+  return roofAlert(lot);
+}
+function baseLink() {
+  const lot = G.lotAt();
+  const label = lot
+    ? (lot.owner ? 'Occupied' : G.baseAt() ? 'Improve base' : 'Claim base') + ' · ' + lot.label
+    : 'Find a base';
+  return btn('base', svg('shield') + '<span>' + label + '</span>' + key('L') + svg('next'), 'base-link');
+}
+function propertyEntry(lot) {
+  const base = S.bases[lot.key],
+    p = base?.p ?? lot.gates.find((q) => G.pass(q)) ?? lot.gates[0];
+  if (p == null) return '';
+  const label = lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[G.world.site(p)][0];
+  return btn(
+    'point:' + p,
+    svg(base ? 'shield' : 'pin') +
+      '<span>' +
+      lot.label +
+      tag(label + ' · ' + x(p) + ' / ' + y(p)) +
+      '</span>' +
+      tag(base ? (base.shutters ? 'Secure' : 'Unsecured') : Coast.dist(S.p, p) + ' steps') +
+      svg('next'),
+    'entry'
+  );
+}
+function baseIndex() {
+  return Object.keys(S.bases)
+    .map((k) => propertyEntry(G.world.lots[k]))
+    .join('');
+}
+function nearbyBases() {
+  const candidates = Object.values(G.world.lots)
+    .filter((lot) => !lot.owner && !S.bases[lot.key] && lot.tiles.some((q) => G.seen[q]))
+    .sort((a, b) => Coast.dist(S.p, a.tiles[0]) - Coast.dist(S.p, b.tiles[0]));
+  return section(
+    'Vacant buildings on your chart',
+    candidates.slice(0, 5).map(propertyEntry).join('') ||
+      text('Explore a settlement to find vacant buildings.')
+  );
+}
+function basePanel(selected, filter = 'All') {
+  const lot = buildingInRange();
+  if (!lot || lot.owner) {
+    return show(
+      'base',
+      heading(
+        lot ? lot.label : 'Find a base',
+        lot ? 'Occupied · ' + lot.owner : 'Surveyed buildings',
+        'log'
+      ) +
+        '<div class="scroll">' +
+        text(
+          lot
+            ? lot.owner + ' lives here. Look for a vacant building to settle in.'
+            : 'Enter any vacant building, then press L or select Claim base. Mark as many safe places as you need along the coast.'
+        ) +
+        (Object.keys(S.bases).length ? section('Your bases', baseIndex()) : '') +
+        nearbyBases() +
+        '</div>' +
+        row(btn('build', 'Build'), btn('map', 'Map'), btn('book', 'Journal')),
+      'guide'
+    );
+  }
+  buildingList(lot, selected, filter);
+}
+// One list covers work on the shell, new fixtures and individual upgrades.
+// Each entry keeps its original simulation operation and time cost.
+function buildingProjects(lot) {
+  const base = S.bases[lot.key],
+    work = [];
+  const stock = {};
+  for (const o of G.stock()) if (o.d > 0 && !G.worn(o)) stock[o.i] = (stock[o.i] || 0) + 1;
+  const add = (group, code, plan, block = '') => {
+    const supplied = Object.entries(plan.req).every(([i, n]) => stock[i] >= n);
+    work.push({ group, code, ...plan, block, supplied, ready: !block && supplied });
+  };
+  for (const [op, plan] of Object.entries(G.basePlans(lot))) {
+    if (op === 'claim' && base) continue;
+    add('Building', op, plan, G.projectBlock(lot, op));
+  }
+
+  const installed = {};
+  for (const p of lot.tiles) {
+    const object = G.get(p);
+    if (object?.built) (installed[object.k] ??= []).push(p);
+  }
+  const fittings = ['bed', 'chest', 'bench', 'fire', 'fence'];
+  const rest = Object.keys(structures).filter((k) => !fittings.includes(k));
+  rest.sort((a, b) => structures[a][0].localeCompare(structures[b][0]));
+  for (const kind of [...fittings, ...rest]) {
+    const [name, icon, req, desc] = structures[kind];
+    add('Fittings', kind, {
+      name,
+      icon: kind === 'chest' ? 'storeBox' : icon,
+      req,
+      desc,
+      time: 24,
+      count: installed[kind]?.length || 0,
+    });
+  }
+  for (const fitting of work.filter((r) => r.group === 'Fittings')) {
+    const spec = Stock.improvements[fitting.code];
+    if (!spec) continue;
+    const [name, req, desc] = spec;
+    const units = installed[fitting.code] || [];
+    const upgrade = { name, icon: fitting.icon, req, desc, time: 45, kind: fitting.code };
+    if (!units.length) add('Upgrades', 'up-' + fitting.code, upgrade, 'Build first · ' + fitting.name);
+    for (const target of units) {
+      const block = G.get(target).up ? 'Installed' : range(target, S.p) > 1 ? 'Move closer' : '';
+      add(
+        'Upgrades',
+        'up-' + target,
+        {
+          ...upgrade,
+          target,
+          name:
+            namedContainer(name, G.get(target)) +
+            (units.length > 1 ? ' · ' + x(target) + ' / ' + y(target) : ''),
+        },
+        block
+      );
+    }
+  }
+  return work;
+}
+
+function buildingSurvey(lot, base, project) {
+  const heated = base?.heatUntil > S.t;
+  const storage = lot.tiles.filter((p) => {
+    const f = G.get(p);
+    return f && !f.lock && (f.action === 'store' || (f.opened && Stock.cabinets.includes(f.k)));
+  }).length;
+  const bunk = lot.tiles.some((p) => G.get(p)?.action === 'bed');
+  return (
+    '<div class="base-survey"><div class="base-map"><canvas id="floor-plan" width="360" height="176" aria-label="Survey of the current building"></canvas><div>' +
+    (lot === G.lotAt() ? tag('● You') : '') +
+    (lot.holes
+      ? '<span class="tag leak">' + (G.isOpenRoof(lot) ? '■ Open roof' : svg('water') + ' Leak') + '</span>'
+      : '') +
+    '<span class="tag door">▰ Door</span>' +
+    (project?.target != null ? tag('□ Target') : '') +
+    (lot.hazards ? '<span class="tag hazard">× Hazard</span>' : '') +
+    '</div></div><div class="base-stats">' +
+    line('Access', base?.shutters ? '<span class="good">Secured</span>' : lot.gates.length + ' openings') +
+    line(
+      'Roof',
+      lot.holes
+        ? '<span class="leak">' + (G.isOpenRoof(lot) ? 'Open' : leakLabel(lot)) + '</span>'
+        : base?.roof
+          ? '<span class="good">Sealed · Dry</span>'
+          : 'Intact'
+    ) +
+    line('Insulation', '+' + G.baseWarmth(lot.tiles[0])) +
+    line('Stove', heated ? heatDuration(base.heatUntil - S.t) : base?.stove ? 'Cold' : 'Unfitted') +
+    line('Bunk', G.lotAt(S.home) === lot ? 'Home' : bunk ? 'Available' : 'None') +
+    line('Storage', storage) +
+    '</div></div>'
+  );
+}
+function heatDuration(m) {
+  return floor(m / 60) + ' h ' + pad(m % 60) + ' min';
+}
+
+function projectDescription(lot, base, plan) {
+  const { code, group, name, desc, req, time, supplied, kind, target, block } = plan;
+  if (block === 'Complete' || block === 'Installed')
+    return (
+      '<div class="roof-done" role="status">' +
+      svg('check') +
+      (code === 'roof' ? 'Roof sealed · Rain stays out' : name + ' · Complete') +
+      '</div>' +
+      text(desc)
+    );
+  const stockNote = storageNote();
+  if (code === 'roof' && lot.holes) return roofGuide(lot, base, plan, supplied) + stockNote;
+  let extra = '';
+  if (group === 'Fittings') {
+    const next = Stock.improvements[code];
+    if (next) extra = line('Upgrades to', next[0]);
+    if (plan.count) extra += line('Built here', plan.count);
+    if (code === 'bed' && G.near('bed', 1)) extra += row(btn('rest', 'Rest at nearby bunk'));
+  } else if (group === 'Upgrades') {
+    extra = line(
+      'Upgrades',
+      structures[kind][0] + (target == null ? '' : ' · ' + x(target) + ' / ' + y(target))
+    );
+  } else if (code === 'stoke') {
+    if (supplied) extra += line('Heat added', heatDuration(G.logMinutes(G.ingredients(req)[0], base)));
+    if (base.heatUntil > S.t)
+      extra += row(btn('crafttab:Food', 'Cook on stove'), btn('weather', 'Check warmth'));
+  }
+  const supplies = Object.keys(req).length
+    ? '<div class="roof-needs"><span class="' +
+      (supplied ? 'good">Materials ready' : 'warn">Materials missing') +
+      '</span><span>Have / need</span></div>' +
+      needs(req) +
+      stockNote
+    : '';
+  return (
+    '<div class="work-info"><h3>' +
+    name +
+    '<span>' +
+    time +
+    ' min</span></h3>' +
+    text(desc) +
+    supplies +
+    extra +
+    '</div>'
+  );
+}
+
+function projectAction(lot, base, plan) {
+  const { code, group, name, block, ready, time, target, kind } = plan;
+  if (G.lotAt() !== lot) return mainBtn('enterbase', 'Step inside');
+  if (group === 'Building' && !base) {
+    const why = G.projectBlock(lot, 'claim');
+    return (
+      (why ? '<p class="warn">' + why + '</p>' : '') +
+      mainBtn('basework:claim', 'Claim building · 10 min', !!why)
+    );
+  }
+  if (block === 'Complete' || block === 'Installed') return '';
+  if (group === 'Fittings') {
+    const room = G.buildSites(lot).length;
+    return (
+      (room
+        ? '<p class="fine">Choose a highlighted tile beside you.</p>'
+        : '<p class="warn">Move beside a clear indoor tile first. Keep the doorway open.</p>') +
+      mainBtn('place:' + code, 'Place ' + name + ' · ' + time + ' min', !ready || !room)
+    );
+  }
+  if (group === 'Upgrades') {
+    if (target == null) return mainBtn('baseplan:' + kind, 'View ' + structures[kind][0]);
+    if (range(S.p, target) > 1) return mainBtn('approachbase:' + target, 'Walk to ' + structures[kind][0]);
+    return mainBtn('baseupgrade:' + target, 'Upgrade · ' + time + ' min', !ready);
+  }
+  return (
+    (block ? '<p class="warn">' + block + '</p>' : '') +
+    mainBtn('basework:' + code, name + ' · ' + time + ' min', !ready)
+  );
+}
+
+function buildingList(lot, selected, filter) {
+  const base = S.bases[lot.key];
+  const projects = buildingProjects(lot);
+  const matches = projects.filter(
+    (r) => filter === 'All' || (filter === 'Ready' ? r.ready : filter === r.group)
+  );
+  const choice =
+    matches.find((r) => r.code === selected) ||
+    (lot.holes && matches.find((r) => r.code === 'roof')) ||
+    matches.find((r) => r.ready) ||
+    matches.find((r) => r.block !== 'Complete' && r.block !== 'Installed') ||
+    matches[0];
+  const tabs = tabList(
+    ['All', 'Ready', 'Building', 'Fittings', 'Upgrades'].map((t) => [t, t]),
+    'basefilter',
+    filter
+  );
+  let group = '',
+    list = '';
+  for (const r of matches) {
+    if (r.group !== group) {
+      group = r.group;
+      list +=
+        '<div class="sub">' + tag(group) + tag(matches.filter((p) => p.group === group).length) + '</div>';
+    }
+    const status = r.block || (r.supplied ? 'Ready' : 'Need supplies');
+    list += btn(
+      'baseplan:' + r.code,
+      picture(r.icon) +
+        '<span>' +
+        r.name +
+        tag(status) +
+        '</span>' +
+        (r.ready ? svg('check') : '') +
+        '<small>' +
+        (['Complete', 'Installed'].includes(status) ? '✓' : r.time + ' min') +
+        '</small>',
+      'entry plan' + (r === choice ? ' sel' : '')
+    );
+  }
+  const survey = buildingSurvey(lot, base, choice);
+  const action = choice ? projectAction(lot, base, choice) : '';
+  const detail =
+    '<div class="scroll">' +
+    survey +
+    (choice ? projectDescription(lot, base, choice) : text('Gather supplies or check the other projects.')) +
+    '</div>' +
+    (action ? '<div class="foot">' + action + '</div>' : '');
+  const caption =
+    (base ? 'Your base' : 'Vacant') +
+    ' · ' +
+    (lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[G.world.site(lot.tiles[0])][0]) +
+    ' · ' +
+    lot.width +
+    ' × ' +
+    lot.height;
+  show(
+    'base',
+    heading(lot.label, caption, 'log') +
+      '<div class="layout-links">' +
+      tabs +
+      layoutHeading() +
+      '</div>' +
+      split(list || text('No projects ready.'), detail),
+    'wide base-room',
+    mode === 'base'
+  );
+  $('.base-room .right .scroll').scrollTop = 0;
+  $('.base-room .left .sel')?.scrollIntoView({ block: 'nearest' });
+  $('.base-room .tabs .on').scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  drawFloorPlan(lot, choice?.target);
+}
+
+function drawFloorPlan(lot, target) {
+  const canvas = $('#floor-plan'),
+    c = canvas.getContext('2d');
+  const { width, height, X, Y } = lot;
+  const grid = floor(min((canvas.width - 24) / width, (canvas.height - 14) / height));
+  const left = round((canvas.width - grid * width) / 2),
+    top = round((canvas.height - grid * height) / 2);
+  const box = (colour, a, b, w, h) => {
+    c.fillStyle = colour;
+    c.fillRect(a, b, w, h);
+  };
+  const ink = '#14272a',
+    droplet = new Path2D(paths.water),
+    open = G.isOpenRoof(lot);
+  box(ink, 0, 0, canvas.width, canvas.height);
+  for (let a = left % grid; a < canvas.width; a += grid) box('#24383b', a, 0, 1, canvas.height);
+  for (let b = top % grid; b < canvas.height; b += grid) box('#24383b', 0, b, canvas.width, 1);
+  const half = floor(grid / 2),
+    size = max(2, floor(grid / 5));
+  for (const p of lot.tiles) {
+    const a = left + grid * (x(p) - X),
+      b = top + grid * (y(p) - Y);
+    const terrain = G.world.ground[p],
+      f = G.get(p);
+    if (terrain === 'h') {
+      box('#ccb891', a + 1, b + 1, grid - 1, grid - 1);
+      box('#977f5f', a + 1, b + grid - 3, grid - 1, 3);
+      continue;
+    }
+    const gap = G.world.roofs[p] == null;
+    box(gap ? (open ? '#568da5' : '#315d71') : '#425a56', a + 1, b + 1, grid - 1, grid - 1);
+    if (gap && !open) {
+      c.save();
+      c.translate(a, b);
+      c.scale(grid / 24, grid / 24);
+      c.fillStyle = '#99eaff';
+      c.fill(droplet);
+      c.restore();
+    }
+    if (lot.gates.includes(p)) {
+      if (x(p) === X || x(p) === X + width - 1) box('#84d6ad', a + half - 1, b, 3, grid);
+      else box('#84d6ad', a, b + half - 1, grid, 3);
+    }
+    if ('tj'.includes(terrain))
+      for (let j = 2; j < grid - 1; j++) {
+        box('#ef7246', a + j, b + j, 2, 2);
+        box('#ef7246', a + j, b + grid - j, 2, 2);
+      }
+    if (f) {
+      if (gap && !open) box(ink, a + 1, b + 1, size, size);
+      else box('#243839', a + half - size, b + half - size, size * 2 + 1, size * 2 + 1);
+    }
+    if (p === target) {
+      c.strokeStyle = '#ffba61';
+      c.lineWidth = 2;
+      c.strokeRect(a + 1, b + 1, grid - 2, grid - 2);
+    }
+    if (p === S.p) {
+      c.strokeStyle = ink;
+      c.lineWidth = 2;
+      c.fillStyle = '#ffdda7';
+      c.beginPath();
+      // Keep the drip visible when you stand directly under a leak.
+      const offset = gap && !open ? grid * 0.26 : 0;
+      c.arc(a + half - offset, b + half + offset, offset ? size : size + 2, 0, 2 * Math.PI);
+      c.fill();
+      c.stroke();
+    }
+  }
+}
+function activities(k, v, u) {
+  if (meshCommand(k, v, u)) return;
+  const p = Number(v);
+  switch (k) {
+    case 'base':
+      basePanel();
+      break;
+    case 'baseplan': {
+      const filter = $('.base-room .tabs .on')?.dataset.a.split(':')[1];
+      const clicked = $('.base-room .left [data-a="baseplan:' + v + '"]');
+      basePanel(v, clicked ? filter : 'All');
+      break;
+    }
+    case 'basefilter':
+      basePanel(undefined, v);
+      break;
+    case 'basework': {
+      const selected = $('.base-room .left .sel')?.dataset.a.split(':')[1];
+      Work.base(v, () => basePanel(selected === 'claim' ? undefined : selected));
+      break;
+    }
+    case 'baseupgrade':
+      if (G.lotAt() && G.lotAt(p) === G.lotAt() && G.canAlter(p)) Work.improve(p, () => basePanel('up-' + p));
+      break;
+    case 'enterbase': {
+      const gate = buildingInRange()?.gates.find((q) => Coast.dist(S.p, q) === 1 && G.pass(q));
+      if (gate != null) {
+        const selected = $('.base-room .left .sel')?.dataset.a.split(':')[1];
+        play();
+        beginWalk(gate);
+        if (route.length) goal = () => basePanel(selected);
+      }
+      break;
+    }
+    case 'approachbase':
+      if (G.lotAt() && G.lotAt(p) === G.lotAt()) {
+        play();
+        beginWalk(p);
+        if (route.length) goal = () => basePanel('up-' + p);
+      }
+      break;
+    case 'machine':
+      recipeList(
+        false,
+        null,
+        Object.keys(Almanac.stations).find((key) => Almanac.stations[key] === v)
+      );
+      break;
+    case 'deal':
+      G.barter(p, Number(u));
+      if (!finish()) trade(p);
+      break;
+    case 'sow':
+    case 'irrigate':
+    case 'feed':
+    case 'reap':
+    case 'bait':
+    case 'checktrap':
+    case 'heater':
+    case 'honey': {
+      const f = G.get(p);
+      if (k === 'bait') G.setTrap(p, u);
+      else if (k === 'checktrap') G.checkTrap(p);
+      else if (k === 'heater') {
+        f.on = !f.on;
+        if (!f.on) f.active = false;
+        G.advance(1);
+      } else if (k === 'honey') {
+        if (f.honey >= 100 && !f.items.length) {
+          f.honey = 0;
+          f.items = ['honey', 'honey', 'wax', 'wax'].map((i) => G.create(i, 'Home apiary', 100, 100));
+          G.gain('farmer', 5);
+          G.advance(9);
+        }
+      } else G.farm(p, { sow: 'plant', irrigate: 'water', feed: 'feed', reap: 'reap' }[k], u);
+      if (!finish()) {
+        if (f?.items?.length) inventory(0, p);
+        else passage(p);
+      }
+      break;
+    }
+    case 'shore':
+      shore();
+      break;
+    case 'cast':
+      G.cast(v);
+      if (!finish()) shore();
+      break;
+    case 'reel':
+      G.reel(v);
+      if (!finish()) shore();
+      break;
+    case 'dig':
+      Work.dig();
+      break;
+    case 'study': {
+      const item = G.item(p);
+      if (item && !item.studied) {
+        item.studied = true;
+        G.gain('craft', 22);
+        G.advance(90);
+        G.log('Studied the service notes. +22 fabrication.', 'discovery');
+      }
+      if (!finish()) inventory(p, lootP, currentTab, true);
+      break;
+    }
+  }
+}
+
+// The float moves towards the landing stage as the line comes in.
+const fishingView = '<canvas id="angling" width="282" height="54" aria-hidden="true"></canvas>';
+function drawFishing(t) {
+  const canvas = $('#angling');
+  if (!canvas || (canvas.painted != null && (opts.reduce || t - canvas.painted < 1 / 14))) return;
+  canvas.painted = t;
+  if (opts.reduce) t = 0;
+  const ctx = canvas.getContext('2d'),
+    dark = G.night,
+    wet = ['rain', 'storm', 'fog'].includes(G.weather);
+  const ink = dark ? '#0c1720' : '#1c343a',
+    glint = dark ? '#a0cfce' : wet ? '#bdd2c6' : '#ffe4a3';
+  function fill(c, x, y, w = 1, h = 1) {
+    ctx.fillStyle = c;
+    ctx.fillRect(round(x), round(y), w, h);
+  }
+  const hash = (n) => Coast.hash(n + S.seed);
+  const sky = dark
+    ? ['#203743', '#334752', '#516165']
+    : wet
+      ? ['#7a9192', '#9cafaa', '#ccd0b7']
+      : ['#b4bcac', '#e9bf8e', '#ffdb96'];
+  const sea = dark
+    ? ['#244355', '#1e3949', '#1b303e', '#122431']
+    : ['#618987', '#467876', '#356568', '#2a535a'];
+  for (let i = 0; i < 3; i++) fill(sky[i], 0, 7 * i, 282, 7);
+  if (!wet) {
+    for (let j = -5; j <= 5; j++) {
+      const a = floor(Math.sqrt(30 - j * j));
+      fill('#fff4c8', 205 - a, 10 + j, 2 * a + 1);
+    }
+  }
+  for (let i = 1; i < 23; i++)
+    fill(
+      dark ? '#293941' : '#7e898842',
+      hash(i) % 282,
+      hash(i + 1) % 15,
+      6 + (hash(i + 3) % 36),
+      1 + (i % 3)
+    );
+  for (let i = 0; i < 282; i += 2)
+    fill(dark ? '#263644' : '#798a80', i, 18 + 2 * Math.sin(i / 15) + Math.sin(i / 5), 2, 6);
+  for (let i = 0; i < 34; i++) {
+    const a = hash(i + 81) % 280,
+      h = 1 + (hash(i + 8) % 6);
+    if (a < 150 || a > 221) fill(dark ? '#142838' : '#536c6a', a, 21 - h, 3 + (i % 11), h);
+  }
+  // A lit marker on the far breakwater.
+  fill(ink, 223, 19, 53, 3);
+  fill(ink, 240, 7, 5, 13);
+  fill('#cdaa85', 240, 8, 3, 10);
+  fill('#b5533c', 240, 10, 4, 4);
+  fill(ink, 239, 6, 7, 2);
+  fill(ink, 240, 3, 5, 3);
+  fill('#fff6ac', 241, 4, 3, 2);
+  fill(ink, 242, 1, 1, 3);
+  for (let i = 0; i < 4; i++) fill(sea[i], 0, 21 + i * 8, 282, 9);
+  for (let i = 0; i < 165; i++) {
+    const a = (hash(i + 3) % 280) + 3 * Math.sin(t + i),
+      b = (hash(i + 87) % 32) + 21;
+    const mirror = !wet && Math.abs(a - 202) < 8 + (b - 21) / 2;
+    fill(mirror ? glint : i % 3 ? '#b7e2c533' : '#05192844', a, b, 1 + (hash(i + 2) % 10));
+  }
+  const l = S.line,
+    pull = (l?.strain || 20) / 100;
+  const fx = round(l ? 78 + l.dist * 2.9 : 170),
+    fy = round((l ? 45 - l.dist * 0.32 : 33) + Math.sin(t * 3));
+  const bend = round(6 + pull * 13 + Math.sin(t * 2));
+  for (let x = 0; x < 64; x++) {
+    const y = round(bend + (1 - x / 64) ** 2 * (50 - bend));
+    fill(ink, x, y, 2, 3);
+    if (x % 12 < 3) fill('#d7864c', x, y, 2, 2);
+  }
+  for (let x = 64; x < fx; x++) {
+    const q = (x - 64) / (fx - 64);
+    fill(
+      pull > 0.83 ? '#ffc08b' : '#f5f3d7b0',
+      x,
+      bend + q * (fy - 6 - bend) + q * (1 - q) * (1 - pull) * 19
+    );
+  }
+  for (let i = 0; i < 2; i++) {
+    const r = ((t * (l ? 11 : 6) + i * 8) % 16) + 2;
+    fill('#afdfd5aa', fx - r, fy + 1, 4);
+    fill('#afdfd5aa', fx + r - 4, fy, 4);
+  }
+  fill(ink, fx - 2, fy - 7, 5, 8);
+  fill('#ff6434', fx - 1, fy - 6, 3, 4);
+  fill('#fff4dc', fx - 1, fy - 2, 3, 2);
+  if (l) {
+    const dx = fx + 5 + Math.sin(t * 3) * 3,
+      dy = fy + 5 + Math.sin(t * 5);
+    fill('#1124329e', dx, dy, 14, 3);
+    fill('#11243288', dx + 3, dy - 1, 8, 5);
+    fill(ink, dx + 14, dy - 1, 2, 5);
+    for (let j = 0; j < 6; j++) fill(glint, dx + j * 2, fy - 5 * Math.abs(Math.sin(j + t * 4)) * pull);
+  }
+  fill(ink, 0, 45, 29, 10);
+  fill('#84674b', 0, 45, 29, 2);
+  fill(ink, 8, 32, 9, 21);
+  fill('#aa7956', 8, 32, 9, 2);
+  fill('#98724f', 14, 35, 2, 8);
+  if (wet && G.weather !== 'fog')
+    for (let i = 1; i < 80; i++)
+      fill(
+        '#cfdcc95e',
+        ((hash(i) % 294) + 282 - ((t * 15) % 282)) % 282,
+        ((hash(i + 321) % 54) + t * 55) % 54,
+        1,
+        3
+      );
+}

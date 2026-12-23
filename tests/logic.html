@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Saltline · Simulation checks</title>
+    <style>
+      body {
+        max-width: 55rem;
+        margin: 3rem auto;
+        padding: 0 1rem;
+        background: #13212a;
+        color: #f2e6c7;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.7rem;
+      }
+      ol {
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        padding: 0.55rem 0;
+        border-bottom: 1px solid #42505a;
+      }
+      strong {
+        display: inline-block;
+        width: 4rem;
+        color: #8ac5ad;
+      }
+      li.fail strong,
+      body[data-result='fail'] #summary {
+        color: #ff9969;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Saltline · Simulation checks</h1>
+    <p id="summary" role="status">Checking the coast, inventory and survival rules…</p>
+    <ol id="checks"></ol>
+    <script src="../src/stock.js"></script>
+    <script src="../src/effects.js"></script>
+    <script src="../src/coast.js"></script>
+    <script src="../src/tales.js"></script>
+    <script src="../src/journey.js"></script>
+    <script src="../src/survival.js"></script>
+    <script src="../src/mesh.js"></script>
+    <script src="../src/base.js"></script>
+    <script src="logic.js"></script>
+  </body>
+</html>

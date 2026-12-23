@@ -1,0 +1,1353 @@
+const Paint = (() => {
+  const { W, H, id, x, y, hash, range, rand } = Coast;
+  const tile = 32,
+    fields = new Map(),
+    sprites = new Map();
+  const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  function rect(c, colour, x, y, w, h) {
+    c.fillStyle = colour;
+    c.fillRect(Math.floor(x), Math.floor(y), w, h);
+  }
+  function line(c, colour, x1, y1, x2, y2, n = 1) {
+    const len = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
+    for (let i = 0; i <= len; i++)
+      rect(c, colour, x1 + ((x2 - x1) * i) / len, y1 + ((y2 - y1) * i) / len, n, n);
+  }
+  const colours = {
+    g: '#778553',
+    a: '#596f47',
+    d: '#a49268',
+    r: '#676c63',
+    b: '#87674b',
+    m: '#40817b',
+    u: '#9d956d',
+    s: '#c2ac7b',
+    w: '#245565',
+    c: '#7d8179',
+    f: '#987253',
+    h: '#434840',
+    t: '#869054',
+    j: '#87735c',
+  };
+  const wet = (k) => 'wm'.includes(k);
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ];
+  function ground(c, g, p, X, Y) {
+    const k = g.world.ground[p],
+      a = hash(p + g.s.seed),
+      rng = rand(a),
+      r = (max) => Math.floor(rng() * max);
+    const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
+    box(colours[k], 0, 0, 32, 32);
+    const gr = 'gadtsuj'.includes(k);
+    if (gr || wet(k) || k === 'r') {
+      for (let j = 0; j < 12; j++) {
+        const w = 4 + r(11),
+          h = (wet(k) ? 1 : 3) + r(5),
+          i = r(33 - w),
+          l = r(33 - h);
+        box(j % 3 === 0 ? '#d7d87b13' : '#26393310', i, l, w, h);
+      }
+      for (let i = 0; i < (gr ? 65 : 27); i++) {
+        const u = r(32),
+          v = r(32);
+        box(i % 2 ? '#ffe09134' : '#0c292d35', u, v, Math.min(32 - u, 1 + r(3)), 1);
+      }
+      for (let n = 0; n < 4; n++) {
+        const [dx, dy] = dirs[n],
+          other = g.world.ground[p + dx + dy * W];
+        if (!other || other === k) continue;
+        if (wet(k) && !wet(other) && other !== 'u') {
+          for (let i = 0; i < 32; i += 2) {
+            const d = 2 + r(3);
+            const strip = (col, min, len) =>
+              box(
+                col,
+                dx < 0 ? min : dx > 0 ? 32 - len - min : i,
+                dy < 0 ? min : dy > 0 ? 32 - len - min : i,
+                dx ? len : 2,
+                dy ? len : 2
+              );
+            strip('#1a3d42', 0, d);
+            strip('#80c2a0', d, 2);
+            if (i % 5 < 3) strip('#c0ddbb', d + 2, 1);
+          }
+        }
+        if (gr && 'agdtjsu'.includes(other) && 'agdtjsu'.indexOf(k) > 'agdtjsu'.indexOf(other)) {
+          for (let i = 0; i < 32; i += 2) {
+            const l = Math.floor(3 + 2 * Math.sin(i * 0.3) + r(5));
+            box(
+              colours[other],
+              dx < 0 ? 0 : dx > 0 ? 32 - l : i,
+              dy < 0 ? 0 : dy > 0 ? 32 - l : i,
+              dx ? l : 2,
+              dy ? l : 2
+            );
+          }
+        }
+        if (k === 'r' && other !== 'r' && other !== 'b') {
+          const z = (col, l, off) =>
+            box(
+              col,
+              dx < 0 ? off : dx > 0 ? 32 - l - off : 0,
+              dy < 0 ? off : dy > 0 ? 32 - l - off : 0,
+              dx ? l : 32,
+              dy ? l : 32
+            );
+          z('#4d5349', 5, 0);
+          z('#afa37b', 2, 2);
+        }
+        if (!wet(k) && wet(other) && k !== 'u') {
+          for (let i = 0; i < 32; i += 2) {
+            const l = 2 + r(3);
+            box(
+              i % 3 === 0 ? '#534d39' : '#655338',
+              dx < 0 ? 0 : dx > 0 ? 32 - l : i,
+              dy < 0 ? 0 : dy > 0 ? 32 - l : i,
+              dx ? l : 2,
+              dy ? l : 2
+            );
+          }
+        }
+      }
+    }
+    if (k === 'g' || k === 'a' || k === 't' || k === 's' || k === 'u') {
+      const pale = k === 's' || k === 'u';
+      for (let i = 0, n = pale ? r(3) : k === 'a' ? 10 : 3 + r(4); i < n; i++) {
+        const u = 3 + r(25),
+          v = 7 + r(23);
+        box('#192c2930', u - 2, v, 6, 2);
+        for (let j = 0; j < 4; j++) {
+          const h = 2 + r(k === 'a' ? 7 : 4);
+          box(pale ? '#7c7247' : '#435f39', u + j, v - h, h > 3 ? 2 : 1, h);
+          box(pale ? '#d6bb73' : '#abc061', u + j, v - h, 1, 2);
+          if (j === 1 && a % 6 === 1) box(a % 2 ? '#f3c35f' : '#eee1ab', u + j - 1, v - h - 1, 3, 2);
+        }
+      }
+    }
+    if (k === 'd' || k === 's' || k === 'j') {
+      for (let i = 0; i < 4; i++) {
+        let u = r(28),
+          v = r(28);
+        box('#443f343e', u, v, 4, 3);
+        box('#cab27c', u, v, 3, 2);
+      }
+    }
+    if (k === 'j')
+      for (let i = 0; i < 5; i++) {
+        const u = 6 + r(21),
+          v = 6 + r(19);
+        box('#663d2c', u - 2, v - 1, 7, 5);
+        line(c, '#d57b48', X + u - 4, Y + v - 4, X + u + 3, Y + v + 2, 2);
+        box('#eee1be', u, v, 3, 1);
+      }
+    if (k === 'r') {
+      const markings =
+        g.world.roadLines?.[p] ?? (x(p) % Coast.SX === 26 ? 2 : 0) | (y(p) % Coast.SY === 23 ? 1 : 0);
+      if (markings & 2 && y(p) % 2 === 0) box('#c9af6b', 15, 3, 2, 15);
+      if (markings & 1 && x(p) % 2 === 0) box('#c9af6b', 3, 15, 15, 2);
+      if (a % 4 === 1) {
+        let u = r(16) + 6;
+        for (let i = 0; i < 18; i++) {
+          u += r(3) - 1;
+          box('#3b4740', u, 4 + i, 2, 1);
+          if (i % 3 === 0) box('#afb194', u - 1, 4 + i, 1, 1);
+        }
+      }
+    }
+    if (k === 'f' || k === 'b') {
+      const dock = k === 'b';
+      for (let v = 0; v < 32; v += 8) {
+        const u = r(25) + 3;
+        box(dock ? '#675342' : '#74513f', 0, v, 32, 1);
+        box('#e6bb785c', 0, v + 1, 32, 1);
+        box('#593e2f', u, v, 1, 8);
+        box('#47392e', u - 2, v + 4, 1, 1);
+        for (let n = 0; n < 3; n++) box('#482d242b', r(22), v + 2 + r(5), r(8) + 2, 1);
+      }
+      if (dock) {
+        box('#332b25', 0, 0, 2, 32);
+        box('#d2a46b', 2, 0, 1, 32);
+        for (let j = 0; j < 32; j += 8) box('#352e29', 4, j + 3, 2, 2);
+      }
+    }
+    if (k === 'c') {
+      box('#535955', 0, 0, 32, 1);
+      box('#535955', 0, 0, 1, 32);
+      box('#b4a787', 1, 1, 31, 1);
+      for (let j = 0; j < 50; j++) box('#333e382e', r(30), r(31), 2, 1);
+    }
+    if (g.world.roofs[p] != null && k !== 'h') {
+      if (g.world.ground[p - W] === 'h') box('#201f224b', 0, 0, 32, 9);
+      if (g.world.ground[p - 1] === 'h') box('#201f223a', 0, 0, 5, 32);
+    }
+  }
+  function wall(c, g, p, X, Y) {
+    const lot = g.world.lots[g.world.roofs[p]],
+      top = y(p) === lot.Y,
+      base = y(p) === lot.Y + lot.height - 1;
+    const side = !top && !base,
+      wx = x(p) - lot.X,
+      a = hash(p + g.s.seed);
+    const [rim, fill, shade, bright] = [
+      ['#a65538', '#9a6b4c', '#744934', '#d88c55'],
+      ['#486465', '#717f75', '#485b59', '#a8ab8a'],
+      ['#656d56', '#8b8b6a', '#66674e', '#c5b480'],
+      ['#444e58', '#797973', '#535659', '#aaab98'],
+    ][lot.colour];
+    const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
+    const height = base ? 13 : top ? 33 : 22;
+    const dark = '#222f2e';
+    const offset = side ? 4 : 0,
+      bw = 32 - 2 * offset;
+    box('#15252b54', offset + 1, 3, bw + 2, 31);
+    box(dark, offset, 10 - height, bw, height + 17);
+    box(shade, offset + 2, 14 - height, bw - 4, height + 10);
+    for (let v = 20 - height; v < 22; v += 5)
+      for (let j = offset + 2; j < 30 - offset; j += 9) {
+        box((j + v) % 3 === 0 ? shade : fill, j, v, Math.min(8, 30 - offset - j), 4);
+      }
+    if (top && wx % 3 === 2) {
+      box(dark, 5, -7, 22, 24);
+      box('#c7b481', 6, -6, 20, 21);
+      box('#31474a', 7, -5, 18, 18);
+      for (let j = 0; j < 2; j++)
+        for (let i = 0; i < 2; i++) {
+          box(a % 4 === 2 ? '#f5ac51' : '#669090', 8 + i * 9, -4 + j * 9, 7, 7);
+          box(a % 4 === 2 ? '#ffda87' : '#96af9b', 8 + i * 9, -4 + j * 9, 6, 2);
+        }
+      box('#574632', 3, 16, 26, 3);
+      box('#d3b27d', 3, 15, 26, 2);
+    }
+    box(dark, offset, 7 - height, bw, 10);
+    box(rim, offset + 1, 8 - height, bw - 2, 6);
+    box(bright, offset + 2, 8 - height, bw - 4, 2);
+    if (top || base) {
+      box(shade, 0, 10 - height, 2, 4);
+      box(dark, 29, 8 - height, 1, 7);
+      for (let j = 0; j < 3; j++) box('#3c4541', (a >> (j * 4)) & 15, 12 - height, 1 + j, 3);
+    }
+    const room = g.baseAt(p);
+    if (room?.roof) {
+      box('#82422a', offset, 7 - height, bw, 5);
+      box('#df8d53', offset, 8 - height, bw, 3);
+      box('#ffd082', offset + 2, 8 - height, bw - 4, 1);
+      if (room.insulation && top && wx % 3 === 2) {
+        for (const i of [4, 20]) {
+          box('#383427', i, -7, 8, 24);
+          box('#885441', i + 1, -6, 6, 21);
+          box('#c58758', i + 2, -6, 3, 20);
+          for (let j = -4; j < 14; j += 6) box('#6c4637', i + 1, j, 6, 1);
+        }
+      }
+    } else if (a % 3 === 0) {
+      for (let v = 0; v < 9; v++) {
+        const j = ((a >> v) % 14) + 6;
+        box('#4c653f', j, 9 - height, 3, 3 + v);
+        box('#829045', j, 9 - height + v, 2, 2);
+      }
+    }
+  }
+  // Timber catches spring back when Mae leaves an entrance. The copper
+  // flashing and insulated curtain are separate from the room's masonry.
+  function gate(c, lot, p, u, v, nearby) {
+    const side = x(p) === lot.X || x(p) === lot.X + lot.width - 1;
+    c.save();
+    c.translate(u, v);
+    if (side) c.rotate(Math.PI / 2);
+    rect(c, '#1b292d65', -16, -6, 32, 16);
+    for (const sign of [-1, 1]) {
+      const x = sign < 0 ? -16 : 12;
+      rect(c, '#1e2725', x, -14, 5, 23);
+      rect(c, '#ab7641', x + 1, -12, 3, 17);
+      rect(c, '#ffca80', x + 1, -12, 3, 3);
+    }
+    if (nearby) {
+      rect(c, '#312b22', -12, -24, 6, 31);
+      for (let i = 0; i < 5; i++) rect(c, '#a57145', -11, i * 6 - 23, 4, 5);
+      rect(c, '#e5ab5a', -11, -24, 4, 2);
+      rect(c, '#ecc971', -6, -19, 2, 3);
+    } else {
+      rect(c, '#292820', -12, -11, 24, 18);
+      for (let j = 0; j < 6; j++) {
+        rect(c, j % 2 ? '#935433' : '#b96f41', j * 4 - 11, -9, 3, 15);
+        rect(c, '#dc995d', j * 4 - 11, -9, 1, 15);
+      }
+      for (const y of [-7, 2]) {
+        rect(c, '#483d2d', -12, y, 25, 3);
+        rect(c, '#a2a589', -11, y, 23, 1);
+      }
+      rect(c, '#383221', 4, -5, 6, 6);
+      rect(c, '#ffbe66', 5, -4, 4, 4);
+      rect(c, '#ffe89b', 5, -4, 4, 1);
+    }
+    c.restore();
+  }
+  function roomStove(c, u, v, lit, time) {
+    const box = (colour, x, y, w, h) => rect(c, colour, u + x, v + y, w, h);
+    box('#202629', -5, -47, 10, 45);
+    box('#4a5555', -3, -44, 5, 30);
+    box('#83908a', -3, -44, 1, 30);
+    box('#141c20', -7, -48, 14, 5);
+    box('#8d907d', -6, -48, 12, 1);
+    box('#151e20', -12, -20, 24, 32);
+    box('#515853', -10, -18, 20, 26);
+    box('#a6aa91', -10, -18, 20, 2);
+    box('#1b2224', -9, -13, 18, 14);
+    box('#3b3531', -7, -11, 14, 10);
+    if (lit) {
+      box('#f26726', -7, -11, 14, 10);
+      for (let n = 0; n < 7; n++) {
+        const height = 3 + (hash(n + Math.floor(time * 5)) % 7);
+        box('#ffb132', -7 + n * 2, -1 - height, 2, height);
+        box('#fff3ad', -7 + n * 2, -1 - Math.floor(height * 0.6), 2, Math.floor(height * 0.6));
+      }
+      for (let k = 0; k < 7; k++) {
+        const life = (time * 0.44 + k * 0.146) % 1;
+        box(
+          '#bdc3b254',
+          Math.floor(Math.sin(time + k) * 3 - 9 * life),
+          -48 - 31 * life,
+          3 + Math.floor(life * 5),
+          3
+        );
+      }
+    }
+    for (let n = -7; n <= 7; n += 3) box('#141e21', n, 3, 2, 3);
+    box('#f6c478', 8, -8, 3, 3);
+  }
+  function natural(k, variant, frost = false) {
+    const key = k + variant + (frost ? 'winter' : '');
+    if (sprites.has(key)) return sprites.get(key);
+    const cv = makeCanvas(96, 108),
+      c = cv.getContext('2d'),
+      rng = rand(hash(variant * 33 + 101)),
+      r = (n) => Math.floor(rng() * n);
+    const box = (colour, u, v, w, h) => rect(c, colour, 48 + u, 91 + v, w, h);
+    const oval = (colour, u, v, w, h) => {
+      for (let i = -h; i <= h; i++) {
+        let a = Math.round(w * Math.sqrt(1 - (i / h) ** 2));
+        box(colour, u - a, v + i, a * 2 + 1, 1);
+      }
+    };
+    oval('#172b3270', 4, 5, k === 'tree' ? 20 : 13, 6);
+    if (k === 'tree') {
+      box('#1a2b29', -5, -39, 10, 44);
+      box('#604331', -3, -39, 5, 43);
+      box('#946443', -2, -25, 2, 24);
+      box('#4a3c2a', -8, 2, 16, 3);
+      box('#534130', -6, 0, 11, 4);
+      const spruce = variant % 3 === 0;
+      const tones =
+        variant % 5 === 1
+          ? ['#293b31', '#494f31', '#858032', '#c2a044', '#e8b747']
+          : ['#192f2c', '#224337', '#356044', '#57804a', '#91a94f'];
+      if (spruce) {
+        for (let j = 0; j < 5; j++) {
+          const w = 24 - j * 3,
+            b = -12 - j * 12;
+          for (let i = 0; i < 28; i++) {
+            const half = Math.round((1 - i / 28) * w);
+            box(tones[i < 5 ? 0 : 1], -half, b - i, half * 2 + 1, 1);
+            if (i > 5) box(tones[2], -half, b - i, half + 2, 1);
+          }
+          for (let i = 0; i < 90; i++) {
+            const u = r(2 * w) - w,
+              v = b - 23 + Math.floor((23 * Math.abs(u)) / w) + r(8);
+            box(tones[(u < 2 ? 2 : 1) + r(2)], u, v, 2 + r(4), 2 + r(3));
+          }
+        }
+      } else {
+        const h = 44 + r(14);
+        for (let i = 0; i < 17; i++) {
+          const u = i === 0 ? 0 : r(35) - 17,
+            v = i === 0 ? -h : -h + r(27) - 13,
+            w = 9 + r(8);
+          oval(tones[0], u, v, w, 12);
+          oval(tones[1], u, v - 3, w, 11);
+        }
+        for (let i = 0; i < 180; i++) {
+          const u = r(49) - 25,
+            v = -h + r(34) - 19;
+          const l = Math.min(4, Math.max(1, Math.floor(2.3 - (v + h) * 0.072 - u * 0.038 + rng())));
+          box(tones[l], u, v, 4 + r(5), 2 + r(5));
+          box(tones[Math.min(4, l + 1)], u, v, 3, 1);
+        }
+      }
+    } else if (k === 'rock') {
+      for (let i = 0; i < 5; i++) {
+        let u = r(18) - 10,
+          v = r(10) - 4;
+        oval('#444840', u, v, 7, 5);
+        oval('#777462', u, v - 2, 6, 4);
+        box('#a69f81', u - 5, v - 5, 7, 3);
+        box('#d2ba87', u - 1, v - 6, 4, 2);
+      }
+    } else {
+      if (k === 'garden') {
+        box('#443221', -15, -13, 30, 26);
+        box('#926943', -14, -11, 28, 23);
+      }
+      for (let i = 0; i < 14; i++) {
+        let u = r(23) - 12,
+          v = r(14) - 11;
+        oval('#243e2c', u, v, 5, 5);
+        box('#41633c', u - 4, v - 5, 8, 6);
+        box('#749341', u - 2, v - 6, 5, 4);
+        box('#b8bd54', u - 2, v - 6, 4, 1);
+        if (variant < 6) box(k === 'garden' ? '#ff9944' : '#cf4840', u, v - 4, 2, 2);
+      }
+    }
+    if (frost) {
+      // Dusted tips follow the actual branch clusters, even on partially harvested shrubs.
+      const pixels = c.getImageData(0, 0, cv.width, cv.height);
+      const rgb = pixels.data;
+      for (let i = 0; i < rgb.length; i += 4) {
+        if (rgb[i + 3] < 250 || rgb[i + 1] < 117 || rgb[i] > rgb[i + 1] * 1.4) continue;
+        const light = rgb[i + 1] > 153;
+        rgb[i] = light ? 211 : 140;
+        rgb[i + 1] = light ? 230 : 169;
+        rgb[i + 2] = light ? 232 : 176;
+      }
+      c.putImageData(pixels, 0, 0);
+    }
+    sprites.set(key, cv);
+    return cv;
+  }
+  function glow(c, a, b, r, colour) {
+    const m = c.createRadialGradient(a, b, 0, a, b, r);
+    m.addColorStop(0, colour);
+    m.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = m;
+    c.fillRect(a - r, b - r, 2 * r, 2 * r);
+  }
+  function pitchFlame(c, tip, time, wind) {
+    const { x, y } = tip,
+      frame = Math.floor(time * 9),
+      phase = hash(frame),
+      rise = 8 + (phase & 3),
+      lean = ((phase >> 3) & 3) - 2 - wind;
+    // The pitch burns low and bright, with a ragged tongue above the core.
+    rect(c, '#b83d1b', x - 3, y - 4, 7, 4);
+    rect(c, '#fa6824', x - 2, y - 5, 5, 6);
+    rect(c, '#ff7424', x - 1, y - 7, 3, 3);
+    line(c, '#ef4c1e', x - 1, y - 5, x + lean, y - rise, 2);
+    line(c, '#ff9d27', x, y - 4, x + lean, y - rise + 1);
+    line(c, '#ff852a', x + 2, y - 3, x + 4 - wind, y - 5 - ((phase >> 7) & 1));
+    line(c, '#ff852a', x - 2, y - 3, x - 4 - wind, y - 6 - ((phase >> 8) & 1));
+    rect(c, '#ffcc43', x - 2, y - 3, 5, 3);
+    rect(c, '#ffca43', x - 1, y - 5, 3, 5);
+    rect(c, '#fff7b1', x - 1, y - 2, 3, 2);
+    rect(c, '#fff7b1', x, y - 4, 1, 3);
+    const ember = frame % 12;
+    if (ember < 6) rect(c, '#ffc956', x - 2 - (wind + 1) * ember * 0.5, y - 11 - ember, 1, 1);
+  }
+  // Follow the simulation's roof tiles, including gaps in damaged buildings.
+  // Spans stop rain and haze at the walls without testing each particle.
+  function openSky(world, left, top, w, h) {
+    const sky = new Path2D();
+    for (let j = Math.floor(top / tile); j * tile < top + h; j++) {
+      let edge = 0;
+      for (let i = Math.floor(left / tile); i * tile < left + w; i++) {
+        if (i < 0 || i >= W || j < 0 || j >= H || world.roofs[id(i, j)] == null) continue;
+        const start = i * tile - left;
+        if (edge < start) sky.rect(edge, j * tile - top, start - edge, tile);
+        edge = start + tile;
+      }
+      if (edge < w) sky.rect(edge, j * tile - top, w - edge, tile);
+    }
+    return sky;
+  }
+  function wetSurface(c, k, u, v, a, time, sea, storm) {
+    const x = u - 7 + ((a >>> 6) % 15),
+      y = v - 8 + ((a >>> 12) % 16);
+    const pool = !sea && 'drsb'.includes(k) && a % 9 < (storm ? 3 : 1);
+    if (pool) {
+      const half = 3 + ((a >>> 9) % 6);
+      rect(c, '#21394d5e', x - half, y - 1, half * 2, 4);
+      rect(c, '#54768191', x - half + 1, y - 2, half + 2, 5);
+      rect(c, '#95b6bd85', x - 3, y - 1, half + 3, 2);
+      rect(c, '#ddeddd96', x - half + 2, y - 2, 4, 1);
+      rect(c, '#b4d4c875', x + half - 2, y + 3, 3, 1);
+    }
+    // Stagger each impact. A pair of droplets gives way to a widening ring.
+    const life = (time * (storm ? 1.7 : 1.25) + (a & 1023) / 1024) % 1;
+    if (life > (sea || pool ? 0.39 : 0.12)) return;
+    if (life < 0.085) {
+      rect(c, '#c8ebf198', x - 2, y - 2, 1, 2);
+      rect(c, '#e1f3f7c4', x + 1, y - 3, 1, 1);
+      rect(c, '#d9edf4b3', x - 1, y, 3, 1);
+    } else if (sea || pool) {
+      const radius = Math.floor(2 + life * 10);
+      const col = life < 0.22 ? '#b4e3e695' : '#a1d5e060';
+      rect(c, col, x - radius, y, 2, 1);
+      rect(c, col, x + radius - 1, y, 2, 1);
+      rect(c, col, x - 1, y - 1, 3, 1);
+      rect(c, col, x - 2, y + 1, radius, 1);
+    }
+  }
+  // Cache the stair-stepped strokes and use different bands of falling speed.
+  function rainDrop(storm, near) {
+    const key = 'rain' + storm + near;
+    if (sprites.has(key)) return sprites.get(key);
+    const sprite = makeCanvas(12, 14),
+      c = sprite.getContext('2d');
+    const end = storm ? (near ? 12 : 8) : near ? 8 : 5;
+    for (let j = 0; j < end; j++) {
+      const x = Math.floor((end - j) * (storm ? 0.77 : 0.29));
+      rect(c, j < end / 3 ? '#b8d4e526' : near ? '#d3edf499' : '#b9d4e268', x, j, 1, 1);
+    }
+    sprites.set(key, sprite);
+    return sprite;
+  }
+  function precipitation(c, w, h, weather, t, reduced) {
+    const storm = weather === 'storm',
+      snow = weather === 'snow';
+    const count = Math.min(440, (w * h) / (storm ? 810 : snow ? 1090 : 1590)) * (reduced ? 0.84 : 1);
+    const near = snow ? null : rainDrop(storm, true),
+      far = snow ? null : rainDrop(storm, false);
+    const wind = snow ? 15 : storm ? 159 : 47;
+    const speed = snow ? 26 : storm ? 212 : 164;
+    for (let i = 0; i < count; i++) {
+      const a = hash(i + 811),
+        close = (a & 3) <= (snow ? 1 : 0);
+      const phase = t * (close ? 1.17 : 0.8 + ((a >>> 5) & 15) * 0.012);
+      const x = (((a % (w + 16)) + w + 16 - ((phase * wind) % (w + 16))) % (w + 16)) - 12;
+      const y = (((a >>> 12) + phase * speed) % (h + 16)) - 14;
+      if (snow) {
+        const u = x + Math.sin(phase * 1.8 + i) * 7;
+        if (close) rect(c, '#69899b87', u, y + 1, 2, 2);
+        rect(c, close ? '#fffcf1eb' : '#e7f3ffe0', u, y, close ? 2 : 1, close ? 2 : 1);
+        if (i % 9 === 0) {
+          rect(c, '#f8faffdd', u - 1, y, 3, 1);
+          rect(c, '#f8faffe5', u, y - 1, 1, 3);
+        }
+      } else c.drawImage(close ? near : far, Math.floor(x), Math.floor(y));
+    }
+  }
+  function seaFog(c, w, h, t, night) {
+    const bank = c.createRadialGradient(w * 0.5, h * 0.53, 24, w * 0.5, h * 0.53, Math.max(w, h) * 0.54);
+    const tint = night ? '#7c97ae' : '#d5e0d5';
+    bank.addColorStop(0, tint + '0a');
+    bank.addColorStop(0.44, tint + '31');
+    bank.addColorStop(0.8, tint + '76');
+    bank.addColorStop(1, tint + 'aa');
+    c.fillStyle = bank;
+    c.fillRect(0, 0, w, h);
+    c.save();
+    c.scale(1, 0.25);
+    for (let i = 0; i < 12; i++) {
+      const x = ((hash(i + 9) + t * (6 + (i % 4))) % (w + 338)) - 169;
+      const y = hash(i + 54) % h;
+      glow(c, x, y * 4, 162, tint + '28');
+    }
+    c.restore();
+  }
+  function paintChunk(g, a, b) {
+    const key = a + ',' + b;
+    if (fields.has(key)) return fields.get(key);
+    const sz = 8,
+      cv = makeCanvas(sz * 32, sz * 32),
+      c = cv.getContext('2d');
+    for (let j = 0; j < sz; j++)
+      for (let i = 0; i < sz; i++) {
+        const u = i + a * sz,
+          v = j + b * sz;
+        if (u < 0 || u >= W || v < 0 || v >= H) continue;
+        ground(c, g, id(u, v), i * 32, j * 32);
+      }
+    if (fields.size > 90) fields.delete(fields.keys().next().value);
+    fields.set(key, cv);
+    return cv;
+  }
+  const interactive = (f) => f && (!f.decor || !!Stock.fittings[f.k]);
+  function here(g, p) {
+    const object = objectLabel(g, p);
+    if (object) return object;
+    const lot = g.lotAt(p);
+    if (!lot) return Coast.labels[g.world.ground[p]] || 'Open sea';
+    if (g.baseAt(p)?.stove && lot.flue === p) return 'Flue stove';
+    const status = lot.owner || (g.protectedAt(p) ? 'Secure base' : g.baseAt(p) ? 'Your base' : 'Vacant');
+    return lot.label + ' · ' + status + (g.roofGap(p) ? ' · Exposed' : '');
+  }
+  function objectLabel(g, p) {
+    const a = g.get(p),
+      b = g.beast(p);
+    if (b) return b.type === 'dog' ? 'Feral hound' : b.type === 'hare' ? 'Hare' : 'Wild boar';
+    if (a?.k === 'trader') return g.merchant(a.s >> 2);
+    if (a?.built && !a.up) return Stock.structures[a.k][0];
+    if (a?.up) return Stock.improvements[a.k][0];
+    if (a?.cargo) return 'Recover ' + g.fixtureName(a.cargo.object);
+    if (a?.decor && Stock.fittings[a.k]) return g.fixtureName(a);
+    if (a?.action === 'store') return g.fixtureName(a);
+    if (a) return (Coast.names[a.k] || a.k) + (a.lock ? ' · Locked' : '');
+  }
+  function leakFloor(c, u, v, rainy, snow, sun) {
+    if (!rainy && !snow && sun)
+      for (let l = 0; l < 8; l++) rect(c, '#ffe29b39', u - 8 - l, v - 16 + l * 4, 22, 4);
+    // A tide mark survives dry spells. Water or slush pools inside it.
+    const rim = snow ? '#b7d6e0ac' : rainy ? '#254552b8' : '#503a2857';
+    const fill = snow ? '#f5fcfaca' : rainy ? '#649cafb0' : '#c0a17277';
+    rect(c, rim, u - 9, v + 2, 15, 2);
+    rect(c, rim, u - 12, v + 4, 23, 5);
+    rect(c, rim, u - 6, v + 9, 14, 2);
+    rect(c, fill, u - 10, v + 5, 19, 3);
+    rect(c, fill, u - 7, v + 3, 12, 2);
+    rect(c, fill, u - 5, v + 8, 11, 2);
+    rect(c, rim, u + 8, v + 11, 4, 1);
+    rect(c, rim, u - 12, v + 1, 2, 1);
+    if (rainy || snow) {
+      rect(c, '#d4f6ffee', u - 8, v + 4, 6, 1);
+      rect(c, '#a1daeddb', u + 6, v + 7, 3, 1);
+    }
+  }
+  function leakMark(c, x, y, a, time, rainy, storm, snow) {
+    // Hollow in dry weather, filled when water is coming through.
+    const edge = '#10232d',
+      light = snow ? '#f0fbff' : rainy ? '#86edff' : '#98c8cf';
+    rect(c, edge, x - 1, y - 14, 3, 2);
+    rect(c, edge, x - 2, y - 12, 5, 2);
+    rect(c, edge, x - 3, y - 10, 7, 5);
+    rect(c, edge, x - 2, y - 5, 5, 1);
+    rect(c, light, x, y - 13, 1, 2);
+    rect(c, light, x - 1, y - 11, 3, 2);
+    rect(c, light, x - 2, y - 9, 5, 3);
+    rect(c, light, x - 1, y - 6, 3, 1);
+    rect(c, rainy ? '#348fb8' : snow ? '#aacce3' : edge, x - 1, y - 9, 3, 3);
+    if (!rainy) return;
+    rect(c, '#efffff', x - 1, y - 9, 1, 2);
+    const phase = (time * (storm ? 1.65 : 1.15) + (a & 255) / 256) % 1;
+    if (phase < 0.42) {
+      const end = y - 3 + Math.floor(phase * phase * 58);
+      rect(c, '#69c9ed', x, end - 2, 1, 3);
+      rect(c, '#efffff', x, end, 2, 1);
+    } else if (phase < 0.91) {
+      const r = Math.floor((phase - 0.42) * 11) + 1;
+      const col = r < 4 ? '#d4faff' : '#97d7ebad';
+      rect(c, col, x - r, y + 7, 2, 1);
+      rect(c, col, x + r - 1, y + 7, 2, 1);
+      rect(c, col, x - 1, y + 8, 3, 1);
+      if (r < 4) {
+        rect(c, col, x - r - 1, y + 4 - r, 1, 2);
+        rect(c, col, x + r, y + 6 - r, 1, 1);
+      }
+    }
+  }
+  function badge(c, x, y, col, size, shape) {
+    rect(c, '#101e20', x - size, y - size, size * 2 + 1, 2 * size + 1);
+    rect(c, col, x - size + 1, y - size + 1, 2 * size - 1, 2 * size - 1);
+    if (shape === 'cross') {
+      rect(c, '#222b2c', x - 2, y, 5, 1);
+      rect(c, '#222b2c', x, y - 2, 1, 5);
+    }
+    if (shape === 'key') {
+      rect(c, '#2f302c', x - 2, y, 5, 3);
+      rect(c, '#2f302c', x - 1, y - 2, 3, 2);
+    }
+    if (shape === 'dot') rect(c, '#203135', x - 1, y - 1, 3, 3);
+  }
+  // Use the same artwork, including the original material variant, while
+  // choosing a new site and after the fixture is set down.
+  function fixture(c, f, u, v, seed, time, minute) {
+    if (f.k === 'garden') {
+      const stage = !f.crop ? 0 : f.growth >= 100 ? 3 : f.growth > 38 ? 2 : 1;
+      return Props.draw(c, 'crop', u, v, stage);
+    }
+    if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
+    const frame =
+      f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
+    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length);
+  }
+
+  // The load follows the last walked tile, including the inside of turns.
+  // A separate interpolator keeps the furniture on Mae's actual path.
+  function tow(c, load, x, y, dir, time, minute, moving) {
+    const { f, u, v } = load;
+    const dx = u - x,
+      dy = v - y;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const hx = x + [-9, -10, 9, 10][dir],
+      hy = y - (dir === 2 ? 8 : 6);
+    const endX = u - Math.round((9 * dx) / length),
+      endY = v - Math.round((7 * dy) / length) - 2;
+    const front = v - y > 10;
+    // The piece rides on its runners even when its feet are in marsh water.
+    rect(c, '#10181ac0', u - 13, v + 6, 26, 4);
+    for (const offset of [-9, 8]) {
+      rect(c, '#261e1c', u + offset - 1, v + 2, 5, 9);
+      rect(c, '#c18b57', u + offset, v + 4, 3, 6);
+      rect(c, '#f2c278', u + offset, v + 9, 3, 1);
+    }
+    c.save();
+    if (front && f.k === 'windmill') c.globalAlpha = 0.67;
+    fixture(c, f, u, v - 1, hash(load.source), f.k === 'windmill' ? 0 : time, minute);
+    c.restore();
+    if (f.items?.length) {
+      rect(c, '#18282a', u - 5, v, 10, 6);
+      rect(c, '#edc47d', u - 4, v + 1, 8, 4);
+      rect(c, '#855335', u - 1, v + 1, 2, 4);
+    }
+    const midX = Math.round((hx + endX) / 2),
+      midY = Math.round((hy + endY) / 2) + (moving ? 0 : 2);
+    for (const [colour, n] of [
+      ['#111b1e', 3],
+      ['#d8ad6b', 1],
+    ]) {
+      const d = n === 3 ? -1 : 0;
+      line(c, colour, hx + d, hy + d, midX + d, midY + d, n);
+      line(c, colour, midX + d, midY + d, endX + d, endY + d, n);
+    }
+    rect(c, '#ffe3a1', endX - 1, endY - 1, 3, 2);
+    if (moving)
+      for (let i = 0; i < 5; i++) {
+        const a = (time * 3 + i * 0.23) % 1;
+        rect(
+          c,
+          a < 0.45 ? '#d5c4979a' : '#bba98966',
+          u + (i % 2 ? 9 : -9) + (dx / length) * a * 10,
+          v + 8 + (dy / length) * a * 6 - a * 4,
+          2,
+          1
+        );
+      }
+  }
+
+  function powerLinks(c, grid, p, U, V) {
+    if (!grid?.links.length) return;
+    const colour = grid.online ? '#97f3d2' : '#ffba66';
+    const u = U(p),
+      v = V(p) + 10;
+    for (const q of grid.links) {
+      const du = U(q) - u,
+        dv = V(q) + 10 - v;
+      const dots = Math.ceil(Math.hypot(du, dv) / 8);
+      for (let i = 1; i < dots; i++) {
+        const a = Math.round(u + (du * i) / dots),
+          b = Math.round(v + (dv * i) / dots);
+        rect(c, '#0b1d21aa', a - 1, b - 1, 4, 4);
+        rect(c, colour, a, b, 2, 2);
+      }
+      badge(c, u + du, v + dv, colour, 3, 'dot');
+    }
+    badge(c, u, v, colour, 3, 'dot');
+  }
+
+  class Camera {
+    constructor(canvas, g) {
+      this.el = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.g = g;
+      fields.clear();
+      this.ai = new Map();
+      this.hero = {};
+      this.aim = -1;
+      this.start = 0;
+      this.hurt = -3;
+      this.hit = -3;
+      this.resize();
+    }
+    resize() {
+      const a = this.el.getBoundingClientRect();
+      let scale = (a.width < 650 ? 1.55 : Math.min(3, Math.max(1.5, a.width / 650))) * (this.zoom || 1);
+      // Frame the whole worksite, even at maximum map magnification.
+      if (this.work) scale = Math.max(1, Math.min(5.5, a.width / 136, a.height / 119));
+      this.el.width = Math.round(a.width / scale);
+      this.el.height = Math.round(a.height / scale);
+      this.ctx.imageSmoothingEnabled = false;
+    }
+    coord(clientX, clientY) {
+      const a = this.el.getBoundingClientRect();
+      const u = Math.floor((((clientX - a.left) * this.el.width) / a.width + this.left) / 32),
+        v = Math.floor((((clientY - a.top) * this.el.height) / a.height + this.top) / 32);
+      return u < 0 || v < 0 || u >= W || v >= H ? -1 : id(u, v);
+    }
+    smooth(s, p, t, speed) {
+      if (s.p !== p) {
+        s.prev = s.p;
+        s.p = p;
+        s.from = t;
+        s.u0 = s.u ?? x(p);
+        s.v0 = s.v ?? y(p);
+        if (Math.abs(x(p) - s.u0) + Math.abs(y(p) - s.v0) > 3) {
+          s.u0 = x(p);
+          s.v0 = y(p);
+        }
+        s.dir = Coast.directions.indexOf(p - s.prev);
+      }
+      const f = Math.min(1, (t - s.from) / speed);
+      s.u = s.u0 + (x(p) - s.u0) * f;
+      s.v = s.v0 + (y(p) - s.v0) * f;
+      s.moving = f < 1;
+    }
+    sky(left, top, w, h) {
+      const prev = this.roofMask;
+      if (prev && prev.left === left && prev.top === top && prev.w === w && prev.h === h) return prev.path;
+      const path = openSky(this.g.world, left, top, w, h);
+      this.roofMask = { path, left, top, w, h };
+      return path;
+    }
+    canPlace(p) {
+      if (this.buildTiles.includes(p)) return true;
+      if (this.build !== 'relocate' || p < 0 || p === this.g.s.p || range(this.g.s.p, p) > this.g.visibility)
+        return false;
+      // The placement session owns an immutable set of neighbouring tiles.
+      // Cache the more expensive exit check when pointing across the room.
+      if (this.candidate?.tiles !== this.buildTiles || this.candidate.p !== p)
+        this.candidate = { tiles: this.buildTiles, p, valid: this.g.placementClear(p) };
+      return this.candidate.valid;
+    }
+    placement(p, U, V, time) {
+      const g = this.g,
+        s = g.s,
+        c = this.ctx;
+      const haul = this.build === 'relocate' ? s.haul?.object : null;
+      if (this.build === 'relocate' && !haul) return;
+      // A new placement session replaces buildTiles. Cache one candidate so
+      // the power network is not traversed on every animation frame.
+      const prev = this.preview;
+      if (!prev || prev.tiles !== this.buildTiles || prev.p !== p || prev.minute !== s.t) {
+        const f = haul || { k: this.build, items: [], powerUntil: Infinity };
+        this.preview = { tiles: this.buildTiles, p, minute: s.t, f, grid: g.powerInfo(f.k, p, haul) };
+      }
+      const { f, grid } = this.preview;
+      c.save();
+      c.globalAlpha = p === s.p + W ? 0.44 : 0.68;
+      fixture(c, f, U(p), V(p), hash(p), time, s.t);
+      if (f.up) badge(c, U(p) - 9, V(p) - 12, '#80ddb3', 3, 'dot');
+      c.restore();
+      powerLinks(c, grid, p, U, V);
+    }
+    draw(t, hints, route = [], reduced = false) {
+      const c = this.ctx,
+        w = c.canvas.width,
+        h = c.canvas.height,
+        g = this.g,
+        s = g.s,
+        p = s.p,
+        hero = this.hero;
+      if (this.roofRevision !== g.world.roofRevision) {
+        this.roofRevision = g.world.roofRevision;
+        fields.clear();
+        this.roofMask = null;
+      }
+      this.smooth(hero, p, t, reduced ? 0.001 : 0.125);
+      const job = this.work;
+      const cx = job ? x(job.p) * tile + 16 - job.side * 13 : hero.u * tile + 16,
+        cy = job ? y(job.p) * tile + 16 : hero.v * tile + 16;
+      const L = (this.left = Math.round(cx - w / 2)),
+        T = (this.top = Math.round(cy - h * (job ? 0.49 : 0.53)));
+      const u0 = Math.floor(L / 32) - 2,
+        v0 = Math.floor(T / 32) - 2,
+        u1 = u0 + Math.ceil(w / 32) + 5,
+        v1 = v0 + Math.ceil(h / 32) + 7;
+      const U = (q) => x(q) * 32 - L + 16,
+        V = (q) => y(q) * 32 - T + 16;
+      const { weather, phase: season, sun, temp } = g.climate(),
+        night = !sun,
+        tide = g.tide,
+        storm = weather === 'storm',
+        rainy = storm || weather === 'rain',
+        snow = weather === 'snow',
+        sky = weather === 'clear' ? null : this.sky(L, T, w, h);
+      const lights = [],
+        marks = [],
+        leaks = [],
+        actors = {};
+      let torch;
+      c.fillStyle = '#245565';
+      c.fillRect(0, 0, w, h);
+      for (let a = Math.floor(u0 / 8); a <= Math.floor(u1 / 8); a++)
+        for (let b = Math.floor(v0 / 8); b <= Math.floor(v1 / 8); b++)
+          c.drawImage(paintChunk(g, a, b), a * 256 - L, b * 256 - T);
+      const time = reduced ? 1 : t,
+        aim = this.aim;
+      for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
+        for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
+          const q = id(i, j),
+            k = g.world.ground[q],
+            a = hash(q),
+            u = U(q),
+            v = V(q);
+          const exposed = g.world.roofs[q] == null,
+            sea = wet(k) || (k === 'u' && tide);
+          if (exposed && k !== 'h') {
+            const lot = g.lotAt(q);
+            if (lot) {
+              // A ruin can be entirely open. Scatter a few puddles but still flag
+              // storage, the player's square and any gap under the pointer.
+              const sample = !g.isOpenRoof(lot) || a % 53 === 0;
+              if (sample) leakFloor(c, u, v, rainy, snow, sun);
+              if (
+                (sample || q === p || q === aim || g.get(q)?.items) &&
+                (q === aim || range(p, q) <= g.visibility)
+              )
+                leaks.push(q);
+            }
+          }
+          if (exposed && season === 1 && 'rb'.includes(k) && a % 4 !== 0) {
+            const dx = u + (a % 2 ? 9 : -10);
+            for (let n = 0; n < 7; n++) {
+              const j = (a >>> (n * 4)) & 31;
+              rect(
+                c,
+                n < 4 ? '#b3ced75e' : '#e1e9ed8c',
+                dx - 3 + (j & 3),
+                v - 16 + (j % 29),
+                2 + (j % 5),
+                1 + (j % 3)
+              );
+            }
+          }
+          if (exposed && season === 1 && 'gads'.includes(k)) {
+            rect(c, '#cddef0ab', u - 16, v - 16, 32, 32);
+            for (let n = 0; n < 7; n++)
+              rect(c, '#e3e7deaa', u - 13 + ((a >> n) & 23), v - 14 + ((a >> (n * 3)) & 25), 5, 3);
+          }
+          if (season === 3 && 'ga'.includes(k)) rect(c, '#c7b73530', u - 16, v - 16, 32, 32);
+          if (season === 2 && 'ga'.includes(k)) rect(c, '#8ede3930', u - 16, v - 16, 32, 32);
+          if (sea) {
+            if (k === 'u') rect(c, '#276c70af', u - 16, v - 16, 32, 32);
+            for (let n = 0; n < 3; n++) {
+              const l = (a >> (n * 4)) & 15,
+                m = (a >> (n * 3)) & 7;
+              const z = (time * 0.5 + (a % 17) + n * 0.3) % 1;
+              rect(
+                c,
+                z > 0.4 && z < 0.68 ? '#b2d4b3' : '#93c7b067',
+                u - 14 + l + 5 * z,
+                v - 14 + n * 9 + m,
+                Math.floor(2 + Math.sin(z * 3.14) * 8),
+                1
+              );
+            }
+          } else if (k === 't') {
+            for (let n = 0; n < 3; n++)
+              glow(c, u + Math.sin(n * 3 + time) * 9, v - ((time * 8 + n * 13) % 26), 14, '#d2ed6866');
+            rect(c, '#d4e67b', u - 2, v, 5, 2);
+          }
+          if (rainy && exposed && u > -16 && v > -16 && u < w + 16 && v < h + 16)
+            wetSurface(c, k, u, v, a, time, sea, storm);
+        }
+      }
+      for (const q of route) rect(c, '#ffe89dbe', U(q) - 2, V(q) - 2, 4, 4);
+      if (this.build) {
+        for (const q of this.buildTiles) {
+          const u = U(q),
+            v = V(q);
+          rect(c, '#9cecb739', u - 15, v - 15, 30, 30);
+          c.strokeStyle = '#98dfbc';
+          c.lineWidth = 1;
+          c.strokeRect(u - 14.5, v - 14.5, 29, 29);
+          rect(c, '#d5f2d7', u - 3, v, 7, 1);
+          rect(c, '#d5f2d7', u, v - 3, 1, 7);
+        }
+      }
+      for (const b of s.beasts) {
+        if (b.hp <= 0 || range(p, b.p) > g.visibility + 1) continue;
+        if (!this.ai.has(b)) this.ai.set(b, {});
+        const a = this.ai.get(b);
+        this.smooth(a, b.p, t, 0.16);
+        actors[b.p] = [b, a];
+      }
+      for (let j = Math.max(v0, 0); j <= Math.min(H - 1, v1); j++) {
+        for (let i = Math.max(u0, 0); i <= Math.min(u1, W - 1); i++) {
+          const q = id(i, j),
+            f = g.get(q),
+            k = g.world.ground[q],
+            u = U(q),
+            v = V(q),
+            a = hash(q),
+            fade = q !== p && i === x(p) && j > y(p) && j <= y(p) + 2;
+          if (fade) c.globalAlpha = 0.46;
+          const trim = g.world.trim[q];
+          if (trim && !f) {
+            if (
+              trim !== 'rug' &&
+              trim !== 'reeds' &&
+              trim !== 'pallet' &&
+              trim !== 'plank' &&
+              range(p, q) <= 1
+            )
+              c.globalAlpha = 0.42;
+            Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
+            c.globalAlpha = 1;
+          }
+          if (k === 'h') wall(c, g, q, u - 16, v - 16);
+          const lot = g.lotAt(q),
+            room = lot && s.bases[lot.key];
+          if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
+          if (room?.stove && lot.flue === q) {
+            const lit = room.heatUntil > s.t;
+            roomStove(c, u, v, lit, time);
+            if (lit) lights.push([u, v - 6, true]);
+          }
+          if (f && !(job?.assemble && job.p === q)) {
+            if (f.k === 'trader') Props.draw(c, 'trader', u, v, f.s >> 2);
+            else if (['tree', 'bush', 'rock'].includes(f.k)) {
+              if (f.k !== 'tree' || !f.last || s.t - f.last >= 5760)
+                c.drawImage(
+                  natural(
+                    f.k,
+                    f.last && s.t - f.last < 2160 ? 6 : a % 6,
+                    season === 1 && g.world.roofs[q] == null
+                  ),
+                  u - 48,
+                  v - 91
+                );
+              else Props.draw(c, 'post', u, v, a);
+            } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
+              Icons.draw(
+                c,
+                f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i,
+                u - 16,
+                v - 20
+              );
+            } else fixture(c, f, u, v, a, time, s.t);
+            if (f.k === 'fire' && !reduced)
+              for (let n = 0; n < 6; n++) {
+                const life = (time * 0.62 + n * 0.21) % 1;
+                rect(
+                  c,
+                  n % 3 === 0 ? '#ffb458' : '#ddd3b477',
+                  u + Math.sin(n + time * 2) * 3 - life * 9,
+                  v - 16 - life * 22,
+                  life > 0.6 ? 2 : 1,
+                  1
+                );
+              }
+            if (f.k === 'fire' || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
+              lights.push([u, v - (f.k === 'lamp' ? 41 : 9), f.k === 'fire']);
+            if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
+            if (interactive(f) && (!f.decor || hints || q === aim) && range(p, q) <= g.visibility) {
+              const done =
+                (f.action === 'log' && s.notes.includes(f.s)) ||
+                (f.action === 'trade' && s.standing[f.s >> 2] > 0);
+              let col = done
+                ? '#9edf77'
+                : f.action === 'trade' || f.action === 'log' || f.k === 'bag'
+                  ? '#ff8240'
+                  : f.action
+                    ? '#94ded4'
+                    : f.lock
+                      ? '#ee8558'
+                      : '#ffd473';
+              if (f.items && !f.items.length && !f.action) col = '#788477';
+              if (
+                (hints ||
+                  q === aim ||
+                  range(p, q) <= 1 ||
+                  (f.first && !f.items) ||
+                  f.action === 'log' ||
+                  f.action === 'trade' ||
+                  f.k === 'bag') &&
+                (!['tree', 'rock'].includes(f.k) || hints || q === aim)
+              ) {
+                const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
+                marks.push([
+                  u + 10,
+                  v - (f.k === 'tree' ? 29 : 17) + Math.floor(Math.sin(time * 3 + (a % 8))),
+                  col,
+                  big ? 4 : 3,
+                  f.lock ? 'key' : big ? 'cross' : f.action ? 'dot' : '',
+                ]);
+              }
+            }
+          }
+          c.globalAlpha = 1;
+          if (actors[q]) {
+            const [b, r] = actors[q],
+              X = Math.round(r.u * 32 + 16) - L,
+              Y = Math.round(r.v * 32 + 16) - T;
+            Actors.animal(
+              c,
+              X,
+              Y,
+              b.type,
+              r.dir >= 0 ? r.dir : 2,
+              time,
+              r.moving,
+              this.enemy === b && t - this.hit < 0.14
+            );
+            if (b.anger || b.hp < b.max) {
+              rect(c, '#142021', X - 12, Y - 23, 24, 4);
+              rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
+            }
+          }
+          if (q === p && !job) {
+            const X = Math.round(cx) - L,
+              Y = Math.round(cy) - T;
+            if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
+            const hauling = s.haul;
+            let load = null;
+            if (hauling && (this.build !== 'relocate' || aim < 0)) {
+              let trail = hauling.trail ?? hauling.source;
+              if (trail == null || range(p, trail) !== 1) trail = p - Coast.directions[s.dir];
+              if (this.dragged?.haul !== hauling) this.dragged = { haul: hauling };
+              this.smooth(this.dragged, trail, t, reduced ? 0.001 : 0.13);
+              load = {
+                source: hauling.source,
+                f: hauling.object,
+                u: Math.round(this.dragged.u * tile + 16) - L,
+                v: Math.round(this.dragged.v * tile + 16) - T,
+              };
+              if (load.v <= Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+            } else this.dragged = null;
+            const hand = g.equipped('hand')?.i;
+            const tip = Actors.player(
+              c,
+              X,
+              Y,
+              s.dir,
+              time,
+              hero.moving,
+              { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
+              t - this.hurt < 0.18,
+              !!load
+            );
+            if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+            if (tip && g.burningTorch()) {
+              torch = tip;
+              pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
+            }
+            if (k === 'm' || (k === 'u' && tide)) rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
+            if (!reduced && temp <= 3 && !g.inside && s.dir !== 0) {
+              const phase = (time % 3) / 1.35;
+              if (phase < 1) {
+                const dx = s.dir === 1 ? 1 : -1,
+                  u = X + dx * (5 + phase * 10),
+                  v = Y - 18 - phase * 8;
+                rect(c, phase < 0.58 ? '#ecf8ff88' : '#ecf8ff48', u - 2, v, 3 + Math.floor(phase * 4), 2);
+                if (phase > 0.2) rect(c, '#d7e6ee43', u - 1, v - 2, 4, 2);
+              }
+            }
+            if (s.stealth) rect(c, '#a1ddd1', X - 4, Y - 37, 8, 2);
+          }
+        }
+      }
+      if (!night && !reduced && weather === 'clear') {
+        // Moving cloud shadow and occasional gull shadows over the coastal strip.
+        const a = ((time * 9 + 40) % (w + 370)) - 160;
+        glow(c, a, h * 0.14, 177, '#14292f25');
+        if (y(p) > 94)
+          for (let i = 0; i < 4; i++) {
+            const u = ((time * 35 + i * 43) % (w + 420)) - 193,
+              v = h * 0.27 + Math.sin(time * 0.4 + i) * 16 + i * 13;
+            const j = Math.round(Math.cos(time * 3 + i) * 3);
+            line(c, '#14252a75', u - 6, v + j, u, v, 2);
+            line(c, '#14252a75', u + 6, v + j, u, v, 2);
+          }
+      }
+      if ((g.hour >= 17.5 && g.hour < 21) || (g.hour >= 5 && g.hour < 7)) rect(c, '#ef873624', 0, 0, w, h);
+      if (sky && weather !== 'fog') {
+        c.save();
+        c.clip(sky);
+        rect(c, storm ? '#0a2a426a' : rainy ? '#153c5340' : '#93b7cf2a', 0, 0, w, h);
+        c.restore();
+      }
+      if (night) {
+        const radius = g.visibility * 32;
+        const dark = c.createRadialGradient(w / 2, h * 0.53, 12, w / 2, h * 0.53, radius);
+        dark.addColorStop(0, '#0614312f');
+        dark.addColorStop(0.6, '#03132d98');
+        dark.addColorStop(1, '#030d20e8');
+        c.fillStyle = dark;
+        c.fillRect(0, 0, w, h);
+      }
+      c.globalCompositeOperation = 'lighter';
+      // Warm light stops at the four walls and falls off from the flue.
+      for (const [key, room] of Object.entries(s.bases)) {
+        const lot = g.world.lots[key];
+        if (
+          room.heatUntil > s.t &&
+          lot.X <= u1 &&
+          lot.Y <= v1 &&
+          lot.X + lot.width >= u0 &&
+          lot.Y + lot.height >= v0
+        ) {
+          c.save();
+          c.beginPath();
+          c.rect(lot.X * tile - L, lot.Y * tile - T - 12, lot.width * tile, lot.height * tile + 12);
+          c.clip();
+          glow(c, U(lot.flue), V(lot.flue) + 32, tile * lot.height, night ? '#f28a394a' : '#fb7b2214');
+          c.restore();
+        }
+      }
+      for (const [u, v, fire] of lights)
+        if (fire || night) glow(c, u, v, night ? 91 : 38, fire ? '#ff740e73' : '#f4b65360');
+      if (torch) {
+        const pulse = 1 + 0.04 * Math.sin(time * 11) + 0.03 * Math.sin(time * 21);
+        glow(c, torch.x, torch.y - 3, (night ? 80 : 29) * pulse, night ? '#ff88204b' : '#ff730d39');
+      }
+      c.globalCompositeOperation = 'source-over';
+      if (sky) {
+        c.save();
+        c.clip(sky);
+        if (weather === 'fog') seaFog(c, w, h, time, night);
+        else precipitation(c, w, h, weather, time, reduced);
+        c.restore();
+      }
+      const shadow = c.createRadialGradient(
+        w / 2,
+        h * 0.51,
+        h * 0.18,
+        w / 2,
+        h * 0.51,
+        Math.max(w, h) * 0.62
+      );
+      shadow.addColorStop(0, '#141b1900');
+      shadow.addColorStop(1, '#071821aa');
+      c.fillStyle = shadow;
+      c.fillRect(0, 0, w, h);
+      if (job) {
+        Work.paint(c, job, U(job.p), V(job.p), time, fixture);
+        return;
+      }
+      if (this.build && this.canPlace(aim)) this.placement(aim, U, V, time);
+      else if (this.build === 'relocate' && s.haul && aim >= 0) {
+        // Keep the object attached to the pointer across blocked floor space.
+        c.save();
+        c.globalAlpha = 0.36;
+        fixture(c, s.haul.object, U(aim), V(aim), hash(s.haul.source), time, s.t);
+        c.restore();
+      }
+      if (this.dropTarget != null && s.haul) {
+        const q = this.dropTarget;
+        c.save();
+        c.globalAlpha = 0.58;
+        fixture(c, s.haul.object, U(q), V(q), hash(q), time, s.t);
+        c.restore();
+        c.strokeStyle = '#fee09b';
+        c.strokeRect(U(q) - 15.5, V(q) - 15.5, 31, 31);
+      }
+      for (const q of leaks) {
+        const offset = q === p || actors[q] || g.get(q) ? 10 : 0;
+        leakMark(c, U(q) - offset, V(q), hash(q), time, rainy, storm, snow);
+      }
+      if (aim >= 0) {
+        // Bracket the actual square above the weather and night shading.
+        const colour = this.build ? (this.canPlace(aim) ? '#bbec93' : '#ec6745') : '#ffda93';
+        c.strokeStyle = colour + '77';
+        c.lineWidth = 1;
+        c.strokeRect(U(aim) - 15.5, V(aim) - 15.5, 31, 31);
+        for (let dx = -1; dx <= 1; dx += 2)
+          for (let dy = -1; dy <= 1; dy += 2) {
+            const ax = U(aim) + dx * 15,
+              ay = V(aim) + dy * 15;
+            rect(c, colour, ax - (dx > 0 ? 6 : 0), ay, 7, 1);
+            rect(c, colour, ax, ay - (dy > 0 ? 6 : 0), 1, 7);
+          }
+      }
+      for (const args of marks) badge(c, ...args);
+      if (s.pin != null) {
+        const dx = U(s.pin) - w / 2,
+          dy = V(s.pin) - h / 2,
+          r = Math.min(1, (w / 2 - 21) / Math.abs(dx), (h / 2 - 27) / Math.abs(dy));
+        const u = w / 2 + dx * r,
+          v = h / 2 + dy * r;
+        badge(c, u, v, '#ff8547', 5, 'dot');
+        if (r < 1)
+          line(c, '#fff1ca', u, v, u + (dx / Math.hypot(dx, dy)) * 10, v + (dy / Math.hypot(dx, dy)) * 10, 2);
+      }
+      if (!reduced && t - this.hurt < 0.3) rect(c, '#ad2d223d', 0, 0, w, h);
+    }
+  }
+  function atlas(cv, g, local = false, terrainOnly = false) {
+    const c = cv.getContext('2d'),
+      s = g.s;
+    const scale = local ? 3 : 2;
+    const cx = local ? x(s.p) - Math.floor(cv.width / 6) : 0,
+      cy = local ? y(s.p) - Math.floor(cv.height / 6) : 0;
+    c.fillStyle = '#192d31';
+    c.fillRect(0, 0, cv.width, cv.height);
+    const X = (q) => (x(q) - cx) * scale + 1,
+      Y = (q) => (y(q) - cy) * scale + 1;
+    for (let j = Math.max(0, cy); j < Math.min(H, cy + cv.height / scale); j++)
+      for (let i = Math.max(0, cx); i < Math.min(W, cx + cv.width / scale); i++) {
+        const p = id(i, j),
+          k = g.world.ground[p],
+          f = g.get(p),
+          seen = g.seen[p];
+        if (!seen && local) continue;
+        const colour =
+          f?.k === 'tree'
+            ? '#345545'
+            : k === 'h'
+              ? '#dec791'
+              : k === 'r' || k === 'b'
+                ? '#bba885'
+                : colours[k];
+        c.globalAlpha = seen ? 1 : 0.48;
+        rect(c, colour, (i - cx) * scale, (j - cy) * scale, scale, scale);
+      }
+    c.globalAlpha = 1;
+    if (!local)
+      for (let i = 0; i < 7; i++) {
+        if (i && g.world.borders) {
+          const border = g.world.borders[i - 1];
+          for (let j = 0; j < H; j++) rect(c, '#0a1b235c', border[j] * scale, j * scale, 2, scale);
+        } else rect(c, '#0a1b235c', i * Coast.SX * scale, 0, 2, cv.height);
+        if (terrainOnly) continue;
+        rect(c, '#152629cf', i * 208 + 2, 2, 204, 34);
+        c.fillStyle = '#f4edcf';
+        c.font = '19px Mono';
+        c.textAlign = 'center';
+        c.fillText(Tales.districts[i], i * 208 + 104, 25);
+      }
+    if (!terrainOnly) atlasMarks(c, g, local, X, Y);
+  }
+  // The chart can scale its cached terrain without enlarging every symbol.
+  function atlasMarks(c, g, local, X, Y) {
+    const s = g.s;
+    g.world.marks.forEach((p, i) => {
+      const signal = i % 4 === 2,
+        done = signal ? false : s.notes.includes(i);
+      badge(
+        c,
+        X(p),
+        Y(p),
+        done ? '#83e5ba' : signal ? '#ff9348' : '#ffc76e',
+        local ? 4 : signal ? 10 : 7,
+        signal ? 'cross' : 'dot'
+      );
+    });
+    for (const a of g.world.remote) {
+      if (!local || g.seen[a.p])
+        badge(
+          c,
+          X(a.p),
+          Y(a.p),
+          s.explored.includes(a.n) ? '#aaeb9d' : a.island ? '#75bfc4' : '#a5aaa4',
+          local ? 3 : 5,
+          'dot'
+        );
+    }
+    if (!local && g.radio()) {
+      for (const n of g.links())
+        if (n.parent != null) line(c, '#78e3cc', X(n.p), Y(n.p), X(n.parent), Y(n.parent), 3);
+    }
+    for (const p of s.stations)
+      badge(c, X(p), Y(p), g.get(p).k === 'relay' ? '#65ffe5' : '#a7ddbd', local ? 3 : 6, '');
+    for (const base of Object.values(s.bases))
+      badge(c, X(base.p), Y(base.p), base.shutters ? '#7adebe' : '#efb86e', local ? 4 : 8, 'key');
+    badge(c, X(s.home), Y(s.home), '#bfdc98', local ? 3 : 7, 'dot');
+    for (const p of s.piles) badge(c, X(p), Y(p), '#fa5643', 7, 'cross');
+    if (s.pin != null) badge(c, X(s.pin), Y(s.pin), '#ff8a48', 7, 'cross');
+    if (local)
+      for (const b of s.beasts)
+        if (b.hp && b.type !== 'hare' && range(s.p, b.p) <= g.visibility)
+          rect(c, '#fb6f53', X(b.p) - 2, Y(b.p) - 2, 5, 5);
+    const r = local ? 3 : 6;
+    c.beginPath();
+    c.arc(X(s.p), Y(s.p), r + 1, 0, Math.PI * 2);
+    c.strokeStyle = '#092327';
+    c.lineWidth = 3;
+    c.stroke();
+    c.fillStyle = '#fff8e4';
+    c.fill();
+  }
+  return { Camera, here, atlas, atlasMarks, interactive };
+})();

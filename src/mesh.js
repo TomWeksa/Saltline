@@ -1,0 +1,396 @@
+// Local, fictional packet mesh. Gateways originate replies. Repeaters relay
+// each packet once up to its hop limit. There is no external network access.
+const Exchange = (() => {
+  const goods = [
+    [
+      ['fish', 1, 'water', 2],
+      ['bait', 3, 'hook', 2],
+      ['wood', 2, 'cord', 3],
+      ['herb', 2, 'cell', 1],
+      ['scrap', 3, 'wire', 3],
+      ['jerky', 1, 'seeds', 4],
+      ['coil', 1, 'radio', 1],
+    ],
+    [
+      ['wood', 2, 'glass', 3],
+      ['charcoal', 1, 'hook', 3],
+      ['bread', 1, 'oil', 1],
+      ['rope', 1, 'pot', 2],
+      ['smoked', 1, 'rubber', 2],
+      ['ingot', 1, 'lens', 1],
+    ],
+    [
+      ['honey', 1, 'ingot', 2],
+      ['smoked', 1, 'bearings', 1],
+      ['cloth', 3, 'parts', 2],
+      ['charcoal', 3, 'ingot', 1],
+      ['leather', 1, 'spring', 2],
+      ['cable', 1, 'saw', 1],
+    ],
+    [
+      ['herb', 2, 'bandage', 3],
+      ['water', 2, 'pills', 1],
+      ['salt', 2, 'tonic', 1],
+      ['apple', 1, 'seeds', 3],
+      ['potato', 2, 'salve', 2],
+      ['bread', 1, 'filter', 2],
+    ],
+    [
+      ['wire', 2, 'hook', 4],
+      ['fish', 2, 'rubber', 2],
+      ['parts', 1, 'belt', 1],
+      ['oil', 1, 'rod', 1],
+      ['scrap', 3, 'rope', 1],
+      ['smoked', 2, 'lure', 1],
+    ],
+    [
+      ['herb', 2, 'oil', 2],
+      ['salve', 1, 'cell', 2],
+      ['wheat', 1, 'wax', 1],
+      ['tins', 2, 'filter', 1],
+      ['cloth', 3, 'resin', 2],
+      ['rope', 1, 'tape', 2],
+    ],
+    [
+      ['coil', 1, 'circuit', 2],
+      ['smoked', 2, 'cell', 2],
+      ['glass', 2, 'fuse', 2],
+      ['herb', 3, 'wire', 4],
+      ['tonic', 1, 'panel', 1],
+      ['ration', 1, 'manual', 1],
+    ],
+  ];
+  const rare = [
+    ['fabric', 2, 'raft', 1],
+    ['circuit', 1, 'sextant', 1],
+    ['ration', 2, 'cleaver', 1],
+    ['honey', 2, 'oilcoat', 1],
+    ['ingot', 2, 'motor', 1],
+    ['wax', 2, 'accumulator', 1],
+    ['ration', 2, 'dynamo', 1],
+  ];
+  return { goods, rare };
+})();
+Object.assign(Journey.prototype, {
+  merchant(z) {
+    return Tales.sites[z * 4 + 2][1];
+  },
+  offers(z) {
+    const day = this.day,
+      pool = Exchange.goods[z],
+      s = this.s;
+    const cycle = Math.floor((day - 1) / 2);
+    const goods = Array.from(
+      { length: 4 },
+      (_, i) => pool[(cycle + i + ((s.seed + z) % pool.length)) % pool.length]
+    );
+    if (s.standing[z] >= 4) goods.push(Exchange.rare[z]);
+    return goods.map(([i, n, a, m], j) => ({
+      i,
+      n,
+      a,
+      m,
+      left: (j === 4 ? 1 : 2) - ((s.barter[z]?.cycle === cycle ? s.barter[z].count[j] : 0) || 0),
+      cycle,
+    }));
+  },
+  barter(z, j) {
+    if (Coast.range(this.s.p, this.world.marks[z * 4 + 2]) > 1) return false;
+    const deal = this.offers(z)[j],
+      s = this.s;
+    if (!deal || deal.left <= 0) return false;
+    const pay = this.ingredients({ [deal.i]: deal.n });
+    if (!pay) return this.fail('Missing trade goods.');
+    pay.forEach((o) => this.remove(o));
+    if (s.barter[z]?.cycle !== deal.cycle) s.barter[z] = { cycle: deal.cycle, count: [0, 0, 0, 0, 0] };
+    s.barter[z].count[j]++;
+    s.standing[z]++;
+    for (let n = 0; n < deal.m; n++)
+      this.give(
+        this.create(deal.a, 'Traded with ' + this.merchant(z), Math.min(118, 90 + 2 * s.standing[z]), 100)
+      );
+    this.advance(10);
+    this.log('Traded for ' + Stock.defs[deal.a].name + '.', 'loot');
+    return true;
+  },
+  radio() {
+    const set = this.s.bag
+      .filter((o) => o.i === 'radio' && o.d > 0)
+      .sort((a, b) => (b.battery ?? 100) - (a.battery ?? 100))[0];
+    if (set) set.battery ??= 100;
+    return set;
+  },
+  // Keep read state on each packet so new messages, trimming the log and
+  // loading a save never move a cursor over mail that hasn't been opened.
+  unread() {
+    return this.s.messages.filter((m) => !m.out && m.unread);
+  },
+  readMessage(msg) {
+    if (!msg?.unread || msg.out || !this.s.messages.includes(msg)) return false;
+    delete msg.unread;
+    return true;
+  },
+  terminal() {
+    return this.tool('phone') || this.tool('laptop');
+  },
+  // Older saves have the operator's name but no address.
+  operator(m) {
+    if (!m || m.channel === 'farm') return -1;
+    if (Number.isInteger(m.z) && m.z >= 0 && m.z < 7) return m.z;
+    return Tales.districts.findIndex((_, z) => this.merchant(z) === m.from);
+  },
+  remember(n, channel, copy, pin, out = false, parent = null) {
+    const s = this.s;
+    const m = {
+      id: (s.messageSeq = (s.messageSeq || 0) + 1),
+      when: s.t,
+      from: out ? 'Mae' : n.name,
+      to: out ? n.name : 'Mae',
+      z: n.z,
+      out,
+      hop: n.hop,
+      channel,
+      copy,
+      pin,
+      parent,
+    };
+    if (!out) m.unread = true;
+    s.messages.unshift(m);
+    if (s.messages.length > 40) s.messages.length = 40;
+    return m;
+  },
+  // One local bulletin per six-hour watch. Listening never transmits.
+  listen(notify = true) {
+    const s = this.s,
+      watch = Math.floor(s.t / 360);
+    if (s.lastWatch === watch || !this.radio()?.battery) return false;
+    const n = this.links()
+      .filter((a) => a.hop && !a.relay)
+      .sort((a, b) => a.hop - b.hop || b.strength - a.strength)[0];
+    if (!n) return false;
+    s.lastWatch = watch;
+    const change = this.climate(s.t + 300);
+    const o = this.offers(n.z).find((a) => a.left);
+    const market = o
+      ? 'We can swap ' + o.m + ' ' + Stock.defs[o.a].name + ' for ' + o.n + ' ' + Stock.defs[o.i].name + '.'
+      : 'We’re low on stock. Check again after the next delivery.';
+    const tides = this.tide ? 'High water. Mind the flats.' : 'Tide’s out. Watch your footing on the flats.';
+    const local = [
+      'Lampwick listening. The post goes out by boat these days.',
+      'Glasshaven here. We’ve got the workshop bell working again.',
+      'Cinder Ness calling. The old crane has a light on it tonight.',
+      'Eel Fen here. Tie a ribbon where you leave the track.',
+      'Herringby on eight. The nets are hanging up to dry.',
+      'Lye Reach calling. Keep clear of the outfall.',
+      'Last Light on watch. Can still see the chimneys from here.',
+    ][n.z];
+    const detail = [
+      tides,
+      market,
+      'Next five hours look like ' + change.weather + ' and ' + change.temp + '°C.',
+      'If you’re coming in, call ahead for the market list.',
+    ][(watch + n.z) % 4];
+    this.remember(n, 'bulletin', local + ' ' + detail, n.p);
+    this.emit('radio', notify ? 'Channel 08 · ' + n.name + ' · Open radio to read' : '');
+    return true;
+  },
+  reply(index, body) {
+    const original = this.s.messages[index];
+    const z = this.operator(original);
+    if (z < 0 || original.out) return this.fail('Choose a message from a harbour operator.');
+    return this.packet('message', z, body, original.id ?? null);
+  },
+  recharge(p = null) {
+    const portable = p == null,
+      set = portable ? this.radio() : this.get(p);
+    if (!set || (!portable && (set.k !== 'relay' || set.up || Coast.range(p, this.s.p) > 1))) return false;
+    const cell = this.ingredients({ cell: 1 }),
+      bank = this.bank();
+    if (bank && bank.charge >= 6) bank.charge -= 6;
+    else if (cell) this.remove(cell[0]);
+    else return this.fail('Need one dry cell or six units from a battery bank.');
+    if (portable) set.battery = 100;
+    else set.powerUntil = this.s.t + 14400;
+    this.advance(5);
+    this.emit('repair');
+    return true;
+  },
+  radioOn(p) {
+    const f = this.get(p);
+    return f?.k === 'relay' && (f.up || f.powerUntil > this.s.t);
+  },
+  loss(a, b) {
+    const dx = Coast.x(a) - Coast.x(b),
+      dy = Coast.y(a) - Coast.y(b);
+    const d = Math.hypot(dx, dy);
+    let cost = Math.round(d);
+    for (let n = 1; n < d; n += 2) {
+      const p = Coast.id(Math.round(Coast.x(b) + (dx * n) / d), Math.round(Coast.y(b) + (dy * n) / d));
+      cost += this.world.ground[p] === 'h' ? 3 : this.get(p)?.k === 'tree' ? 1 : 0;
+    }
+    return Math.round(cost * (this.weather === 'storm' ? 1.25 : 1));
+  },
+  links() {
+    const set = this.radio(),
+      s = this.s;
+    const r = set && set.battery > 0 ? Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3) : 0;
+    const nodes = [{ p: s.p, r, hop: 0, parent: null, name: 'Your handset' }];
+    const relays = this.structures('relay');
+    for (const p of relays)
+      nodes.push({
+        p,
+        r: this.radioOn(p) ? (this.get(p).up ? 150 : 101) : 0,
+        name: 'Relay ' + Coast.x(p) + ' / ' + Coast.y(p),
+        relay: true,
+      });
+    for (let z = 0; z < 7; z++)
+      nodes.push({ p: this.world.marks[z * 4 + 2], r: 160, z, name: this.merchant(z) });
+    if (!r) return nodes;
+    const queue = [nodes[0]];
+    for (const src of queue) {
+      if (src.hop >= 7) continue;
+      for (const n of nodes) {
+        if (n.hop != null || !n.r) continue;
+        const limit = Math.min(src.r, n.r);
+        if (Coast.range(src.p, n.p) > limit) continue;
+        const d = this.loss(src.p, n.p);
+        if (d > limit) continue;
+        n.hop = src.hop + 1;
+        n.parent = src.p;
+        n.strength = Math.max(1, Math.round((1 - d / limit) * 100));
+        if (n.relay) queue.push(n);
+      }
+    }
+    return nodes;
+  },
+  packet(channel, key, body = '', parent = null) {
+    const r = this.radio(),
+      s = this.s;
+    if (!r) return this.fail('Find or build a radio first.');
+    const terminal = this.terminal();
+    if (!terminal) return this.fail('Receive only. Carry a working phone or laptop to transmit.');
+    if (!['report', 'trade', 'weather', 'farm', 'message'].includes(channel) || !Number.isInteger(key))
+      return false;
+    if (r.battery < 4) return this.fail('Recharge your handset.');
+    const net = this.links(),
+      n = channel === 'farm' ? net.find((a) => a.p === key && a.relay) : net.find((a) => a.z === key);
+    if (!n?.hop) return this.fail('Out of range. Try higher quality gear or install a relay.');
+    let outgoing = {
+      farm: 'Send the latest equipment readings.',
+      trade: 'What are you trading today?',
+      report: 'Any leads on salvage?',
+      weather: 'What’s the weather outlook?',
+    }[channel];
+    const kind = channel;
+    if (channel === 'message') {
+      outgoing = typeof body === 'string' ? body.trim() : '';
+      if (!outgoing || outgoing.length > 160) return this.fail('Write a message of 1 to 160 characters.');
+      // Operators listen for a few topics and acknowledge everything else.
+      if (/\b(forecast|weather|snow|rain|storm|wind|fog|temperature)\b/i.test(outgoing)) channel = 'weather';
+      else if (/\b(market|trades?|trading|offers?|stock|barter|sell|buy)\b/i.test(outgoing))
+        channel = 'trade';
+      else if (/\b(lockers?|salvage|scrap|loot|supplies|wrecks?|leads?)\b/i.test(outgoing))
+        channel = 'report';
+    }
+    let copy = '',
+      pin = n.p;
+    if (channel === 'farm') {
+      const pieces = s.stations
+        .filter((p) => p !== key && Coast.range(p, key) <= 12 && this.get(p)?.k !== 'fence')
+        .map((p) => {
+          const f = this.get(p);
+          return Stock.structures[f.k][0] + ' ' + this.status(p);
+        });
+      copy = pieces.join(' · ') || 'No equipment within twelve squares.';
+    } else if (channel === 'weather') {
+      copy = [0, 300, 600, 900]
+        .map((dt) => {
+          const c = this.climate(s.t + dt),
+            time = s.t + dt;
+          return String(Math.floor(time / 60) % 24).padStart(2, '0') + 'h ' + c.weather + ' ' + c.temp + '°';
+        })
+        .join(' · ');
+    } else if (channel === 'trade') {
+      const offers = this.offers(key).filter((o) => o.left > 0);
+      copy =
+        offers
+          .map((o) => o.n + ' ' + Stock.defs[o.i].name + ' → ' + o.m + ' ' + Stock.defs[o.a].name)
+          .join(' · ') || 'Nothing left until the next market.';
+    } else if (channel === 'message') {
+      if (/\b(fish|fishing|bait|rod|eel|cod)\b/i.test(outgoing))
+        copy = this.night
+          ? 'Try for eels while it’s dark. Take a lamp.'
+          : 'Try worms on the turn of the tide. First and last light are best.';
+      else if (/\b(farm|plot|grow|seeds?|crops?)\b/i.test(outgoing))
+        copy =
+          this.climate().phase === 1
+            ? 'Winter kale will take the cold. Get the other beds under glass.'
+            : 'Mix nettles with berries for seed. Save bones for the beds.';
+      else if (/\b(snare|traps?|trapping|crabs?)\b/i.test(outgoing))
+        copy = 'Bait a snare with worms by the water for crabs. Put carrots out under the trees for hares.';
+      else if (/\b(water|thirsty|drink)\b/i.test(outgoing))
+        copy = 'There’s a rain barrel on the quay. If it’s empty, boil runoff by a fire.';
+      else
+        copy = [
+          'Got that, Mae. I’ll put it in the book. Josie out.',
+          'Read you clear, Mae. I’ll leave the set on in the workshop.',
+          'Message received. Good signal here by the crane.',
+          'Copied, Mae. Keep to the boards across the fen.',
+          'Heard you the first time, Mae. Safe crossing.',
+          'Got your message. Back on watch at the change of tide.',
+          'All copied at Last Light. Keep a light on the water.',
+        ][key];
+    } else {
+      const sites = this.world.remote.filter((a) => a.s >> 2 === key);
+      const fresh = sites.filter((a) => !s.explored.includes(a.n) && !s.messages.some((m) => m.pin === a.p));
+      const list = fresh.length ? fresh : sites;
+      const a = list[Coast.hash(s.seed + this.day + key) % list.length];
+      pin = a.p;
+      copy =
+        this.outName(a.n) +
+        '. Look for ' +
+        this.world.lots[a.n + 200].label.toLowerCase() +
+        ' supplies. ' +
+        (a.island
+          ? 'Bring a boat. '
+          : a.n % 3 === 0
+            ? 'The locker is open. '
+            : 'Take something to pick the lock. ') +
+        'Marked on your chart.';
+    }
+    const sent = this.remember(n, kind, outgoing, n.p, true, parent);
+    this.wear(terminal, 0.09);
+    r.battery -= 4;
+    this.wear(r, 0.13);
+    this.advance(2, 'radio');
+    this.gain('radio', 2);
+    this.remember(n, channel, copy, pin, false, sent.id);
+    this.emit('radio');
+    return true;
+  },
+  status(p) {
+    const f = this.get(p);
+    if (!f) return '';
+    if (f.items?.length) return f.items.length + ' stored';
+    if (f.k === 'garden')
+      return f.crop
+        ? Stock.defs[f.crop].name + ' · ' + Math.floor(f.growth) + '% · water ' + Math.ceil(f.moist) + '%'
+        : 'Unsown';
+    if (f.k === 'net')
+      return f.trap
+        ? f.trap.due <= this.s.t
+          ? 'Check trap'
+          : Math.ceil((f.trap.due - this.s.t) / 60) + ' h left'
+        : 'Needs bait';
+    if (f.k === 'battery') return f.charge.toFixed(1) + ' / ' + (f.up ? 120 : 60) + ' units';
+    if (f.k === 'relay')
+      return this.radioOn(p)
+        ? f.up
+          ? 'Solar · on'
+          : Math.ceil((f.powerUntil - this.s.t) / 60) + ' h left'
+        : 'No power';
+    if (f.k === 'heater') return f.on ? (f.active ? 'Warm' : 'No power') : 'Off';
+    if (f.k === 'beehive') return Math.floor(f.honey) + '% honey';
+    return f.up ? 'Improved' : 'Ready';
+  },
+});

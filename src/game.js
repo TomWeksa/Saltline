@@ -1,0 +1,2111 @@
+'use strict';
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => Array.from(document.querySelectorAll(s));
+const ui = $('#screen'),
+  world = $('#world'),
+  hud = $('#hud');
+const { defs, plans, structures, materials, effective, mass, quality } = Stock;
+const { W, H, x, y, id, range } = Coast;
+const { floor, ceil, min, max, round } = Math;
+const pad = (n) => String(n).padStart(2, '0');
+const clockTime = (t) => pad(floor(t / 60) % 24) + ':' + pad(t % 60);
+function when(t, estimated = false) {
+  const reading = G.timeReading(t, estimated);
+  return reading.source === 'estimate' ? '≈ ' + reading.phase : clockTime(t);
+}
+const day = (t) => floor(t / 1440) + 1;
+const sat = (v) => max(0, min(v, 100));
+const pct = (v) => round(v) + '%';
+const fmt = (v) => Number(v.toFixed(2));
+const picture = (i, cl = '') =>
+  '<img class="pixel ' + cl + '" src="' + Icons.url(i) + '" draggable="false" alt="">';
+const paths = {
+  mail: 'M2 5h20v14H2zM2 6l10 8L22 6',
+  pencil: 'M14 5l5 5M4 15 16 3l5 5L9 20l-6 1zM13 21h8',
+  store: 'M12 2v12m-5-5 5 5 5-5M3 12v9h18v-9',
+  effects: 'M3 6h3m3 0h12M3 12h3m3 0h12M3 18h3m3 0h12',
+  flame:
+    'M12 22C4 22 2 14 7 8l1 4c3-4 4-7 3-10 6 3 6 8 6 10l2-3c5 9-2 13-7 13Zm0 0c-4 0-2-5 1-8 0 3 4 8-1 8Z',
+  rust: 'M3 7 7 3h10l4 4v10l-4 4H7l-4-4ZM15 3l-5 8h5l-5 10M7 7h.1M17 17h.1',
+  shield: 'M12 2 3 5v6q0 7 9 11 9-4 9-11V5ZM8 12l3 3 5-6',
+  clock: 'M12 2a10 10 0 1 0 .01 0M12 6v6l4 3',
+  shift: 'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
+  tools: 'm3 21 8-9c-3-6 3-11 8-9l-4 4 2 2 4-4c2 6-3 11-8 9l-8 8Z',
+  play: 'M6 4 20 12 6 20Z',
+  up: 'm12 20 0-16m-7 7 7-7 7 7',
+  next: 'm9 5 7 7-7 7',
+  close: 'M5 5l14 14M5 19 19 5',
+  back: 'm11 5-7 7 7 7M4 12h16',
+  plus: 'M12 4v16M4 12h16',
+  more: 'M6 4v16M18 4v16',
+  settings: 'M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3M11 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z',
+  book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14',
+  heart: 'M12 21 3 12C-2 5 6-1 12 6 18-1 26 5 21 12Z',
+  hunger: 'M5 3v6q0 3 3 3t3-3V3M8 3v18M18 3q-4 5-3 10h3m0-10v18',
+  bleed: 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0C19 11 15 7 12 2ZM9 15h6m-3-3v6',
+  illness: 'M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M12 2v3m0 14v3M2 12h3m14 0h3M8 9l1 1m6 3 1 1m-6 1h1',
+  water: 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0C19 11 15 7 12 2ZM8 15q0 3 4 3',
+  heat: 'M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0M12 17v-7M18 5h3M18 10h3',
+  energy: 'M14 2 4 14h7l-1 8 10-12h-8z',
+  clear:
+    'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M19 5l-1 1M6 18l-1 1',
+  moon: 'M21 15A10 10 0 0 1 9 3a9.7 9.7 0 1 0 12 12Z',
+  snow: 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4M20 13l-4 1 1 4M4 13l4 1-1 4M20 11l-4-1 1-4',
+  rain: 'M5 14a4 4 0 1 1 1-8 6 6 0 0 1 11 1 4 4 0 0 1 2 8M8 14l-2 5m7-5-2 5m7-2-2 5',
+  storm: 'M5 15a4 4 0 1 1 1-8 6 6 0 0 1 11 0 4 4 0 0 1 2 8M14 10l-5 6h5l-4 6',
+  fog: 'M3 6h14M8 10h13M3 14h13M6 18h15',
+  tide: 'M2 8q2 3 5 0 2-3 5 0 3 3 5 0 2-3 5 0M2 15q2 3 5 0 2-3 5 0 3 3 5 0 2-3 5 0',
+  sound: 'M3 9h4l5-5v16l-5-5H3zM16 8q5 4 0 8m3-11q7 7 0 14',
+  mute: 'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m-6 0 6-6',
+  full: 'M9 3H3v6M15 3h6v6M9 21H3v-6m12 6h6v-6',
+  check: 'm3 13 6 6L21 5',
+  pin: 'M12 22S4 14 4 10a8 8 0 0 1 16 0c0 4-8 12-8 12Zm3-12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  pause: 'M7 5h2v14H7zM15 5h2v14h-2z',
+  save: 'M4 3h12l5 5v13H4zM8 3v6h8V3M8 21v-7h9v7',
+};
+const svg = (key) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[key] + '"/></svg>';
+const light =
+  '<svg class="light" viewBox="0 0 64 50" aria-hidden="true"><path d="M8 39q5-5 12 0t12 0 12 0 12 0M14 45q5-4 12 0t12 0 12 0M24 34l4-17h8l4 17M22 17h20M26 8h12v9H26zm-3 0 9-6 9 6zM2 9l19 3L2 17M62 9l-19 3 19 5" /></svg>';
+function escapedText(value) {
+  // Messages and container names can come from players and imported saves.
+  const el = document.createElement('span');
+  el.textContent = value;
+  return el.innerHTML;
+}
+
+const tag = (t) => '<span class="tag">' + t + '</span>';
+const text = (t) => '<p>' + t + '</p>';
+const key = (t) => '<kbd>' + t + '</kbd>';
+const btn = (a, label, cls = '', off = false, title = '') =>
+  '<button data-a="' +
+  a +
+  '" class="' +
+  cls +
+  '" ' +
+  (off ? 'disabled ' : '') +
+  (title ? 'title="' + title + '" aria-label="' + title + '"' : '') +
+  '>' +
+  label +
+  '</button>';
+const row = (...list) => '<div class="row">' + list.join('') + '</div>';
+const mainBtn = (a, t, off = false) => btn(a, t + svg('next'), 'primary', off);
+const square = (a, icon, title) => btn(a, svg(icon), 'square', false, title);
+const closeBtn = () => square('close', 'close', 'Close');
+const para = (a) => a.map(text).join('');
+const split = (a, b) =>
+  '<div class="split"><div class="left">' + a + '</div><div class="right">' + b + '</div></div>';
+const line = (a, b) => '<div class="line"><span>' + a + '</span><b>' + b + '</b></div>';
+const section = (name, body) => '<h3>' + name + '</h3>' + body;
+function read(k) {
+  try {
+    return JSON.parse(localStorage.getItem('saltline.1.' + k));
+  } catch {
+    return null;
+  }
+}
+function write(k, v) {
+  try {
+    localStorage.setItem('saltline.1.' + k, JSON.stringify(v));
+    return true;
+  } catch {
+    return false;
+  }
+}
+let opts = {
+  fx: 0.78,
+  music: 0.7,
+  mute: false,
+  reduce: matchMedia('(prefers-reduced-motion:reduce)').matches,
+  markers: false,
+  zoom: 1,
+  ...read('options'),
+};
+let G,
+  S,
+  cam,
+  mode = 'title',
+  from = 'title',
+  slot = read('last') || 1,
+  slotChoice = slot,
+  canSave = true;
+let currentTab = '',
+  selected = 0,
+  other = null,
+  lootP = -1,
+  building = '',
+  buildingLot = null,
+  area = 0,
+  tab = 'status',
+  mapSpot = -1;
+let idleAt = 0,
+  route = [],
+  goal = null,
+  held = [],
+  movingAt = 0,
+  tick = 0,
+  flashFall = false,
+  showMarks = false,
+  draft = {};
+function info(n) {
+  return read('info' + n);
+}
+function save() {
+  if (!G) return;
+  const good = write('save' + slot, G.snapshot());
+  if (good) {
+    write('last', slot);
+    write('info' + slot, { t: S.t, site: G.site, sites: S.visited.length + S.explored.length, seed: S.seed });
+  } else if (canSave) note('Browser storage unavailable. Export a save from the pause menu.', 'warn');
+  canSave = good;
+}
+let lazy;
+function queueSave() {
+  clearTimeout(lazy);
+  lazy = setTimeout(save, 280);
+}
+function mix() {
+  document.body.classList.toggle('reduce', opts.reduce);
+  Sound.mix(opts.mute ? 0 : opts.music, opts.mute ? 0 : opts.fx);
+  write('options', opts);
+}
+function scene() {
+  Sound.scene({
+    mode:
+      mode === 'credits'
+        ? 'credits'
+        : !G
+          ? 'title'
+          : mode === 'map'
+            ? 'map'
+            : G.inside || G.near('fire', 3)
+              ? 'camp'
+              : 'field',
+    zone: G?.zone || 0,
+    night: !!G?.night,
+    weather: G?.weather === 'snow' ? 'fog' : G?.weather || 'clear',
+    danger: G ? max(G.threat ? 1 : 0, 1 - S.hp / 100) : 0,
+  });
+}
+function note(msg, kind = '') {
+  const p = document.createElement('div');
+  p.className = kind;
+  p.textContent = msg;
+  const notices = $('#notices');
+  notices.append(p);
+  if (notices.children.length > 3) notices.firstChild.remove();
+  // Small screens show one line of feedback at a time. Give each queued
+  // message a turn before it expires, including bursts during a single step.
+  const compact = mode === 'play' && matchMedia('(max-width:690px), (max-height:550px)').matches;
+  setTimeout(() => p.remove(), 3000 + (compact ? 1800 * (notices.children.length - 1) : 0));
+}
+function effect(k, msg) {
+  if (Work.delayMessage(k, msg)) return;
+  if (k !== 'info') Sound.play(k);
+  if (k === 'hurt') cam.hurt = tick;
+  if (k === 'fail') flashFall = true;
+  if (msg) note(msg, k);
+}
+function stop() {
+  if (cam) cam.dropTarget = null;
+  held = [];
+  route = [];
+  goal = null;
+  movingAt = 0;
+}
+function show(next, html = '', cls = '', retain = false) {
+  if (next !== 'play') FurnitureDrag.cancel();
+  ui.inert = false;
+  cancelPackingDrag();
+  const same = mode === next,
+    scrolls = retain && same ? $$('#screen,.scroll,.left,.right').map((e) => e.scrollTop) : [];
+  if (next !== 'play') {
+    stop();
+    building = '';
+    buildingLot = null;
+  }
+  if (['note', 'trade', 'map', 'book', 'structure', 'intro', 'pause'].includes(next))
+    $('#notices').replaceChildren();
+  mode = next;
+  document.body.dataset.mode = next;
+  hud.hidden = mode !== 'play';
+  world.hidden = !G;
+  $('#poster').hidden = !!G;
+  ui.className = next === 'title' ? 'cover' : next === 'play' ? '' : 'veil';
+  ui.innerHTML =
+    next === 'title' || next === 'play' ? html : '<section class="panel ' + cls + '">' + html + '</section>';
+  if (mode !== 'play') {
+    ui.focus({ preventScroll: true });
+    $$('#screen,.scroll,.left,.right').forEach((e, i) => (e.scrollTop = scrolls[i] || 0));
+  } else document.activeElement?.blur();
+  TileInspector.clear();
+  scene();
+}
+function heading(title, sub, icon = '') {
+  return (
+    '<header>' +
+    (icon ? picture(icon) : '') +
+    '<div>' +
+    tag(sub) +
+    '<h2>' +
+    title +
+    '</h2></div>' +
+    closeBtn() +
+    '</header>'
+  );
+}
+function title() {
+  if (G) {
+    save();
+    G = S = cam = null;
+  }
+  const slotInfo = info(slot);
+  const nav = (a, txt, ic, cls = '') =>
+    btn(a, svg(ic) + '<span>' + txt + '</span>' + svg('next'), 'menu ' + cls);
+  show(
+    'title',
+    '<div class="landing"><div class="brandline">' +
+      light +
+      '<span>THE WASH &nbsp; / &nbsp; 1987</span></div>' +
+      '<h1>Saltline</h1><nav>' +
+      (slotInfo
+        ? nav('continue', 'Continue', 'play', 'hot') + nav('worlds', 'Worlds', 'book')
+        : nav('new', 'New world', 'play', 'hot')) +
+      nav('guide', 'Field guide', 'book') +
+      nav('settings', 'Settings', 'settings') +
+      '</nav>' +
+      (slotInfo
+        ? '<div class="caption">Day ' +
+          day(slotInfo.t) +
+          ' &nbsp; · &nbsp; ' +
+          Tales.sites[slotInfo.site][0] +
+          '</div>'
+        : '') +
+      '</div>' +
+      '<footer>' +
+      btn('worlds', svg('save') + ' Manage saves', 'plain') +
+      '<div>' +
+      square('mute', opts.mute ? 'mute' : 'sound', 'Sound') +
+      (document.fullscreenEnabled ? square('full', 'full', 'Full screen') : '') +
+      '</div></footer>'
+  );
+}
+function slots() {
+  let html = heading('Worlds', 'Local saves');
+  for (let n = 1; n <= 3; n++) {
+    const v = info(n);
+    html +=
+      '<div class="save">' +
+      tag('0' + n) +
+      '<div><strong>' +
+      (v ? Tales.sites[v.site][0] : 'Empty world') +
+      '</strong>' +
+      tag(v ? 'Day ' + day(v.t) + ' · ' + v.sites + ' places' : 'Ready to explore') +
+      '</div>' +
+      (v ? btn('replace:' + n, 'Replace', 'plain') : '') +
+      btn((v ? 'load:' : 'make:') + n, v ? 'Play' : 'New', 'primary') +
+      '</div>';
+  }
+  html +=
+    text('Worlds save automatically in this browser. You can also export a copy from the pause menu.') +
+    btn('import', 'Import a save');
+  show('worlds', html);
+}
+function setup(n = slotChoice, reset = false) {
+  slotChoice = n;
+  const seed = reset ? '' : $('#worldSeed')?.value || '';
+  if (reset) draft = { peace: false, slow: false, keep: false, live: false };
+  const opt = (name, label, a, b) => line(label, btn('option:' + name, draft[name] ? b : a, 'toggle'));
+  show(
+    'setup',
+    heading('New world', 'Slot 0' + n + '  /  Sandbox') +
+      text(
+        'Begin at Home Quay with a knife and satchel. Leave the seed blank for a new coast, or enter one to revisit its geography.'
+      ) +
+      line(
+        '<label for="worldSeed">World seed</label>',
+        '<input id="worldSeed" placeholder="Random" inputmode="numeric" maxlength="10" autocomplete="off">'
+      ) +
+      opt('live', 'Clock', 'On action', 'Live') +
+      opt('peace', 'Wildlife', 'Territorial', 'Peaceful') +
+      opt('slow', 'Hunger and thirst', 'Standard', 'Slower') +
+      opt('keep', 'On collapse', 'Leave pack', 'Keep pack') +
+      (info(n) ? '<p class="warn">Starting here will replace the world in slot 0' + n + '.</p>' : '') +
+      row(mainBtn('begin', info(n) ? 'Replace and begin' : 'Begin'), btn('worlds', 'Choose slot')),
+    'compact'
+  );
+  $('#worldSeed').value = seed;
+}
+function enter(n, old, seed = old?.seed ?? floor(Math.random() * 2147483647)) {
+  slot = n;
+  G = new Journey(seed, old, effect);
+  S = G.s;
+  if (!old) S.rules = { ...draft };
+  world.hidden = false;
+  cam = new Paint.Camera(world, G);
+  cam.zoom = opts.zoom;
+  cam.resize();
+  $('#notices').replaceChildren();
+  building = '';
+  flashFall = false;
+  stop();
+  const repacked = S.repacked;
+  delete S.repacked;
+  save();
+  if (old) {
+    if (S.line) linePanel();
+    else play();
+    if (repacked != null)
+      note(
+        'Old supplies repacked. Extra items are on the ground at ' + x(repacked) + ' / ' + y(repacked) + '.',
+        'warn'
+      );
+  } else showIntro();
+}
+function pause() {
+  save();
+  show(
+    'pause',
+    heading('Paused', 'Day ' + G.day + ' · ' + (S.worldVersion === 1 ? 'Original coast' : 'Seed ' + S.seed)) +
+      text(
+        canSave
+          ? 'Progress saved to slot 0' + slot + '.'
+          : 'Local storage unavailable. Export your save before leaving.'
+      ) +
+      '<nav class="stack">' +
+      mainBtn('play', 'Resume') +
+      btn('guide', 'Field guide') +
+      btn('settings', 'Settings') +
+      btn('export', 'Export save') +
+      btn('title', 'Main menu') +
+      '</nav>',
+    'compact'
+  );
+}
+function settings() {
+  const slider = (k, t) =>
+    '<label class="line">' +
+    t +
+    '<input type="range" min="0" max="100" value="' +
+    Math.round(opts[k] * 100) +
+    '" data-opt="' +
+    k +
+    '"></label>';
+  const toggle = (k, t) => line(t, btn('switch:' + k, opts[k] ? 'On' : 'Off', 'toggle'));
+  show(
+    'settings',
+    heading('Settings', 'Sound and display') +
+      slider('music', 'Music') +
+      slider('fx', 'Ambience & effects') +
+      toggle('mute', 'Mute') +
+      toggle('reduce', 'Reduced motion') +
+      toggle('markers', 'Always mark objects') +
+      line('World scale', btn('zoom', pct(100 * opts.zoom), 'toggle')) +
+      row(btn('credits', 'Credits'), document.fullscreenEnabled ? btn('full', 'Full screen') : ''),
+    'compact'
+  );
+}
+function credits() {
+  show(
+    'credits',
+    heading('Saltline', 'Credits') +
+      '<div class="estuary" aria-hidden="true"></div>' +
+      text(
+        'An original survival game made with OpenAI Codex. The title and credits illustrations were created with OpenAI image generation. The playable coast, items, people and animals are drawn in code.'
+      ) +
+      text(
+        'The score blends synthesised steel, tape keys and tidal noise. All music and effects are generated live on this device.'
+      ) +
+      text('Barlow, Barlow Condensed and IBM Plex Mono are included under the SIL Open Font License.') +
+      btn('settings', 'Settings')
+  );
+}
+function guide() {
+  const a = [
+    [
+      'Explore',
+      'Tap or click the ground to walk. Select an object to approach and interact. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
+    ],
+    [
+      'Telling the time',
+      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display by the mini map to open the newest unread message.',
+    ],
+    [
+      'Carry and loot',
+      'Gold marks are salvage, blue marks are facilities, orange crosses are markets or notebooks. Press I for inventory. Carry up to 20 kg, or 26 kg with a hauling belt. Water adds weight. Tools work anywhere you carry them. Equip clothing and weapons to use them.',
+    ],
+    [
+      'Where to put things',
+      'Drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L and blocks 45% of water that gets past clothing. Each hand holds 4 L and adds no cover. Your active weapon takes space in a hand. Select Move to change where an item goes.',
+    ],
+    [
+      'Packing bags',
+      'You can carry a bag by its strap, or put it in another bag if the whole bundle fits. Open a bag and choose Add items to pack one at a time. Drop or store a bag to leave its contents together. Crafted goods go into the first space available. Check the ground if you run out of room.',
+    ],
+    [
+      'Item effects',
+      'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil seals the surface. Inspect stored supplies to check their own surroundings.',
+    ],
+    [
+      'Firelight',
+      'Craft a pitch torch under Tools. Stand near a campfire or inside a base with a lit stove and choose Light torch in inventory. It takes your weapon hand and adds four tiles of sight. Snuff it to save fuel. Rest, stowing it, wading and exposed storms put the flame out.',
+    ],
+    [
+      'Food, drink and treatment',
+      'Select a supply to see its effects. The solid bar shows your current level. Stripes show the expected change. Orange stripes warn of a loss or worsening illness. Check the numbers before eating salty food or drinking ditch water. Take supplies into your pack, pocket or hand to use them. Your inventory stays open after use.',
+    ],
+    [
+      'Health and recovery',
+      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Sleep beside a bunk or with a bivvy. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
+    ],
+    [
+      'Weather and shelter',
+      'Select the weather under the mini map or press Q. Compare insulation, water protection and the damp weight of your kit. A roof keeps rain off. Heat helps gear dry. Worn clothing protects your kit and the roll-top dry bag adds another layer for items inside it. Inspect gear to see its next hour in current conditions. Oil or pitch can seal it for three days.',
+    ],
+    [
+      'Improvised arms',
+      'Equip a frying pan, ring spanner or bat from your pack. Open Craft and select Arms to compare damage, reach, energy and noise. A staff can strike from two squares away. A catapult uses pellets. Search workshops for parts or strip furniture with a boarding axe or wrecking bar.',
+    ],
+    [
+      'Live off the shore',
+      'Try F at the water. Carry a rod and dig worms for bait. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health. Cold, wet gear weighs more.',
+    ],
+    [
+      'Claim a building',
+      'The Base icon appears beside a vacant doorway. Step inside and press L or choose Base. Clear any animals, claim the site and fit shutters to keep wildlife out. Hollow drops mark roof gaps. Filled drops show rain coming in. Select Fix roof or press L to see the materials and seal the whole roof. Stay clear of dripping tiles until then. Add insulation, then install a stove and feed it fuel. A bunk lets you set a return point. Check your claims under Structures in the journal.',
+    ],
+    [
+      'Furnish your base',
+      'C opens crafting. Better stock yields better tools. Work within three squares of the station. In a building, press L to see repairs, fittings and upgrades together. Choose a fitting and select a highlighted tile. B also builds outside. Use materials from storage within four tiles or anywhere inside your current base. Each recipe shows which supplies it will use. Skip or Esc shortens the work scene. The materials and game time are spent when you confirm. Set home beside a bunk. Interact with structures to upgrade them. Strip furniture with a wrecking bar or axe.',
+    ],
+    [
+      'Farming and trapping',
+      'Build a kitchen plot, choose one of five crops and water it or wait for rain. Compost spoiled food. Crops mature while you travel. In winter plant kale or add a glasshouse. Bait snares near trees for game or near water for crabs. Night and cover improve the catch.',
+    ],
+    [
+      'Shore mesh',
+      'V opens the radio. Find a transceiver at a substation or craft one at a bench. Read incoming broadcasts and sent messages on its display. Carry a working phone or laptop to write, reply or request reports. Build repeaters to reach distant operators and check nearby crops and traps. All traffic stays in this game.',
+    ],
+    [
+      'Enduring workshops',
+      'Build a turbine and a battery bank within nine tiles of each other. Mills, forges, stills and heaters draw from nearby banks. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
+    ],
+    [
+      'Survive',
+      'Feral hounds and boar will chase you. Use a flare, sneak or fight. A spear reaches two squares. A crossbow fires bolts along a clear line. After a collapse, your bags and supplies usually stay at a red cross on the map. There is no final day.',
+    ],
+    [
+      'Inspect the ground',
+      'Point at a tile, or touch and hold, to see its details. Move across the ground to compare walking time, exposure and hazards. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
+    ],
+    [
+      'Go further',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Pick a point and choose Walk here. Cross the mainland on foot. Carry a coracle to reach islands. Glass, fumes and wildlife are more dangerous to the east. The quality of loot rises too.',
+    ],
+    [
+      'Move furniture',
+      'Point at a fixture and press G, or choose Move furniture from Build or Base. Search locked or unopened cabinets first. Drag an adjacent piece straight to clear ground, or choose Drag and walk between rooms. Contents stay inside. Press G or choose Place and select a tile in sight. Escape cancels placement and keeps the piece in tow.',
+    ],
+    [
+      'Restore a workshop',
+      'Search a generator at a substation or machine shop. Choose Move or repair. Repairs need a gear set, two wires and machine oil. Fit a battery bank within nine tiles and run the generator on charcoal. Place a machine within nine tiles of the bank. Dotted lines show possible connections before placement.',
+    ],
+    [
+      'A life here',
+      'Seasons run for 21 days each. Winter has shorter daylight, snow and frost. Visit local markets for rotating trades. J opens your journal. Empty outdoor salvage piles wash back after three days. Buildings stay looted. Oil or resin seals equipment for three days. Food can spoil in unopened buildings.',
+    ],
+  ];
+  show(
+    'guide',
+    heading('Field guide', 'Notes for a new keeper', 'log') +
+      '<div class="scroll">' +
+      a.map(([n, t]) => section(n, text(t))).join('') +
+      '</div>' +
+      row(mainBtn('close', 'Back')),
+    'guide'
+  );
+}
+const bars = [
+  ['hp', 'heart', 'Health', '#f2775d'],
+  ['hunger', 'hunger', 'Food', '#e7b561'],
+  ['water', 'water', 'Hydration', '#6dcedc'],
+  ['energy', 'energy', 'Energy', '#bbce80'],
+  ['heat', 'heat', 'Warmth', '#e29862'],
+];
+function bar(k, ic, title, colour) {
+  const n = round(sat(S[k]));
+  return (
+    '<div class="bar" style="--meter:' +
+    (n > 20 ? colour : '#ff5943') +
+    '" title="' +
+    title +
+    ' ' +
+    n +
+    ' / 100">' +
+    svg(ic) +
+    '<i><u style="width:' +
+    n +
+    '%"></u></i><span>' +
+    n +
+    '</span></div>'
+  );
+}
+function actionTarget() {
+  const b = nearest();
+  if (b && range(S.p, b.p) <= 1 && b.type !== 'hare') return b.p;
+  const f = G.nearby(1).filter(([p, a]) => Paint.interactive(a) && (!a.decor || G.canAlter(p))),
+    first = f.find(([, a]) => a.first && !a.items);
+  return (
+    first?.[0] ??
+    f.find(([p]) => p === S.p + Coast.directions[S.dir])?.[0] ??
+    f.find(([, a]) => !a.items || a.items.length)?.[0] ??
+    f[0]?.[0] ??
+    -1
+  );
+}
+function nearest() {
+  if (G.protectedAt()) return null;
+  return S.beasts
+    .filter((a) => a.hp > 0 && range(S.p, a.p) <= max(1, G.stat('reach')))
+    .sort((a, b) => (a.type === 'hare') - (b.type === 'hare') || range(S.p, a.p) - range(S.p, b.p))[0];
+}
+function paintHud() {
+  if (mode !== 'play') return;
+  const load = G.load(),
+    target = actionTarget(),
+    d = G.site;
+  const torch = G.burningTorch();
+  const stains = [
+    S.bleed > 0 ? 'Bleeding' : '',
+    S.sick > 8 ? 'Ill' : '',
+    load.ratio > 1 ? 'Overloaded' : '',
+    S.stealth ? 'Quiet' : '',
+    G.threat ? 'Danger' : '',
+  ].filter(Boolean);
+  $('#status').innerHTML =
+    btn(
+      'aid',
+      bars.map((a) => bar(...a)).join('') +
+        (S.hp < 99.5 || S.bleed || S.sick > 8 ? '<span class="triage">+ First aid</span>' : ''),
+      'bars',
+      false,
+      'Health and first aid'
+    ) +
+    '<div class="alerts">' +
+    stains.map((a) => tag(a)).join('') +
+    (torch ? btn('gear:' + torch.n, svg('flame') + torch.fuel + ' min', 'torch-read') : '') +
+    baseAlert() +
+    effectAlert() +
+    '</div>';
+  $('#place').innerHTML =
+    tag(Tales.districts[G.zone]) +
+    '<b>' +
+    (G.vicinity() ? G.outName(G.vicinity().n) : Tales.sites[d][0]) +
+    '</b>';
+  const time = G.timeReading();
+  weatherBar(time);
+  radioHud(time);
+  Paint.atlas($('#mini'), G, true);
+  const workshop = buildingInRange();
+  const icons = [
+    ['attack', torch ? 'litTorch' : G.equipped('hand')?.i || 'club', 'Space', 'Attack'],
+    ['pack', 'pack', 'I', 'Items'],
+    ['craft', 'toolkit', 'C', 'Craft'],
+    ['build', 'axe', 'B', 'Build'],
+    ...(workshop && !workshop.owner ? [['base', 'house', 'L', 'Base']] : []),
+    ['map', 'chart', 'M', 'Map'],
+    ['book', 'log', 'J', 'Journal'],
+    ['radio', 'radio', 'V', 'Radio'],
+    ['rest', 'tent', 'R', 'Rest'],
+    ['pause', null, 'Esc', 'Menu'],
+  ];
+  $('#toolbar').innerHTML = icons
+    .map(([a, i, k, t]) =>
+      btn(
+        a,
+        (i ? picture(i) : svg('pause')) + '<span>' + t + '</span>' + key(k),
+        a === 'base' ? 'tool base-tool' : 'tool',
+        false,
+        a === 'base' ? workshop.label + ' · Building projects (L)' : t + ' (' + k + ')'
+      )
+    )
+    .join('');
+  $('#action').innerHTML = building
+    ? btn('cancel', 'Place ' + placementName() + ' · Cancel', 'use')
+    : route.length > 1
+      ? btn('cancel', 'Stop walking', 'use')
+      : S.haul
+        ? btn(
+            'unload',
+            key('G') +
+              svg('shift') +
+              'Place ' +
+              namedContainer(G.fixtureName(S.haul.object), S.haul.object) +
+              (S.haul.object.items?.length
+                ? '<small>' + itemCount(S.haul.object.items.length) + '</small>'
+                : ''),
+            'use haul-action'
+          )
+        : target >= 0
+          ? btn('act:' + target, key('E') + namedContainer(Paint.here(G, target), G.get(target)), 'use')
+          : '';
+  const first = G.get(G.world.start - W - 1);
+  $('#guide').innerHTML = building
+    ? buildingLot
+      ? 'Choose a highlighted space inside ' + buildingLot.label
+      : building === 'relocate'
+        ? 'Choose a clear tile in sight · 6 min to place. Cancel to keep dragging.'
+        : 'Choose an empty square beside you'
+    : G.threat
+      ? 'Space to strike · X to sneak'
+      : S.haul
+        ? 'Dragging · +1 min per tile · G to place'
+        : first?.first && !first.items && G.site === 2 && S.steps < 12
+          ? 'Search the chest beside the fire'
+          : S.crafted === 0 && S.steps < 16
+            ? 'Craft hooks from wire for a sea rod'
+            : '';
+  const a = S.pin;
+  $('#hint').innerHTML =
+    a == null
+      ? ''
+      : btn(
+          'unpin',
+          svg('pin') + Tales.sites[G.world.site(a)][0] + ' · ' + Coast.dist(S.p, a) + svg('close'),
+          'pin'
+        );
+  scene();
+}
+function play() {
+  idleAt = tick + 3;
+  show('play');
+  cam.build = building;
+  cam.buildTiles = building ? G.buildSites(buildingLot) : [];
+  cam.draw(tick, opts.markers, route, opts.reduce);
+  paintHud();
+  queueSave();
+}
+function finish() {
+  idleAt = tick + 3;
+  if (flashFall) {
+    flashFall = false;
+    building = '';
+    save();
+    show(
+      'collapse',
+      tag('Day ' + G.day + ' · ' + when(S.t)) +
+        '<h2>Back at camp</h2>' +
+        text(
+          'You lost eight hours getting back to your bunk. Your neighbours left you a bottle and a little food.'
+        ) +
+        text(
+          S.rules?.keep
+            ? 'Your pack came back with you.'
+            : 'Your worn gear is safe. Recover your pack and any furniture you were dragging at the red marker on the map.'
+        ) +
+        mainBtn('play', 'Get up'),
+      'compact'
+    );
+    return true;
+  }
+  paintHud();
+  queueSave();
+  return false;
+}
+const tabList = (items, k, value) =>
+  '<div class="tabs">' +
+  items.map(([v, label]) => btn(k + ':' + v, label, v === value ? 'on' : '')).join('') +
+  '</div>';
+const catList = ['All', 'Arms', 'Wear', 'Bags', 'Tools', 'Aid', 'Food', 'Salvage'];
+const caps = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const statNames = {
+  damage: 'Strike',
+  reach: 'Reach',
+  cost: 'Energy cost',
+  noise: 'Noise radius',
+  chop: 'Timber yield',
+  pry: 'Prying',
+  catch: 'Reel bonus · m',
+  armour: 'Protection',
+  dry: 'Waterproofing',
+  liner: 'Liner',
+  filter: 'Filtration',
+  warm: 'Insulation',
+  light: 'Light radius',
+  kg: 'Load bonus · kg',
+  litres: 'Capacity · L',
+};
+function strength(o) {
+  const d = defs[o.i],
+    q = 0.36 + 0.64 * quality(o);
+  let list = [];
+  if (d.stats)
+    for (const k in d.stats) {
+      if (!statNames[k]) continue;
+      const v = k === 'litres' ? d.stats.litres : effective(o, k),
+        eq = d.slot !== 'tool' ? G.equipped(d.slot) : null,
+        delta = eq ? v - effective(eq, k) : 0;
+      const better = ['cost', 'noise'].includes(k) ? delta < 0 : delta > 0;
+      const change = delta
+        ? ' <small class="' + (better ? 'good' : 'warn') + '">' + (delta > 0 ? '+' : '') + delta + '</small>'
+        : '';
+      list.push(
+        line(statNames[k], v + (['armour', 'dry', 'filter', 'liner'].includes(k) ? '%' : '') + change)
+      );
+    }
+  if (d.stats?.ammo) {
+    const count = S.bag.filter((a) => a.i === d.stats.ammo && a.d > 0).length;
+    list.push(
+      line(
+        defs[d.stats.ammo].name,
+        '<span class="' + (count ? 'good' : 'warn') + '">' + count + ' carried</span>'
+      )
+    );
+  }
+  if (['porridge', 'tea', 'stew'].includes(o.i)) list.push(line('Warmth', '+25'));
+  const affects = {
+    hunger: 'Food',
+    water: 'Water',
+    energy: 'Energy',
+    hp: 'Health',
+    sick: 'Illness relief',
+    bleed: 'Clotting',
+  };
+  for (const k in affects) if (d[k]) list.push(line(affects[k], (d[k] > 0 ? '+' : '') + round(d[k] * q)));
+  if (d.burn) {
+    list.push(line('Fuel', (o.fuel ?? d.burn.minutes) + ' min'));
+    list.push(line('Sight when lit', '+' + d.burn.light));
+  }
+  if (d.hours && !o.n)
+    list.push(
+      line('Fresh for', o.d <= 0 ? '<span class="warn">Spoiled</span>' : fmt((d.hours * o.d) / 100) + ' h')
+    );
+  if (d.risk || (o.d <= 0 && d.cat === 'Food'))
+    list.push(line('Illness risk', o.d <= 0 ? '100%' : pct(d.risk)));
+  return list.join('');
+}
+const cond = (o) =>
+  o.d < 1 ? 'Ruined' : o.d < 30 ? 'Worn' : o.q > 100 ? 'Fine' : o.q < 75 ? 'Rough' : 'Standard';
+function itemDesc(o, f = null) {
+  const a = defs[o.i],
+    m = materials[a.material];
+  const uses = [...new Set(plans.filter((r) => r.req[o.i]).map((r) => defs[r.i].name))];
+  return (
+    '<div class="itemtop drag-title"' +
+    (G.isBag(o) ? ' data-drop="' + o.n + '"' : '') +
+    '>' +
+    picture(o.lit ? 'litTorch' : o.i) +
+    '<div>' +
+    tag((o.d <= 0 && a.hours ? 'Spoiled' : cond(o)) + '  /  ' + (a.slot || a.cat)) +
+    '<h3>' +
+    itemName(o, f?.items) +
+    '</h3></div></div>' +
+    (G.isBag(o) ? bagSummary(o, f?.items) : '') +
+    itemProtection(o, f) +
+    (a.burn && !f && !o.lit && G.ignitionError(o)
+      ? '<p class="ignition">' + G.ignitionError(o) + '</p>'
+      : '') +
+    text(a.desc) +
+    '<div class="numbers">' +
+    line('Condition', pct(o.d)) +
+    line('Grade', o.q + ' / 125') +
+    line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
+    line(G.isBag(o) ? 'Empty size' : 'Volume', a.v + ' ml') +
+    line('Dry weight', a.m + ' g') +
+    line('Material', m.name) +
+    (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
+    (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
+    strength(o) +
+    '</div>' +
+    (a.slot
+      ? text(
+          'Wear per use ' +
+            fmt(((m.useWear * 100) / o.q) * (1 + o.w * 0.006)) +
+            ' · Repairs ' +
+            o.repairs +
+            ' · Uses ' +
+            o.uses
+        )
+      : '') +
+    '<div class="fine">' +
+    tag('Origin · #' + o.n) +
+    '<p>' +
+    o.h +
+    ' · Day ' +
+    day(o.b) +
+    '</p>' +
+    (o.from ? tag('Components') + text(o.from) : '') +
+    (uses.length ? tag('Used in') + text(uses.join(', ')) : '') +
+    text('At full saturation · +' + Math.round(m.absorption * a.m) + ' g · ' + m.wetWear + '% wear per day') +
+    '</div>'
+  );
+}
+function source(i) {
+  const hint = {
+    water: 'Rain barrels at road crossings',
+    brine: 'At the water’s edge, choose Rest',
+    berries: 'Bramble bushes',
+    herb: 'Bramble bushes',
+    fish: 'A sea rod at the shore',
+    meat: 'Hunt or set a snare',
+    leather: 'Hunt boar or search cars',
+    wood: 'Timber crates or a tree',
+    resin: 'Fell a tree or search stores',
+    wire: 'Workshops and substations',
+    scrap: 'Rubble or workshops',
+    glass: 'Cars and substations',
+    cell: 'Cars and machinery',
+    rubber: 'Boats and cars',
+    cloth: 'Homes or outdoor salvage',
+    oil: 'Boatyards and workshops',
+    cord: 'Net lofts or strip canvas',
+  };
+  const pool = Object.keys(Coast.pools).find((k) => Coast.pools[k].includes(i));
+  return (
+    hint[i] ||
+    {
+      house: 'Search cottages',
+      clinic: 'Search surgeries',
+      boat: 'Search net lofts',
+      works: 'Search machine shops',
+      lab: 'Search substations',
+      food: 'Search grocers',
+      nature: 'Search brambles',
+      car: 'Search vehicle wrecks',
+      rich: 'Search locked stores',
+      timber: 'Search freight crates',
+      dump: 'Search outdoor salvage',
+    }[pool] ||
+    'Make from raw materials'
+  );
+}
+function storageNote() {
+  const scope = G.baseAt()
+    ? 'Storage throughout this base and supplies within four tiles are available.'
+    : 'Supplies in storage within four tiles are available. Claim a building to share storage across its rooms.';
+  return '<p class="fine">' + scope + ' The best materials are selected first.</p>';
+}
+function needs(req, stock = G.stock()) {
+  const pool = stock.filter((o) => o.d > 0 && !G.worn(o));
+  const selected = G.materials(req, null, pool);
+  const stores = G.stores();
+  function sources(i) {
+    const groups = new Map();
+    for (const o of selected) {
+      if (o.i !== i) continue;
+      const [p, f] = stores.find(([, f]) => f.items.includes(o)) || [];
+      const items = f ? f.items : S.bag;
+      const bag = o.bagId && G.container(o.bagId, items);
+      const name = f
+        ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(p) + ' / ' + y(p))
+        : 'Carried';
+      const label = name + (bag ? ' › ' + bagName(bag, items) : '');
+      groups.set(label, (groups.get(label) || 0) + 1);
+    }
+    return [...groups]
+      .map(([name, count]) => '<span class="supply-origin">' + count + ' × ' + name + '</span>')
+      .join('');
+  }
+  return Object.entries(req)
+    .map(([i, n]) => {
+      const have = pool.filter((o) => o.i === i).length,
+        idx = plans.findIndex((a) => a.i === i);
+      const label =
+        picture(i) +
+        '<span>' +
+        defs[i].name +
+        sources(i) +
+        (have < n ? tag(source(i)) : '') +
+        '</span><b class="' +
+        (have >= n ? 'good' : 'warn') +
+        '">' +
+        have +
+        ' / ' +
+        n +
+        '</b>' +
+        (idx >= 0 ? svg('next') : '');
+      return idx >= 0
+        ? btn('recipe:' + idx, label, 'entry need')
+        : '<div class="entry need">' + label + '</div>';
+    })
+    .join('');
+}
+function recipeList(build = false, j = null, filter = 'All', retain = false, typing = false) {
+  currentTab = filter;
+  const search = typing || retain ? $('#recipeQuery')?.value || '' : '';
+  const query = search.trim().toLowerCase();
+  const recipes = build
+    ? Object.entries(structures).map(([k, [name, icon, req, desc]]) => ({
+        k,
+        name,
+        icon,
+        req,
+        desc,
+        at: 'Site',
+        time: 24,
+        n: 1,
+      }))
+    : plans.map((r, k) => ({ ...r, k, icon: r.i, name: defs[r.i].name, desc: defs[r.i].desc }));
+  const list = [];
+  const stock = G.stock();
+  for (const r of recipes) {
+    if (!build && filter !== 'All' && filter !== 'Ready' && filter !== r.at && filter !== defs[r.i].cat)
+      continue;
+    const ingredients = Object.keys(r.req).map((i) => defs[i].name);
+    if (query && ![r.name, ...ingredients].some((n) => n.toLowerCase().includes(query))) continue;
+    const parts = G.ingredients(r.req, null, stock);
+    r.ok = !!parts && G.station(r.at) && G.powered(r.at);
+    if (filter === 'Ready' && !r.ok) continue;
+    if (!build) {
+      Object.assign(r, G.project(r, parts));
+      const others = plans.filter((p) => p.i === r.i);
+      if (others.length > 1) {
+        const key =
+          Object.keys(r.req).find((i) => others.filter((p) => p.req[i]).length === 1) ||
+          Object.keys(r.req)[0];
+        r.variant = defs[key].name;
+      }
+    }
+    list.push(r);
+  }
+  if (query)
+    list.sort(
+      (a, b) => Number(b.name.toLowerCase().includes(query)) - Number(a.name.toLowerCase().includes(query))
+    );
+  const sel = list.find((r) => r.k === j) || list.find((a) => a.ok) || list[0];
+  selected = sel?.k;
+  const near = G.near('bench') ? 'Bench nearby' : G.tool('toolkit') ? 'Tool roll' : 'No bench';
+  let body = list
+    .map((a) =>
+      btn(
+        'choose:' + a.k,
+        picture(a.icon) +
+          '<span>' +
+          a.name +
+          (a.n > 1 ? ' ×' + a.n : '') +
+          tag(a.at + ' · ' + a.time + ' min' + (a.variant ? ' · ' + a.variant : '')) +
+          '</span>' +
+          (a.ok ? svg('check') : ''),
+        'entry plan' + (sel === a ? ' sel' : '')
+      )
+    )
+    .join('');
+  let detail = '';
+  if (sel) {
+    const sample = { i: sel.i, q: 100, d: 100, w: 0 };
+    const parts = G.ingredients(sel.req, null, stock);
+    if (parts && !build) sample.q = sel.q;
+    detail =
+      '<div class="scroll"><div class="itemtop">' +
+      picture(sel.icon) +
+      '<div>' +
+      tag(sel.at + ' · ' + sel.time + ' min') +
+      '<h3>' +
+      sel.name +
+      '</h3></div></div>' +
+      text(sel.desc) +
+      (!build
+        ? '<div class="numbers">' +
+          line(parts ? 'Grade' : 'Base grade', sample.q) +
+          line('Weight', mass(sample) + ' g') +
+          strength(sample) +
+          '</div>'
+        : '') +
+      section('Materials', needs(sel.req, stock)) +
+      (!G.station(sel.at)
+        ? '<p class="warn">Stand within three squares of a ' +
+          sel.at.toLowerCase() +
+          '.</p>' +
+          (Almanac.stations[sel.at]
+            ? btn('facility:' + Almanac.stations[sel.at], 'View building', 'small')
+            : '')
+        : '') +
+      (Almanac.watts[sel.at]
+        ? line('Power cost', Almanac.watts[sel.at] + ' units') +
+          (!G.powered(sel.at) ? text('Charge a bank within nine tiles of the machine.') : '')
+        : '') +
+      storageNote() +
+      '</div>' +
+      '<div class="foot">' +
+      mainBtn(
+        build ? 'place:' + sel.k : 'makeitem:' + sel.k,
+        build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
+        !sel.ok
+      ) +
+      '</div>';
+  } else
+    detail = text(
+      'Try another category. Find materials and stand near a work bench or fire for more options.'
+    );
+  if (typing) {
+    // Leave the text field mounted so phone keyboards and the caret stay put.
+    $('.left').innerHTML = body || text('No matching recipes.');
+    $('.left').scrollTop = 0;
+    $('.right').innerHTML = detail;
+    return;
+  }
+  show(
+    build ? 'build' : 'craft',
+    heading(
+      build ? 'Build' : 'Craft',
+      build ? 'Shelter and supplies' : near + ' · ' + (G.hasFire() ? 'Fire nearby' : 'No fire'),
+      build ? 'axe' : 'toolkit'
+    ) +
+      (build
+        ? '<div class="layout-links">' + layoutHeading() + baseLink() + '</div>'
+        : tabList(
+            ['All', 'Ready', ...catList.slice(1)].map((k) => [k, k]),
+            'crafttab',
+            filter
+          )) +
+      split(body || text('No matching recipes.'), detail),
+    'wide',
+    retain
+  );
+  if (!build) {
+    const field = document.createElement('input');
+    field.type = 'search';
+    field.id = 'recipeQuery';
+    field.placeholder = 'Find recipe or material';
+    field.setAttribute('aria-label', 'Search recipes by name or ingredient');
+    field.value = search;
+    field.addEventListener('input', () => recipeList(false, null, filter, false, true));
+    $('#screen header .square').before(field);
+    if (j !== null && !retain) $('.left .sel')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+function bedMenu(p = -1) {
+  const bed = G.near('bed', 1),
+    water = G.onWater();
+  show(
+    'rest',
+    heading('Rest & recovery', 'Day ' + G.day + ' · ' + when(S.t), 'tent') +
+      '<div class="scroll">' +
+      '<div class="numbers">' +
+      line('Health', pct(S.hp)) +
+      line('Energy', pct(S.energy)) +
+      line('Water', pct(S.water)) +
+      line('Food', pct(S.hunger)) +
+      '</div>' +
+      sleepAdvice() +
+      (G.restMode() === 'sit' && G.seating()
+        ? line('Short rest', G.seating() === 2 ? 'Seat and table · +6 energy / h' : 'Seated · +3 energy / h')
+        : '') +
+      '<div class="sleepchoices">' +
+      [1, 4, 8].map(sleepOption).join('') +
+      '</div>' +
+      row(btn('aid', 'First aid', 'primary'), btn('food', 'Eat or drink'), btn('weather', 'Weather')) +
+      (bed
+        ? row(
+            btn(
+              'home',
+              S.home === S.p ? 'Home set' : 'Set home',
+              '',
+              S.home === S.p || !G.canAlter(S.p) || !G.canAlter(bed[0])
+            ),
+            layoutLink(bed[0])
+          )
+        : '') +
+      baseLink() +
+      section(
+        'Shoreline',
+        row(btn('shore', 'Fishing'), btn('dig', 'Dig bait'), btn('fill', 'Collect runoff', '', !water))
+      ) +
+      row(btn('quiet', S.stealth ? 'Walk normally' : 'Move quietly'), btn('wait', 'Wait 15 min')) +
+      '</div>',
+    'guide'
+  );
+}
+function story(n) {
+  const [place, title, copy] = Tales.sites[n];
+  show(
+    'note',
+    tag(place + '   /   Notebook') +
+      '<h2>' +
+      title +
+      '</h2><blockquote>' +
+      copy +
+      '</blockquote>' +
+      text('Copied into your journal. Each new notebook adds experience.') +
+      row(mainBtn('play', 'Keep exploring'), btn('journal:' + (n >> 2), 'District log')),
+    'story'
+  );
+}
+function coastList(z) {
+  const head = Tales.districts[z];
+  return (
+    tag(Coast.hazards[z]) +
+    '<h3>' +
+    head +
+    '</h3>' +
+    Array.from({ length: 4 }, (_, j) => {
+      const n = z * 4 + j,
+        read = S.notes.includes(n),
+        place = Tales.sites[n][0];
+      return (
+        btn(
+          'find:' + n,
+          (j === 2 ? picture('sling') : picture('log')) +
+            '<span>' +
+            place +
+            tag(j === 2 ? 'Trader · ' + G.merchant(z) : read ? 'Recorded' : 'Local notebook') +
+            '</span>' +
+            svg('pin'),
+          'entry'
+        ) + (read ? btn('read:' + n, Tales.sites[n][1] + ' · Read', 'small') : '')
+      );
+    }).join('') +
+    section(
+      'Backcountry',
+      G.world.remote
+        .filter((a) => a.s >> 2 === z)
+        .map((a) => {
+          const known = S.explored.includes(a.n) || S.messages.some((b) => b.pin === a.p);
+          return btn(
+            'point:' + a.p,
+            svg('pin') +
+              '<span>' +
+              G.outName(a.n) +
+              tag(known ? G.world.lots[a.n + 200].label : a.island ? 'Offshore' : 'Unsurveyed') +
+              '</span>' +
+              svg('next'),
+            'entry logline'
+          );
+        })
+        .join('')
+    )
+  );
+}
+function journal(where = 'status', z = G.zone) {
+  tab = where;
+  area = z;
+  const weather = G.climate(),
+    time = weather.name + ' ' + weather.date + ' · Year ' + weather.year;
+  const skill = (k, n, t) => line(n + ' · Level ' + G.tier(k), t);
+  let body = '';
+  const districts = Tales.districts
+    .map((d, i) =>
+      btn(
+        'journal:' + i,
+        svg('pin') +
+          '<span>' +
+          d +
+          tag(Coast.hazards[i]) +
+          '</span>' +
+          tag(
+            S.visited.filter((a) => a >> 2 === i).length +
+              S.explored.filter((n) => floor(n / 12) === i).length +
+              ' / 16'
+          ) +
+          svg('next'),
+        'entry logline' + (where === 'coast' && i === z ? ' sel' : '')
+      )
+    )
+    .join('');
+  if (tab === 'status') {
+    body = split(
+      section(
+        'Condition',
+        bars.map((a) => bar(...a)).join('') +
+          line('Bleeding', S.bleed > 0 ? 'Bind wound' : 'None') +
+          line('Illness', pct(S.sick)) +
+          row(btn('aid', 'First aid'), btn('rest', 'Rest'))
+      ) +
+        section(
+          'Experience',
+          skill('field', 'Foraging', 'Larger yields') +
+            skill('fight', 'Combat', 'Stronger attacks') +
+            skill('craft', 'Fabrication', 'Better gear') +
+            skill('farmer', 'Husbandry', 'Growth and trapping') +
+            skill('angler', 'Fishing', 'More bites') +
+            skill('radio', 'Radio', 'Longer reach')
+        ) +
+        section(
+          'This world',
+          line('Places visited', S.visited.length + S.explored.length + ' / 112') +
+            line('Steps', S.steps) +
+            line('Searches', S.searches) +
+            line('Items crafted', S.crafted) +
+            line('Structures built', S.built) +
+            line('Falls', S.falls)
+        ),
+      '<div class="scroll">' +
+        section(
+          time,
+          text(
+            weather.temp +
+              '°C · ' +
+              caps(weather.weather) +
+              ' · ' +
+              (21 - weather.date) +
+              ' days left this season. Crops and wildlife change with the weather.'
+          )
+        ) +
+        btn('weather', skyIcon(G.conditions()) + ' Weather & shelter', 'entry') +
+        section('Coast', districts) +
+        '</div>'
+    );
+  } else if (tab === 'events') {
+    body =
+      '<div class="scroll">' +
+      S.journal.map((a) => line('Day ' + day(a.t) + ' · ' + when(a.t, a.estimated), a.text)).join('') +
+      '</div>';
+  } else if (tab === 'home') {
+    body =
+      '<div class="scroll">' +
+      section(
+        'Home and outposts',
+        text(
+          'Select a structure to find it on the chart. Check distant equipment by placing a mesh repeater at your base.'
+        )
+      ) +
+      btn('findhome', svg('pin') + 'Home bunk', 'entry') +
+      baseIndex() +
+      S.stations
+        .map((p) => {
+          const f = G.get(p);
+          return btn(
+            'point:' + p,
+            picture(structures[f.k][1]) +
+              '<span>' +
+              Paint.here(G, p) +
+              tag(Tales.sites[G.world.site(p)][0] + ' · ' + x(p) + ' / ' + y(p)) +
+              '</span>' +
+              tag(range(p, S.p) <= 12 ? G.status(p) : 'Out of sight') +
+              svg('next'),
+            'entry'
+          );
+        })
+        .join('') +
+      '</div>';
+  } else {
+    body = split(districts, '<div class="scroll">' + coastList(z) + '</div>');
+  }
+  show(
+    'book',
+    heading('Journal', 'Day ' + G.day + ' · ' + time, 'log') +
+      tabList(
+        [
+          ['status', 'Overview'],
+          ['coast', 'Coast'],
+          ['home', 'Structures'],
+          ['events', 'Events'],
+        ],
+        'tab',
+        tab
+      ) +
+      body,
+    'wide'
+  );
+}
+function interact(p, direct = false) {
+  if (p < 0) return note('Nothing in reach. Select a nearby object.');
+  const b = G.beast(p),
+    f = G.get(p);
+  if (b) {
+    cam.enemy = b;
+    cam.hit = tick;
+    G.attack(b);
+    finish();
+    return;
+  }
+  if (range(S.p, p) > 1) return note('Move closer.');
+  if (f?.cargo) {
+    if (G.recoverCart(p) && !finish()) play();
+    return;
+  }
+  if (direct && f?.action === 'offline' && f.items?.length) {
+    G.freshen(f);
+    return inventory(0, p);
+  }
+  if (f?.action === 'offline' || (f?.decor && Stock.fittings[f.k])) return layoutPanel(p);
+  if (!f || f.decor) return note(Paint.here(G, p));
+  if (f.built && !direct) return passage(p);
+  if (f.built && f.items?.length) {
+    G.freshen(f);
+    return inventory(0, p);
+  }
+  if (f.action === 'bed' || ['chair', 'sofa', 'table'].includes(f.k)) return bedMenu(p);
+  if (f.action === 'bench' || f.action === 'fire')
+    return recipeList(false, null, f.action === 'fire' ? 'Food' : 'All');
+  if (f.action === 'trade') return trade(f.s >> 2);
+  if (f.action === 'log') {
+    G.record(p);
+    if (!finish()) story(f.s);
+    return;
+  }
+  if (f.action === 'store') {
+    G.freshen(f);
+    G.change(p, f);
+  } else if (f.pool || ['pile', 'corpse', 'bag'].includes(f.k)) {
+    if (!G.search(p)) return;
+  } else if (!G.harvest(p)) return;
+  if (!finish()) inventory(0, p);
+}
+function beginWalk(p) {
+  if (G.lotAt()?.flue === p && G.baseAt()?.stove) return basePanel('stoke');
+  if (p < 0 || p >= Coast.N) return;
+  const b = G.beast(p),
+    act = b || Paint.interactive(G.get(p));
+  if (act && range(S.p, p) <= (b ? max(1, G.stat('reach')) : 1)) {
+    interact(p);
+    return;
+  }
+  // A bare water tile can be approached from shore. Fishing and rest
+  // remain explicit actions, including when travelling from the chart.
+  const shore = !act && G.needsBoat(p);
+  // No reachable bank beside this square. Avoid flooding the whole map.
+  if (shore && (range(S.p, p) <= 1 || !Coast.neighbours(p).some((q) => G.pass(q, false)))) {
+    G.waterWarning();
+    paintHud();
+    return;
+  }
+  const a = G.path(p, !!act || shore);
+  if (!a) {
+    if (shore) G.waterWarning();
+    else note('No open route. Try the other side or find a boat.', 'warn');
+    paintHud();
+    return;
+  }
+  route = a;
+  goal = act ? p : shore ? () => G.waterWarning() : null;
+  paintHud();
+}
+function clickWorld(p) {
+  stop();
+  if (building) return placeFixture(p);
+  beginWalk(p);
+}
+function move(t) {
+  if (mode !== 'play' || t < movingAt) return;
+  const d = held.at(-1),
+    walking = route.length > 0;
+  if (d == null && !walking) return;
+  let q = walking ? route.shift() : S.p + Coast.directions[d];
+  movingAt = t + (opts.reduce ? 0.112 : 0.14);
+  if (building) {
+    stop();
+    placeFixture(q);
+    return;
+  }
+  if (walking && G.beast(q)) {
+    stop();
+    note('An animal is blocking the path.', 'warn');
+    return;
+  }
+  const prev = { hp: S.hp, energy: S.energy, water: S.water, hunger: S.hunger };
+  if (!walking && !G.pass(q) && Paint.interactive(G.get(q))) {
+    stop();
+    interact(q);
+    return;
+  }
+  const moved = G.step(q);
+  if (!moved) stop();
+  if (finish()) return;
+  if (
+    walking &&
+    (G.threat || prev.hp > S.hp || ['energy', 'water', 'hunger'].some((k) => prev[k] > 15 && S[k] <= 15))
+  ) {
+    stop();
+    note('Walk interrupted. Check your surroundings.', 'warn');
+    paintHud();
+    return;
+  }
+  if (!route.length && goal != null) {
+    const g = goal;
+    goal = null;
+    if (typeof g === 'function') g();
+    else interact(g);
+  }
+}
+function close() {
+  if (mode === 'title') return;
+  if (mode === 'line') {
+    G.reel('cut');
+    play();
+    return;
+  }
+  if (mode === 'play') {
+    if (building || route.length) {
+      stop();
+      building = '';
+      play();
+    } else pause();
+    return;
+  }
+  if (mode === 'compose')
+    return writing?.index != null
+      ? mesh('mail', writing.index)
+      : mesh('links', G.world.marks[writing.z * 4 + 2]);
+  if (mode === 'credits') return settings();
+  if (mode === 'settings' || mode === 'guide') {
+    if (!G) return title();
+    if (from === 'intro') return showIntro();
+    return pause();
+  }
+  if (mode === 'replace' || mode === 'setup' || mode === 'import') return slots();
+  if (!G) return title();
+  if (mode === 'strip' || (['pack', 'loot'].includes(mode) && packingPanel))
+    return inventory(selected, lootP, currentTab, true);
+  play();
+}
+function showIntro() {
+  show(
+    'intro',
+    tag('Lampwick  /  01 September 1987') +
+      '<h2>The bank broke</h2>' +
+      para(Tales.intro) +
+      text(
+        'Live here for as many seasons as you like. ' +
+          (S.rules?.live ? 'The live clock pauses in menus.' : 'Time moves when you do.')
+      ) +
+      row(mainBtn('play', 'Step ashore'), btn('guide', 'Field guide')),
+    'story'
+  );
+}
+function importSave() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = async () => {
+    try {
+      if (!input.files.length) return;
+      const file = input.files[0];
+      if (file.size > 5000000) throw Error();
+      const src = await file.text();
+      const data = JSON.parse(src, (k, v) => {
+        if (['__proto__', 'prototype', 'constructor'].includes(k) || /[<>"']/u.test(k)) throw Error();
+        if (typeof v === 'string' && k !== 'seen' && k !== 'copy' && /[<>"']/u.test(v)) throw Error();
+        if (k === 'n' && !Number.isSafeInteger(v)) throw Error();
+        return v;
+      });
+      if (
+        data.format !== 'saltline-1' ||
+        !data.s ||
+        !Number.isInteger(data.s.seed) ||
+        !Number.isInteger(data.s.p) ||
+        data.s.p < 0 ||
+        data.s.p >= Coast.N
+      )
+        throw Error();
+      const test = new Journey(data.s.seed, data.s);
+      test.load();
+      test.stock();
+      test.snapshot();
+      other = data.s;
+      show(
+        'import',
+        heading('Import world', 'Day ' + test.day + ' · ' + Tales.sites[test.site][0]) +
+          text('Select a slot. Importing replaces its current save.') +
+          row(
+            ...[1, 2, 3].map((n) => btn('restore:' + n, 'Slot ' + n + (info(n) ? ' · Replace' : ' · Empty')))
+          )
+      );
+    } catch {
+      note('This file is not a readable Saltline save.', 'warn');
+    }
+  };
+  input.click();
+}
+function respond(a) {
+  if (mode === 'work') {
+    if (a === 'skipwork') Work.end();
+    return;
+  }
+  const [k, v, u] = a.split(':'),
+    n = Number(v),
+    o = G?.item(n);
+  if (!['inspect', 'choose', 'switch', 'mute', 'act', 'attack'].includes(k))
+    Sound.play(k === 'close' ? 'back' : 'select');
+  switch (k) {
+    case 'new':
+      setup(slot, true);
+      break;
+    case 'make':
+    case 'replace':
+      setup(n, true);
+      break;
+    case 'option':
+      draft[v] = !draft[v];
+      setup(slotChoice);
+      break;
+    case 'continue':
+    case 'load': {
+      const w = n || slot,
+        data = read('save' + w);
+      if (!data) note('Save unavailable. Choose another world.', 'warn');
+      else enter(w, data);
+      break;
+    }
+    case 'begin': {
+      const input = $('#worldSeed');
+      const raw = input.value.trim();
+      if (raw && (!/^\d+$/.test(raw) || Number(raw) > 2147483647)) {
+        input.focus();
+        return note('Enter a whole number from 0 to 2147483647.', 'warn');
+      }
+      enter(slotChoice, null, raw ? Number(raw) : undefined);
+      break;
+    }
+    case 'worlds':
+      slots();
+      break;
+    case 'import':
+      importSave();
+      break;
+    case 'restore':
+      enter(n, other);
+      other = null;
+      break;
+    case 'export': {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify({ format: 'saltline-1', s: G.snapshot() })], { type: 'application/json' })
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Saltline-' + S.seed + '-day-' + G.day + '.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      break;
+    }
+    case 'title':
+      title();
+      break;
+    case 'guide':
+    case 'settings':
+      if (mode !== 'credits') from = mode;
+      k === 'guide' ? guide() : settings();
+      break;
+    case 'switch':
+      opts[v] = !opts[v];
+      mix();
+      settings();
+      break;
+    case 'zoom':
+      setWorldScale(nextWorldScale(1, true));
+      settings();
+      break;
+    case 'credits':
+      credits();
+      break;
+    case 'full':
+      (document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen()
+      )?.catch(() => note('Fullscreen unavailable.'));
+      break;
+    case 'mute':
+      opts.mute = !opts.mute;
+      mix();
+      if (mode === 'title') title();
+      break;
+    case 'play':
+      play();
+      break;
+    case 'cancel':
+      stop();
+      building = '';
+      play();
+      break;
+    case 'close':
+      close();
+      break;
+    case 'pause':
+      pause();
+      break;
+    case 'attack': {
+      stop();
+      const b = nearest();
+      if (b) interact(b.p);
+      else note('No animal in reach.');
+      break;
+    }
+    case 'act':
+      stop();
+      interact(n);
+      break;
+    case 'station':
+      play();
+      interact(n, true);
+      break;
+    case 'effects':
+      effectsPanel();
+      break;
+    case 'effectfilter':
+      effectsPanel(v);
+      break;
+    case 'weather':
+      weatherPanel();
+      break;
+    case 'aid':
+      aidPanel();
+      break;
+    case 'heal':
+    case 'use':
+      useSupply(o, k === 'heal');
+      break;
+    case 'gear':
+      inventory(n);
+      $('.left .sel')?.scrollIntoView({ block: 'nearest' });
+      break;
+    case 'wear':
+      inventory(0, -1, 'Wear');
+      break;
+    case 'food':
+      inventory(0, -1, 'Food');
+      break;
+    case 'ammo': {
+      const index = plans.findIndex((a) => a.i === v && G.station(a.at) && G.ingredients(a.req));
+      recipeList(false, index < 0 ? projectId(v) : index);
+      break;
+    }
+    case 'pack':
+      inventory();
+      break;
+    case 'rename':
+      renameContainer(v === 'store' ? v : n);
+      break;
+    case 'openbag':
+      inventory(0, mode === 'loot' ? lootP : -1, 'All', false, n);
+      break;
+    case 'moveitem':
+    case 'additems':
+      inventory(n, lootP, k === 'additems' ? 'All' : currentTab, true, openBagId, k);
+      break;
+    case 'moveto':
+      transferItem(n, u === 'store' ? 'store' : Number(u));
+      break;
+    case 'take':
+    case 'store':
+    case 'equip':
+    case 'ignite':
+    case 'extinguish':
+    case 'repair':
+    case 'treat':
+    case 'drop':
+    case 'recycle': {
+      if (k === 'take') G.take(lootP, n, G.item(openBagId) || null);
+      if (k === 'store') G.stash(lootP, o);
+      if (o && ['equip', 'ignite', 'extinguish', 'repair', 'treat', 'drop', 'recycle'].includes(k)) G[k](o);
+      if (!finish()) {
+        if (k === 'ignite' && o?.lit) {
+          inventory(n, lootP);
+          $('.left .sel')?.scrollIntoView({ block: 'nearest' });
+        } else inventory(k === 'take' ? 0 : selected, lootP, currentTab, true);
+      }
+      break;
+    }
+    case 'inspect':
+      inventory(n, lootP, currentTab, true);
+      if ($('.right .scroll')) $('.right .scroll').scrollTop = 0;
+      if (innerWidth < 680) $('.right')?.scrollIntoView({ block: 'nearest' });
+      break;
+    case 'invtab':
+      inventory(0, -1, v, false, openBagId);
+      break;
+    case 'strip':
+      selected = n;
+      show(
+        'strip',
+        heading('Strip for parts?', defs[o.i].name, o.i) +
+          text(
+            'This destroys the item. Recover ' + defs[o.i].recycle.map((i) => defs[i].name).join(', ') + '.'
+          ) +
+          row(btn('close', 'Cancel'), mainBtn('recycle:' + o.n, 'Strip item')),
+        'compact'
+      );
+      break;
+    case 'craft':
+      recipeList();
+      break;
+    case 'recipe':
+      recipeList(false, n);
+      break;
+    case 'crafttab':
+      recipeList(false, null, v);
+      break;
+    case 'build':
+      recipeList(true);
+      break;
+    case 'choose':
+      recipeList(mode === 'build', mode === 'build' ? v : n, currentTab, true);
+      if ($('.right .scroll')) $('.right .scroll').scrollTop = 0;
+      if (innerWidth < 680) $('.right')?.scrollIntoView({ block: 'nearest' });
+      break;
+    case 'layout':
+      layoutPanel(n);
+      break;
+    case 'walkfixture':
+      play();
+      beginWalk(n);
+      if (route.length) goal = () => layoutPanel(n);
+      break;
+    case 'accessfixture':
+      if (range(S.p, n) <= 1) interact(n);
+      break;
+    case 'stripfixture':
+      stripFixture(n);
+      break;
+    case 'haul':
+      if (G.haulFixture(n) && !finish()) play();
+      break;
+    case 'unload':
+      unload();
+      break;
+    case 'restoregen':
+      Work.generator(n, true);
+      break;
+    case 'generator':
+      Work.generator(n, false);
+      break;
+    case 'place':
+      buildingLot = mode === 'base' ? G.lotAt() : null;
+      if (mode === 'base' && (!buildingLot || buildingLot.owner))
+        return note('Enter a vacant building first.');
+      building = v;
+      play();
+      break;
+    case 'makeitem':
+      Work.craft(n);
+      break;
+    case 'salvage':
+      G.salvage(n);
+      if (!finish()) play();
+      break;
+    case 'improve':
+      Work.improve(n, play);
+      break;
+    case 'dismantle':
+      show(
+        'demolish',
+        heading('Dismantle?', Paint.here(G, n)) +
+          text('Recover part of the original materials. Installed upgrades will be lost.') +
+          row(btn('close', 'Cancel'), mainBtn('remove:' + n, 'Dismantle')),
+        'compact'
+      );
+      break;
+    case 'remove':
+      G.dismantle(n);
+      if (!finish()) play();
+      break;
+    case 'rest':
+      bedMenu();
+      break;
+    case 'sleep':
+    case 'wait':
+    case 'fill':
+    case 'home':
+    case 'quiet': {
+      let ok = true;
+      if (k === 'sleep') ok = G.sleep(n);
+      if (k === 'wait') G.advance(15);
+      if (k === 'fill') ok = G.fill();
+      if (k === 'home') {
+        const bed = G.near('bed', 1);
+        if (!bed) return G.fail('Stand next to a bunk.');
+        if (!G.canAlter(S.p) || !G.canAlter(bed[0])) return G.fail('This building is occupied.');
+        S.home = S.p;
+        S.homeBunk = bed[0];
+        G.log('Home moved here.', 'goal');
+      }
+      if (k === 'quiet') {
+        S.stealth = !S.stealth;
+        note(S.stealth ? 'Moving quietly' : 'Walking normally');
+      }
+      if (ok && !finish()) play();
+      break;
+    }
+    case 'map':
+      map();
+      break;
+    case 'find':
+      map(G.world.marks[n]);
+      break;
+    case 'findhome':
+      map(S.home);
+      break;
+    case 'pin':
+      S.pin = mapSpot;
+      play();
+      break;
+    case 'unpin':
+      S.pin = null;
+      if (mode === 'map') map(S.p);
+      else {
+        paintHud();
+        queueSave();
+      }
+      break;
+    case 'go':
+      S.pin = mapSpot;
+      play();
+      beginWalk(mapSpot);
+      break;
+    case 'book':
+      journal();
+      break;
+    case 'tab':
+      journal(v, area);
+      break;
+    case 'journal':
+      journal('coast', n);
+      break;
+    case 'read':
+      story(n);
+      break;
+    case 'facility':
+      recipeList(true, v);
+      break;
+    default:
+      activities(k, v, u);
+      break;
+  }
+}
+const moveKeys = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
+const shortcuts = {
+  q: 'weather',
+  l: 'base',
+  g: 'unload',
+  k: 'effects',
+  f: 'shore',
+  v: 'radio',
+  i: 'pack',
+  c: 'craft',
+  b: 'build',
+  m: 'map',
+  j: 'book',
+  r: 'rest',
+  x: 'quiet',
+  ' ': 'attack',
+  p: 'pause',
+};
+// The walking view follows Mae. The chart keeps its own independent zoom.
+const worldScales = [0.6, 0.8, 1, 1.25, 1.5, 2];
+function nextWorldScale(direction, cycle = false) {
+  if (direction === 0) return 1;
+  if (direction > 0) return worldScales.find((n) => n > opts.zoom) ?? (cycle ? worldScales[0] : opts.zoom);
+  return [...worldScales].reverse().find((n) => n < opts.zoom) ?? opts.zoom;
+}
+let zoomSave;
+function setWorldScale(value) {
+  const zoom = min(2, max(0.6, round(value * 100) / 100));
+  if (opts.zoom === zoom) return;
+  opts.zoom = zoom;
+  if (cam) {
+    cam.zoom = zoom;
+    cam.resize();
+    cam.draw(tick, showMarks || opts.markers, route, opts.reduce);
+    TileInspector.update();
+  }
+  clearTimeout(zoomSave);
+  zoomSave = setTimeout(() => write('options', opts), 160);
+}
+world.addEventListener(
+  'wheel',
+  (e) => {
+    if (mode !== 'play' || e.ctrlKey || e.metaKey || !e.deltaY) return;
+    e.preventDefault();
+    const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    setWorldScale(opts.zoom * Math.exp(-max(-200, min(200, delta)) * 0.002));
+  },
+  { passive: false }
+);
+let pinch = null;
+function spread(touches) {
+  const [a, b] = touches;
+  return max(1, Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY));
+}
+world.addEventListener(
+  'touchstart',
+  (e) => {
+    if (mode !== 'play' || e.touches.length !== 2) return;
+    e.preventDefault();
+    pinch = { distance: spread(e.touches), zoom: opts.zoom };
+  },
+  { passive: false }
+);
+world.addEventListener(
+  'touchmove',
+  (e) => {
+    if (!pinch || mode !== 'play' || e.touches.length !== 2) return;
+    e.preventDefault();
+    setWorldScale((pinch.zoom * spread(e.touches)) / pinch.distance);
+  },
+  { passive: false }
+);
+function finishPinch(e) {
+  if (!pinch) return;
+  if (e.cancelable) e.preventDefault();
+  if (e.touches.length < 2) pinch = null;
+}
+world.addEventListener('touchend', finishPinch, { passive: false });
+world.addEventListener('touchcancel', finishPinch);
+document.addEventListener('click', (e) => {
+  Sound.unlock();
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) {
+    respond(b.dataset.a);
+    return;
+  }
+  if (e.target === world && mode === 'play') {
+    clickWorld(cam.coord(e.clientX, e.clientY));
+    return;
+  }
+  if (
+    e.target === ui &&
+    [
+      'pack',
+      'craft',
+      'build',
+      'book',
+      'map',
+      'loot',
+      'rest',
+      'structure',
+      'effects',
+      'base',
+      'layout',
+    ].includes(mode)
+  )
+    close();
+});
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.opt) {
+    Sound.unlock();
+    opts[e.target.dataset.opt] = Number(e.target.value) / 100;
+    opts.mute = false;
+    mix();
+    $('[data-a="switch:mute"]').textContent = 'Off';
+  }
+});
+TileInspector.install();
+FurnitureDrag.install();
+document.addEventListener('keydown', (e) => {
+  if (ui.inert || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (!e.repeat) Sound.unlock();
+  if (mode === 'work') {
+    if (['escape', ' ', 'enter'].includes(k)) {
+      e.preventDefault();
+      if (!e.repeat) Work.end();
+    }
+    return;
+  }
+  if (k === 'escape') {
+    e.preventDefault();
+    FurnitureDrag.cancel();
+    if (!e.repeat && !cancelPackingDrag()) close();
+    return;
+  }
+  if (e.target.matches('input, textarea')) return;
+  if (mode === 'play') {
+    if (['+', '=', '-', '0'].includes(k)) {
+      e.preventDefault();
+      setWorldScale(nextWorldScale(k === '0' ? 0 : k === '-' ? -1 : 1));
+      return;
+    }
+    if (k === 'tab') {
+      e.preventDefault();
+      showMarks = true;
+      return;
+    }
+    if (k in moveKeys) {
+      e.preventDefault();
+      if (e.repeat) return;
+      route = [];
+      goal = null;
+      cam.dropTarget = null;
+      const d = moveKeys[k];
+      if (!held.includes(d)) held.push(d);
+      movingAt = 0;
+      move(tick);
+      return;
+    }
+    if (e.repeat) return;
+    if (k === 'e') {
+      stop();
+      interact(actionTarget());
+      return;
+    }
+    if (shortcuts[k]) {
+      e.preventDefault();
+      respond(shortcuts[k]);
+      return;
+    }
+    if (k === 'h') {
+      from = 'pause';
+      guide();
+    }
+  } else {
+    if (e.repeat) return;
+    if (k === 'k' && ['pack', 'loot', 'weather'].includes(mode)) {
+      e.preventDefault();
+      respond('effects');
+      return;
+    }
+    if (mode === shortcuts[k] || (mode === 'layout' && k === 'g')) {
+      close();
+      return;
+    }
+    if (k === 'enter' && e.target === ui) {
+      const b = $('main .hot,main .primary:not(:disabled)');
+      if (b) {
+        e.preventDefault();
+        respond(b.dataset.a);
+      }
+    }
+  }
+});
+document.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'tab') showMarks = false;
+  held = held.filter((d) => moveKeys[k] !== d);
+});
+function leave() {
+  stop();
+  showMarks = false;
+  save();
+}
+window.addEventListener('blur', leave);
+window.addEventListener('pagehide', leave);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leave();
+});
+window.addEventListener('resize', () => {
+  if (cam) cam.resize();
+});
+let last = -1;
+function frame(now) {
+  tick = now / 1000;
+  if (mode === 'work') {
+    Work.update(tick);
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (mode === 'line' || mode === 'shore') drawFishing(tick);
+  if (mode === 'play') {
+    move(tick);
+    if (
+      mode === 'play' &&
+      S.rules?.live &&
+      tick >= idleAt &&
+      !document.hidden &&
+      document.hasFocus() &&
+      !building
+    ) {
+      G.advance(1);
+      finish();
+    }
+    if (tick - last >= 1 / 50) {
+      cam.draw(tick, showMarks || opts.markers, route, opts.reduce);
+      TileInspector.update();
+      last = tick;
+    }
+  } else if (G && tick - last > 0.25) {
+    cam.draw(tick, false, [], opts.reduce);
+    last = tick;
+  }
+  requestAnimationFrame(frame);
+}
+mix();
+title();
+requestAnimationFrame(frame);

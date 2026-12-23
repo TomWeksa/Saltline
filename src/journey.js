@@ -1,0 +1,1539 @@
+// The four fixed containers use negative IDs. They have no weight or stock
+// serial, and exist only on the player. A positive parent is always a real bag.
+const CarrySlots = Object.freeze(
+  [
+    { n: -1, name: 'Left pocket', i: 'pocket', capacity: 1500, dry: 45 },
+    { n: -2, name: 'Right pocket', i: 'pocket', capacity: 1500, dry: 45 },
+    { n: -3, name: 'Left hand', i: 'leftHand', capacity: 4000, dry: 0, hand: true },
+    { n: -4, name: 'Right hand', i: 'rightHand', capacity: 4000, dry: 0, hand: true },
+  ].map((slot) => Object.freeze({ ...slot, virtual: true }))
+);
+
+// Everything that costs time lives here. UI and audio react to emitted events.
+class Journey {
+  constructor(seed, old, emit = () => {}) {
+    this.emit = emit;
+    const worldVersion = old ? old.worldVersion || 1 : 2;
+    this.world = Coast.make(seed, worldVersion);
+    const { start } = this.world;
+    this.seen = new Uint8Array(Coast.N);
+    this.s = old || {
+      seed,
+      random: seed,
+      p: start,
+      home: start,
+      dir: 2,
+      t: 450,
+      bag: [],
+      serial: 0,
+      kit: {},
+      changes: {},
+      beasts: this.world.beasts,
+      notes: [],
+      explored: [],
+      barter: {},
+      standing: [0, 0, 0, 0, 0, 0, 0],
+      messages: [],
+      network: [],
+      stations: [],
+      talents: {},
+      daysWorked: 0,
+      hp: 100,
+      hunger: 90,
+      water: 92,
+      energy: 100,
+      heat: 94,
+      bleed: 0,
+      sick: 0,
+      steps: 0,
+      searches: 0,
+      built: 0,
+      crafted: 0,
+      kills: 0,
+      falls: 0,
+      visited: [],
+      journal: [],
+      pin: null,
+      skills: { craft: 0, field: 0, fight: 0, farmer: 0, angler: 0, radio: 0 },
+      piles: [],
+      stealth: false,
+    };
+    const s = this.s;
+    if (!old) {
+      for (const i of [
+        'knife',
+        'coat',
+        'sling',
+        'water',
+        'water',
+        'tins',
+        'biscuit',
+        'bandage',
+        'cloth',
+        'cord',
+      ]) {
+        const o = this.create(i, 'From home', 92, 97);
+        s.bag.push(o);
+        const slot = Stock.defs[i].slot;
+        if (slot && slot !== 'bag') s.kit[slot] = o.n;
+      }
+      this.log('You left supplies in the wooden chest beside the fire.');
+    } else {
+      for (const k in s.changes) {
+        if (s.changes[k]) this.world.objects[k] = s.changes[k];
+        else delete this.world.objects[k];
+      }
+      if (s.seen) {
+        for (let j = 0; j < s.seen.length; j++) {
+          let a = s.seen.charCodeAt(j) - 40;
+          for (let b = 0; b < 6; b++) this.seen[j * 6 + b] = (a >> b) & 1;
+        }
+      }
+    }
+    s.worldVersion = worldVersion;
+    this.initialiseBases();
+    this.assignCarry();
+    // Loading a save must preserve the exact survey, even after a fog change.
+    if (!old?.seen) this.reveal();
+  }
+  snapshot() {
+    let data = '';
+    for (let i = 0; i < this.seen.length; i += 6) {
+      let a = 0;
+      for (let b = 0; b < 6; b++) a += this.seen[i + b] << b;
+      data += String.fromCharCode(40 + a);
+    }
+    this.s.seen = data;
+    return this.s;
+  }
+  random() {
+    let s = this.s;
+    s.random = (Math.imul(1664525, s.random) + 1013904223) >>> 0;
+    return s.random / 4294967296;
+  }
+  get site() {
+    return this.world.site(this.s.p);
+  }
+  get zone() {
+    return this.site >> 2;
+  }
+  get day() {
+    return Math.floor(this.s.t / 1440) + 1;
+  }
+  get hour() {
+    return (this.s.t % 1440) / 60;
+  }
+  get night() {
+    return !this.climate().sun;
+  }
+  get tide() {
+    return Math.sin(((this.s.t - 180) * Math.PI) / 372) > 0.12;
+  }
+  get weather() {
+    return this.climate().weather;
+  }
+  get inside() {
+    return this.world.roofs[this.s.p] != null;
+  }
+  get ground() {
+    return this.groundAt(this.s.p);
+  }
+  groundAt(p) {
+    const k = this.world.ground[p];
+    return k === 'u' && this.tide ? 'm' : k;
+  }
+  get visibility() {
+    return Math.max(4, (this.night ? 5 : 11) + this.stat('light') - (this.weather === 'fog' ? 3 : 0));
+  }
+  get threat() {
+    if (this.protectedAt()) return 0;
+    return this.s.beasts.filter(
+      (b) =>
+        b.hp > 0 &&
+        b.type !== 'hare' &&
+        (!this.s.rules?.peace || b.anger) &&
+        !b.scared &&
+        Coast.range(b.p, this.s.p) <= (b.anger ? 7 : 3)
+    ).length;
+  }
+  log(text, kind = 'info') {
+    // An entry made without a timepiece stays approximate after finding one.
+    this.s.journal.unshift({ t: this.s.t, text, estimated: this.timeSource() === 'estimate' });
+    this.s.journal.length = Math.min(70, this.s.journal.length);
+    this.emit(kind, text);
+  }
+  fail(t) {
+    this.emit('warn', t);
+    return false;
+  }
+  reveal() {
+    const { x, y, W, H, id } = Coast,
+      p = this.s.p,
+      r = this.visibility * (this.tool('sextant') ? 3 : this.tool('compass') ? 2 : 1);
+    for (let j = Math.max(0, y(p) - r); j <= Math.min(H - 1, y(p) + r); j++)
+      for (let i = Math.max(0, x(p) - r); i <= Math.min(W - 1, x(p) + r); i++)
+        if ((i - x(p)) ** 2 + (j - y(p)) ** 2 <= r * r) this.seen[id(i, j)] = 1;
+    for (const a of this.world.remote) {
+      if (Coast.range(a.p, p) <= Math.min(r, 10) && !this.s.explored.includes(a.n)) {
+        this.s.explored.push(a.n);
+        this.log('Discovered ' + this.outName(a.n) + '.', 'discovery');
+        this.gain('field', 2);
+      }
+    }
+    if (!this.s.visited.includes(this.site)) {
+      this.s.visited.push(this.site);
+      if (this.s.steps) this.log('Reached ' + Tales.sites[this.site][0] + '.', 'discovery');
+    }
+  }
+  create(i, h, q = 88, d = 92, w = 0) {
+    const s = this.s;
+    const item = { i, n: ++s.serial, h, q: Math.round(q), d, w, t: s.t, b: s.t, uses: 0, repairs: 0 };
+    if (i === 'radio') item.battery = 100;
+    const burn = Stock.defs[i].burn;
+    if (burn) Object.assign(item, { fuel: burn.minutes, lit: false });
+    return item;
+  }
+  item(n) {
+    return n < 0 ? CarrySlots[-n - 1] : this.s.bag.find((o) => o.n === n);
+  }
+  worn(o) {
+    return Object.values(this.s.kit).includes(o.n);
+  }
+  equipped(slot) {
+    return this.item(this.s.kit[slot]);
+  }
+  tool(i) {
+    return this.s.bag.find((o) => o.i === i && o.d > 0);
+  }
+  stat(key) {
+    return Object.values(this.s.kit).reduce((v, n) => {
+      const o = this.item(n);
+      if (key === 'light' && o?.lit && o.d && o.fuel > 0) return v + (Stock.defs[o.i].burn?.light || 0);
+      return v + (o ? Stock.effective(o, key) : 0);
+    }, 0);
+  }
+  // Use the same exposure model in the world, item inspector and weather panel.
+  conditions(activity = 'work', climate = this.climate(), campfire, position = this.s.p) {
+    if (campfire === undefined) campfire = this.near('fire', 2, position);
+    const { weather, temp, sun } = climate;
+    const sleep = activity === 'sleep' || activity === 'bivvy';
+    const bed = activity === 'sleep' ? this.near('bed', 1) : null;
+    const at = bed?.[0] ?? position;
+    const sheltered = this.world.roofs[at] != null || activity === 'bivvy';
+    const hot = !!campfire || this.heated(at);
+    const shallows = !sleep && this.groundAt(position) === 'm';
+    const rain = sheltered ? 0 : { rain: 75, storm: 95, snow: 35 }[weather] || 0;
+    const water = Math.max(shallows ? 90 : 0, rain);
+    const dry = Stock.clamp(this.stat('dry'));
+    const soak = water * (1 - dry / 100);
+    const insulation = this.baseWarmth(at);
+    const warm = this.stat('warm') + insulation;
+    const wetLayer = Math.max(
+      0,
+      ...Object.values(this.s.kit).map((n) => {
+        const o = this.item(n);
+        return o && Stock.defs[o.i].slot !== 'hand' ? o.w : 0;
+      })
+    );
+    const cold =
+      Math.max(0, 8 - temp) * 0.005 +
+      (!sun ? 0.049 : 0) +
+      (rain ? (weather === 'storm' ? 0.063 : weather === 'snow' ? 0.025 : 0.04) : 0) +
+      soak * 0.0011 +
+      wetLayer * 0.00045 +
+      (this.world.site(position) >> 2 === 6 ? 0.033 : 0);
+    // A bunk offers bedding. Its actual roof, heat and weather still matter.
+    const bedding = !sleep ? 0 : bed?.[1].up ? 0.08 : 0.035;
+    const heatRate = hot ? 0.56 : 0.035 + warm * 0.0013 + bedding - cold;
+    return {
+      weather,
+      temp,
+      sun,
+      sheltered,
+      hot,
+      shallows,
+      rain,
+      water,
+      dry,
+      soak,
+      warm,
+      insulation,
+      wetLayer,
+      heatRate,
+      sleep,
+    };
+  }
+  // Each fabric and liner blocks a fraction of the water that got through
+  // the previous layer. The bag's outer surface only gets its parent's cover.
+  bagShield(bag, items = this.s.bag, base = 0) {
+    let water = 100 - base;
+    for (const layer of [bag, ...this.parents(bag, items)]) {
+      if (layer.virtual) {
+        water *= 1 - layer.dry / 100;
+        continue;
+      }
+      water *= 1 - Stock.clamp(Stock.effective(layer, 'dry')) / 100;
+      water *= 1 - Stock.clamp(Stock.effective(layer, 'liner')) / 100;
+    }
+    return 100 - water;
+  }
+  bagCover(o, items, base = 0) {
+    if (!o.bagId) return base;
+    const parent = this.container(o.bagId, items);
+    return parent ? this.bagShield(parent, items, base) : base;
+  }
+  // Turn a place into the inputs needed by the item simulation. The same
+  // environment is used by the clock, the inspector and the effects list.
+  itemEnvironment(o, exposure, f = null) {
+    if (f)
+      return {
+        wet: this.storedWet(o, f),
+        heat: f.dryUntil > this.s.t,
+        chill: this.storageRate(f),
+        source: f.k === 'fridge' ? 'Cold storage' : 'Storage',
+        quench: 'In storage',
+      };
+    const heat = exposure.hot;
+    return {
+      wet: exposure.soak * (1 - this.bagCover(o, this.s.bag) / 100),
+      heat,
+      source: exposure.shallows
+        ? 'Wading'
+        : exposure.rain
+          ? { rain: 'Rain', storm: 'Storm', snow: 'Snow' }[exposure.weather]
+          : exposure.sheltered
+            ? 'Under cover'
+            : 'Open air',
+      quench: this.quenchReason(exposure),
+    };
+  }
+  quenchReason(c) {
+    if (c.shallows) return 'The shallows put out the torch.';
+    if (c.weather === 'storm' && !c.sheltered) return 'The storm puts out the torch.';
+    return '';
+  }
+  burningTorch() {
+    const o = this.equipped('hand');
+    return o?.lit && o.d && o.fuel > 0 ? o : null;
+  }
+  ignitionError(o) {
+    if (!o || !Stock.defs[o.i].burn || !this.s.bag.includes(o) || o.lit) return 'Cannot light this item.';
+    if (!o.d) return 'Repair the torch first.';
+    const block = ignitionBlock(o);
+    if (block === 'spent') return 'The pitch has burned away.';
+    if (block === 'tooWet') return 'Dry the torch first.';
+    if (!this.hasFire(2)) return 'Move near a campfire or light your base stove.';
+    return this.quenchReason(this.conditions());
+  }
+  ignite(o) {
+    const error = this.ignitionError(o);
+    if (error) return this.fail(error);
+    if (!this.worn(o) && !this.equip(o)) return false;
+    o.lit = true;
+    this.reveal();
+    this.emit('pack');
+    return true;
+  }
+  extinguish(o) {
+    if (!o?.lit || !this.s.bag.includes(o)) return false;
+    o.lit = false;
+    return true;
+  }
+  ageInPack(o, now, exposure) {
+    const environment = this.itemEnvironment(o, exposure);
+    const lit = o.lit;
+    ItemEffects.advance(o, now, environment);
+    if (lit && !o.lit)
+      this.log(environment.quench || (!o.fuel ? 'The torch burned out.' : 'The torch broke.'), 'warn');
+  }
+  itemEffects(o, exposure = this.conditions(), container = null) {
+    return this.itemWeather(o, exposure, container).effects;
+  }
+  itemWeather(o, exposure = this.conditions(), container = null) {
+    const d = Stock.defs[o.i],
+      mat = Stock.materials[d.material];
+    const { next, effects } = ItemEffects.inspect(o, this.s.t, this.itemEnvironment(o, exposure, container));
+    const sealed = o.seal > this.s.t;
+    const items = container ? container.items || [] : this.s.bag;
+    const shield = sealed
+      ? 100
+      : container && !o.bagId
+        ? null
+        : this.bagCover(o, items, container ? 0 : exposure.dry);
+    return {
+      effects,
+      sealed,
+      shield,
+      worn: this.worn(o),
+      extra: Stock.mass(o) - d.m,
+      wet: next.w,
+      wear: (mat.wetWear * o.w) / 100,
+      change: next.w - o.w,
+      loss: Math.max(0, o.d - next.d),
+    };
+  }
+  storageRate(f) {
+    return f.k === 'fridge' ? 0.42 : f.up && f.action === 'store' ? 0.2 : 1;
+  }
+  restMode() {
+    return this.near('bed', 1) ? 'sleep' : this.tool('tent') ? 'bivvy' : 'sit';
+  }
+  recovery(s = this.s) {
+    const blockers = [];
+    if (s.bleed >= 1) blockers.push('Stop bleeding');
+    if (s.hunger <= 10) blockers.push('Eat');
+    if (s.water <= 10) blockers.push('Drink');
+    return blockers;
+  }
+  // Run the actual clock on an isolated copy of the mutable state. Reuse
+  // immutable terrain so previewing a night needn't regenerate the coast.
+  previewRest(hours) {
+    const activity = this.restMode();
+    if (this.threat || (activity === 'sit' && hours > 1)) return null;
+    const s = this.s,
+      sim = Object.create(this);
+    sim.s = {
+      ...s,
+      changes: { ...s.changes },
+      kit: { ...s.kit },
+      bag: s.bag.map((o) => ({ ...o })),
+      journal: [],
+    };
+    sim.world = { ...this.world, objects: Object.create(this.world.objects) };
+    for (const p of s.stations) sim.world.objects[p] = { ...this.get(p) };
+    sim.emit = () => {};
+    if (activity === 'bivvy') sim.wear(sim.tool('tent'));
+    sim.advance(hours * 60, activity, true);
+    const result = sim.s;
+    return {
+      hp: result.hp,
+      energy: result.energy,
+      water: result.water,
+      hunger: result.hunger,
+      heat: result.heat,
+      falls: result.hp <= 0,
+    };
+  }
+  // Each location owns one flat list. A serial links an item to its immediate
+  // bag, so tools, recipes and saved worlds all refer to the very same item.
+  slots() {
+    return CarrySlots;
+  }
+  container(n, items = this.s.bag) {
+    return items === this.s.bag ? this.item(n) : items.find((a) => a.n === n);
+  }
+  isBag(o) {
+    return !!o && (o.virtual || Stock.defs[o.i].slot === 'bag');
+  }
+  containers() {
+    return [...this.s.bag.filter((o) => this.isBag(o)), ...this.slots()];
+  }
+  // Newly made products and legacy loose supplies are packed into the
+  // first container with space. Opening loot uses a player-chosen target.
+  roomFor(o, from = this.s.bag, preferred = null) {
+    const bags = this.containers();
+    if (preferred) bags.unshift(preferred);
+    return bags.find((b) => !this.moveError(o, b, from));
+  }
+  assignCarry() {
+    const s = this.s;
+    const equippedBag = this.item(s.kit.back);
+    delete s.kit.back;
+    if (s.carryVersion === 2) return;
+    const weapon = this.equipped('hand');
+    if (weapon) weapon.bagId = -4;
+    const overflow = [];
+    const loose = s.bag.filter((o) => !this.isBag(o) && !o.bagId && !this.worn(o));
+    if (this.ground === 'w')
+      loose.sort((a, b) => Number(b.i === 'raft' && !!b.d) - Number(a.i === 'raft' && !!a.d));
+    for (const o of loose) {
+      const target = this.roomFor(o, s.bag, equippedBag);
+      if (target) o.bagId = target.n;
+      else overflow.push(o);
+    }
+    if (overflow.length) {
+      s.bag = s.bag.filter((o) => !overflow.includes(o));
+      const p = this.spill(overflow);
+      s.repacked = p;
+      this.log(
+        'Repacked old gear. ' +
+          overflow.length +
+          (overflow.length === 1 ? ' item' : ' items') +
+          ' left in a pile at ' +
+          Coast.x(p) +
+          ' / ' +
+          Coast.y(p) +
+          '.',
+        'warn'
+      );
+    }
+    s.carryVersion = 2;
+  }
+  contents(bag, items = this.s.bag) {
+    return items.filter((o) => o.bagId === bag.n);
+  }
+  parents(o, items = this.s.bag) {
+    const path = [];
+    while (o.bagId) {
+      o = this.container(o.bagId, items);
+      if (!this.isBag(o) || path.includes(o)) break;
+      path.push(o);
+    }
+    return path;
+  }
+  bundle(o, items = this.s.bag) {
+    if (!this.isBag(o)) return [o];
+    const group = [o];
+    for (const bag of group) {
+      if (!this.isBag(bag)) continue;
+      for (const child of this.contents(bag, items)) if (!group.includes(child)) group.push(child);
+    }
+    return group;
+  }
+  packedVolume(o, items = this.s.bag) {
+    return this.bundle(o, items).reduce((ml, a) => ml + (a.virtual ? 0 : Stock.defs[a.i].v), 0);
+  }
+  bagLoad(bag, items = this.s.bag) {
+    if (bag.virtual) return { used: this.packedVolume(bag, items), capacity: bag.capacity };
+    const d = Stock.defs[bag.i];
+    return { used: this.packedVolume(bag, items) - d.v, capacity: d.stats.litres * 1000 };
+  }
+  grams(items) {
+    return items.reduce((sum, o) => sum + (o.virtual ? 0 : Stock.mass(o)), 0);
+  }
+  get maxKg() {
+    return 20 + this.stat('kg');
+  }
+  load() {
+    const kg = this.grams(this.s.bag) / 1000,
+      maxKg = this.maxKg;
+    return { kg, maxKg, ratio: kg / maxKg };
+  }
+  fits(o, items = this.s.bag) {
+    const total = this.grams(this.s.bag) + this.grams(this.bundle(o, items));
+    return total <= this.maxKg * 1000;
+  }
+  // Check both ends before changing either list. Moving between sibling
+  // bags uses no additional volume in any ancestor they already share.
+  moveError(o, dest, from = this.s.bag, to = this.s.bag) {
+    if (!o || !from.includes(o)) return 'Item unavailable.';
+    if (from !== to && to === this.s.bag && !this.fits(o, from)) return 'Over the carry limit.';
+    if (from !== to && from === this.s.bag && this.hull(o)) return 'Reach land before leaving the boat.';
+    if (!dest) return to === this.s.bag && !this.isBag(o) ? 'Choose a bag, hand or pocket.' : '';
+    if (!this.isBag(dest) || this.container(dest.n, to) !== dest) return 'Container unavailable.';
+    const size = this.packedVolume(o, from),
+      old = this.parents(o, from);
+    for (const bag of [dest, ...this.parents(dest, to)]) {
+      if (bag === o) return 'A bag cannot contain itself.';
+      if (old.includes(bag)) continue;
+      const { used, capacity } = this.bagLoad(bag, to);
+      if (used + size > capacity)
+        return (
+          (bag.name || Stock.defs[bag.i].name) + ' needs ' + (used + size - capacity) + ' ml more space.'
+        );
+    }
+    return '';
+  }
+  moveItem(o, dest, from = this.s.bag, to = this.s.bag) {
+    const error = this.moveError(o, dest, from, to);
+    if (error) return this.fail(error);
+    if (!dest?.hand || Stock.defs[o.i].slot !== 'hand') {
+      if (o.lit) this.extinguish(o);
+      if (this.worn(o)) delete this.s.kit[Stock.defs[o.i].slot];
+    }
+    if (from !== to) {
+      for (const a of this.bundle(o, from)) {
+        from.splice(from.indexOf(a), 1);
+        if (to === this.s.bag) delete a.deposited;
+        to.push(a);
+      }
+    }
+    if (dest) o.bagId = dest.n;
+    else delete o.bagId;
+    return true;
+  }
+  equip(o) {
+    if (!o || !this.s.bag.includes(o)) return false;
+    const k = Stock.defs[o.i].slot;
+    if (!k || k === 'tool' || this.isBag(o)) return false;
+    const previous = this.equipped(k);
+    if (!o.d && previous !== o) return this.fail('Repair this piece first.');
+    if (k === 'hand') {
+      const hands = this.slots().filter((b) => b.hand);
+      const target = hands.find((b) => o.bagId === b.n) || hands.find((b) => !this.moveError(o, b));
+      if (!target) return this.fail('Make room in a hand first.');
+      this.extinguish(this.burningTorch());
+      o.bagId = target.n;
+    } else {
+      // Free the incoming garment's place before testing its replacement.
+      const prevParent = o.bagId;
+      delete o.bagId;
+      if (previous) {
+        const target = this.roomFor(previous, this.s.bag, this.item(prevParent));
+        if (!target) {
+          if (prevParent) o.bagId = prevParent;
+          return this.fail('No space to stow ' + Stock.defs[previous.i].name + '.');
+        }
+        previous.bagId = target.n;
+      }
+    }
+    if (previous === o) delete this.s.kit[k];
+    else this.s.kit[k] = o.n;
+    this.emit('pack');
+    return true;
+  }
+  brokenGear(o, preview = false) {
+    if (!this.worn(o)) return;
+    delete this.s.kit[Stock.defs[o.i].slot];
+    if (o.bagId) return;
+    const target = this.roomFor(o);
+    if (target) o.bagId = target.n;
+    else if (!preview) {
+      this.drop(o);
+      this.log('No room for the broken ' + Stock.defs[o.i].name + '. Left on the ground.', 'warn');
+    }
+  }
+  wear(o, mult = 1) {
+    if (!o || !o.d) return;
+    const d = Stock.defs[o.i],
+      k = Stock.materials[d.material];
+    o.uses++;
+    o.d = Math.max(0, o.d - mult * k.useWear * (100 / o.q) * (1 + o.w * 0.006));
+    if (!o.d) {
+      if (o.lit) this.extinguish(o);
+      this.log(d.name + ' needs repair.', 'warn');
+      this.brokenGear(o);
+    }
+  }
+  change(p, f) {
+    if (f) this.world.objects[p] = f;
+    else delete this.world.objects[p];
+    if (f) this.shelterStore(p, f);
+    this.s.changes[p] = f;
+  }
+  get(p) {
+    return this.world.objects[p];
+  }
+  beast(p) {
+    return this.s.beasts.find((b) => b.p === p && b.hp > 0);
+  }
+  nearby(radius = 3, p = this.s.p) {
+    const a = [];
+    for (let i = -radius; i <= radius; i++)
+      for (let j = -radius; j <= radius; j++) {
+        const q = p + i + j * Coast.W;
+        if (this.get(q) && Coast.range(p, q) <= radius) a.push([q, this.get(q)]);
+      }
+    return a.sort((a, b) => Coast.dist(p, a[0]) - Coast.dist(p, b[0]));
+  }
+  boosted(action, r = 3) {
+    return this.nearby(r).some(([, f]) => f.action === action && f.up);
+  }
+  near(action, r = 3, p = this.s.p) {
+    return this.nearby(r, p).find(([, f]) => f.action === action);
+  }
+  // A claimed building shares supplies throughout its footprint. Away from
+  // home a searched cabinet contributes only items deliberately left there.
+  // Ground piles, unsearched furniture and other people's stores stay separate.
+  storeItems(p, f) {
+    if (!f?.items?.length || f.lock || !this.canAlter(p)) return [];
+    if (f.action === 'store') return f.items;
+    if (!f.pool || !f.opened || !Stock.cabinets.includes(f.k)) return [];
+    return this.baseAt(p) ? f.items : f.items.filter((o) => o.deposited);
+  }
+  stores() {
+    const here = this.s.p;
+    const places = new Map(this.nearby(4));
+    if (this.baseAt()) {
+      for (const p of this.lotAt().tiles) {
+        const f = this.get(p);
+        if (f?.items?.length) places.set(p, f);
+      }
+    }
+    return [...places]
+      .filter(([p, f]) => this.storeItems(p, f).length)
+      .sort(([a], [b]) => Coast.dist(here, a) - Coast.dist(here, b));
+  }
+  stock() {
+    const a = [...this.s.bag];
+    for (const [p, f] of this.stores()) {
+      this.freshen(f);
+      a.push(...this.storeItems(p, f));
+    }
+    return a;
+  }
+  remove(o) {
+    if (!o) return;
+    if (this.worn(o)) delete this.s.kit[Stock.defs[o.i].slot];
+    const items = this.s.bag.includes(o)
+      ? this.s.bag
+      : this.stores().find(([p, f]) => this.storeItems(p, f).includes(o))?.[1].items;
+    if (!items) return;
+    items.splice(items.indexOf(o), 1);
+    if (this.isBag(o))
+      for (const child of this.contents(o, items)) {
+        if (o.bagId) child.bagId = o.bagId;
+        else {
+          delete child.bagId;
+          if (items === this.s.bag && !this.isBag(child)) {
+            const target = this.roomFor(child);
+            if (target) child.bagId = target.n;
+            else this.drop(child);
+          }
+        }
+      }
+    delete o.bagId;
+  }
+  tier(skill) {
+    return Math.min(10, Math.floor(Math.sqrt(this.s.skills[skill] / 7)));
+  }
+  gain(k, amt = 1) {
+    const old = this.tier(k);
+    this.s.skills[k] += amt;
+    if (old < this.tier(k))
+      this.log(
+        {
+          field: 'Foraging',
+          craft: 'Fabrication',
+          fight: 'Combat',
+          farmer: 'Husbandry',
+          angler: 'Fishing',
+          radio: 'Radio',
+        }[k] +
+          ' improved to ' +
+          this.tier(k) +
+          '.',
+        'discovery'
+      );
+  }
+  // Previews use the same individual copies as crafting, even for a partial
+  // list. A recipe panel can reuse one stock snapshot across all its rows.
+  materials(req, exclude = null, stock = this.stock()) {
+    const result = [];
+    for (const [i, n] of Object.entries(req)) {
+      const parts = stock
+        .filter((o) => o.i === i && o.d > 0 && !this.worn(o) && o !== exclude)
+        .sort((a, b) => Stock.quality(b) - Stock.quality(a))
+        .slice(0, n);
+      result.push(...parts);
+    }
+    return result;
+  }
+  ingredients(req, exclude = null, stock = this.stock()) {
+    const parts = this.materials(req, exclude, stock);
+    return parts.length === Object.values(req).reduce((total, n) => total + n, 0) ? parts : null;
+  }
+  hasFire(r = 3) {
+    return this.baseAt()?.heatUntil > this.s.t || !!this.near('fire', r);
+  }
+  station(at) {
+    if (Almanac.stations[at]) return !!this.near(Almanac.stations[at]);
+    return at === 'Fire'
+      ? this.hasFire()
+      : at === 'Bench'
+        ? !!(this.near('bench') || this.tool('toolkit'))
+        : true;
+  }
+  spill(items, p = this.s.p) {
+    const pos = [p, ...Coast.neighbours(p)].find((q) => !this.get(q) || this.get(q).k === 'pile') ?? p;
+    let f = this.get(pos);
+    if (!f || f.k !== 'pile') {
+      f = { k: 'pile', items: [], wet: 24, under: f || null };
+      this.change(pos, f);
+    }
+    this.freshen(f);
+    f.items.push(...items);
+    return pos;
+  }
+  give(o) {
+    const fits = this.fits(o);
+    const target = fits && !this.isBag(o) ? this.roomFor(o, [o]) : null;
+    if (fits && (target || this.isBag(o))) {
+      if (target) o.bagId = target.n;
+      this.s.bag.push(o);
+      return true;
+    }
+    this.spill([o]);
+    this.log(
+      (fits ? 'No space. ' : 'Too heavy. ') + 'Left ' + Stock.defs[o.i].name + ' on the ground.',
+      'warn'
+    );
+    return false;
+  }
+  storedWet(o, f) {
+    return (f.wet ?? 5) * (1 - this.bagCover(o, f.items || []) / 100);
+  }
+  freshen(f) {
+    if (!f.items) f.items = [];
+    this.settleDrying(f);
+    for (const o of f.items) ItemEffects.advance(o, this.s.t, this.itemEnvironment(o, null, f));
+  }
+  hull(o) {
+    if (this.ground !== 'w') return false;
+    const moving = this.bundle(o);
+    const floating = (a) => a.i === 'raft' && a.d > 0;
+    return moving.some(floating) && !this.s.bag.some((a) => floating(a) && !moving.includes(a));
+  }
+  drop(o) {
+    const dropped = [];
+    if (!this.moveItem(o, null, this.s.bag, dropped)) return false;
+    this.spill(dropped);
+    this.emit('pack');
+    return true;
+  }
+  take(p, n, dest) {
+    const f = this.get(p);
+    const o = f?.items?.find((item) => item.n === n);
+    if (!o) return false;
+    this.freshen(f);
+    if (dest === undefined && !this.isBag(o)) {
+      dest = this.roomFor(o, f.items);
+      if (!dest && this.fits(o, f.items)) return this.fail('No space in your bags, pockets or hands.');
+    }
+    if (!this.moveItem(o, dest, f.items)) return false;
+    if (!f.items.length && ['pile', 'corpse', 'bag'].includes(f.k)) {
+      this.change(p, f.under || null);
+      if (f.under?.k !== 'bag') this.s.piles = this.s.piles.filter((q) => q !== p);
+    } else this.change(p, f);
+    this.emit('loot');
+    return true;
+  }
+  stash(p, o, dest = null) {
+    const f = this.get(p);
+    if (!f || (!f.items && f.action !== 'store')) return false;
+    this.freshen(f);
+    if (!this.moveItem(o, dest, this.s.bag, f.items)) return false;
+    if (f.pool && Stock.cabinets.includes(f.k)) {
+      for (const piece of this.bundle(o, f.items)) piece.deposited = true;
+    }
+    this.change(p, f);
+    this.emit('pack');
+    return true;
+  }
+  // Only the item's direct effects belong in the preview. Looking at supplies
+  // in luggage or a pocket must never roll the next illness check.
+  previewUse(o) {
+    const d = o && Stock.defs[o.i];
+    if (!d?.use || o.i === 'flare' || (d.cat === 'Aid' && !o.d)) return null;
+    return this.consumedVitals(o, d.cat === 'Food' && (o.d <= 0 || d.risk >= 100));
+  }
+  consumedVitals(o, sickens) {
+    const d = Stock.defs[o.i],
+      s = this.s,
+      q = 0.36 + 0.64 * Stock.quality(o),
+      after = {};
+    for (const k of ['hp', 'water', 'energy', 'hunger']) if (d[k]) after[k] = Stock.clamp(s[k] + d[k] * q);
+    for (const k of ['bleed', 'sick']) if (d[k]) after[k] = Math.max(0, s[k] - d[k] * q);
+    if (sickens) after.sick = Stock.clamp((after.sick ?? s.sick) + 36);
+    if (['tea', 'stew', 'porridge'].includes(o.i)) after.heat = Stock.clamp(s.heat + 25);
+    return after;
+  }
+  use(o) {
+    if (!o || !this.s.bag.includes(o)) return false;
+    const s = this.s,
+      d = Stock.defs[o.i],
+      hp = s.hp,
+      bleeding = s.bleed,
+      falls = s.falls;
+    if (!d.use || (d.cat === 'Aid' && !o.d)) return false;
+    if (o.i === 'flare') {
+      for (const b of s.beasts)
+        if (Coast.range(b.p, s.p) < 12) {
+          b.scared = 25;
+          b.anger = 0;
+        }
+      this.log('The flare scattered nearby animals.', 'alarm');
+    } else {
+      const sickens = d.cat === 'Food' && (o.d <= 0 || this.random() * 100 < (d.risk || 0));
+      Object.assign(s, this.consumedVitals(o, sickens));
+      if (sickens) this.log('Stomach cramps. Find tablets or resin salve.', 'hurt');
+      this.emit(d.use === 'Drink' ? 'drink' : 'eat');
+    }
+    this.remove(o);
+    this.advance(2);
+    const gained = Math.round(s.hp) - Math.round(hp);
+    if (falls === s.falls && ((d.cat === 'Aid' && o.i !== 'flare') || gained > 0)) {
+      const note = [
+        gained > 0 ? '+' + gained + ' health' : '',
+        bleeding >= 1 && s.bleed < 1 ? 'Bleeding stopped' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      if (note) this.log(d.name + ' · ' + note);
+    }
+    return true;
+  }
+  treatment(o) {
+    return ['steel', 'iron', 'copper', 'electrical'].includes(Stock.defs[o.i].material) ? 'oil' : 'resin';
+  }
+  treat(o) {
+    if (!this.s.bag.includes(o) || !Stock.defs[o.i].slot || o.seal > this.s.t) return false;
+    const agent = this.treatment(o),
+      supply = this.ingredients({ [agent]: 1 });
+    if (!supply) return this.fail('Missing ' + Stock.defs[agent].name + '.');
+    this.remove(supply[0]);
+    o.w = 0;
+    o.seal = this.s.t + 4320;
+    this.advance(8);
+    this.log('Sealed ' + Stock.defs[o.i].name + ' against water.', 'repair');
+    return true;
+  }
+  repairCost(o) {
+    const k = Stock.defs[o.i].material;
+    const i =
+      o.i === 'lamp'
+        ? 'cell'
+        : k === 'wood'
+          ? 'wood'
+          : k === 'rubber'
+            ? 'rubber'
+            : ['cotton', 'wool', 'hide', 'polymer'].includes(k)
+              ? 'cloth'
+              : 'scrap';
+    return { [i]: 1 };
+  }
+  repair(o) {
+    if (o.d >= 99) return this.fail('Already in working order.');
+    const need = this.ingredients(this.repairCost(o), o);
+    if (!need) return this.fail('Missing repair material.');
+    this.remove(need[0]);
+    const tool = this.tool('toolkit');
+    o.d = Math.min(
+      100,
+      o.d +
+        35 +
+        Stock.quality(need[0]) * 22 +
+        (tool || this.boosted('bench') ? 24 : 0) +
+        this.tier('craft') * 3
+    );
+    o.repairs++;
+    this.gain('craft');
+    if (tool && tool !== o) this.wear(tool);
+    this.advance(15);
+    this.log('Repaired ' + Stock.defs[o.i].name + '.', 'repair');
+    return true;
+  }
+  recycle(o) {
+    if (this.isBag(o) && this.contents(o).length) return this.fail('Empty the bag before stripping it.');
+    if (this.hull(o)) return this.fail('Reach land before leaving the boat.');
+    const parts = Stock.defs[o.i].recycle;
+    if (!parts) return false;
+    this.remove(o);
+    for (const i of parts)
+      this.give(
+        this.create(i, 'Stripped ' + Stock.defs[o.i].name, o.q * 0.85, Math.max(30, o.d * 0.86), o.w)
+      );
+    this.advance(8);
+    this.emit('craft');
+    return true;
+  }
+  project(r, items) {
+    const bench = r.at === 'Bench' && this.boosted('bench');
+    const smoke = ['jerky', 'smoked'].includes(r.i) && this.boosted('fire');
+    const grade = items ? items.reduce((a, o) => a + Stock.quality(o), 0) / items.length : 0;
+    return {
+      time: bench ? Math.ceil((r.time * 2) / 3) : r.time,
+      n: smoke ? r.n * 2 : r.n,
+      q: Math.round(Math.min(125, 55 + grade * 50 + 4 * this.tier('craft') + (bench ? 12 : 0))),
+    };
+  }
+  craft(j) {
+    const r = Stock.plans[j];
+    if (!r) return false;
+    if (!this.station(r.at)) return this.fail('Requires a nearby ' + r.at.toLowerCase() + '.');
+    const bank = this.craftBank(r.at);
+    if (!this.powered(r.at, bank)) return this.fail('Charge a bank within nine tiles of the machine.');
+    const items = this.ingredients(r.req);
+    if (!items) return this.fail('Materials missing or in use.');
+    const project = this.project(r, items);
+    if (bank) bank.charge -= Almanac.watts[r.at];
+    for (const o of items) this.remove(o);
+    if (r.at === 'Bench' && !this.near('bench')) this.wear(this.tool('toolkit'));
+    const d = Stock.defs[r.i];
+    this.advance(project.time);
+    for (let z = 0; z < project.n; z++) {
+      const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100);
+      thing.from = items.map((o) => Stock.defs[o.i].name + ' #' + o.n).join(', ');
+      this.give(thing);
+    }
+    this.s.crafted += project.n;
+    this.gain('craft', 2);
+    this.log('Made ' + d.name + (project.n > 1 ? ' ×' + project.n : '') + '.', 'craft');
+    return true;
+  }
+  buildSites(lot = null) {
+    // Placement can reach the four diagonals as well as walking directions.
+    const sites = [];
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const p = this.s.p + dx + dy * Coast.W;
+        if (p >= 0 && p < Coast.N && this.canBuild(p, lot)) sites.push(p);
+      }
+    }
+    return sites;
+  }
+  canBuild(p, lot = null) {
+    return Coast.range(p, this.s.p) === 1 && this.placementClear(p, lot);
+  }
+  placementClear(p, lot = null) {
+    return (
+      Number.isInteger(p) &&
+      p >= 0 &&
+      p < Coast.N &&
+      (!lot || this.lotAt(p) === lot) &&
+      this.canAlter(p) &&
+      !this.blocksExit(p) &&
+      !this.get(p) &&
+      !this.beast(p) &&
+      'asdgrcf'.includes(this.world.ground[p])
+    );
+  }
+  build(k, p, lot = null) {
+    if (lot && (this.lotAt(p) !== lot || this.lotAt() !== lot))
+      return this.fail('Choose a space inside this building.');
+    const plan = Stock.structures[k],
+      items = this.ingredients(plan[2]);
+    if (!items) return this.fail('Missing supplies.');
+    if (!this.canAlter(p)) return this.fail('This building is occupied.');
+    if (this.blocksExit(p)) return this.fail('Leave a route through the doorway.');
+    if (!this.canBuild(p, lot)) return this.fail('Pick an empty, dry tile next to you.');
+    items.forEach((o) => this.remove(o));
+    this.change(p, {
+      k,
+      action: Stock.cabinets.includes(k) ? 'store' : k,
+      items: [],
+      built: true,
+      last: ['garden', 'net'].includes(k) ? this.s.t : null,
+    });
+    this.service(p, this.get(p));
+    this.s.built++;
+    this.gain('craft', 2);
+    this.advance(24);
+    this.log(plan[0] + ' built.', 'craft');
+    return true;
+  }
+  improve(p) {
+    const f = this.get(p),
+      r = f && Stock.improvements[f.k];
+    if (!f?.built || f.up || !r || Coast.range(p, this.s.p) > 1) return false;
+    const input = this.ingredients(r[1]);
+    if (!input) return this.fail('Missing upgrade components.');
+    this.freshen(f);
+    input.forEach((o) => this.remove(o));
+    f.up = true;
+    this.change(p, f);
+    this.advance(45);
+    this.gain('craft', 4);
+    this.log(r[0] + ' complete.', 'goal');
+    return true;
+  }
+  salvage(p) {
+    const f = this.get(p);
+    if (!this.canAlter(p)) return this.fail('This building is occupied.');
+    if (!f?.decor || !Stock.fittings[f.k] || Coast.range(this.s.p, p) > 1) return false;
+    const tool = this.tool('bar') || this.tool('cleaver') || this.tool('axe');
+    if (!tool) return this.fail('Carry a wrecking bar or boarding axe.');
+    this.change(p, null);
+    this.noise(9);
+    this.wear(tool, 2);
+    for (const i of Stock.fittings[f.k])
+      this.give(
+        this.create(
+          i,
+          'Stripped ' + f.k + ' at ' + Tales.sites[this.site][0],
+          Math.floor(72 + 24 * this.random()),
+          60 + Math.floor(this.random() * 30)
+        )
+      );
+    this.gain('field');
+    this.advance(18);
+    this.log('Stripped the ' + f.k + ' for parts.', 'repair');
+    return true;
+  }
+  dismantle(p) {
+    const f = this.get(p);
+    if (!f?.built || f.items?.length) return this.fail('Empty this first.');
+    if (f.action === 'bed' && this.homeBunk(p)) {
+      this.s.home = this.world.start;
+      delete this.s.homeBunk;
+      this.log('Home moved back to the quay.', 'warn');
+    }
+    this.change(p, null);
+    this.s.stations = this.s.stations.filter((q) => q !== p);
+    for (const [i, n] of Object.entries(Stock.structures[f.k][2]))
+      for (let j = 0; j < Math.ceil(n / 2); j++) this.give(this.create(i, 'Dismantled ' + f.k, 76, 70));
+    this.advance(10);
+    this.emit('repair');
+    return true;
+  }
+
+  record(p) {
+    const f = this.get(p);
+    if (!this.s.notes.includes(f.s)) {
+      this.s.notes.push(f.s);
+      this.advance(12);
+      this.gain(['craft', 'field', 'fight', 'angler'][f.s % 4], 5);
+      this.log('Copied notes at ' + Tales.sites[f.s][0] + '.', 'discovery');
+    }
+  }
+  canSearchAgain(f) {
+    return !!(f.renew && f.opened && !f.items?.length && this.s.t - f.opened >= 4320);
+  }
+  // Each unopened container has a stable roll independent of order of visit.
+  search(p) {
+    const f = this.get(p),
+      s = this.s,
+      z = this.world.site(p) >> 2;
+    if (!f) return false;
+    if (f.items?.length || (!f.pool && f.items)) {
+      this.freshen(f);
+      return true;
+    }
+    if (!f.pool) return false;
+    if (f.items && !f.renew) return true;
+    if (f.renew && f.opened && !this.canSearchAgain(f)) return true;
+    const lock = f.lock;
+    if (lock) {
+      const pry = this.tool('pick') || this.tool('key') || this.tool('bar');
+      if (!pry) return this.fail('Locked. Carry lock picks, a service key or a wrecking bar.');
+      if (pry.i === 'key') this.remove(pry);
+      else this.wear(pry, 2);
+      if (pry.i === 'bar') this.noise(10);
+      f.lock = false;
+    }
+    const rng = Coast.rand(Coast.hash(s.seed + p + (f.opened || 0)));
+    const pick = (pool) => pool[Math.floor(rng() * pool.length)];
+    const kinds = f.bonus ? f.bonus.split(' ') : [];
+    for (let j = 0, n = 2 + Math.floor(rng() * 3) + (lock ? 2 : 0); j < n; j++)
+      kinds.push(pick(Coast.pools[(lock && j < 2) || rng() < 0.018 * z ? 'rich' : f.pool]));
+    // A one-off personal effect. Append after rolling the normal contents
+    // so existing seeded finds keep their identities, grades and wetness.
+    if (!f.opened && (f.k === 'suitcase' || f.k === 'desk')) {
+      const cottage = f.k === 'suitcase' && f.pool === 'house' && this.world.site(p) === 2;
+      if (cottage || Coast.hash(s.seed ^ p ^ 0x514d) % 4 === 0) kinds.push('watch');
+    }
+    this.advance(lock ? 14 : 6);
+    const origin = Tales.sites[this.world.site(p)][0] + ' · ' + Coast.names[f.k];
+    f.wet = this.world.roofs[p] != null ? 7 : 36;
+    f.items = kinds.map((i) => {
+      const o = this.create(
+        i,
+        origin,
+        66 + rng() * 33 + 3 * z + (lock ? 6 : 0),
+        Math.min(100, 49 + rng() * 54 + 2 * z),
+        Math.round(f.wet * rng())
+      );
+      if (Stock.defs[i].hours && f.k === 'fridge') o.d = Math.max(o.d, 85);
+      // Provisions left behind at the flood have already been ageing. Outdoor
+      // drift can be new, while the same tins may outlast the whole settlement.
+      if (!f.renew && Stock.defs[i].hours) {
+        o.b = o.t = 450;
+        Stock.age(o, s.t, f.wet, f.k === 'fridge' ? 0.42 : 1);
+      }
+      return o;
+    });
+    f.opened = s.t;
+    this.change(p, f);
+    this.gain('field');
+    s.searches++;
+    this.emit('loot');
+    return true;
+  }
+  harvestWait(f) {
+    const type = f.action || f.k;
+    const period = { pump: 1440, bush: 2160, tree: 5760, rock: 5760 }[type] / (f.up ? 2 : 1);
+    if (!period) return null;
+    return f.last == null || f.items?.length ? 0 : Math.max(0, f.last + period - this.s.t);
+  }
+  harvest(p) {
+    const f = this.get(p),
+      s = this.s;
+    const type = f.action || f.k,
+      wait = this.harvestWait(f);
+    if (wait == null) return false;
+    if (f.items?.length) {
+      this.freshen(f);
+      return true;
+    }
+    if (wait > 0) return this.fail('Ready again in ' + Math.ceil(wait / 60) + ' h.');
+    let list = [];
+    if (type === 'tree') {
+      const saw = this.tool('saw') || this.tool('cleaver') || this.tool('axe') || this.tool('billhook');
+      if (!saw) return this.fail('Carry a saw, axe, cleaver or billhook to fell timber.');
+      this.wear(saw);
+      list = [...Array(Stock.defs[saw.i].stats.chop).fill('wood'), 'resin'];
+      this.noise(7);
+    } else if (type === 'bush') {
+      list = ['berries', Coast.pools.nature[Math.floor(this.random() * Coast.pools.nature.length)]];
+    } else if (type === 'rock') list = ['brick', 'scrap'];
+    else list = ['water', 'water', 'water'];
+    if (f.up && type === 'pump') list.push('water', 'water');
+    if (type === 'bush' && this.random() < this.tier('field') * 0.13) list.push('herb');
+    this.advance(type === 'tree' ? 24 : type === 'pump' ? 3 : 9);
+    f.last = s.t;
+    f.items = list.map((i) => this.create(i, 'Gathered at ' + Tales.sites[this.site][0], 96, 100));
+    f.wet = 28;
+    this.change(p, f);
+    this.gain('field');
+    this.emit('loot');
+    return true;
+  }
+  fill() {
+    if (!this.onWater()) return this.fail('Stand at the water’s edge.');
+    this.advance(3);
+    this.give(this.create('brine', 'Channel at ' + Tales.sites[this.site][0], 96, 100));
+    this.gain('field');
+    this.log('Filled a bottle with ditch water.', 'loot');
+    return true;
+  }
+  sleep(hours) {
+    if (this.threat) return this.fail('Get away from the animals first.');
+    const bed = this.near('bed', 1),
+      tent = this.tool('tent');
+    if (hours > 1 && !bed && !tent) return this.fail('Stand next to a bunk or carry a bivvy.');
+    if (!bed && tent) this.wear(tent);
+    const hp = this.s.hp,
+      falls = this.s.falls;
+    this.advance(hours * 60, bed ? 'sleep' : tent ? 'bivvy' : 'sit');
+    const delta = Math.round(this.s.hp) - Math.round(hp);
+    if (falls === this.s.falls && delta)
+      this.log((bed || tent ? 'Sleep' : 'Rest') + ' · ' + (delta > 0 ? '+' : '') + delta + ' health');
+    this.emit('rest');
+    return true;
+  }
+  needsBoat(p, boat = !!this.tool('raft')) {
+    return this.world.ground[p] === 'w' && !boat;
+  }
+  waterWarning() {
+    return this.fail('Deep water. Carry a coracle or use a bridge.');
+  }
+  pass(p, boat = !!this.tool('raft')) {
+    if (p < 0 || p >= Coast.N || this.world.ground[p] === 'h' || this.needsBoat(p, boat)) return false;
+    const f = this.get(p);
+    return !f || ['pile', 'corpse', 'bag'].includes(f.k);
+  }
+  // Flood from the current square to a clicked tile, or an accessible neighbour.
+  path(to, near = false) {
+    const { range, N, neighbours } = Coast;
+    if (!Number.isInteger(to) || to < 0 || to >= N) return null;
+    const start = this.s.p,
+      boat = !!this.tool('raft'),
+      parents = new Int32Array(N),
+      queue = new Int32Array(N);
+    const foes = new Set(this.s.beasts.filter((b) => b.hp > 0).map((b) => b.p));
+    parents[start] = -1;
+    queue[0] = start;
+    let n = 1;
+    for (let j = 0; j < n; j++) {
+      let p = queue[j];
+      if (p === to || (near && range(p, to) <= 1)) {
+        let a = [];
+        while (p !== start) {
+          a.push(p);
+          p = parents[p] - 1;
+        }
+        return a.reverse();
+      }
+      for (const q of neighbours(p)) {
+        if (parents[q] || !this.pass(q, boat) || foes.has(q)) continue;
+        parents[q] = p + 1;
+        queue[n++] = q;
+      }
+    }
+    return null;
+  }
+  noise(n) {
+    for (const b of this.s.beasts)
+      if (!this.s.rules?.peace && b.hp && Coast.range(b.p, this.s.p) <= n && b.type !== 'hare') b.anger = 12;
+  }
+  hit(n, source, bleed = 0) {
+    const s = this.s,
+      damage = n * (1 - Math.min(80, this.stat('armour')) / 100);
+    s.hp -= damage;
+    s.bleed = Stock.clamp(s.bleed + bleed);
+    this.wear(this.equipped('body'), 0.65);
+    this.log(source + '  −' + Math.ceil(damage) + ' health', 'hurt');
+  }
+  attack(b) {
+    const s = this.s,
+      hand = this.equipped('hand'),
+      ammoType = hand && Stock.defs[hand.i].stats.ammo,
+      ammo = ammoType && this.tool(ammoType);
+    if (!b || !b.hp) return false;
+    if (this.protectedAt()) return this.fail('Step outside the shutters to attack.');
+    const r = Coast.range(s.p, b.p);
+    if (r > Math.max(1, this.stat('reach'))) return this.fail('Out of reach.');
+    if (r > 1) {
+      for (let i = 1; i < r; i++) {
+        const q = Coast.id(
+          Math.round(Coast.x(s.p) + ((Coast.x(b.p) - Coast.x(s.p)) * i) / r),
+          Math.round(Coast.y(s.p) + ((Coast.y(b.p) - Coast.y(s.p)) * i) / r)
+        );
+        if (!this.pass(q, true)) return this.fail('No clear line of sight.');
+      }
+    }
+    if (ammoType && !ammo && r > 1)
+      return this.fail('Out of ammunition. Craft ' + Stock.defs[ammoType].name.toLowerCase() + '.');
+    if (ammo) this.remove(ammo);
+    const cost = this.stat('cost') || 3,
+      power = ammoType && !ammo ? 7 : this.stat('damage') || 7;
+    const d =
+      Math.round(power * (0.9 + this.random() * 0.27) * (s.energy < 7 ? 0.7 : 1)) + this.tier('fight') * 2;
+    s.energy = Math.max(0, s.energy - cost);
+    this.noise(this.stat('noise') || 2);
+    b.hp = Math.max(0, b.hp - d);
+    b.anger = 15;
+    this.wear(hand);
+    this.gain('fight');
+    this.emit('hit', '−' + d + ' · ' + b.type);
+    if (!b.hp) {
+      s.kills++;
+      b.dead = s.t;
+      b.anger = 0;
+      const items = (b.type === 'hare' ? ['meat', 'bone'] : ['leather', 'bone', 'meat', 'leather']).map((i) =>
+        this.create(i, 'Wild ' + b.type, 92, 100)
+      );
+      if (this.get(b.p)) this.spill(items, b.p);
+      else this.change(b.p, { k: 'corpse', items, wet: 30 });
+      this.log('The ' + b.type + ' is down.', 'loot');
+    }
+    this.advance(2);
+    return true;
+  }
+  animals() {
+    const s = this.s,
+      barred = this.protectedAt();
+    for (const b of s.beasts) {
+      const r = Coast.range(b.p, s.p);
+      if (!b.hp) {
+        if (
+          s.t - b.dead >= 5760 &&
+          Coast.range(b.home, s.p) > 14 &&
+          !this.protectedAt(b.home) &&
+          this.pass(b.home, false) &&
+          !this.beast(b.home)
+        ) {
+          b.p = b.home;
+          b.hp = b.max;
+          b.anger = 0;
+        }
+        continue;
+      }
+      if (r > 15) continue;
+      if (barred) b.anger = 0;
+      const prey = b.type === 'hare';
+      const afraid = b.scared > 0 || (prey && r < 6) || (barred && r <= 2);
+      const detect = (s.stealth ? 2 : 4) + (this.night ? 1 : 0) + (this.load().ratio > 0.92 ? 1 : 0);
+      if (!barred && !prey && !afraid && !s.rules?.peace && r <= detect) b.anger = 10;
+      if (b.scared > 0) b.scared--;
+      if (!afraid && b.anger && r <= 1) {
+        if (!b.cool) {
+          this.hit(
+            (b.type === 'boar' ? 13 : 8) + Math.floor(this.world.site(b.p) / 8),
+            'Wild ' + b.type,
+            this.random() < 0.22 ? 7 : 0
+          );
+          b.cool = 2;
+        } else b.cool--;
+        continue;
+      }
+      if (b.anger) b.anger--;
+      if ((!b.anger && !afraid && this.random() > 0.09) || (b.anger && this.random() < 0.29)) continue;
+      const cells = Coast.neighbours(b.p).filter(
+        (p) =>
+          !this.protectedAt(p) &&
+          this.pass(p, false) &&
+          p !== s.p &&
+          !this.beast(p) &&
+          Coast.range(p, this.world.start) > 5
+      );
+      if (!cells.length) continue;
+      const target = afraid || b.anger ? s.p : b.home;
+      cells.sort((a, c) => (afraid ? -1 : 1) * (Coast.dist(a, target) - Coast.dist(c, target)));
+      b.p =
+        !afraid && !b.anger && Coast.dist(b.p, b.home) < 5
+          ? cells[Math.floor(this.random() * cells.length)]
+          : cells[0];
+    }
+  }
+  // Entry cost for a single tile at the current tide, with the current load.
+  stepMinutes(p) {
+    const k = this.groundAt(p);
+    const slow = (k === 'w' && !this.tool('motor')) || (k === 'm' && !this.stat('wade'));
+    return (
+      (slow ? 3 : 1) + (this.s.stealth ? 1 : 0) + (this.load().ratio > 1 ? 2 : 0) + (this.s.haul ? 1 : 0)
+    );
+  }
+  step(q) {
+    const s = this.s,
+      { dist, directions } = Coast;
+    if (dist(q, s.p) !== 1) return false;
+    s.dir = directions.indexOf(q - s.p);
+    const b = this.beast(q);
+    if (b) return this.attack(b);
+    if (!this.pass(q)) return this.needsBoat(q) ? this.waterWarning() : this.fail('Blocked.');
+    if (s.haul) s.haul.trail = s.p;
+    s.p = q;
+    s.steps++;
+    const k = this.ground,
+      cost = this.stepMinutes(q);
+    if (k === 'w') {
+      const raft = this.tool('raft'),
+        engine = this.tool('motor');
+      // A failing hull never strands a player at sea.
+      if (raft.d > 1) {
+        this.wear(raft, 0.095);
+        raft.d = Math.max(1, raft.d);
+      }
+      if (engine) this.wear(engine, 0.13);
+    }
+    if (k === 't') {
+      s.sick = Stock.clamp(s.sick + 9 * (1 - Math.min(100, this.stat('filter')) / 100));
+      this.wear(this.equipped('face'), 0.5);
+      this.emit('warn', 'Contaminated mist');
+    }
+    if (k === 'j' && !this.stat('wade') && !this.equipped('feet')) this.hit(4, 'Cut feet', 3);
+    if (this.zone === 6 && k === 'm' && !this.stat('wade')) s.heat = Math.max(0, s.heat - 6);
+    this.wear(this.equipped('feet'), 0.018);
+    for (const o of s.bag) if (this.isBag(o) && this.contents(o).length) this.wear(o, 0.009);
+    this.advance(cost, 'walk');
+    this.reveal();
+    return true;
+  }
+  // Sunrise and sunset fall on the hour. Long actions must respect changes
+  // in daylight, weather and stove heat even at an unattended workshop.
+  timeSlice(minutes) {
+    const t = this.s.t;
+    let dt = Math.min(30, minutes, 60 - (t % 60), Almanac.weatherPeriod - (t % Almanac.weatherPeriod));
+    for (const room of Object.values(this.s.bases))
+      if (room.heatUntil > t) dt = Math.min(dt, room.heatUntil - t);
+    // Near depletion, resolve each minute so a partly charged bank can
+    // still heat the room for part of a long action, just as in live play.
+    if (dt > 1 && this.s.stations.length) {
+      const heaters = this.structures('heater').filter((p) => this.get(p).on);
+      if (heaters.some((p) => this.bank(p)?.charge < (dt * heaters.length) / 60)) return 1;
+    }
+    return dt;
+  }
+  advance(minutes, activity = 'work', preview = false) {
+    const previousSight = this.visibility,
+      previousTime = this.s.t;
+    const s = this.s,
+      rest = ['sit', 'sleep', 'bivvy'].includes(activity),
+      walk = activity === 'walk',
+      sleep = rest && activity !== 'sit';
+    const campfire = this.near('fire', 2),
+      ratio = this.load().ratio,
+      sitRate = activity === 'sit' ? 0.095 + this.seating() * 0.05 : 0,
+      comfort = activity === 'sleep' && this.boosted('bed', 1) ? 1.5 : 1;
+    if (rest) this.extinguish(this.burningTorch());
+    while (minutes > 0) {
+      // A long action must switch exposure at the same weather boundary as live ticks.
+      const dt = this.timeSlice(minutes);
+      minutes -= dt;
+      const climate = this.climate();
+      this.tickBase(dt, climate);
+      const exposure = this.conditions(activity, climate, campfire);
+      const scale = (sleep ? 0.52 : 1) * (s.rules?.slow ? 0.47 : 1);
+      const charge = (k, n) => {
+        const v = s[k];
+        s[k] = Stock.clamp(v + dt * n);
+        if (v > 20 && s[k] <= 20)
+          this.log(
+            {
+              water: 'Thirsty. Drink soon.',
+              energy: 'Exhausted. Find a bunk.',
+              hunger: 'Hungry. Eat something.',
+              heat: 'Freezing. Get to a fire.',
+            }[k],
+            'warn'
+          );
+      };
+      charge('water', -0.066 * scale - (walk ? 0.014 : 0) - s.sick * 0.00038);
+      charge('hunger', -0.052 * scale - (walk ? 0.012 : 0));
+      charge(
+        'energy',
+        sleep ? 0.208 * comfort : rest ? sitRate : -0.028 - (walk ? 0.085 * Math.max(0.35, ratio) : 0)
+      );
+      charge('heat', exposure.heatRate);
+      const hurt =
+        (!s.hunger ? 0.09 : 0) +
+        (!s.water ? 0.15 : 0) +
+        (!s.energy ? 0.05 : 0) +
+        (!s.heat ? 0.14 : 0) +
+        s.bleed * 0.01 +
+        Math.max(0, s.sick - 32) * 0.0016;
+      s.hp = Math.min(100, s.hp - dt * hurt + (sleep && !this.recovery(s).length ? dt * 0.067 * comfort : 0));
+      s.bleed = Math.max(0, s.bleed - dt * 0.014);
+      s.sick = Math.max(0, s.sick - dt * 0.014);
+      s.t += dt;
+      if (!preview && s.haul) this.ageHaul(exposure);
+      if (climate.phase !== Almanac.season(s.t))
+        this.log('First day of ' + this.climate().name + '.', 'discovery');
+      for (const o of [...s.bag]) {
+        this.ageInPack(o, s.t, exposure);
+        if (!o.d) this.brokenGear(o, preview);
+      }
+      if (!rest && !climate.sun && this.equipped('head')?.i === 'lamp')
+        this.wear(this.equipped('head'), 0.038 * dt);
+      if (s.hp <= 0) break;
+    }
+    if (preview) return;
+    if (!rest && s.hp > 0) this.animals();
+    if (s.hp <= 0) this.rescue();
+    else {
+      if (!walk && this.visibility > previousSight) this.reveal();
+      if (activity !== 'radio' && Math.floor(s.t / 30) !== Math.floor(previousTime / 30)) this.listen();
+    }
+  }
+  rescue() {
+    this.extinguish(this.burningTorch());
+    const s = this.s;
+    // Retrieving the fallen pack reveals the dragged furniture, even on
+    // an island or on top of an older pile.
+    if (s.haul) delete s.haul.trail;
+    if (s.haul && !s.rules?.keep) {
+      this.change(s.p, { k: 'bag', items: [], cargo: s.haul, under: this.get(s.p) || null });
+      delete s.haul;
+      if (!s.piles.includes(s.p)) s.piles.push(s.p);
+      s.pin = s.p;
+    }
+    const lost = s.rules?.keep ? [] : s.bag.filter((o) => !this.worn(o));
+    if (!s.rules?.keep) s.bag = s.bag.filter((o) => this.worn(o));
+    if (lost.length) {
+      for (const o of lost) if (o.bagId < 0) delete o.bagId;
+      const p = s.p;
+      this.change(p, { k: 'bag', items: lost, under: this.get(p) || null, wet: 14 });
+      if (!s.piles.includes(p)) s.piles.push(p);
+      s.pin = p;
+    }
+    const clear = (q) => this.pass(q, false) && !this.beast(q);
+    // If a new fixture blocks the return tile, stay in the same building.
+    const home = this.lotAt(s.home);
+    s.p = clear(s.home) ? s.home : (home?.tiles || Coast.neighbours(s.home)).find(clear);
+    if (s.p == null) {
+      for (let i = 0; i < Coast.N; i++) {
+        const q = (this.world.start + i) % Coast.N;
+        if (this.pass(q, false) && !this.beast(q)) {
+          s.p = q;
+          break;
+        }
+      }
+    }
+    for (let remaining = 480; remaining > 0; ) {
+      const dt = this.timeSlice(remaining);
+      remaining -= dt;
+      this.tickBase(dt, this.climate());
+      const shelter = this.conditions('sleep');
+      s.t += dt;
+      if (s.haul) this.ageHaul(shelter);
+      for (const o of s.bag) this.ageInPack(o, s.t, shelter);
+    }
+    s.line = null;
+    Object.assign(s, { hp: 65, hunger: 56, water: 60, heat: 90, energy: 82, bleed: 0, sick: 0 });
+    s.falls++;
+    for (const i of ['water', 'biscuit']) this.give(this.create(i, 'Emergency stores'));
+    this.reveal();
+    this.log('You made it back to camp. Your worn gear came with you.', 'fail');
+  }
+}

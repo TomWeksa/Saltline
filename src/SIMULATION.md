@@ -1,0 +1,49 @@
+# How Saltline simulates item effects
+
+Consider two identical belt knives. Put one in a roll-top dry bag and keep the other in hand. Wade through the marsh, then step inside. Both may now be **drying out** and **rusting**. The first effect describes the direction of moisture change. The second describes damage from the moisture still on the steel. The two knives can lose different amounts of condition. An oil seal stops further wet wear while a repair restores condition.
+
+## Where the behaviour lives
+
+| Layer | Responsibility | Example |
+| --- | --- | --- |
+| [Stock](stock.js) | Shared item definitions and named material properties | Steel loses six condition points per day at full saturation. Copper corrodes at a different rate. |
+| [Journey](journey.js) | Clock, individual copies, locations, actions and exposure | A knife has its own serial, condition, wetness, bag link and last update minute. |
+| [Buildings](base.js) | Persistent ownership, floor plans, insulation, local heat and drying | A sealed cottage protects supplies and a stove dries them until the last log burns out. |
+| [ItemSimulation](effects.js) | An ordered list of rules for moisture, surface damage, freshness, combustion and durability | A rule can advance the item, report an effect, or do both. |
+| [Inventory](inventory.js) and [conditions](conditions.js) | Display the rule results and route actions back to the world | The inspector, K list and HUD all use the same effect identifiers. |
+
+This is a hybrid object-oriented and data-driven design. The world and simulation are objects. Each saved copy is a plain record. Two items can share a behaviour by using the same material or the same definition fields. This keeps saving and loading straightforward and avoids a subclass for every item and condition combination.
+
+## Containers and buildings
+
+A positive `bagId` refers to an individual bag in the same inventory. A negative one refers to a fixed hand or pocket. Fixed containers have no mass. Only worn clothing and independently slung bags can sit at the root of the carried inventory. The active weapon is also linked to its hand. Every transfer checks the weight of the whole bundle, the free volume at each destination layer and whether the move would create a cycle. Taking a packed bag keeps its children attached. A pickup always names a single serial.
+
+Each building has a stable key for its map version and seed. The building index includes open doorways and holes in the roof. A claim changes the same footprint used by wildlife movement, material exposure, storage, rendering and the map. Rebuilding the world restores the original geography before applying improvements. Saves from before the new survey generator retain version 1.
+
+## Time, saves and costs
+
+- The action clock and the optional live clock call the same world update. The live clock advances one game minute every three seconds of idle play. Menus and unfocused tabs pause it. Drawing frames never consumes fuel.
+- The world clock stays precise. In [survival.js](survival.js), `Almanac.dayPhase` uses the same seasonal sunrise and sunset times as the weather model. Every three hours, the world seed gives an observation error of up to 25 minutes in clear daylight or 55 minutes otherwise. Interpolation between observations avoids jumps. Reopening a menu or reloading a save gives the same estimate.
+- A working, carried watch or powered radio supplies the exact time. Journal entries record whether the original reading was estimated. The [radio panel](receiver.js) previews incoming messages without changing read state. Opening a message clears its unread flag in the shared 40-message history.
+- Carried items update as time passes. Actions use steps of up to 30 minutes and split at weather changes and stove burnouts. Each enclosing bag reduces the water reaching its own contents. Heat changes the drying rate and the target wetness.
+- Stored copies catch up when their container is accessed, using elapsed game time, its moisture level, cold storage and containing bags. Distant storage uses its local moisture setting and splits the elapsed interval at stove expiry. It does not replay every weather change across the coast.
+- A fixture in transit stays in the save with its nested contents and previous tile. [Furniture movement](towing.js) travels one step at a time. [The simulation](base.js) ages the items against shelter, water and heat at the load's tile. In-transit fixtures leave the station and material lists until placement.
+- [Supply selection](journey.js) uses the same copies for preview and commit. It scans the four-tile neighbourhood and the player's current claim, deduplicating by tile. A searched cabinet outside a claim supplies only deliberately deposited items. Withdrawing them clears the deposit flag.
+- [Work scenes](work.js) start only after a successful action. The simulation charges time, consumes resources, creates output and queues a save once. Playback uses the display clock and deterministic drawing functions. Skip only changes the time spent watching. A collapse takes priority over playback.
+- The moisture rule integrates wetness over the interval, including the expiry of a seal. The damage rule uses that exposure once. Rust, corrosion and wet wear are material-specific descriptions of the resulting damage. The cumulative waterWear field records actual condition points lost, even across repairs. Older saves begin that history at the first update with this version.
+- Inspecting a copy projects one hour in its present surroundings. Changes to weather, worn gear and linings during the coming hour can change the result. The displayed daily damage rate assumes constant current wetness.
+- Fuel, condition, moisture and timers persist. Descriptions and filters are recomputed. The game models controlled torch combustion. Fire does not spread through arbitrary items, buildings or terrain.
+
+## Extending the system
+
+For another hand-held light, supply a burn definition with minutes, light and maxWet. The alternate light in [the tests](../tests/logic.js) uses 11 minutes of fuel, two extra tiles of sight and a 9% moisture cutoff. The same rules handle ignition, fuel and burnout. A distinct visual model, recipe or way of obtaining it still needs its own content.
+
+For a new process such as freezing, add its inputs to the environment, put any persistent state on the individual copy, define the process in effects.js and register it in the ordered rules. Use advance for elapsed-time changes and describe for visible properties. Describe and inspection must leave gameplay state untouched. Rules that depend on another rule's output must follow it, as surface damage follows moisture. The current forecast and rest preview copy flat fields. Clone any future mutable nested state before simulating it.
+
+Test both sides of the threshold, a save and reload, a long action versus single-minute steps, and the interaction with storage. A genuinely new action or a process that affects neighbouring tiles also needs world logic. The item rules alone cannot simulate a spreading fire.
+
+## Design references
+
+- [Cataclysm: Dark Days Ahead's JSON flags](https://docs.cataclysmdda.org/JSON/JSON_FLAGS.html) distinguish item capabilities from state applied to individual copies. Its WET flag is an example. Saltline stores a continuous moisture value and derives the direction of change.
+- [Ostranauts conditions](https://ostranauts.wiki.gg/wiki/Condition) and [condition triggers](https://ostranauts.wiki.gg/wiki/CondTriggers) connect object state with available interactions. Saltline shares a wetness check between the torch's reported condition and the action that lights it.
+- The [Dwarf Fortress temperature reference](https://dwarffortresswiki.org/index.php/Temperature) describes how material properties govern responses to heat, including ignition. Saltline applies that design principle to material-specific water uptake and wear. It uses an explicit ignition action for a pitch torch.

@@ -1,0 +1,272 @@
+'use strict';
+
+function chartDestination(p) {
+  const n = G.world.site(p);
+  const near = G.world.remote.find((u) => range(u.p, p) <= 6);
+  const dest = near ? G.outName(near.n) : Tales.sites[n][0];
+  return (
+    '<div class="sub"><div><strong>' +
+    dest +
+    '</strong>' +
+    tag(Tales.districts[n >> 2] + ' · ' + Coast.dist(S.p, p) + ' steps direct') +
+    '</div>' +
+    row(
+      btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook'),
+      btn('pin', 'Pin'),
+      mainBtn('go', 'Walk here', p === S.p)
+    ) +
+    '</div>' +
+    row(
+      btn('findhome', 'Home bunk'),
+      btn('unpin', 'Clear pin', '', S.pin == null),
+      btn('journal:' + (n >> 2), 'District log'),
+      btn('radio', 'Radio')
+    )
+  );
+}
+
+function map(p = S.pin ?? S.p) {
+  mapSpot = p;
+  let zoom = Number($('#atlas')?.dataset.zoom) || 1;
+  show(
+    'map',
+    '<header>' +
+      picture('chart') +
+      '<div>' +
+      tag('Day ' + G.day + ' · ' + (S.worldVersion === 1 ? 'Original coast' : 'Seed ' + S.seed)) +
+      '<h2>The Wash</h2></div>' +
+      '<div class="chart-zoom" role="group" aria-label="Map scale">' +
+      '<button aria-label="Zoom out" title="Zoom out (−)">−</button>' +
+      '<output aria-label="Map zoom"></output>' +
+      '<button aria-label="Zoom in" title="Zoom in (+)">+</button>' +
+      '<button title="Show the whole coast (0)">Fit</button></div>' +
+      closeBtn() +
+      '</header>' +
+      '<div class="chart-view"><div class="district-names" aria-hidden="true">' +
+      Tales.districts.map((d) => '<span>' + d + '</span>').join('') +
+      '</div>' +
+      '<canvas id="atlas" tabindex="0" aria-label="Coastal map. Select a point to set a destination. Zoom with plus and minus, pan with the arrow keys, press zero to fit."></canvas></div>' +
+      '<div class="chart-info"><div class="legend">' +
+      tag('● You') +
+      tag('■ Notebook') +
+      tag('✚ Market') +
+      tag('■ Visited') +
+      tag('✚ Lost pack') +
+      (Object.keys(S.bases).length ? '<span class="tag base-key">◆ Base</span>' : '') +
+      '<span class="tag outpost-key">■ Outpost</span><span class="tag island-key">■ Island</span></div>' +
+      '<div id="destination">' +
+      chartDestination(p) +
+      '</div></div>',
+    'chart'
+  );
+
+  // Keep one terrain image while the simulation is paused. Only the visible
+  // viewport and the symbols are redrawn while the player drags or pinches.
+  const atlas = $('#atlas'),
+    ctx = atlas.getContext('2d');
+  const source = Object.assign(document.createElement('canvas'), { width: W * 2, height: H * 2 });
+  Paint.atlas(source, G, false, true);
+  const [out, into, fit] = $$('.chart-zoom button');
+  const readout = $('.chart-zoom output');
+  const districts = $$('.district-names span');
+  const maxZoom = 12;
+  const centre = { x: x(p) + 0.5, y: y(p) + 0.5 };
+  const clamp = (v, lo, hi) => max(lo, min(hi, v));
+  let width,
+    height,
+    scale,
+    left,
+    top,
+    follow = true;
+
+  function render() {
+    scale = min(width / W, height / H) * zoom;
+    const rx = min(W / 2, width / (2 * scale)),
+      ry = min(H / 2, height / (2 * scale));
+    centre.x = clamp(centre.x, rx, W - rx);
+    centre.y = clamp(centre.y, ry, H - ry);
+    left = width / 2 - centre.x * scale;
+    top = height / 2 - centre.y * scale;
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = scale < 2;
+    ctx.drawImage(source, left, top, W * scale, H * scale);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, W * scale, H * scale);
+    ctx.clip();
+    const district = Coast.SX * scale;
+    districts.forEach((label, i) => {
+      const start = max(0, left + i * district),
+        end = min(width, left + (i + 1) * district);
+      label.hidden = end - start < min(48, district - 0.01);
+      label.style.left = start + 'px';
+      label.style.width = max(0, end - start) + 'px';
+    });
+    const X = (q) => left + (x(q) + 0.5) * scale,
+      Y = (q) => top + (y(q) + 0.5) * scale;
+    const symbol = clamp(scale / 2, 0.45, 1);
+    ctx.scale(symbol, symbol);
+    Paint.atlasMarks(
+      ctx,
+      G,
+      false,
+      (q) => X(q) / symbol,
+      (q) => Y(q) / symbol
+    );
+    ctx.restore();
+    // Keep the selection legible even on top of a marker.
+    ctx.beginPath();
+    ctx.arc(X(mapSpot), Y(mapSpot), max(9, 16 * symbol), 0, 2 * Math.PI);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#101e20';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fff4c7';
+    ctx.stroke();
+    readout.value = pct(100 * zoom);
+    atlas.dataset.zoom = zoom;
+    atlas.classList.toggle('can-pan', zoom > 1);
+    const focused = document.activeElement;
+    out.disabled = fit.disabled = zoom <= 1;
+    into.disabled = zoom >= maxZoom;
+    if (focused.disabled && focused.closest('.chart-zoom')) atlas.focus({ preventScroll: true });
+  }
+
+  function resize() {
+    width = atlas.clientWidth;
+    height = atlas.clientHeight;
+    if (!width || !height) return;
+    const ratio = min(2, window.devicePixelRatio || 1);
+    atlas.width = round(width * ratio);
+    atlas.height = round(height * ratio);
+    ctx.setTransform(atlas.width / width, 0, 0, atlas.height / height, 0, 0);
+    render();
+  }
+  const observer = new ResizeObserver(() => {
+    if (!atlas.isConnected) return observer.disconnect();
+    resize();
+  });
+  observer.observe(atlas);
+  resize();
+  atlas.focus({ preventScroll: true });
+
+  function point(e) {
+    const r = atlas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) * width) / r.width, y: ((e.clientY - r.top) * height) / r.height };
+  }
+  function worldPoint(pos) {
+    return { x: (pos.x - left) / scale, y: (pos.y - top) / scale };
+  }
+  // Move the tile under the pointer to its new screen position. Two fingers
+  // can translate and scale the chart in the same gesture.
+  function move(anchor, pos, desired) {
+    follow = false;
+    zoom = clamp(desired, 1, maxZoom);
+    const next = min(width / W, height / H) * zoom;
+    centre.x = anchor.x + (width / 2 - pos.x) / next;
+    centre.y = anchor.y + (height / 2 - pos.y) / next;
+    render();
+  }
+  function step(factor) {
+    // Zoom about the selected destination unless the player has panned away.
+    if (zoom === 1 || follow) {
+      follow = true;
+      centre.x = x(mapSpot) + 0.5;
+      centre.y = y(mapSpot) + 0.5;
+    }
+    zoom = clamp(zoom * factor, 1, maxZoom);
+    render();
+  }
+  out.onclick = () => step(1 / 1.5);
+  into.onclick = () => step(1.5);
+  fit.onclick = () => step(0);
+  $('.chart').addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.startsWith('Arrow')) follow = false;
+    switch (e.key) {
+      case '+':
+      case '=':
+        step(1.5);
+        break;
+      case '-':
+        step(1 / 1.5);
+        break;
+      case '0':
+        step(0);
+        break;
+      case 'ArrowLeft':
+        centre.x -= 60 / scale;
+        render();
+        break;
+      case 'ArrowRight':
+        centre.x += 60 / scale;
+        render();
+        break;
+      case 'ArrowUp':
+        centre.y -= 60 / scale;
+        render();
+        break;
+      case 'ArrowDown':
+        centre.y += 60 / scale;
+        render();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  });
+  atlas.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const at = point(e);
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
+      move(worldPoint(at), at, zoom * Math.exp(-clamp(delta, -300, 300) * 0.0025));
+    },
+    { passive: false }
+  );
+
+  const touches = new Map();
+  let origin,
+    moved = false;
+  function gesture() {
+    const [a, b] = touches.values();
+    if (!b) return { ...a, span: 1 };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, span: max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  }
+  atlas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    atlas.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, point(e));
+    moved = touches.size > 1;
+    origin = gesture();
+  });
+  atlas.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, point(e));
+    const pos = gesture();
+    if (!moved && Math.hypot(pos.x - origin.x, pos.y - origin.y) < 5) return;
+    moved = true;
+    atlas.classList.add('panning');
+    move(worldPoint(origin), pos, (zoom * pos.span) / origin.span);
+    origin = pos;
+  });
+  function release(e) {
+    if (!touches.delete(e.pointerId)) return;
+    if (touches.size) {
+      origin = gesture();
+      return;
+    }
+    atlas.classList.remove('panning');
+    if (moved || e.type !== 'pointerup') return;
+    const at = worldPoint(point(e));
+    if (at.x < 0 || at.y < 0 || at.x >= W || at.y >= H) return;
+    follow = true;
+    mapSpot = id(floor(at.x), floor(at.y));
+    $('#destination').innerHTML = chartDestination(mapSpot);
+    render();
+  }
+  atlas.addEventListener('pointerup', release);
+  atlas.addEventListener('pointercancel', release);
+  atlas.addEventListener('lostpointercapture', release);
+}

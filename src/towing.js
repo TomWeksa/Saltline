@@ -1,0 +1,94 @@
+'use strict';
+
+// A short click still opens the piece. An intentional drag lifts one object
+// and enters the same placement mode as G. A failed drop leaves it in tow.
+const FurnitureDrag = (() => {
+  let grab = null;
+  function cancel() {
+    if (!grab) return;
+    if (grab.active) {
+      ignoreReleaseClick();
+      TileInspector.clear();
+    }
+    const { id } = grab;
+    grab = null;
+    if (world.hasPointerCapture(id)) world.releasePointerCapture(id);
+  }
+  function start(e) {
+    if (!e.isPrimary) return cancel();
+    if (mode !== 'play' || building || e.button !== 0 || route.length) return;
+    const q = cam.coord(e.clientX, e.clientY);
+    if (q < 0) return;
+    if (S.haul ? q !== S.p && q !== S.haul.trail : G.moveBlock(q)) return;
+    grab = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      q,
+      start: e.timeStamp,
+      active: false,
+      load: S.haul,
+    };
+  }
+  function movePointer(e) {
+    if (!grab || grab.id !== e.pointerId) return;
+    if (mode !== 'play' || !e.buttons || pinch) return cancel();
+    if (!grab.active) {
+      // A touch that settled into a long press belongs to tile inspection.
+      if (e.pointerType === 'touch' && e.timeStamp - grab.start >= 400) return cancel();
+      if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 10) return;
+      if (building || grab.load !== S.haul) return cancel();
+      if (!S.haul && (!G.haulFixture(grab.q) || finish())) return cancel();
+      if (!S.haul) return cancel();
+      grab.active = true;
+      world.setPointerCapture(e.pointerId);
+      unload();
+    }
+    if (building !== 'relocate') return cancel();
+    e.preventDefault();
+    TileInspector.point(e);
+  }
+  function release(e) {
+    if (!grab || grab.id !== e.pointerId) return;
+    const drop = grab.active && mode === 'play' && building === 'relocate';
+    const p = drop && cam.coord(e.clientX, e.clientY);
+    cancel();
+    if (!drop) return;
+    e.preventDefault();
+    if (document.elementFromPoint(e.clientX, e.clientY) === world) placeFixture(p);
+  }
+  function install() {
+    world.addEventListener('pointerdown', start);
+    world.addEventListener('pointermove', movePointer);
+    world.addEventListener('pointerup', release);
+    world.addEventListener('pointercancel', cancel);
+    world.addEventListener('lostpointercapture', cancel);
+    world.addEventListener('pointerleave', () => {
+      if (grab && !grab.active) cancel();
+    });
+    window.addEventListener('blur', cancel);
+  }
+  return { install, cancel };
+})();
+
+// Walk the real route first. A blocked route, a threat or an explicit stop
+// interrupts the order. Revalidate the site after travelling before unloading.
+function carryTo(p) {
+  if (!S.haul || !cam.canPlace(p))
+    return note('Choose clear ground in sight. Keep doors and exits open.', 'warn');
+  const path = G.path(p, true);
+  if (!path?.length) return note('No open route to that spot.', 'warn');
+  const load = S.haul;
+  building = '';
+  play();
+  cam.dropTarget = p;
+  route = path;
+  goal = () => {
+    cam.dropTarget = null;
+    if (S.haul !== load) return;
+    if (G.setDown(p)) {
+      if (!finish()) play();
+    } else unload();
+  };
+  paintHud();
+}

@@ -1,0 +1,271 @@
+# Saltline
+
+September 1987, on a fictional stretch of the Wash. The sea has broken through the bank and the market has moved onto the quays. You play Mae, a salvor looking for somewhere dry to spend the winter.
+
+Choose a life here. Try to feed the quay through winter, chart the offshore workshops, build a radio route between the seven harbours or live out of your pack. There is no final day or extraction mission.
+
+## Play offline
+
+Open **dist/Saltline.html** in a desktop browser. If you have the source ZIP, extract it and open **Saltline/index.html**. Either version runs locally without a server, installation or network connection. Audio starts after your first interaction.
+
+Select **New world**. Leave **World seed** blank for a fresh map. To revisit the same terrain from day one, enter a seed from **Map** or **Pause**. The seed controls the coastline, rivers, road network, forests, town locations and outlying settlements. The seven districts retain their west-to-east order, names and broad risk levels. The overall map size stays the same. Home Quay moves, with a familiar cluster of supplies, nearby buildings and a fishing pier.
+
+Older saves use their original terrain so that explored areas, homes, placed structures and caches stay where you left them. Start a separate world to try the new geography.
+
+By default, moving and working advance the clock. The optional live clock also advances by one game minute every three seconds when you are standing still in the world. Menus pause it. You can choose peaceful wildlife, slower needs and whether to keep your pack after a collapse when creating a world.
+
+Three worlds autosave in this browser. Each browser, profile and local file path may use separate storage. Before changing files, clearing browser data or moving devices, choose **Pause → Export save**. Restore the JSON file from **Manage saves → Import a save** on the title screen. Selecting an occupied slot during import overwrites that world. Keep an exported copy for long runs, especially in private browsing and when browser storage is restricted.
+
+## Your first morning
+
+1. Search the wooden chest just left of the fire. Select a piece of twine, choose **Take into…** and put it in your left pocket. Take copper wire and driftwood too. The other chest is for your supplies.
+2. Open crafting and make a barbed hook using wire. Make a sea rod with a hook, driftwood and twine. Dig worms on soft ground before heading south onto the pier.
+3. Walk down either edge of the pier. Cast with worms. Watch the change in tension beside each action. Land your catch with tension between 0 and 99. Giving line buys some slack, but a fish more than 65 metres away escapes.
+4. Return to the fire. Smoke the catch before it spoils. Check the rain barrel or boil runoff. Keep an eye on your warmth after wading.
+5. Check the market stall north of the fire. A better bag, a boarding axe and lock picks are useful early projects. Stash heavy stock before setting out. Craft directly from storage within four squares or throughout your claimed building.
+6. Walk into the net loft to the northwest or the cottage to the northeast. Select the **Base** icon or press **L** to survey the building. Check for leaks before placing your bunk.
+
+## Telling the time
+
+At first Mae judges the hour by the light. **≈ Morning**, **≈ Late afternoon** and **≈ Dusk** are estimates. Sunrise and sunset shift with the seasons, and darkness or bad weather can throw the estimate off by nearly an hour. The tides, crops and other timers keep their normal schedules. Press **Q** to check how Mae is telling the time.
+
+For an exact reading, search the **Luggage** in the cottage northeast of the Home Quay fire. Carry the mechanical **Wristwatch** in a pocket, hand or bag. It needs no battery. Dry it after rain and use plate scrap to repair it. Other unopened luggage and writing desks can also hold watches.
+
+A charged **Mesh transceiver** shows the time even outside radio coverage. If the radio runs flat, Mae uses a working watch if she has one. Leave both in storage and she goes back to judging the light. Journal entries made by eye keep their original estimates.
+
+## Controls
+
+Click or tap the ground to walk. Select an object to approach and use it. Use the toolbar for menus. The **Rest** menu includes fishing. Hold a direction to walk continuously. When placing a structure, select a neighbouring square with a tap or direction key.
+
+| Key | Action |
+| --- | --- |
+| W A S D or arrows | Walk |
+| E | Use a nearby object |
+| Hold Tab | Highlight objects |
+| X | Toggle quiet movement |
+| Space | Attack a target in reach |
+| I | Open inventory, organise bags and equip gear |
+| C / B | Craft an item or build a structure |
+| L | Find a vacant building, claim it or work on your base |
+| G | Drag furniture or choose where to place it |
+| F | Fish, dig bait or collect water |
+| V | Open the shore mesh |
+| Q | Weather, shelter and item protection |
+| K | View and filter item effects |
+| R | Sleep, first aid and camp actions |
+| M / J | Map or journal |
+| + / − / 0 | Zoom in, zoom out or reset the current view |
+| H | Field guide |
+| Escape | Stop walking, cancel placement, close a menu or pause |
+| P | Pause and save |
+
+Closing an active fight with a fish cuts the line. To interrupt a long walk before reaching the destination, press Escape. Travel also stops for nearby threats, damage or dangerously low supplies.
+
+## Zoom and navigation
+
+Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 12×. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Select a tile, then choose **Pin** or **Walk here**. Panning and zooming leave the destination in place.
+
+When walking, use **+**, **−**, the wheel or a pinch to adjust how much ground you see around Mae. **0** resets this view. The walking camera and chart have separate scales.
+
+### Inspecting a tile
+
+Move the pointer over the walking view. On a touch screen, hold a finger on a tile and slide to inspect nearby squares. Lift your finger to dismiss the box. The corners mark the focused tile. Distance counts tiles, including diagonals. The movement cost is the time to enter that tile with your current equipment, load and walking pace.
+
+Check for flooded flats, broken scrap, mist and roof leaks. The warmth rate reflects current clothing, weather and heat sources. Water past clothing is the exposure reaching your equipment before individual bag protection. A searched container shows its item count and storage moisture. Unsearched contents stay hidden. Outside sight range you can still recognise mapped terrain.
+
+Without a **folding coracle**, selecting deep water beside a reachable bank brings you to the shore. The game stays in the walking view. Use **F** at the water’s edge to fish or collect water. Use **R** to rest.
+
+## Carrying and packing
+
+Mae can carry **20 kg**, or **26 kg** with the hauling belt equipped. Weight includes worn gear, bags, everything inside them and any water absorbed. Moving an item between containers never reduces its weight.
+
+Drag an item from the list or its picture onto a bag, pocket or hand. On a touch screen, hold it briefly before dragging. To reach more containers, hold the item at either end of the top row. Green highlights show where it fits. Hover over a target to see remaining volume, the change in carried weight and the resulting total against your limit. The preview counts wet contents and nested bags. Moving goods between two of your own bags leaves the carried weight unchanged. Release elsewhere or press **Escape** to cancel.
+
+The open container stays at the top of the list while you scroll. Select **Rename** or the pencil to give a bag, pocket, hand or storage container a secondary name of up to 24 characters. Leave it blank to clear the name. The original type stays visible, and the label follows the container when moved or saved.
+
+Drag a carried item onto **Drop to store** to leave it in the chest or pile named on the target. You can also drag it straight into a bag inside the chest. If a bag is full or too heavy to carry, open it and take individual items.
+
+For tap controls, select **Take into…** and choose a destination, or open a bag, pocket or hand first to keep using it. The destination list shows free space and total water protection. Select **Move** to repack.
+
+| Place | Capacity | Protection |
+| --- | --- | --- |
+| Each hand | 4 L | Clothing only. Wielding a weapon uses space in one hand. |
+| Each pocket | 1.5 L | Blocks 45% of the water that gets past clothing. |
+| Canvas satchel | 5 L | Unlined. Useful for bulky parts and driftwood. |
+| Roll-top dry bag | 10 L | A liner protects electronics and paper. |
+| Rigger pack, expedition frame and longshore pack | 13, 23 and 37 L | Protection varies with the bag, quality, condition and wetness. |
+
+Press **I** to inspect a container and **Add items** to select individual supplies. Use **Move** to repack. **All carried** shows every item, including clothing and the active weapon. Selecting **Lower** leaves the weapon in your hand. **Move** it into a bag or pocket to free up hand space.
+
+Bags travel by their straps without an equip step. They can also go inside other containers if the bag and its contents fit at every level. Choose **C → Bags** to make one. Drop or store a packed bag to leave everything inside together. You can open it there and remove individual items. Empty a bag before stripping it for parts.
+
+Tools, food, medicine, radios and crafting materials work from inside containers. Crafted goods, catches and purchases go into the first available bag, pocket or hand. If something is too heavy or has nowhere to fit, check the ground. Older saves automatically repack unassigned items. Overflow stays in a nearby pile with its coordinates in the journal.
+
+## Make a building your base
+
+Away from buildings, press **L** or choose **Build → Find a base** to see nearby vacant buildings on your chart. Select one to locate it and use **Walk here** to reach the door. On a new map, seven market keepers have homes of their own. You can claim any of the other 189 buildings, including workshops, ruined stores and island lofts. Older worlds keep all their buildings available.
+
+The **Base** icon appears on the bottom toolbar inside an available building or next to its doorway. Press **L** or select the icon to preview the projects. Choose **Step inside** at the door. Drive out hostile animals and choose **Claim building**. The floor plan shows openings, roof gaps and hazards. Claims persist while you travel. Keep one main home and as many smaller outposts as you like. Look under **J → Structures** to find them again.
+
+### Move furniture
+
+Point at a fixture and press **G** or open **Move furniture** from **Build** or **Base**. The list includes nearby furniture and equipment in the building. Select a piece to locate it on the floor plan. Choose **Walk closer** if needed. Occupied properties are protected.
+
+1. Unlock and search a cabinet once. Leave its contents inside, including packed bags. Harvest planted beds and check baited traps before moving them.
+2. For a quick move, drag a neighbouring piece onto a clear tile in sight. Mae walks it over and sets it down. On a touch screen, start moving your finger before the long press opens the tile inspector.
+3. For a longer move, select **Drag**, then walk through doors or to another building. Choose **Place** or press **G** and pick a clear tile. Leave exits open. **Escape** cancels the route or placement and keeps the piece in tow. A blocked route or an animal can interrupt the walk.
+4. Starting and finishing a move each take six game minutes. Each step takes one extra minute. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
+5. Your save keeps the piece, its contents, nickname, upgrades and charge. A home bunk moves the return point when placed. After a collapse with pack loss enabled, recover the furniture at the red marker after emptying the fallen pack.
+
+Salvaged cabinets become supply storage when placed. An icebox still slows spoilage. Build chairs, tables, sofas and cupboards from **B** or **L → Fittings**. For a short rest without a bunk or bivvy, stand beside a chair or sofa for three extra energy per hour. Stand beside both the seat and a table for six extra energy per hour.
+
+### Craft from storage
+
+Open **C**, **B** or **L** to see the source of each ingredient. The game chooses the best usable copies, including materials inside bags. Rename your storage to make it easy to recognise. Equipped items, loose ground piles, locked storage and furniture in transit are excluded.
+
+A supply chest, built cupboard or relocated cabinet shares its contents within four tiles. Inside a claimed building you also have access to storage in every room, including searched cabinets. At an unclaimed site only supplies you deliberately put in a searched cabinet count. In older saves, take those supplies out and put them back once, move the cabinet, or claim the building.
+
+Confirm **Craft** or pick a valid building site to begin. Mae works at the station, a nearby surface or the selected site. The work scene takes 2–10 seconds. **Skip**, **Esc**, **Space** or **Enter** returns immediately. The game has already spent the time, materials and power for the job. Reduced motion shows a two-second still pose and progress bar. Hand-made consumables such as field dressings and first aid kits skip the scene.
+
+### Bring a workshop online
+
+Search a generator in a substation or machine shop. Choose **Move or repair**. Repair it with one gear set, two copper wires and one machine oil in 30 minutes. You can also build a charcoal generator from scratch.
+
+Place a battery bank within nine tiles of the generator. One charcoal and 15 minutes sends up to six units to the bank with the most space. A turbine can supply continuous power. Place a saw mill, forge, still or heater within nine tiles of a bank. Stand within three tiles of the machine to craft. The bank supplies the machine even if you are standing beyond the bank’s range.
+
+Hover over a highlighted square during placement to preview the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
+
+### Find and seal leaks
+
+A hollow blue drop marks a gap even on a clear day. In rain, look for falling drops and ripples. Snow leaves slush. Check the weather readout to see whether you're under cover on your current tile. In a roofless ruin, the floor plan shades the entire exposed area blue.
+
+Select **Fix roof** inside the building, or press **L**. The survey shows the gaps, the materials you have and where to find missing supplies. Claim the building first if it's vacant. Gather plastic sheet, twine and pine pitch. Larger buildings need more sheet and twine. Materials in storage throughout the building count too. Choose **Seal the roof** from anywhere inside. One hour of work seals every gap and clears the warning.
+
+| Work | What changes |
+| --- | --- |
+| Bar the doors | Shutters and latches keep wildlife out and prevent attacks through the entrance. You can come and go freely. |
+| Seal the roof | Patch every leak, dry out storage and add 12 insulation. |
+| Line the walls | Gain 42 more insulation and double the heat from each log. |
+| Fit and stoke the flue stove | Heat the whole room, dry wet gear and stored supplies, cook food and keep winter crops growing. A dry log lasts six hours, or twelve hours with lined walls. Wet wood burns through sooner. |
+| Clear the floor | Remove broken metal and chemical residue in contaminated buildings. |
+
+Use the project list to check materials. Larger buildings take more timber and sheeting. Tap the stove from inside the room or reopen **L** to add fuel. In the same **L** list, choose **Fittings** to place a bunk, chest or workstation on a highlighted indoor tile. Select **Upgrades** for improvements to individual fixtures. **Ready** filters to projects with supplies and prerequisites met. Use **B** for general construction, including outdoor work. Leave the doorway clear. Keep supplies anywhere in the claimed building, or within four squares of an outdoor project. Stand beside a bunk and select **R → Set home** to choose where you return after a collapse. Claiming a building leaves that choice up to you.
+
+## Reading item effects
+
+Press **K** or select **Effects** in inventory. Pick a property to see its cause, what to do and which carried items it affects. The inactive list doubles as a field guide. Select a piece of gear for its own details. Items in a chest or on the ground show their effects when inspected there.
+
+A knife can be **drying out** and **rusting** at the same time. The wetness forecast assumes the current conditions continue for an hour. The daily wear rate assumes the item stays as wet as it is now. Check **Total wet wear** for the accumulated loss in condition points since tracking began. An old save retains its existing condition. Earlier wear cannot be attributed retroactively.
+
+Craft a **pitch torch** under **C → Tools** with driftwood, a canvas strip and pine pitch. Stand within two tiles of a campfire or working stove, open the torch in inventory and select **Light torch**. It must be below 35% wet. Lighting takes the weapon hand and adds four tiles of sight for up to two game hours. The flame beside the health bars shows the fuel remaining. Select it to inspect or snuff the torch. Rest, putting it away, wading and exposed storms extinguish it. A spent handle can be stripped for wood.
+
+## Food, drink and treatment
+
+Select a supply or tab to it in the item list. The solid bars show your current levels. Stripes show how much each level would change, up to its limit. Orange stripes mark a harmful change. For example, tinned sprats fill your stomach but leave you thirstier. The figures beside each bar show the current and expected readings.
+
+You can inspect supplies in storage. Take one into a bag, hand or pocket to use it. **Drink**, **Eat** and **Treat** show the result on the button and keep the inventory open. Your bag and filter stay selected. The next serving of the same item is selected when available. Loot and First aid also stay open. With reduced motion enabled, the bars jump to the result and hold briefly.
+
+The preview accounts for quality, condition and wetness. Illness risks are rolled when you consume the item. The final bars include what actually happened over those two game minutes.
+
+## Recovering health
+
+Click the health bars or open **R → First aid**. Use **Treat** beside a field dressing to stop most bleeding and recover health. You start with one. Make a replacement from a canvas strip or turn bed linen into three. A first aid kit restores more health and treats both bleeding and illness. Check surgeries for medicine. Hot porridge made at a fire restores health, warmth and energy.
+
+Stand next to the bunk west of your starting position, or carry a bivvy. **R** shows predicted health change, energy and warmth after each rest option. A bunk under a roof gap can let the rain in while you sleep. A bivvy provides its own cover. Stove fuel runs down overnight. Keep food and water above 10 throughout sleep and stop bleeding first. Sleep normally restores about four health points per hour, or six with an upgraded bunk. Illness can offset the gain. Sitting without a bunk or bivvy restores energy only.
+
+## Reading the weather
+
+Select the weather below the mini map or press **Q**. The panel shows current warmth change, sight range and how much incoming water is blocked by clothing, bags, pockets and hands. Fog reduces visibility. Storms reduce effective radio range, increase power from wind turbines and soak exposed kit faster. Roofs protect against rain and snow. Wading still exposes your equipment to water.
+
+The extra grams beside the droplet on the HUD are water carried by your kit. Select a damp item to see weight, condition loss and expected wetness in one hour if conditions stay the same. Dry out near a fire, lit stove or powered heater. Inspect equipment to see which sealant it takes. Seals last three days. A padded hood or rain poncho protects you, while a roll-top dry bag adds a second layer of protection for items inside it. Its lining weakens as the bag wears out.
+
+## Making use of salvage
+
+Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
+
+Try using the supplies from the starter chest for a walking staff or nail bat. Search cottages for pans, bats, linen and porridge ingredients. Try workshops for pipe, files, handles, spanners and chain. Net lofts can yield plastic sheeting and dry bags. A spanner, bat or frying pan can be equipped immediately. The billhook also harvests wood. The catapult fires pellets and the crossbows use steel bolts. A clear line of sight is necessary for a ranged attack.
+
+## Life on the coast
+
+**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites in a folding coracle. Eastern districts have better salvage and greater risks from animals, broken scrap and fumes. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
+
+**Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet fabric adds weight. Wet components deteriorate according to their material. Condition, grade and wetness change the effectiveness of protection and weapons. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
+
+**Work the shore.** Water type, season, weather, light, bait and tide affect your chances. Try inland water for perch, tidal flats for crabs and deeper water for cod. Eels feed at night. A casting spoon lasts for multiple casts. For a snare, craft a kit from wire, a coil spring and twine. Place it from Build and bait it. Try carrots near woodland, potatoes for boar or worms near water for crabs. Check after 12 hours, or six with a trap line. Meat starts ageing when the trap is due.
+
+**Grow food.** Build a kitchen plot with two pieces of driftwood and nails. Sow a seed packet as kale, carrots, potatoes, onions or wheat. Watch moisture and fertility. Rain waters outdoor plots. A watering can lets you irrigate several plots at once. Compost spoiled food, bone or sea nettles. Save seeds from the harvest. Each season lasts 21 days. Kale grows through winter. A glasshouse or nearby powered heater keeps other crops growing through the frost.
+
+**Power a settlement.** Place a wind turbine within nine squares of a battery bank. Storms charge it faster. Add solar generation and use stored power for a mill, forge, distillery or heater. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
+
+**Take risks.** Your six skills improve through use. Establish a home beside a bunk or carry a bivvy on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
+
+## Shore mesh
+
+Press **V** to check the handset requirements. Search substations and remote equipment lockers, or build a mesh transceiver at a work bench using one control board, one dry cell, two copper wires and one piece of plate scrap. Carry it in working order.
+
+### Listen on the radio
+
+The small display by the mini map shows the current time, channel, charge and unread count. When a message arrives you can see the sender and the start of the newest unread message. Tap the display to open that message. Only the message you open is marked as read. Tap the remaining unread count in the log to read the next one. The game remembers unread messages across saves. Messages from saves made before this feature count as read.
+
+A charged transceiver receives local broadcasts on channel 08, even when it is the only electronic device in your pack. A reachable harbour broadcasts once per six-hour watch. Press **V → Display** to read the latest message. Use **Older** and **Newer** or select a message from the log. The last 40 incoming and outgoing messages are readable even outside coverage. TX marks a sent message and RX marks a received one.
+
+### Write or reply
+
+Carry either a **mobile phone** or a **field laptop** with the radio. A working device pairs automatically. Search cars and remote inns for a phone or substations and remote machine shops for a laptop. Both have work bench recipes available from the receive-only display.
+
+1. Open **Stations**, choose a reachable operator and select **Write message**. To answer someone, open their message on the display and select **Reply**.
+2. Type up to 160 characters. Try “Any salvage near the quay?” or “How’s the weather?” Local operators recognise keywords about weather, trading, salvage, fishing, water, traps and crops. They acknowledge other messages. You can also send quick requests from Stations.
+3. Read the answer on the radio. **In reply to** takes you to the related message and **Map pin** opens the marked location. Each transmission takes two minutes and 4% radio charge.
+4. If you leave the phone or laptop in storage, the radio still displays the log and receives broadcasts. Sending messages, replies and requests requires a working companion device in your pack.
+
+### Extend coverage
+
+- Build repeaters along your route before losing contact. Both ends need sufficient range. Trees, walls and storms weaken the link. Packets can travel up to seven hops. Check the coverage map for live routes.
+- A basic repeater lasts ten days per cell. Recharge a handset or repeater with a dry cell or six stored power units. The solar upgrade extends range and keeps a repeater on.
+- Place a repeater within twelve squares of your equipment. With a paired device, request a report on crops, trap timers, storage and power while away. Market operators send current offers. Trading happens in person.
+
+This is an offline, single-player simulation inspired by Meshtastic. Messages stay in the game and its save files. It does not connect to physical radio hardware, online services or other players.
+
+## Display and sound
+
+Settings include world scale, permanent interaction markers, reduced motion, mute and independent music and ambience levels. A desktop or laptop gives more space for the inventory and map. Touch controls are supported. On small screens, scroll the lists and detail panes to see all actions. Map and world navigation rely on the visual canvas.
+
+The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
+
+## Development and checks
+
+Track pending and completed checks in the [rolling checklist](tests/CHECKLIST.md). Save simulation and browser runs for a requested check phase.
+
+See [How Saltline simulates item effects](src/SIMULATION.md) for design references, timing, persistence and how to add behaviours.
+
+The game uses browser JavaScript and Canvas. Source scripts run in the order listed in index.html. Build the single HTML file and source archive with Python 3 from this directory.
+
+```sh
+python3 build.py
+```
+
+The [test report](tests/REPORT.md) records the last full simulation and the [rolling checklist](tests/CHECKLIST.md) tracks new checks. Open **tests/logic.html** for the core browser simulation, or use Node.js for the extended 32-coast sample, furniture, power and campaign runs.
+
+```sh
+node tests/logic.js --coasts
+node tests/facilities.js
+node tests/storage.js
+node tests/homestead.js
+node tests/homestead.js --standard
+node tests/workshop.js
+```
+
+Both homestead runs start with the normal kit on seed 13. Each covers 85 nights and four seasonal reloads. The first uses peaceful wildlife and slower needs. The standard run adds a second daily fishing trip and boils extra water. The workshop route on seed 47 uses the default rules and known salvage locations.
+
+The offline interface tests use Python Playwright with Chromium and temporary saves. Run these commands from the project folder after building. Omit the HTML path to test the separate source files.
+
+```sh
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 tests/play.py dist/Saltline.html
+python3 tests/supplies.py dist/Saltline.html
+python3 tests/tiles.py dist/Saltline.html
+python3 tests/field.py dist/Saltline.html
+```
+
+The browser tests cover the main controls, storage, bases, crafting, maps, radio, consumable feedback, water travel, the tile inspector, furniture and power. They include emulated touch. Set `SALTLINE_CAPTURES` to a folder path when running `field.py` to keep screenshots of the HUD, cart, placement preview and workshop.
