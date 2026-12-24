@@ -6,7 +6,7 @@ Choose a life here. Try to feed the quay through winter, chart the offshore work
 
 ## Playing together
 
-Choose **Co-op** to join a world by address. Choose **Browser hosting & pairing** for a temporary game with friends, or use **Saltline-Dedicated** to leave a world running on a laptop. The [co-op guide](COOP.md) covers QR invitations, home networks and backups. Your survivor and the shared coast save on the host. Single-player slots stay separate.
+The [web edition](https://saltline.cabledknot9.chatgpt.site/) and its **Download HTML** file have the same starting options. Choose **Join by address** for a server address or a private browser invitation. Choose **Host a world** to play alongside your guests or keep a spare device running without a survivor. Open **Crew → Manage & invite** to invite someone while playing. Keep the hosting tab open. For an unattended server, use **Saltline-Dedicated**. The [co-op guide](COOP.md) covers QR invitations, home networks and backups. Your survivor and the shared coast save on the host. Single-player slots stay separate.
 
 Time passes in menus. Propose a rest from **R** or the tent button. Everyone online must agree before the clock speeds up. Anyone can wake the crew. A solo survivor can rest straight away.
 

@@ -2,9 +2,33 @@
 
 One computer runs the world. Up to eight people can share the same coast, with separate survivors and no requirement for a second player. You can be the only person online for as long as you like.
 
-## Leave a world running on a laptop
+## One file for solo play and co-op
 
-1. Install Node.js 22 or newer. [Download Saltline](https://github.com/TomWeksa/Saltline/archive/refs/heads/main.zip) and extract the folder. The server needs no additional packages.
+Open [Saltline](https://saltline.cabledknot9.chatgpt.site/) and choose **Download HTML** on the title screen. Open the saved `Saltline.html` in a browser. You can also play straight from the website. The game and its assets are in the file. Your saves stay in the browser, so keep using the same copy and browser or export backups.
+
+- **New world** or **Continue** plays solo, even offline.
+- **Join by address** takes a server address or a single-use browser invitation. Select **Open**. A server address takes you to that server's lobby. You can also open an invitation link directly on a device without the file.
+- **Host a world** opens the browser host. Choose **Host while you play** to take a survivor slot or **Host without playing** to leave all eight slots available on a spare device.
+
+### Browser hosting and pairing · Experimental
+
+1. Both devices need WebRTC. Start on the same home network. If a browser blocks hosting from a local file, try the web edition.
+2. While playing, open **Crew → Manage & invite**. A host without a survivor already has these controls open. Select **New invitation** for each guest and share the link privately.
+3. The guest opens the link or pastes it into **Join by address** in their own file. Select **Create reply** and send the reply back to the host. Where available you can also scan the QR codes.
+4. The host pastes or scans the reply and selects **Accept reply**. The guest picks a name and selects **Join world**. Returning guests can use their saved survivor key after checking the host.
+5. Keep the hosting tab open, visible and awake. **Crew → End session** or **Save and stop** disconnects everyone. Reopen **Host a world** to resume the shared save in that browser. Both hosting modes use the same shared save, separate from solo slots.
+
+Use **Download backup** before moving the file or clearing browser storage. If the browser only allows a temporary world, download a backup before leaving. To move the shared world, choose **Host a world → Open a shared world backup** on the other device. Select your JSON file and choose a hosting mode. If that browser already has a shared save, check the names before confirming the replacement. When switching from a dedicated server, use new browser invitations for guests.
+
+The two browsers exchange network details directly. There is no public directory or relay. Pair again after a disconnect. Mobile sleep, background tabs, Wi-Fi isolation and separate subnets can interrupt or prevent a connection. Use a reachable server address if direct pairing fails.
+
+## Optional server tools
+
+The launcher adds automatic Wi-Fi discovery and hosting that can run independently of an open tab. Guests can still use a browser or their single HTML file.
+
+### Leave a world running on a laptop
+
+1. Install Node.js 22 or newer. [Download the server source](https://github.com/TomWeksa/Saltline/archive/refs/heads/main.zip) and extract the folder. The server needs no additional packages.
 2. Open **Saltline-Dedicated.cmd** on Windows, **Saltline-Dedicated.command** on macOS or **Saltline-Dedicated.sh** on Linux. If your archive lost executable permissions, run `sh Saltline-Dedicated.command` or `sh Saltline-Dedicated.sh` in the extracted folder.
 3. The [management page](http://127.0.0.1:8731/admin) opens on the laptop. Hosting occupies zero player slots. Keep the launcher running and the laptop awake. You can close the browser or turn off the display.
 4. Pick a **Join address** and show the QR code or share the address. Give the join code separately. Your guests can open the address on a phone, tablet or computer.
@@ -18,7 +42,7 @@ The desktop launchers supervise the server and retry unexpected failures up to f
 
 To start the default `harbour` world at your next desktop login, run `node launch/startup.js enable` once from the extracted folder. Undo this with `node launch/startup.js disable`. This optional setting applies to your account only. Keep Node.js and the game folder in place. It opens no browser on login, so bookmark the management page. It requires someone to log in after a reboot.
 
-## Host while you play
+### Host while you play with the launcher
 
 1. [Download the source](https://github.com/TomWeksa/Saltline/archive/refs/heads/main.zip) and extract it. Use a computer with Node.js 22 or newer. No package installation is needed.
 2. In the folder containing `index.html`, open a terminal and run `node server/start.js host`. On Windows you can also open `Saltline-LAN.cmd` in the extracted folder.
@@ -28,25 +52,13 @@ To start the default `harbour` world at your next desktop login, run `node launc
 
 Leave the terminal running while playing. The local launcher can stay open between sessions to find nearby worlds. Before hosting, it only listens for games.
 
-## Join a friend
+### Join a server
 
-**On a phone, tablet or computer**, open the host's invite address in a browser. You can also paste it into **Co-op → Join by address** on the [browser edition](https://saltline.cabledknot9.chatgpt.site/). Choose a unique survivor name and enter the join code if prompted. Guests joining by link need no software installation.
+**On a phone, tablet or computer**, open the host's invite address in a browser. You can also paste it into **Join by address** on the [browser edition](https://saltline.cabledknot9.chatgpt.site/). Choose a unique survivor name and enter the join code if prompted. Guests joining by link need no software installation.
 
 **To find games on your Wi-Fi**, start the local launcher with `node server/start.js host` on your own computer and open [the local lobby](http://127.0.0.1:8731/). Wait a few seconds for **On this Wi-Fi** and select the world. There is no need to start your own game. The standalone HTML and public web page can open links. Automatic discovery uses the launcher's local multicast listener.
 
 Use the same browser, address and name to continue. Before changing devices, clearing site data or changing server addresses, save your **Crew → Private survivor key** somewhere private. Enter it under **Returning on a different device?** with your existing name. This key identifies a single survivor. Anyone who has it and access to the world could use that survivor.
-
-## Browser hosting and pairing · Experimental
-
-A spare phone or laptop can host without installing anything. Open the [HTTPS edition](https://saltline.cabledknot9.chatgpt.site/) and select **Co-op → Browser hosting & pairing**. Both devices need a browser with WebRTC and local storage. Use a trusted local network.
-
-1. The host selects **Start hosting** or **Resume hosting**. There is no player on that device.
-2. Choose **New invitation** for each guest. Share the link privately or let the guest scan the QR code. With a local file or loopback page, copy the pairing text into the guest's pairing screen.
-3. The guest selects **Create reply** and sends the reply back. The host pastes the reply or scans its QR code on supported devices, then selects **Accept reply**.
-4. The guest chooses a name and joins. Returning guests can load their saved key after checking the host, or enter their private survivor key.
-5. Leave the hosting page open in the foreground. A screen wake lock is requested where available. **Save and stop** disconnects everyone. The world resides in this browser's site data. Keep a downloaded backup before clearing storage.
-
-Browser hosting uses a direct data channel. The pairing exchange includes connection details and uses no public directory or relay. An invitation works for one connection. Pair again if disconnected. Mobile sleep, background tab suspension, isolated networks and separate subnets can interrupt or prevent pairing. Use the laptop launcher for an unattended world or routed connections.
 
 ## Dedicated command-line options
 
@@ -66,7 +78,7 @@ Try opening the laptop's private address in a browser on the other network. For 
 - **A second router using NAT** — devices on the main network may need an internal port mapping on the second router. For example, if that router is `192.168.1.20` on the main network, map TCP 8731 on that private interface to `192.168.2.50:8731`. Main-network guests then use `http://192.168.1.20:8731/`. Guests on the laptop's own network can keep using the laptop address. Leave internet-facing port forwarding off.
 - **Local DNS** — if your router already resolves a name such as `saltline.home.arpa` on both networks, you can use `http://saltline.home.arpa:8731/`.
 
-In the dashboard, **Set a custom join address** changes the invitation and QR code. It leaves router rules untouched. Under **Co-op → Join by address**, give the server a label and select **Save address**. Open it from **Home servers** next time. Favourites are local to that browser and lobby address. They contain no codes or survivor keys. Nearby discovery stays on its local network.
+In the dashboard, **Set a custom join address** changes the invitation and QR code. It leaves router rules untouched. Under **Join by address**, give the server a label and select **Save address**. Open it from **Home servers** next time. Favourites are local to that browser and lobby address. They contain no codes or survivor keys. Nearby discovery stays on its local network.
 
 ### Network setup
 

@@ -56,7 +56,7 @@ const Coop = (() => {
       if (!saved) note('Browser storage is disabled. Save your private survivor key from Crew.', 'warn');
       poll(link);
     } catch (error) {
-      await leave();
+      await leave(true);
       throw error;
     }
   }
@@ -78,9 +78,10 @@ const Coop = (() => {
       note(message, 'warn');
     }
   }
-  async function leave() {
+  async function leave(cleanup = false) {
     const link = live;
     if (!link) return;
+    if (!cleanup && link.peer && link.host && !(await PeerWorld.confirmExit())) return;
     link.exiting = true;
     try {
       await post('leave', link.auth, true);

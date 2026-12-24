@@ -1,3 +1,124 @@
+.cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+}
+
+.cover .landing {
+  padding: 5vh 0 3vh;
+}
+
+.cover nav {
+  width: min(100%, clamp(292px, 24vw, 414px));
+}
+
+.solo-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.solo-actions .menu:not(:only-child) {
+  flex: 1;
+  gap: 8px;
+  padding: 0 10px;
+  font-size: clamp(20px, 1.9vw, 30px);
+}
+
+.solo-actions .menu:not(:only-child) svg:last-child {
+  display: none;
+}
+
+.landing-tools {
+  display: grid;
+  grid-template-columns: 0.74fr 1.2fr 1fr;
+  gap: 4px;
+}
+
+.landing-tools .menu {
+  justify-content: center;
+  padding: 0 3px;
+  font-size: clamp(18px, 1.55vw, 25px);
+  min-height: 44px;
+}
+
+.cover footer {
+  position: static;
+  margin: 0 3.5vw max(3vh, env(safe-area-inset-bottom));
+}
+
+.cover footer .plain {
+  min-height: 44px;
+}
+
+.cover .download-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--gold);
+}
+
+.download-game:hover,
+.download-game:focus-visible {
+  text-decoration: underline;
+}
+
+@media (max-width: 690px) {
+  .cover nav {
+    width: min(100%, 400px);
+    margin-top: 8vh;
+  }
+
+  .cover nav > .menu {
+    font-size: min(6.7vw, 25px);
+  }
+
+  .cover footer .plain {
+    padding: 0;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-width: 400px) {
+  .cover footer .plain svg {
+    display: none;
+  }
+}
+
+@media (max-height: 550px) {
+  .cover nav {
+    width: min(100%, 292px);
+    margin-top: 0;
+  }
+
+  .cover .menu {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 450px) and (min-width: 560px) {
+  .cover .landing {
+    display: grid;
+    grid-template-columns: 1fr 292px;
+    grid-template-rows: 1fr auto 1fr;
+    margin: 0 5vw;
+    width: auto;
+  }
+
+  .cover .brandline {
+    align-self: end;
+  }
+
+  .cover h1 {
+    font-size: min(10vw, 22vh);
+  }
+
+  .cover nav {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+  }
+}
+
 .panel.lobby {
   width: min(94vw, 860px);
   max-height: 93vh;

@@ -1,7 +1,7 @@
 'use strict';
 
-// A browser host owns its own world with no local Journey in the player UI.
-// Only the paired data channels can send requests to this session.
+// The server owns the coast. A host can use a local survivor or dedicate
+// this tab to the crew. Invited guests use the same commands over WebRTC.
 const PeerWorld = (() => {
   const uid = () => PeerLink.encode(crypto.getRandomValues(new Uint8Array(18)));
   const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
@@ -20,6 +20,7 @@ const PeerWorld = (() => {
     epoch = 0,
     lastSave = 0,
     saving,
+    temporary = false,
     writeError = false;
   const peers = new Set();
   const keyName = 'home';
@@ -44,6 +45,10 @@ const PeerWorld = (() => {
     });
   }
   function save(data) {
+    if (temporary) {
+      saving = Promise.resolve(true);
+      return;
+    }
     const record = { meta: structuredClone(data.meta), data: data.data };
     const tx = db.transaction('worlds', 'readwrite');
     const store = tx.objectStore('worlds');
@@ -72,7 +77,7 @@ const PeerWorld = (() => {
       navigator.locks
         .request('saltline-host', { ifAvailable: true }, (lock) => {
           if (!lock) {
-            reject(Error('Another tab is already hosting this coast.'));
+            reject(Object.assign(Error('Another tab is already hosting this coast.'), { locked: true }));
             return;
           }
           return new Promise((done) => {
@@ -96,7 +101,7 @@ const PeerWorld = (() => {
     } catch {}
   }
   function status() {
-    if (!server || !$('#peer-stats')) return;
+    if (!server?.world || !$('#peer-stats')) return;
     const players = server.roster();
     const sky = server.world.coast.climate();
     const stats =
@@ -104,7 +109,13 @@ const PeerWorld = (() => {
       line('World', server.paused ? 'Paused' : players.length ? 'Running' : 'Waiting for crew') +
       line(
         'Browser save',
-        writeError ? 'Failed' : lastSave ? 'Saved ' + new Date(lastSave).toLocaleTimeString() : 'Saving…'
+        temporary
+          ? 'Temporary · download a backup'
+          : writeError
+            ? 'Failed'
+            : lastSave
+              ? 'Saved ' + new Date(lastSave).toLocaleTimeString()
+              : 'Saving…'
       ) +
       line('Screen', wake ? 'Wake lock active' : 'Keep this tab visible') +
       section(
@@ -114,7 +125,7 @@ const PeerWorld = (() => {
             (p) =>
               '<div class="peer-row">' +
               line(escapedText(p.name), escapedText(p.state)) +
-              btn('peerKick:' + p.id, 'Disconnect', 'small') +
+              (p.host ? tag('You') : btn('peerKick:' + p.id, 'Disconnect', 'small')) +
               '</div>'
           )
           .join('') || text('No players connected.')
@@ -125,23 +136,60 @@ const PeerWorld = (() => {
       panel._stamp = stats;
     }
   }
-  async function start() {
+  async function prepareStorage() {
+    if (!window.indexedDB) throw Error('This browser cannot save a hosted world.');
+    await hold();
+    db = await database();
+    return stored();
+  }
+  async function start(asPlayer = false) {
     const generation = epoch;
     const name = $('#peer-name').value.trim() || 'Home Quay';
-    const seed = $('#peer-seed').value.trim();
+    const survivorName = $('#peer-host-name').value.trim() || 'Mae';
+    if (asPlayer && /[<>]/.test(survivorName)) throw Error('Choose a short, plain survivor name.');
+    const file = $('#peer-file').files[0];
+    const seed = file ? '' : $('#peer-seed')?.value.trim() || '';
     if (seed && (!/^\d+$/.test(seed) || Number(seed) > 2147483647))
       throw Error('Use a seed from 0 to 2147483647.');
     try {
-      await hold();
-      db = await database();
-      const old = await stored();
+      let old;
+      lastSave = 0;
+      writeError = temporary = false;
+      try {
+        old = await prepareStorage();
+      } catch (error) {
+        if (error.locked) throw error;
+        if (
+          !confirm(
+            'This browser blocked saved worlds. Start a temporary world instead? It will disappear when you close it. You can download a backup from the host menu.'
+          )
+        )
+          throw Error('Hosting cancelled. Existing saves are unchanged.');
+        temporary = true;
+        old = null;
+      }
       if (epoch !== generation) throw Error('Cancelled.');
-      const { Session, World, execute } = browserRuntime({ uid, randomSeed });
+      const { Session, World, execute, validate } = browserRuntime({ uid, randomSeed });
+      if (file) {
+        const record = await PeerSession.restore(file, validate, digest);
+        if (
+          old &&
+          !confirm(
+            'Replace your shared save “' +
+              old.meta.name +
+              '” with “' +
+              record.meta.name +
+              '” from this backup? Solo saves stay separate.'
+          )
+        )
+          throw Error('Restore cancelled. Your saved world is unchanged.');
+        old = record;
+      }
       const load = (record) =>
         new Session({
           World,
           execute,
-          mode: 'dedicated',
+          mode: asPlayer ? 'host' : 'dedicated',
           seed: seed ? Number(seed) : null,
           name,
           save,
@@ -151,16 +199,49 @@ const PeerWorld = (() => {
       try {
         server = load(old);
       } catch (err) {
-        const fallback = old && (await stored('previous'));
+        const fallback = !file && old && (await stored('previous'));
         if (!fallback || !confirm('Cannot open the latest save. Try the previous browser save?')) throw err;
+        old = fallback;
         server = load(fallback);
       }
-      if (!(await saving)) throw Error('Allow this site to save data before hosting.');
+      if (asPlayer) {
+        const seat = (guest = { local: true });
+        const request = PeerSession.attach(server, seat, () => guest === seat, uid, digest, true);
+        seat.request = async (route, data) => {
+          const reply = await request(route, data);
+          if (route === 'join' || route === 'leave') await saving;
+          return reply;
+        };
+        const secret = old && read('paired.' + old.meta.id + '.' + survivorName.toLowerCase());
+        await Coop.join({
+          name: survivorName,
+          worldName: name,
+          seed: seed ? Number(seed) : null,
+          host: true,
+          secret,
+        });
+        write('peerHostName', survivorName);
+        if (temporary || writeError)
+          note('Temporary world · use Crew to download a backup before closing.', 'warn');
+      }
+      if (!asPlayer && !(await saving)) {
+        if (
+          !confirm(
+            'The browser could not save this world. Host temporarily and download a backup before leaving?'
+          )
+        )
+          throw Error('Hosting cancelled.');
+        temporary = true;
+        saving = Promise.resolve(true);
+      }
       if (epoch !== generation) throw Error('Cancelled.');
-      write('peerWorld', server.meta.name);
+      if (!temporary && !writeError) write('peerWorld', server.meta.name);
       let uiTick = 0;
       interval = setInterval(() => {
         try {
+          // The host lives in this tab. Only network guests time out.
+          const owner = server.clients.get(guest?.survivor?.id);
+          if (owner?.host) owner.last = server.now();
           server.pulse();
         } catch (error) {
           server.paused = true;
@@ -169,48 +250,12 @@ const PeerWorld = (() => {
         if (++uiTick % 10 === 0) status();
       }, 100);
       keepAwake();
-      hosted();
+      if (!asPlayer) hosted();
     } catch (error) {
+      if (guest?.local) guest = null;
       releaseHost();
       throw error;
     }
-  }
-  function bind(link) {
-    let survivor = null,
-      joins = 0;
-    // The host pairs each guest explicitly. Only the host creates identities
-    // and a channel cannot submit actions as a different guest.
-    return async (route, body) => {
-      if (!server || !peers.has(link) || !body || typeof body !== 'object') throw Error('Session closed.');
-      if (route === 'info')
-        return { mode: 'dedicated', local: false, running: true, world: server.summary(), urls: [], lan: [] };
-      if (route === 'join' && !survivor && ++joins <= 12) {
-        const key = uid() + uid();
-        const proof = {
-          key,
-          keyHash: await digest(key),
-          hash: await digest(typeof body.secret === 'string' ? body.secret : ''),
-        };
-        if (!server || !peers.has(link)) throw Error('Session closed.');
-        const reply = server.join({ ...body, host: false, code: '' }, false, proof);
-        survivor = { id: reply.id, ticket: reply.ticket };
-        link.survivor = survivor;
-        clearTimeout(link.deadline);
-        status();
-        return reply;
-      }
-      if (!survivor || body.id !== survivor.id || body.ticket !== survivor.ticket)
-        throw Object.assign(Error('Rejoin with a new invitation.'), { status: 410 });
-      if (route === 'sync') return server.sync(body);
-      if (route === 'leave') {
-        server.leave(server.auth(body));
-        survivor = null;
-        link.survivor = null;
-        setTimeout(() => link.close(), 500);
-        return { ok: true };
-      }
-      throw Error('Unknown request.');
-    };
   }
   function unpair(link) {
     clearTimeout(link.deadline);
@@ -239,14 +284,29 @@ const PeerWorld = (() => {
   function disconnect() {
     const link = guest;
     guest = null;
-    link?.close();
+    if (link?.local) {
+      if (server?.world && link.survivor) {
+        const who = server.clients.get(link.survivor.id);
+        if (who?.host) server.leave(who);
+      }
+      releaseHost();
+    } else link?.close();
     stopScan();
     epoch++;
   }
   async function close() {
     if (ui.inert) return;
+    stopScan();
+    if (guest?.local && Coop.active) return play();
     if (server) {
-      if (!confirm('Save the browser world and disconnect everyone?')) return;
+      if (
+        !confirm(
+          temporary
+            ? 'Stop this temporary world and disconnect everyone? Only downloaded backups will remain.'
+            : 'Save the browser world and disconnect everyone?'
+        )
+      )
+        return;
       server.flush();
       if (!(await saving) && !confirm('The save failed. Leave without saving?')) return;
       releaseHost();
@@ -254,9 +314,10 @@ const PeerWorld = (() => {
     disconnect();
     Lobby.open();
   }
-  function download(data = { meta: server.meta, data: server.world.dump() }) {
+  async function download() {
+    const content = await PeerSession.backup({ meta: server.meta, data: server.world.dump() }, digest);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
     a.download = 'saltline-browser-' + server.meta.seed + '.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -288,71 +349,106 @@ const PeerWorld = (() => {
     );
   }
   const notice = '<p id="peer-info" role="status"></p><div id="peer-scan"></div>';
-  function open(invite = '') {
-    const supported = window.isSecureContext && window.RTCPeerConnection && window.crypto?.subtle;
+  function open(invite = '', intent = 'both') {
     const previous = read('peerWorld');
+    const canPair = !!window.RTCPeerConnection;
+    const canHost = canPair && window.crypto?.subtle && window.structuredClone;
+    const official =
+      '<a href="https://saltline.cabledknot9.chatgpt.site/" target="_blank" rel="noopener">Open the browser edition</a>';
+    const fields =
+      '<div class="lobby-fields">' +
+      '<label>' +
+      tag('World name') +
+      '<input id="peer-name" maxlength="48" ' +
+      (previous ? 'readonly' : '') +
+      '></label>' +
+      (previous
+        ? ''
+        : '<label>' +
+          tag('Map seed · optional') +
+          '<input id="peer-seed" placeholder="Random" maxlength="10" inputmode="numeric"></label>') +
+      '<label>' +
+      tag('Your name') +
+      '<input id="peer-host-name" maxlength="24" placeholder="Mae" autocomplete="nickname"></label>' +
+      '<details><summary>Open a shared world backup</summary>' +
+      text(
+        'Use your own downloaded JSON file. Its world name and seed take priority. If you have a shared save here, you’ll be asked before replacing it.'
+      ) +
+      '<input type="file" aria-label="Shared world backup" id="peer-file" accept=".json,application/json">' +
+      btn('peerClear', 'Clear selection', 'small') +
+      '</details>' +
+      btn('peerPlay', 'Host while you play', 'primary') +
+      btn('peerStart', 'Host without playing') +
+      '</div>';
+    const host = section(
+      previous ? 'Resume hosting' : 'Start hosting',
+      canHost
+        ? text('Keep this tab open. Your shared world saves here, separately from your solo worlds.') +
+            fields +
+            text(
+              'While playing, open Crew → Manage & invite to bring in a friend. Hosting without playing leaves all eight spots free.'
+            )
+        : text('This browser cannot host from this page. Open the HTTPS edition in a browser with WebRTC.') +
+            official
+    );
+    const join = section(
+      'Join a browser world',
+      canPair
+        ? text(
+            'Paste a private invitation from someone you trust. Send the reply back to the host to finish pairing.'
+          ) +
+            input('peer-offer', 'Invitation') +
+            row(btn('peerAnswer', 'Create reply', 'primary')) +
+            text('Pairing shares your network connection details with the host.')
+        : text('This browser does not support WebRTC pairing. You can still join a server by address.') +
+            official
+    );
+    const single = intent !== 'both';
+    const content = single
+      ? intent === 'host'
+        ? host
+        : join
+      : '<div class="lobby-grid"><div>' + host + '</div><div>' + join + '</div></div>';
     show(
       'peer',
-      heading('Browser hosting', 'Experimental · Direct pairing', 'radio') +
+      heading(
+        intent === 'host'
+          ? 'Host a world'
+          : intent === 'join'
+            ? 'Browser invitation'
+            : 'Browser hosting &amp; pairing',
+        'Co-op · Experimental',
+        intent === 'host' ? 'tent' : 'radio'
+      ) +
         '<div class="scroll">' +
         notice +
-        (supported
-          ? '<div class="lobby-grid"><div>' +
-            section(
-              'Host without playing',
-              text(
-                'Keep this page open and your device awake. Guests need a separate invitation each. The world saves in this browser. '
-              ) +
-                '<div class="lobby-fields"><label>' +
-                tag('World name') +
-                '<input id="peer-name" maxlength="48" value="' +
-                escapedText(previous || 'Home Quay') +
-                '" ' +
-                (previous ? 'readonly' : '') +
-                '></label>' +
-                '<label ' +
-                (previous ? 'hidden' : '') +
-                '>' +
-                tag('Map seed') +
-                '<input id="peer-seed" placeholder="Random" inputmode="numeric"></label>' +
-                btn('peerStart', previous ? 'Resume hosting' : 'Start hosting', 'primary') +
-                '</div>'
-            ) +
-            '</div><div>' +
-            section(
-              'Join a browser world',
-              text(
-                'Paste a private invitation from someone you trust. Pairing shares connection details with that person.'
-              ) +
-                input('peer-offer', 'Invitation') +
-                row(btn('peerAnswer', 'Create reply', 'primary'))
-            ) +
-            '</div></div>' +
-            text(
-              'Use the same local network. A guest network or separate subnet can block pairing. For a permanent or routed world, use the dedicated launcher.'
-            )
-          : text(
-              'Browser hosting needs WebRTC and a secure browser page. Open the HTTPS edition or the local lobby.'
-            ) + '<a href="https://saltline.cabledknot9.chatgpt.site/">Open Saltline</a>') +
+        content +
         '</div>',
-      'lobby peer-room'
+      'lobby peer-room' + (single ? ' peer-single' : '')
     );
-    if ($('#peer-offer') && invite) {
-      $('#peer-offer').value = invite;
-      $('#peer-offer').scrollIntoView({ block: 'center' });
+    if ($('#peer-name')) {
+      $('#peer-name').value = previous || 'Home Quay';
+      $('#peer-host-name').value = read('peerHostName') || read('coopName') || '';
     }
+    if ($('#peer-offer') && invite) $('#peer-offer').value = invite;
   }
   function hosted() {
+    if (!server?.world) return;
+    const playing = !!guest?.local;
     show(
       'peer',
-      heading(escapedText(server.meta.name), 'Browser host · No survivor', 'tent') +
+      heading(
+        escapedText(server.meta.name),
+        playing ? 'Host while you play' : 'Host without playing',
+        'tent'
+      ) +
         '<div class="scroll">' +
         notice +
         '<div class="lobby-grid"><div><div id="peer-stats"></div>' +
         row(
-          btn('peerPause', 'Pause world'),
+          btn('peerPause', server.paused ? 'Resume world' : 'Pause world'),
           btn('peerBackup', 'Download backup'),
-          btn('close', 'Save and stop', 'warn')
+          playing ? btn('close', 'Return to world', 'primary') : btn('close', 'Save and stop', 'warn')
         ) +
         text(
           'Keep this page visible and your screen on. Background tabs may stop the clock and disconnect players.'
@@ -365,15 +461,20 @@ const PeerWorld = (() => {
   }
   function resetInvite() {
     const panel = $('#peer-invite');
+    if (panel && pending?.offerText) return displayInvite(pending.offerText);
+    if (panel && pending) {
+      panel.textContent = 'Preparing invitation…';
+      return;
+    }
     if (panel)
       panel.innerHTML = section(
         'Invite one person',
         text('They open your invitation and send back their reply. Accept only replies from your friends.') +
-          btn('peerInvite', 'New invitation', 'primary', peers.size >= 8)
+          btn('peerInvite', 'New invitation', 'primary', peers.size >= (guest?.local ? 7 : 8))
       );
   }
   async function invite() {
-    if (!server || pending || peers.size >= 8) return;
+    if (!server || pending || peers.size >= (guest?.local ? 7 : 8)) return;
     let request;
     const link = (pending = PeerLink.create({
       onRequest: (...args) => request(...args),
@@ -390,27 +491,36 @@ const PeerWorld = (() => {
         unpair(link);
       },
     }));
-    request = bind(link);
+    request = PeerSession.attach(server, link, () => peers.has(link), uid, digest);
     try {
       const offer = await link.offer();
-      // A phone opening a laptop's loopback link would call itself. For a
-      // local file or local launcher, share the pairing text alone.
-      const url =
-        location.protocol !== 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-          ? offer
-          : location.href.split('#')[0] + '#' + offer;
+      // A guest cannot open the host's local path or loopback address.
+      // The text after # is read by either the website or another saved HTML.
+      const online =
+        location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      const base = online ? location.href.split('#')[0] : 'https://saltline.cabledknot9.chatgpt.site/';
+      const url = base + '#' + offer;
       if (pending !== link) return;
-      $('#peer-invite').innerHTML =
-        section('1 · Share your invite', output(url, 'Private invitation')) +
-        section(
-          '2 · Accept their reply',
-          input('peer-reply', 'Reply') +
-            row(btn('peerAccept', 'Accept reply', 'primary'), btn('peerCancel', 'Cancel'))
-        );
+      link.offerText = url;
+      displayInvite(url);
     } catch (err) {
       link.close();
       throw err;
     }
+  }
+  function displayInvite(url) {
+    if (!$('#peer-invite')) return;
+    $('#peer-invite').innerHTML =
+      section(
+        '1 · Share your invite',
+        text('Your friend can open this link or paste it into Join by address in their own HTML file.') +
+          output(url, 'Private invitation')
+      ) +
+      section(
+        '2 · Accept their reply',
+        input('peer-reply', 'Reply') +
+          row(btn('peerAccept', 'Accept reply', 'primary'), btn('peerCancel', 'Cancel'))
+      );
   }
   async function answer() {
     const invitation = $('#peer-offer').value;
@@ -540,8 +650,12 @@ const PeerWorld = (() => {
       case 'peerShare':
         await navigator.share({ text: field.value });
         break;
+      case 'peerClear':
+        $('#peer-file').value = '';
+        break;
+      case 'peerPlay':
       case 'peerStart':
-        await start();
+        await start(k === 'peerPlay');
         break;
       case 'peerPause':
         server.paused = !server.paused;
@@ -551,7 +665,7 @@ const PeerWorld = (() => {
         status();
         break;
       case 'peerBackup':
-        download();
+        await download();
         break;
       case 'peerInvite':
         await invite();
@@ -596,6 +710,7 @@ const PeerWorld = (() => {
     if (!k.startsWith('peer')) return false;
     if (ui.inert) return true;
     report('');
+    if (k === 'peerPlay' || k === 'peerStart') report('Opening the coast…');
     ui.inert = true;
     action(k, v)
       .catch((err) => report(err.message))
@@ -607,8 +722,10 @@ const PeerWorld = (() => {
   function invited() {
     if (!location.hash.startsWith('#' + PeerLink.tag)) return false;
     const invitation = location.hash.slice(1);
-    history.replaceState(null, '', location.href.split('#')[0]);
-    open(invitation);
+    try {
+      history.replaceState(null, '', location.href.split('#')[0]);
+    } catch {}
+    open(invitation, 'join');
     return true;
   }
   document.addEventListener('visibilitychange', () => {
@@ -623,6 +740,19 @@ const PeerWorld = (() => {
   });
   return {
     open,
+    manage: hosted,
+    async confirmExit() {
+      if (!temporary) {
+        server.flush();
+        if (await saving) return true;
+      }
+      return confirm(
+        'Leave without saving the latest changes? Download a backup from Manage & invite to keep them.'
+      );
+    },
+    get temporary() {
+      return temporary || writeError;
+    },
     close,
     handle,
     disconnect,

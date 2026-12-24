@@ -323,3 +323,78 @@ test('The portable browser bundle loads its shared host protocol without Node AP
   assert.equal(typeof runtime.World, 'function');
   assert.equal(typeof runtime.execute.range, 'function');
 });
+
+test('Portable player-host and invited guests share one session and retain separate survivors', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const { createHash } = require('node:crypto');
+  const { uid, randomSeed } = require('../server/identity');
+  const digest = async (value) => createHash('sha256').update(value).digest('hex');
+  const sandbox = vm.createContext({
+    ...require('../server/model'),
+    structuredClone,
+    uid,
+    randomSeed,
+    clearTimeout,
+    setTimeout,
+  });
+  const load = (file) => fs.readFileSync(path.join(__dirname, '../src', file + '.js'), 'utf8');
+  const { Session, attach } = vm.runInContext(
+    load('hostBundle') +
+      '\n' +
+      load('peerSession') +
+      '\n({...browserRuntime({uid,randomSeed}),attach:PeerSession.attach})',
+    sandbox
+  );
+  let saved;
+  const open = (mode) => {
+    const room = new Session({
+      mode,
+      World: Counter,
+      now: () => 0,
+      stored: saved,
+      code: '',
+      save: (value) => (saved = structuredClone(value)),
+      execute: () => {
+        room.world.tick();
+        return true;
+      },
+    });
+    const seat = (local) => attach(room, { close() {} }, () => true, uid, digest, local);
+    return { room, owner: seat(true), peer: seat(false) };
+  };
+  const { room, owner, peer } = open('host');
+  assert.equal((await owner('info', {})).world, null);
+  await assert.rejects(peer('join', { host: true, name: 'Other' }), { status: 410 });
+  const home = await owner('join', { name: 'Mae', worldName: 'Bay', seed: 7 });
+  assert.equal(home.host, true);
+  assert.equal(home.world.name, 'Bay');
+  const away = await peer('join', { host: true, name: 'Sam' });
+  assert.equal(away.host, false);
+  assert.equal(away.players.length, 2);
+  assert.notEqual(home.id, away.id);
+  await assert.rejects(peer('leave', home), { status: 410 });
+  const command = { ...home, seq: 1, command: { op: 'count' } };
+  const first = await owner('sync', command);
+  assert.equal(first.patch.number, 1);
+  first.patch.number = 77;
+  assert.equal((await owner('sync', command)).patch.number, 1);
+  assert.equal((await peer('sync', { ...away, seq: 1 })).patch.number, 1);
+  await peer('leave', away);
+  assert.equal(room.clients.size, 1);
+  const again = await peer('join', { name: 'Sam', secret: away.secret });
+  assert.equal(again.id, away.id);
+  await owner('leave', home);
+  assert.equal(room.clients.size, 0);
+  assert.equal(room.world, null);
+  await assert.rejects(peer('sync', { ...again, seq: 1 }), { status: 410 });
+  const idle = open('dedicated');
+  assert.equal(idle.room.clients.size, 0);
+  assert.equal(idle.room.world.number, 1);
+  const next = open('host');
+  const back = await next.owner('join', { name: 'Mae', secret: home.secret });
+  assert.equal(back.id, home.id);
+  assert.equal(back.world.id, home.world.id);
+  assert.equal(back.patch.number, 1);
+});

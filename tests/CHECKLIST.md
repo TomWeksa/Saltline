@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Single HTML and browser host
+
+- [ ] Try Download HTML on desktop and phone, then launch the saved file offline. Check fresh and occupied solo slots, New world, Continue, Worlds, Join by address and Host a world at 320 × 568 and in short landscape. Check the local file hides the download link.
+- [ ] Join a server from a local file. Pair two copies by pasting a long invitation, a raw code and a website link. Try the website QR route without the file. Check that single-use links never appear in saved addresses.
+- [ ] Host while playing. Leave and reopen Crew → Manage & invite during pairing. Have two guests join, try concurrent looting, pause, vote on rest, disconnect a guest and end the session. Reload in both hosting modes and check survivors, shared progress and untouched solo slots.
+- [ ] Check duplicate hosting tabs, missing WebRTC, denied storage, a failed save and the temporary-host backup and exit warnings. Restore a downloaded backup in the HTML file and on a disposable server. Check both survivors. Verify a damaged file and a cancelled replacement leave the existing world untouched.
+
 ### Home servers and browser hosting
 
 - [ ] Start each dedicated launcher on Windows, macOS and Linux. Verify dashboard access only on the host, empty clock policy, active pause, joining and leaving, code change, disconnect, deliberate shutdown, interrupted restart and recovery. Test opt-in login startup and removal using a disposable account.

@@ -296,14 +296,18 @@ function title() {
     '<div class="landing"><div class="brandline">' +
       light +
       '<span>THE WASH</span></div>' +
-      '<h1>Saltline</h1><nav>' +
+      '<h1>Saltline</h1><nav><div class="solo-actions">' +
       (slotInfo
         ? nav('continue', 'Continue', 'play', 'hot') + nav('worlds', 'Worlds', 'book')
         : nav('new', 'New world', 'play', 'hot')) +
-      nav('coop', 'Co-op', 'radio') +
-      nav('guide', 'Field guide', 'book') +
-      nav('settings', 'Settings', 'settings') +
-      '</nav>' +
+      '</div>' +
+      nav('lobbyAddress', 'Join by address', 'mail') +
+      nav('browserHost:host', 'Host a world', 'radio') +
+      '<div class="landing-tools">' +
+      btn('coop', 'Co-op', 'menu') +
+      btn('guide', 'Field guide', 'menu') +
+      btn('settings', 'Settings', 'menu') +
+      '</div></nav>' +
       (slotInfo
         ? '<div class="caption">Day ' +
           day(slotInfo.t) +
@@ -314,6 +318,11 @@ function title() {
       '</div>' +
       '<footer>' +
       btn('worlds', svg('save') + ' Manage saves', 'plain') +
+      (location.hostname === 'saltline.cabledknot9.chatgpt.site'
+        ? '<a href="/Saltline.html" download="Saltline.html" class="plain download-game" title="Download Saltline.html">' +
+          svg('store') +
+          'Download HTML</a>'
+        : '') +
       '<div>' +
       square('mute', opts.mute ? 'mute' : 'sound', 'Sound') +
       (document.fullscreenEnabled ? square('full', 'full', 'Full screen') : '') +
@@ -1774,7 +1783,7 @@ function respond(a) {
   const [k, v, u] = a.split(':'),
     n = Number(v),
     o = G?.item(n);
-  if (k === 'browserHost') return PeerWorld.open();
+  if (k === 'browserHost') return v === 'manage' ? PeerWorld.manage() : PeerWorld.open('', v);
   if (mode === 'peer' && PeerWorld.handle(k, v)) return;
   if (k === 'coop') return Lobby.open();
   if (Lobby.handle(k, v, u)) return;

@@ -6,7 +6,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { storage, validate } = require('../server/backup');
+const { validate: validateWorld } = require('../server/validate');
 function setup(t) {
   const before = process.env.SALTLINE_HOME;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saltline-test-'));
@@ -80,6 +82,20 @@ function data(t = 450, world = id) {
 function copyPath(h, id) {
   return path.join(path.dirname(h.file), 'harbour.backups', id + '.json');
 }
+test('Shared validation returns the canonical world for caller-specific integrity checks', () => {
+  const world = data();
+  const integrity = createHash('sha256').update(JSON.stringify(world)).digest('hex');
+  const input = { integrity, data: world.data, meta: world.meta };
+  assert.equal(JSON.stringify(validateWorld(input)), JSON.stringify(world));
+  assert.deepEqual(validate(input), world);
+  input.data.shared.t++;
+  assert.equal(validateWorld(input).data.shared.t, 451);
+  assert.throws(() => validate(input), { status: 400, code: 'INVALID_SAVE', message: 'Damaged world file.' });
+  delete input.data.players[person];
+  assert.throws(() => validateWorld(input), { status: 400, code: 'INVALID_SAVE' });
+  input.data.format = 'saltline-coop-2';
+  assert.throws(() => validateWorld(input), { status: 400, code: 'UNSUPPORTED_SAVE' });
+});
 test('Legacy worlds load and autosaves rotate independently of manual snapshots', (t) => {
   const open = setup(t);
   let now = 1700000000000;
@@ -222,4 +238,40 @@ test('World-only and occupied records preserve fixtures, empty gear and signed h
   b.save(occupied);
   b.close();
   assert.deepEqual(open().stored, occupied);
+});
+
+test('Single HTML restores a shared world and leaves the previous server access settings behind', async () => {
+  const vm = require('node:vm');
+  const load = (file) => fs.readFileSync(path.join(__dirname, '../src', file + '.js'), 'utf8');
+  const sandbox = vm.createContext({ ...require('../server/model'), structuredClone });
+  const { backup, restore, validate } = vm.runInContext(
+    load('hostBundle') +
+      '\n' +
+      load('peerSession') +
+      '\n({backup:PeerSession.backup,restore:PeerSession.restore,validate:browserRuntime({}).validate})',
+    sandbox
+  );
+  const digest = async (text) => createHash('sha256').update(text).digest('hex');
+  const read = (x) => restore(new Blob([JSON.stringify(x)]), validate, digest);
+  const source = data();
+  Object.assign(source.meta, {
+    invite: 'a'.repeat(64),
+    owner: person,
+    preferred: 'http://example.test',
+    emptyRuns: true,
+  });
+  const integrity = await digest(JSON.stringify(source));
+  const packed = await backup(source, digest);
+  assert.deepEqual(JSON.parse(packed), { ...source, integrity });
+  const imported = await read(JSON.parse(packed));
+  assert.equal(imported.meta.owner, person);
+  assert.equal(imported.meta.invite, '');
+  assert.equal(imported.meta.preferred, undefined);
+  assert.equal(imported.meta.emptyRuns, undefined);
+  assert.deepEqual(structuredClone(imported.data), source.data);
+  assert.equal((await read(source)).meta.id, id);
+  source.data.shared.t++;
+  await assert.rejects(read({ ...source, integrity }), /Damaged world/);
+  await assert.rejects(read({ ...source, data: {} }), /Unrecognised Saltline world/);
+  await assert.rejects(restore(new Blob(['{']), validate, digest), /JSON format/);
 });

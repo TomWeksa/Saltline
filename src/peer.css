@@ -40,3 +40,30 @@
   display: block;
   margin: auto;
 }
+
+.panel.peer-single {
+  width: min(94vw, 510px);
+}
+.peer-room .lobby-fields button {
+  min-height: 44px;
+}
+.peer-single .lobby-fields {
+  gap: 13px;
+}
+.peer-single .lobby-fields label {
+  min-width: 0;
+}
+.peer-room .scroll > h3:first-of-type {
+  margin-top: 0.45rem;
+}
+.peer-room a {
+  color: var(--gold);
+}
+
+.peer-room .lobby-fields details {
+  min-width: 0;
+}
+#peer-file {
+  width: 100%;
+  margin-bottom: 8px;
+}

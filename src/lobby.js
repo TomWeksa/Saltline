@@ -82,43 +82,60 @@ const Lobby = (() => {
   }
 
   const setup = () => `
-    <h3>Host on a computer</h3>
-    <p>Install Node.js 22 or newer. Download and extract the
-      <a href="https://github.com/TomWeksa/Saltline/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">Saltline source</a>.</p>
-    <p>To keep a world online without joining it, run <strong>Saltline-Dedicated</strong> in the extracted folder. Choose .cmd on Windows, .command on macOS or .sh on Linux.</p>
-    <details><summary>Start a dedicated server in a terminal</summary>
+    <details><summary>Dedicated server &amp; Wi-Fi discovery</summary>
+      <p>For an always-on server or automatic discovery on Wi-Fi, install Node.js 22 or newer on the host computer. Download and extract the
+        <a href="https://github.com/TomWeksa/Saltline/archive/refs/heads/main.zip" target="_blank" rel="noopener noreferrer">Saltline source</a>.</p>
+      <h3>Dedicated server</h3>
+      <p>Run <strong>Saltline-Dedicated</strong> in the extracted folder. Choose .cmd on Windows, .command on macOS or .sh on Linux. You can also start it from a terminal.</p>
       <code>node server/start.js dedicated --world harbour --launch</code>
-    </details>
-    <h3>Host while playing</h3>
-    <p>Run this command from the source folder to host your own world or find other worlds on Wi-Fi.</p>
-    <code>node server/start.js host</code>
-    <a class="lobby-launch" href="${launcher}">Open local lobby</a>
-    <small>${launcher}</small>`;
+      <h3>Local lobby</h3>
+      <p>Run this command from the source folder to host while playing or find other worlds on Wi-Fi.</p>
+      <code>node server/start.js host</code>
+      <a class="lobby-launch" href="${launcher}">Open local lobby</a>
+      <small>${launcher}</small>
+    </details>`;
 
-  const directActions = () => btn('lobbyOpen', 'Open') + btn('lobbySave', 'Save address');
-  const direct = () => `
-    <div id="lobby-saved">${favourites()}</div>
-    <h3>Join by address</h3>
+  const browser = () => `
+    <h3>Browser hosting &amp; pairing</h3>
+    <p>Play with friends or host without a survivor. Keep this page open and your device awake for guests to stay connected.</p>
+    <div class="stack">
+      ${mainBtn('browserHost:host', 'Host a world')}
+      ${btn('browserHost:join', 'Join a browser world')}
+    </div>
+    ${setup()}`;
+
+  const directActions = () => mainBtn('lobbyOpen', 'Open') + btn('lobbySave', 'Save address');
+  const direct = (quick) => `
+    <h3>${quick ? 'Server or browser invitation' : 'Join by address'}</h3>
     <div class="lobby-fields">
-      <input id="lobby-address" aria-label="Server address" placeholder="192.168.2.50:8731 or server URL" type="url"
-        maxlength="280" spellcheck="false" autocomplete="off" autocapitalize="none" enterkeyhint="go">
+      <input id="lobby-address" aria-label="Server address or browser invitation" placeholder="Paste address or invitation"
+        maxlength="66000" spellcheck="false" autocomplete="off" autocapitalize="none" enterkeyhint="go">
       <input id="lobby-label" aria-label="Server name (optional)" placeholder="Server name (optional)"
         maxlength="48" autocomplete="off" enterkeyhint="done">
       <div class="row" id="lobby-actions">${directActions()}</div>
       <p class="warn" id="lobby-link-error" role="alert"></p>
       <p class="good" id="lobby-feedback" role="status"></p>
     </div>
-    <p>Save a server in this lobby to find it again. An IP address or name alone uses port 8731. Other subnets must allow connections to the server.</p>`;
+    <p>Enter a server address such as 192.168.2.50 or paste a private invitation from your host. Server addresses default to port 8731.</p>
+    <div id="lobby-saved">${favourites()}</div>`;
 
   function openAddress(save) {
     const input = $('#lobby-address');
-    const url = address(input.value);
+    const raw = input.value.trim();
+    if (raw.split('#').at(-1).startsWith(PeerLink.tag)) {
+      if (!save) return PeerWorld.open(raw, 'join');
+      $('#lobby-feedback').textContent = '';
+      $('#lobby-link-error').textContent = 'Invitations are single-use. Choose Open to pair with the host.';
+      return;
+    }
+    const url = address(raw);
     if (url) {
       if (save) storeAddress(url, $('#lobby-label').value, input.dataset.saved);
       else location.assign(url);
     } else {
       $('#lobby-feedback').textContent = '';
-      $('#lobby-link-error').textContent = 'Enter a server address without a path, password or query.';
+      $('#lobby-link-error').textContent =
+        'Paste the full invitation or enter a server address without a path, password or query.';
       input.focus();
     }
   }
@@ -233,7 +250,7 @@ const Lobby = (() => {
         } catch {
           if (!root.isConnected) return;
           $('#lobby-status').textContent = 'Can’t reach this server. Retrying…';
-          if (!previous) port.innerHTML = setup();
+          if (!previous && !port.querySelector('details')) port.innerHTML = setup();
           $('#lobby-admin').hidden = true;
           games.replaceChildren();
           $('#lobby-wifi').hidden = true;
@@ -245,19 +262,20 @@ const Lobby = (() => {
     update();
   }
 
-  function open() {
+  function open(quick = false) {
     const online = Coop.available;
     const primary = online
       ? '<button data-a="lobbyWifi" id="lobby-wifi" hidden></button><div id="lobby-port">Contacting server…</div>'
-      : setup();
+      : browser();
     const games = online ? '<h3>On this Wi-Fi</h3><div id="lobby-games">Looking for worlds…</div>' : '';
-    const columns = online ? [primary, direct() + games] : [direct(), primary];
+    const joinPanel = direct(quick) + games;
+    const columns = online && !quick ? [primary, joinPanel] : [joinPanel, primary];
     show(
       'coop',
-      heading('Play together', 'Saltline / Co-op', 'radio') +
+      heading(quick ? 'Join by address' : 'Play together', 'Saltline / Co-op', 'radio') +
         `
       <div class="scroll">
-        <div class="lobby-top">
+        <div class="lobby-top" ${online ? '' : 'hidden'}>
           ${btn('browserHost', 'Browser hosting &amp; pairing')}
           <a id="lobby-admin" href="/admin" hidden>Manage server</a>
         </div>
@@ -268,6 +286,7 @@ const Lobby = (() => {
       'lobby'
     );
     const root = $('.lobby');
+    if (quick && matchMedia('(pointer: fine)').matches) $('#lobby-address').focus();
     root.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
       e.preventDefault();
@@ -349,8 +368,12 @@ const Lobby = (() => {
     }
   }
 
+  const temporaryHost = () => Coop.peer && Coop.host && PeerWorld.temporary;
   function crew() {
     if (!Coop.active) return open();
+    const hostAdvice = temporaryHost()
+      ? 'This session may not be saved. Download a backup from Manage &amp; invite before disconnecting everyone.'
+      : 'Ending the session saves the world and disconnects everyone.';
     show(
       'crew',
       heading('Crew', Coop.host ? 'Co-op / Hosting' : 'Co-op / Connected', 'radio') +
@@ -361,12 +384,13 @@ const Lobby = (() => {
             <p>The world keeps moving while this menu is open.</p></div>
           ${Coop.peer ? '' : '<div id="lobby-invites">Looking up invite addresses…</div>'}
         </div>
+        ${Coop.host && Coop.peer ? btn('browserHost:manage', svg('radio') + 'Manage &amp; invite') : ''}
         ${Coop.help()}
         <p>${
-          Coop.peer
-            ? 'Ask the browser host for a fresh invitation when you return.'
-            : Coop.host
-              ? 'Ending the session saves the world and disconnects everyone.'
+          Coop.host
+            ? hostAdvice
+            : Coop.peer
+              ? 'Ask the browser host for a fresh invitation when you return.'
               : 'Return to this address in the same browser to pick up where you left off.'
         }</p>
         <details><summary>Private survivor key</summary>
@@ -423,6 +447,9 @@ const Lobby = (() => {
 
   function handle(k, v) {
     switch (k) {
+      case 'lobbyAddress':
+        open(true);
+        break;
       case 'lobbyWifi':
         $('#lobby-games a')?.focus();
         break;
@@ -453,7 +480,11 @@ const Lobby = (() => {
         break;
       case 'lobbyEnd':
         $('#lobby-exit').innerHTML =
-          btn('lobbyLeave', 'Save and disconnect everyone', 'warn') + btn('crew', 'Cancel');
+          btn(
+            'lobbyLeave',
+            temporaryHost() ? 'Disconnect everyone' : 'Save and disconnect everyone',
+            'warn'
+          ) + btn('crew', 'Cancel');
         break;
       case 'lobbyLeave':
         leave();
