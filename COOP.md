@@ -7,20 +7,29 @@ One computer runs the world. Up to eight people can share the same coast, with s
 Open [Saltline](https://saltline.cabledknot9.chatgpt.site/) and choose **Download HTML** on the title screen. Open the saved `Saltline.html` in a browser. You can also play straight from the website. The game and its assets are in the file. Your saves stay in the browser, so keep using the same copy and browser or export backups.
 
 - **New world** or **Continue** plays solo, even offline.
-- **Join by address** takes a server address or a single-use browser invitation. Select **Open**. A server address takes you to that server's lobby. You can also open an invitation link directly on a device without the file.
+- **Join by address** takes a server address or a reusable browser invitation. Select **Open**. A server address takes you to that server's lobby. You can also open an invitation link directly on a device without the file.
 - **Host a world** opens the browser host. Choose **Host while you play** to take a survivor slot or **Host without playing** to leave all eight slots available on a spare device.
 
-### Browser hosting and pairing · Experimental
+### Invite friends
 
-1. Both devices need WebRTC. Start on the same home network. If a browser blocks hosting from a local file, try the web edition.
-2. While playing, open **Crew → Manage & invite**. A host without a survivor already has these controls open. Select **New invitation** for each guest and share the link privately.
-3. The guest opens the link or pastes it into **Join by address** in their own file. Select **Create reply** and send the reply back to the host. Where available you can also scan the QR codes.
-4. The host pastes or scans the reply and selects **Accept reply**. The guest picks a name and selects **Join world**. Returning guests can use their saved survivor key after checking the host.
+1. Use a browser with WebRTC and an internet connection. If your browser blocks hosting from a local file, try the web edition. Older downloads that ask for a reply need updating.
+2. Choose **Host a world**. If you’re playing, open **Crew → Manage & invite**. Select **Create invite** once and send the same link to your friends or show the QR code. Anyone who gets a copy can join while the invite is active.
+3. Each guest opens the link or pastes it into **Join by address** and chooses **Open**. Enter a name and select **Join world**. A returning survivor can load a saved key or enter a private key after checking the host.
+4. To stop new arrivals, choose **Revoke invite**. This also withdraws the listing. People already in the world stay connected. To remove someone, revoke the link, disconnect their survivor, then share a fresh invite with the remaining crew.
 5. Keep the hosting tab open, visible and awake. **Crew → End session** or **Save and stop** disconnects everyone. Reopen **Host a world** to resume the shared save in that browser. Both hosting modes use the same shared save, separate from solo slots.
 
 Use **Download backup** before moving the file or clearing browser storage. If the browser only allows a temporary world, download a backup before leaving. To move the shared world, choose **Host a world → Open a shared world backup** on the other device. Select your JSON file and choose a hosting mode. If that browser already has a shared save, check the names before confirming the replacement. When switching from a dedicated server, use new browser invitations for guests.
 
-The two browsers exchange network details directly. There is no public directory or relay. Pair again after a disconnect. Mobile sleep, background tabs, Wi-Fi isolation and separate subnets can interrupt or prevent a connection. Use a reachable server address if direct pairing fails.
+New browser connections use Saltline’s online service to exchange encrypted WebRTC connection details. The browsers then communicate directly. Game state, messages and survivor keys stay off the invitation service. The link’s secret stays in the URL fragment. The service expires pending connection requests after 45 seconds and an unattended listing or invite within 50 seconds of its last renewal. Mobile sleep, background tabs, Wi-Fi isolation and separate subnets can prevent direct connections. Use a reachable server address if needed.
+
+### Search for games
+
+Open **Join by address → Search for games**. Filter by world name, refresh or stop the search. A browser checks for listings every 12 seconds while the search is open and visible.
+
+- **Browser worlds** are hidden until the host chooses **Create invite → List in search**. **Hide from search** leaves the invite active. Search shows only the world name, player count and capacity. Choose a name you’re willing to share. To join, select **Enter invite** and paste the link.
+- **On this Wi-Fi** uses the optional launcher’s local multicast listener. It receives announcements from Saltline servers on directly connected private IPv4 networks. Choose a server and enter its code if required. Run with `--no-lan` to turn off local announcements and discovery.
+
+Browser search uses the same public IPv4 address or IPv6 /64 as a hint. The service matches a hash of the connection information. A shared provider address, VPN or shared accommodation may include strangers, and separate gateways can hide devices in your home. A listing never grants access. Private addresses are never probed. The local launcher is required to receive server broadcasts.
 
 ## Optional server tools
 
@@ -78,7 +87,7 @@ Try opening the laptop's private address in a browser on the other network. For 
 - **A second router using NAT** — devices on the main network may need an internal port mapping on the second router. For example, if that router is `192.168.1.20` on the main network, map TCP 8731 on that private interface to `192.168.2.50:8731`. Main-network guests then use `http://192.168.1.20:8731/`. Guests on the laptop's own network can keep using the laptop address. Leave internet-facing port forwarding off.
 - **Local DNS** — if your router already resolves a name such as `saltline.home.arpa` on both networks, you can use `http://saltline.home.arpa:8731/`.
 
-In the dashboard, **Set a custom join address** changes the invitation and QR code. It leaves router rules untouched. Under **Join by address**, give the server a label and select **Save address**. Open it from **Home servers** next time. Favourites are local to that browser and lobby address. They contain no codes or survivor keys. Nearby discovery stays on its local network.
+In the dashboard, **Set a custom join address** changes the invitation and QR code. It leaves router rules untouched. Under **Join by address**, give the server a label and select **Save address**. Open it from **Home servers** next time. Favourites are local to that browser and lobby address. They contain no codes or survivor keys. Launcher announcements stay on the local network.
 
 ### Network setup
 

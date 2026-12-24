@@ -67,7 +67,7 @@ def build():
     html = OUT / "Saltline.html"
     html.write_text(standalone(), encoding="utf-8")
     archive = OUT / "Saltline-source.zip"
-    patterns = ("index.html", "build.py", "README.md", "GUIDE.md", ".gitignore", "src/**/*", "server/**/*", "COOP.md", "Saltline-LAN.cmd", "Saltline-Dedicated.*", "launch/**/*", "assets/**/*", "tests/**/*")
+    patterns = ("index.html", "build.py", "README.md", "GUIDE.md", ".gitignore", "src/**/*", "server/**/*", "signal/**/*", "drizzle/*.sql", "COOP.md", "Saltline-LAN.cmd", "Saltline-Dedicated.*", "launch/**/*", "assets/**/*", "tests/**/*")
     with ZipFile(archive, "w", compression=ZIP_DEFLATED) as bundle:
         for pattern in patterns:
             for source in sorted(ROOT.glob(pattern)):

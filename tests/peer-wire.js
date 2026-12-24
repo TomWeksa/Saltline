@@ -99,11 +99,13 @@ async function pair(t, onRequest) {
   const { wire, pcs } = fixture();
   const events = [];
   const host = wire.create({
+    initiator: false,
     onRequest,
     onOpen: () => events.push('host open'),
     onClose: () => events.push('host closed'),
   });
   const guest = wire.create({
+    initiator: true,
     onOpen: () => events.push('guest open'),
     onClose: () => events.push('guest closed'),
   });
@@ -111,18 +113,20 @@ async function pair(t, onRequest) {
     host.close();
     guest.close();
   });
-  const invite = await host.offer();
-  const reply = await guest.answer('https://example.org/host#' + invite);
-  await host.accept(reply);
-  assert.equal(pcs[1].remote.sdp, sdp + candidate);
-  assert.equal(pcs[0].remote.type, 'answer');
-  const server = pcs[0].dc,
-    client = new Channel();
+  // The guest makes the offer, but only the host handles game requests.
+  const offer = await guest.offer();
+  const reply = await host.answer(offer);
+  await guest.accept(reply);
+  assert.equal(pcs[0].remote.sdp, sdp + candidate);
+  assert.equal(pcs[1].remote.type, 'answer');
+  const server = new Channel(),
+    client = pcs[1].dc;
   server.other = client;
   client.other = server;
   client.readyState = server.readyState = 'open';
   // Some implementations deliver an open channel before the open event.
-  pcs[1].ondatachannel({ channel: client });
+  pcs[0].ondatachannel({ channel: server });
+  await turn();
   server.onopen();
   client.onopen();
   await turn();

@@ -1,8 +1,7 @@
 'use strict';
 
-// WebRTC signalling stays between the two people pairing. No world state,
-// passwords or survivor keys go in the link. Wait for gathering to finish
-// because there is no signalling server to carry additional candidates.
+// Encrypted invitations carry complete WebRTC descriptions. Gather local
+// candidates before sending each description over the signalling channel.
 const PeerLink = (() => {
   const tag = 'saltline1.';
   const encoder = new TextEncoder();
@@ -59,7 +58,7 @@ const PeerLink = (() => {
         : 'Use the reply from the person you invited.'
     );
   }
-  function create({ onOpen, onClose, onRequest, iceServers = [] }) {
+  function create({ onOpen, onClose, onRequest, iceServers = [], initiator = !!onRequest }) {
     const pc = new RTCPeerConnection({ iceServers });
     let dc,
       ended = false,
@@ -181,7 +180,7 @@ const PeerLink = (() => {
       dc.onopen = ready;
       if (dc.readyState === 'open') queueMicrotask(ready);
     }
-    if (onRequest) attach(pc.createDataChannel('saltline'));
+    if (initiator) attach(pc.createDataChannel('saltline'));
     else pc.ondatachannel = (e) => attach(e.channel);
     async function local(desc) {
       await pc.setLocalDescription(desc);

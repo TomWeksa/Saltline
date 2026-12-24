@@ -139,8 +139,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 6px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .lobby-top a {
@@ -148,6 +148,50 @@
   align-items: center;
   min-height: 44px;
   padding: 0 10px;
+}
+
+#lobby-search {
+  color: var(--gold);
+  border-color: #ffc07180;
+}
+
+#lobby-scope {
+  font-size: 14px;
+  color: #d1d9ce;
+}
+
+#lobby-results {
+  border-block: 1px solid var(--rule);
+  padding: 12px 0 16px;
+  margin-bottom: 18px;
+}
+
+.lobby-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.lobby-filters input {
+  flex: 1;
+}
+
+#lobby-count {
+  color: var(--good);
+}
+
+#lobby-browser-games .lobby-world {
+  margin-bottom: 0;
+}
+
+#lobby-browser-games .small {
+  padding: 0 12px;
+}
+
+#lobby-saved + #lobby-network {
+  margin-top: 18px;
 }
 
 #lobby-actions {
@@ -311,6 +355,7 @@
 }
 
 .lobby-saved-list,
+#lobby-browser-games,
 #lobby-games {
   max-height: 15rem;
   overflow: auto;
@@ -326,6 +371,12 @@
 }
 
 @media (max-width: 690px) {
+  #lobby-count {
+    width: 100%;
+  }
+  .lobby-top button {
+    flex: 1 auto;
+  }
   #lobby-wifi {
     display: flex;
     color: var(--good);

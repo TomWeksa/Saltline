@@ -26,9 +26,8 @@ function network(t) {
   const sockets = [],
     timers = [];
   let adapters = { wlan0: adapter(WiFi) };
-  let now = Date.now();
+  let now = 0;
   t.mock.method(os, 'networkInterfaces', () => adapters);
-  t.mock.method(Date, 'now', () => now);
   t.mock.method(globalThis, 'setInterval', (fn, ms) => {
     const timer = { fn, ms, unref() {} };
     timers.push(timer);
@@ -93,7 +92,7 @@ function network(t) {
     socket: () => sockets.at(-1),
     start(args) {
       const before = sockets.length;
-      const lan = startLan({ port: 8011, ...args });
+      const lan = startLan({ port: 8011, now: () => now, ...args });
       sockets.slice(before).forEach((s) => s.ready());
       t.after(() => lan.close());
       return lan;
@@ -154,6 +153,7 @@ test('Only valid on-link endpoints can enter a listing, and fresh endpoints are 
     { name: 'bad\nname' },
     { mode: 'private' },
     { locked: 'no' },
+    { offline: 'false' },
     { id: '../world' },
     { port: 0 },
     { port: 65536 },
@@ -243,4 +243,107 @@ test('Optional .local convenience answers only its own advertised IPv4 name', (t
   assert.equal(resumed.hostname, savedName);
   shared = { ...world, id: world.id + '_second' };
   assert.notEqual(resumed.hostname, savedName);
+});
+
+test('A replacement world occupies one row even if the previous host stopped abruptly', (t) => {
+  const net = network(t);
+  const lan = net.start();
+  const socket = net.socket();
+  const original = { ...world, saltline: 1, port: 8731 };
+  const next = { ...original, id: 'different-world-key', name: 'New Harbour' };
+  socket.receive(original);
+  socket.receive(next);
+  socket.receive({ ...original, offline: true });
+  assert.deepEqual(
+    lan.list().map((w) => w.id),
+    [next.id]
+  );
+  // Time changes on a disconnected laptop should not retain stale sessions.
+  t.mock.method(Date, 'now', () => 1);
+  net.elapse(7201);
+  assert.deepEqual(lan.list(), []);
+});
+
+test('A clean exit withdraws only the currently advertised world on its active links', (t) => {
+  const net = network(t);
+  const viewer = net.start();
+  const listener = net.socket();
+  net.adapters({ wlan0: adapter(WiFi), Ethernet: adapter(wired) });
+  const host = net.start({ port: 8731, advertise: () => ({ ...world, code: 'never', preferred: 'never' }) });
+  const socket = net.socket();
+  listener.receive(socket.sent[0].packet);
+  assert.equal(viewer.list().length, 1);
+  let stopped = 0;
+  host.close(() => stopped++);
+  assert.equal(stopped, 1);
+  assert(socket.closed);
+  const departures = socket.sent.slice(2);
+  assert.deepEqual(
+    departures.map((m) => m.address),
+    [WiFi, wired]
+  );
+  for (const m of departures)
+    assert.deepEqual(JSON.parse(m.packet), { saltline: 1, port: 8731, ...world, offline: true });
+  listener.receive(departures[0].packet);
+  assert.deepEqual(viewer.list(), []);
+});
+
+test('A former world is never announced on a newly joined network', (t) => {
+  const net = network(t);
+  let current = world;
+  const host = net.start({ advertise: () => current });
+  const socket = net.socket();
+  assert.equal(socket.sent.length, 1);
+  current = null;
+  net.adapters({
+    wlan0: adapter(wired),
+    vmnet0: adapter(WiFi),
+    invalid: [{ address: other, netmask: '255.0.255.0' }],
+  });
+  net.timer().fn();
+  assert.deepEqual([...socket.joined], [wired]);
+  assert.deepEqual(host.list(), []);
+  assert.equal(socket.sent.length, 1);
+});
+
+test('Only a direct local lobby receives the private discovery list', async (t) => {
+  const net = network(t);
+  let search = net.start({ advertise: () => world });
+  net.socket().receive({ ...world, id: 'a_second_world_id', saltline: 1, port: 8844 });
+  const { httpGame } = require('../server/start');
+  const server = httpGame({
+    mode: 'host',
+    getSession: () => ({ summary: () => world, world: {} }),
+    nearby: () => search,
+    urls: () => [],
+  });
+  // Invoke the request handler with in-memory streams. No listener is opened.
+  const info = async (remoteAddress, host = '127.0.0.1:8011', extra = {}) => {
+    const req = {
+      url: '/api/info',
+      method: 'POST',
+      socket: { remoteAddress },
+      headers: { host, origin: 'http://' + host, 'content-type': 'application/json', ...extra },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from('{}');
+      },
+    };
+    let result;
+    await server.listeners('request')[0](req, {
+      setHeader() {},
+      end(text) {
+        result = JSON.parse(text);
+      },
+    });
+    return result.lan;
+  };
+  assert.deepEqual(
+    (await info('127.0.0.1')).map((w) => w.id),
+    [world.id, 'a_second_world_id']
+  );
+  assert.deepEqual(await info(other), []);
+  assert.deepEqual(await info('127.0.0.1', WiFi + ':8011'), []);
+  assert.deepEqual(await info('127.0.0.1', undefined, { 'x-forwarded-for': other }), []);
+  search = undefined;
+  assert.deepEqual(await info('127.0.0.1'), []);
 });

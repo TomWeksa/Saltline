@@ -4,18 +4,24 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Shared invites and game search
+
+- [ ] Test file-to-file and website invites on phones and desktops. Check that several people can use one QR code or link concurrently and the host gets no confirmation prompts. Test a returning survivor key, cancellation, a full coast and reconnecting while the host is playing.
+- [ ] Check listing is off by default. Search by name across Wi-Fi, with another gateway, with the launcher, over IPv6 and through a shared internet connection. Verify names and counts only for browser listings, Hide from search, Stop search, immediate revocation, expiry after sleep and a fresh invite. Verify existing crew stay connected on revocation.
+- [ ] Check blocked internet, a restricted network, lost requests, power-saving mode, a backgrounded host, legacy links and changes to the home router. Check local launcher discovery with --no-lan disabled and enabled, including clean departure and a sudden disconnect.
+
 ### Single HTML and browser host
 
 - [ ] Try Download HTML on desktop and phone, then launch the saved file offline. Check fresh and occupied solo slots, New world, Continue, Worlds, Join by address and Host a world at 320 × 568 and in short landscape. Check the local file hides the download link.
-- [ ] Join a server from a local file. Pair two copies by pasting a long invitation, a raw code and a website link. Try the website QR route without the file. Check that single-use links never appear in saved addresses.
-- [ ] Host while playing. Leave and reopen Crew → Manage & invite during pairing. Have two guests join, try concurrent looting, pause, vote on rest, disconnect a guest and end the session. Reload in both hosting modes and check survivors, shared progress and untouched solo slots.
+- [ ] Join a server from a local file. Try the website QR route without the file and check that invites never appear in saved addresses.
+- [ ] Host while playing. Leave and reopen Crew → Manage & invite while a guest connects. Have two guests join, try concurrent looting, pause, vote on rest, disconnect a guest and end the session. Reload in both hosting modes and check survivors, shared progress and untouched solo slots.
 - [ ] Check duplicate hosting tabs, missing WebRTC, denied storage, a failed save and the temporary-host backup and exit warnings. Restore a downloaded backup in the HTML file and on a disposable server. Check both survivors. Verify a damaged file and a cancelled replacement leave the existing world untouched.
 
 ### Home servers and browser hosting
 
 - [ ] Start each dedicated launcher on Windows, macOS and Linux. Verify dashboard access only on the host, empty clock policy, active pause, joining and leaving, code change, disconnect, deliberate shutdown, interrupted restart and recovery. Test opt-in login startup and removal using a disposable account.
 - [ ] Verify invites and QR codes on phones, direct addresses on a routed subnet and internal NAT mapping on a second router, bookmarked hosts, local DNS, firewall denial and a preferred address. Verify discovery remains local.
-- [ ] Test real WebRTC pairings on different desktop and phone browsers, invitation QR, paste and camera scanning, rejection, duplicate tab protection, repeat invites, switching apps, dropped links, return by private key, browser reload and a downloaded world on Node. Compare clock and shared inventory across eight peers.
+- [ ] Test real WebRTC pairings on different desktop and phone browsers, invitation QR, paste and camera scanning, revoked invites, duplicate tab protection, repeat invites, switching apps, dropped links, return by private key, browser reload and a downloaded world on Node. Compare clock and shared inventory across eight peers.
 - [ ] Let a world run empty through tide changes, rain, heater depletion, crop growth and wildlife movement, then rejoin. Compare the paused policy and confirm absent survivors stayed suspended. Restore a backup during an active rest and during work. Rejoin from separate browsers and verify saved items.
 
 

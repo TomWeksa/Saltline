@@ -40,11 +40,17 @@ function links(warn) {
   const rank = (name) => (/^(wi-?fi|wireless|wl|en0)/i.test(name) ? 0 : 1);
   adapters.sort(([a], [b]) => rank(a) - rank(b));
   for (const [name, rows] of adapters) {
-    if (/^(docker|virbr|veth|br-|tailscale|utun|tun\d|tap\d|wg\d)/i.test(name)) continue;
+    if (
+      /^(docker|virbr|veth|br-|vmnet|vmware|vboxnet|virtualbox|tailscale|wireguard|utun|tun\d|tap\d|wg\d)/i.test(
+        name
+      )
+    )
+      continue;
     for (const { internal, address, netmask } of rows || []) {
       if (internal || !privateIPv4(address) || !isIPv4(netmask)) continue;
       const mask = numeric(netmask);
-      if (mask) found.set(address, mask);
+      // Ignore point-to-self links and malformed masks.
+      if (mask && mask !== -1 && (mask | (mask - 1)) === -1) found.set(address, mask);
     }
   }
   return found;
@@ -129,7 +135,13 @@ function mdnsAnswer(packet, hostname, address, senderPort) {
   };
 }
 
-function startLan({ port, advertise = () => null, warn = () => {}, mdns = false }) {
+function startLan({
+  port,
+  advertise = () => null,
+  warn = () => {},
+  mdns = false,
+  now = () => performance.now(),
+}) {
   if (!validPort(port)) throw new RangeError('Expected the listening HTTP port.');
   const peers = new Map();
   const services = [];
@@ -137,7 +149,10 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
   let closed = false;
   let networks = links(report);
   let lastWorld;
-  let lastReply = 0;
+  let lastReply = -Infinity;
+  // When changing networks, never send the old world's departure to a
+  // newly joined interface that didn't receive its original announcement.
+  let previousLinks = new Set();
 
   function report(message, error) {
     if (closed || warnings.has(message)) return;
@@ -153,7 +168,7 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
     socket.on('message', (packet, sender) => {
       if (closed) return;
       const local = localLink(networks, sender.address);
-      if (local) onMessage(packet, sender, local);
+      if (local && lane.members.has(local)) onMessage(packet, sender, local);
     });
     socket.bind(number, '0.0.0.0', () => {
       if (closed) return;
@@ -196,11 +211,15 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
 
   // Select an interface only after the preceding send has completed. This
   // keeps asynchronous socket lookups from routing every beacon over one NIC.
-  function announce(payload) {
-    const pending = [...discovery.members];
+  function announce(entry, offline, done) {
+    const { id, name, mode, count, limit, locked } = entry;
+    const payload = Buffer.from(
+      JSON.stringify({ saltline: 1, port, id, name, mode, count, limit, locked, offline })
+    );
+    const pending = [...discovery.members].filter((ip) => !offline || previousLinks.has(ip));
     const next = (err) => {
       if (err) report('Cannot announce this world', err);
-      if (closed || !pending.length) return;
+      if (!services.length || !pending.length || (closed && !offline)) return done?.();
       try {
         discovery.socket.setMulticastInterface(pending.shift());
         discovery.socket.send(payload, discoveryPort, group, next);
@@ -221,11 +240,18 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
     }
     if (data?.saltline !== 1 || (networks.has(sender.address) && data.port === port)) return;
     const entry = listing(data, sender.address, data.port);
-    if (!entry) return;
+    if (!entry || (data.offline !== undefined && typeof data.offline !== 'boolean')) return;
     const old = peers.get(entry.id);
-    if (old && old.entry.url !== entry.url && old.expires > Date.now()) return;
+    const time = now();
+    if (old && old.entry.url !== entry.url && old.expires > time) return;
     if (data.offline === true) return peers.delete(entry.id);
-    if (old || peers.size < 128) peers.set(entry.id, { entry, expires: Date.now() + lifetime });
+    // An endpoint serves exactly one world. A restart on the same port
+    // supersedes its old listing even if we missed the departure packet.
+    if (!old || old.entry.url !== entry.url)
+      for (const [id, row] of peers) {
+        if (row.entry.url === entry.url || row.expires <= time) peers.delete(id);
+      }
+    if (old || peers.size < 128) peers.set(entry.id, { entry, expires: time + lifetime });
   }
 
   function own() {
@@ -237,19 +263,17 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
     if (closed) return;
     networks = links(report);
     for (const lane of services) update(lane);
+    const time = now();
     for (const [id, row] of peers) {
-      if (row.expires <= Date.now() || !localLink(networks, new URL(row.entry.url).hostname))
-        peers.delete(id);
+      if (row.expires <= time || !localLink(networks, new URL(row.entry.url).hostname)) peers.delete(id);
     }
     const current = own();
-    const broadcast = (entry, offline) => {
-      const { id, name, mode, count, limit, locked } = entry;
-      announce(
-        Buffer.from(JSON.stringify({ saltline: 1, port, id, name, mode, count, limit, locked, offline }))
-      );
+    const publish = () => {
+      if (current && !closed) announce(current, false);
     };
-    if (lastWorld && lastWorld.id !== current?.id) broadcast(lastWorld, true);
-    if (current) broadcast(current, false);
+    if (lastWorld && lastWorld.id !== current?.id) announce(lastWorld, true, publish);
+    else publish();
+    previousLinks = new Set(discovery.members);
     lastWorld = current;
   }
 
@@ -257,12 +281,12 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
   const dns =
     mdns &&
     service(mdnsGroup, mdnsPort, 255, (packet, sender, local) => {
-      if (Date.now() - lastReply < 200) return;
+      if (now() - lastReply < 200) return;
       const label = localName(own());
       if (!label) return;
       const answer = mdnsAnswer(packet, label, local, sender.port);
       if (!answer) return;
-      lastReply = Date.now();
+      lastReply = now();
       try {
         if (!answer.unicast) dns.socket.setMulticastInterface(local);
         dns.socket.send(answer.payload, sender.port, answer.unicast ? sender.address : mdnsGroup);
@@ -279,24 +303,36 @@ function startLan({ port, advertise = () => null, warn = () => {}, mdns = false 
     list() {
       if (closed) return [];
       const self = own();
+      const time = now();
       const others = [...peers.values()]
-        .filter((row) => row.expires > Date.now() && row.entry.id !== self?.id)
+        .filter((row) => row.expires > time && row.entry.id !== self?.id)
         .map((row) => ({ ...row.entry }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return self ? [self, ...others] : others;
     },
-    close() {
+    close(done) {
       if (closed) return;
       closed = true;
       clearInterval(timer);
       peers.clear();
-      for (const { socket } of services) {
-        try {
-          socket.close();
-        } catch (error) {
-          if (error.code !== 'ERR_SOCKET_DGRAM_NOT_RUNNING') throw error;
+      // A final best-effort packet retires the world from other lobbies.
+      // Bound the drain so an interface removed at shutdown cannot hang it.
+      let timeout;
+      const finish = () => {
+        if (!services.length) return;
+        clearTimeout(timeout);
+        for (const { socket } of services.splice(0)) {
+          try {
+            socket.close();
+          } catch (error) {
+            if (error.code !== 'ERR_SOCKET_DGRAM_NOT_RUNNING') throw error;
+          }
         }
-      }
+        done?.();
+      };
+      if (!lastWorld) return finish();
+      timeout = setTimeout(finish, 200);
+      announce(lastWorld, true, finish);
     },
   };
 }

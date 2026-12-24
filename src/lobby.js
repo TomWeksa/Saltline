@@ -8,6 +8,9 @@ const Lobby = (() => {
 
   function address(value) {
     const raw = String(value || '').trim();
+    // A damaged or outdated invite can resemble a DNS name. Never navigate
+    // to it or put it in the address book when invite parsing fails.
+    if (/^(?:https?:\/\/)?saltline\d+\.[a-z\d_-]{16,}\/?$/i.test(raw)) return '';
     const parts = /^(https?:\/\/)?([a-z\d.-]+|\[[a-f\d:.]+\])(?::(\d{1,5}))?\/?$/i.exec(raw);
     if (!parts || raw.length > 280) return '';
     try {
@@ -96,7 +99,7 @@ const Lobby = (() => {
     </details>`;
 
   const browser = () => `
-    <h3>Browser hosting &amp; pairing</h3>
+    <h3>Browser hosting &amp; invites</h3>
     <p>Play with friends or host without a survivor. Keep this page open and your device awake for guests to stay connected.</p>
     <div class="stack">
       ${mainBtn('browserHost:host', 'Host a world')}
@@ -122,10 +125,11 @@ const Lobby = (() => {
   function openAddress(save) {
     const input = $('#lobby-address');
     const raw = input.value.trim();
-    if (raw.split('#').at(-1).startsWith(PeerLink.tag)) {
+    if (SaltlineInvites.parse(raw)) {
       if (!save) return PeerWorld.open(raw, 'join');
       $('#lobby-feedback').textContent = '';
-      $('#lobby-link-error').textContent = 'Invitations are single-use. Choose Open to pair with the host.';
+      $('#lobby-link-error').textContent =
+        'Only server addresses can be saved. Choose Open to join by invite.';
       return;
     }
     const url = address(raw);
@@ -144,24 +148,170 @@ const Lobby = (() => {
     const type = w.mode === 'dedicated' ? 'Dedicated' : 'Hosted';
     const count = Number(w.count) + ' / ' + Number(w.limit);
     const access = w.locked ? 'Code required' : 'Open';
-    return `<div><strong>${escapedText(w.name)}</strong>${tag(type + ' · ' + count + ' · ' + access)}</div>`;
+    return `<div><strong><bdi>${escapedText(w.name)}</bdi></strong>${tag(type + ' · ' + count + ' · ' + access)}</div>`;
   }
 
   function nearby(info) {
-    if (!info.local) return text('Open the local launcher on your computer to discover other worlds.');
-    const list = [];
-    for (const w of info.lan) {
-      const url = address(w.url);
-      if (!url || w.id === info.world?.id) continue;
-      const i = list.length;
-      list.push(`<div class="lobby-pair"><a id="lobby-near-${i}" class="lobby-world" href="${url}" rel="noreferrer">
+    if (!info?.local) return [];
+    return info.lan
+      .filter((w) => w.id !== info.world?.id)
+      .map((w) => ({ ...w, url: address(w.url) }))
+      .filter((w) => w.url);
+  }
+
+  function lanCard(w, i) {
+    return `<div class="lobby-pair"><a id="lobby-near-${i}" class="lobby-world" href="${w.url}" rel="noreferrer">
         ${picture(w.mode === 'host' ? 'tent' : 'chart')}
-        <div>${worldSummary(w)}<small>${escapedText(new URL(url).host)}</small></div>
-        </a>${btn('lobbyBookmark:' + i, 'Save', 'small')}</div>`);
+        <div>${worldSummary(w)}<small>${escapedText(new URL(w.url).host)}</small></div>
+        </a>${btn('lobbyBookmark:' + i, 'Save', 'small')}</div>`;
+  }
+
+  // Browser listings are public hints only. No address, identifier or invite
+  // from a listing can turn into a link or be used to start a connection.
+  function browserCard(w, i) {
+    return `<div class="lobby-pair">
+      <div class="lobby-world" id="browser-game-${i}"><div><strong><bdi>${escapedText(w.name)}</bdi></strong>
+        ${tag(Number(w.count) + ' / ' + Number(w.limit) + ' · Invite required')}</div></div>
+      <button class="small" aria-describedby="browser-game-${i}">Enter invite</button>
+    </div>`;
+  }
+
+  const searchPanel = (online) => `
+    <div class="lobby-top">
+      <button id="lobby-search" aria-controls="lobby-results" aria-expanded="false" aria-describedby="lobby-scope">${svg('radio')}Search for games</button>
+      <span id="lobby-scope">Browser search uses Saltline’s online directory.</span>
+      ${online ? btn('browserHost', 'Browser hosting &amp; invites') : ''}
+      <a id="lobby-admin" href="/admin" hidden>Manage server</a>
+    </div>
+    <section id="lobby-results" aria-label="Game search" hidden>
+      <div class="lobby-filters">
+        <input id="lobby-filter" aria-label="Filter by world name" type="search" placeholder="Filter by world name"
+          maxlength="80" spellcheck="false" autocomplete="off">
+        <button id="lobby-refresh">Refresh</button>
+        <span id="lobby-count" class="tag" role="status"></span>
+      </div>
+      <div id="lobby-listings" ${online ? 'class="lobby-grid"' : ''}>
+        <div>
+          <h3>Browser worlds · same internet connection</h3>
+          <p>May include other networks sharing this connection. You still need the host’s invite.</p>
+          <div id="lobby-browser-games"></div>
+        </div>
+      </div>
+    </section>`;
+
+  function discovery(root) {
+    const toggle = $('#lobby-search');
+    const panel = $('#lobby-results');
+    const filter = $('#lobby-filter');
+    const refresh = $('#lobby-refresh');
+    const browserGames = $('#lobby-browser-games');
+    const wifi = $('#lobby-network');
+    const home = wifi?.parentNode;
+    const games = $('#lobby-games');
+    let lan = [],
+      worlds = [],
+      lastLan,
+      lastBrowser,
+      timer,
+      generation = 0;
+    let lanStatus = 'Looking for worlds…';
+    let browserStatus;
+
+    function render() {
+      const query = panel.hidden ? '' : filter.value.trim().toLowerCase();
+      const matches = (w) => w.name.toLowerCase().includes(query);
+      const local = lan.filter(matches);
+      if (wifi) {
+        const cards =
+          local.map(lanCard).join('') || text(lan.length ? 'No matching Wi-Fi worlds.' : lanStatus);
+        if (lastLan !== cards) games.innerHTML = lastLan = cards;
+        const jump = $('#lobby-wifi');
+        jump.hidden = !panel.hidden || !lan.length;
+        jump.textContent = 'On this Wi-Fi · ' + lan.length + (lan.length === 1 ? ' world' : ' worlds');
+      }
+      if (panel.hidden) return;
+      const visible = worlds.filter(matches);
+      const cards =
+        visible.map(browserCard).join('') ||
+        text(worlds.length ? 'No matching browser worlds.' : browserStatus);
+      if (lastBrowser !== cards) browserGames.innerHTML = lastBrowser = cards;
+      const count = local.length + visible.length;
+      const total = lan.length + worlds.length;
+      const summary = (query ? count + ' of ' : '') + total + (total === 1 ? ' game' : ' games');
+      if ($('#lobby-count').textContent !== summary) $('#lobby-count').textContent = summary;
     }
-    return (
-      list.join('') || text('No other worlds in sight. Keep this open to find games, or ask for an address.')
-    );
+
+    function setLan(info) {
+      lan = nearby(info);
+      lanStatus = !info
+        ? 'Wi-Fi listings unavailable.'
+        : info.local
+          ? 'No other worlds in sight. Keep this open to find games, or ask for an address.'
+          : 'Open the local launcher on your computer to discover other worlds.';
+      render();
+    }
+
+    // Poll only after an explicit search. Ignore a late response if this
+    // lobby was closed or a new search has since started.
+    async function update() {
+      if (!root.isConnected || panel.hidden) return;
+      clearTimeout(timer);
+      if (!document.hidden && !ui.inert) {
+        const request = generation;
+        refresh.disabled = true;
+        let found;
+        try {
+          found = await SaltlineInvites.search();
+        } catch {
+          found = null;
+        }
+        if (request !== generation || !root.isConnected) return;
+        worlds = Array.isArray(found)
+          ? found.filter(
+              (w) => typeof w?.name === 'string' && Number.isInteger(w.count) && Number.isInteger(w.limit)
+            )
+          : [];
+        browserStatus = Array.isArray(found)
+          ? 'No browser worlds listed. You can still join with an invite.'
+          : 'Browser search unavailable. Try again or ask the host for an invite.';
+        refresh.disabled = false;
+        render();
+      }
+      timer = setTimeout(update, 12000);
+    }
+
+    function toggleSearch() {
+      panel.hidden = !panel.hidden;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      toggle.innerHTML = panel.hidden ? svg('radio') + 'Search for games' : svg('close') + 'Stop search';
+      if (wifi) (panel.hidden ? home : $('#lobby-listings')).append(wifi);
+      clearTimeout(timer);
+      generation++;
+      worlds = [];
+      filter.value = '';
+      browserStatus = 'Searching for browser worlds…';
+      render();
+      if (panel.hidden) {
+        browserGames.replaceChildren();
+        lastBrowser = null;
+      } else update();
+    }
+
+    const refreshLan = wifi && browse(root, setLan);
+    toggle.addEventListener('click', toggleSearch);
+    filter.addEventListener('input', render);
+    refresh.addEventListener('click', () => {
+      refreshLan?.();
+      update();
+    });
+    browserGames.addEventListener('click', (e) => {
+      if (!e.target.closest('button')) return;
+      toggleSearch();
+      const input = $('#lobby-address');
+      if (input.dataset.saved) editFavourite();
+      input.focus();
+      input.select();
+    });
   }
 
   const field = (id, label, hint, attrs) => `<label>${tag(label)}
@@ -217,13 +367,16 @@ const Lobby = (() => {
   }
 
   // Preserve input, scroll position and keyboard focus across discovery updates.
-  function browse(root) {
+  function browse(root, setLan) {
     const port = $('#lobby-port');
-    const games = $('#lobby-games');
-    let previous, lastGames;
+    let previous,
+      timer,
+      pending = false;
     async function update() {
-      if (!root.isConnected) return;
+      if (!root.isConnected || pending) return;
+      clearTimeout(timer);
       if (!document.hidden && !ui.inert) {
+        pending = true;
         try {
           const info = await Coop.info();
           if (!root.isConnected) return;
@@ -237,29 +390,22 @@ const Lobby = (() => {
             if (name && $('#lobby-name')) $('#lobby-name').value = name;
             previous = key;
           } else if (w && $('#lobby-world')) $('#lobby-world').innerHTML = worldSummary(w);
-          const next = nearby(info);
-          if (lastGames !== next) {
-            games.innerHTML = next;
-            const jump = $('#lobby-wifi');
-            const count = games.querySelectorAll('a').length;
-            jump.hidden = !count;
-            jump.textContent = 'On this Wi-Fi · ' + count + (count === 1 ? ' world' : ' worlds');
-          }
-          lastGames = next;
+          setLan(info);
           $('#lobby-status').textContent = '';
         } catch {
           if (!root.isConnected) return;
           $('#lobby-status').textContent = 'Can’t reach this server. Retrying…';
           if (!previous && !port.querySelector('details')) port.innerHTML = setup();
           $('#lobby-admin').hidden = true;
-          games.replaceChildren();
-          $('#lobby-wifi').hidden = true;
-          lastGames = null;
+          setLan(null);
+        } finally {
+          pending = false;
         }
       }
-      setTimeout(update, 3500);
+      timer = setTimeout(update, 3500);
     }
     update();
+    return update;
   }
 
   function open(quick = false) {
@@ -267,7 +413,9 @@ const Lobby = (() => {
     const primary = online
       ? '<button data-a="lobbyWifi" id="lobby-wifi" hidden></button><div id="lobby-port">Contacting server…</div>'
       : browser();
-    const games = online ? '<h3>On this Wi-Fi</h3><div id="lobby-games">Looking for worlds…</div>' : '';
+    const games = online
+      ? '<div id="lobby-network"><h3>On this Wi-Fi</h3><div id="lobby-games">Looking for worlds…</div></div>'
+      : '';
     const joinPanel = direct(quick) + games;
     const columns = online && !quick ? [primary, joinPanel] : [joinPanel, primary];
     show(
@@ -275,10 +423,7 @@ const Lobby = (() => {
       heading(quick ? 'Join by address' : 'Play together', 'Saltline / Co-op', 'radio') +
         `
       <div class="scroll">
-        <div class="lobby-top" ${online ? '' : 'hidden'}>
-          ${btn('browserHost', 'Browser hosting &amp; pairing')}
-          <a id="lobby-admin" href="/admin" hidden>Manage server</a>
-        </div>
+        ${searchPanel(online)}
         <p id="lobby-status" class="warn" role="status"></p>
         <div class="lobby-grid"><div>${columns[0]}</div><div>${columns[1]}</div></div>
         ${Coop.help()}
@@ -286,14 +431,15 @@ const Lobby = (() => {
       'lobby'
     );
     const root = $('.lobby');
-    if (quick && matchMedia('(pointer: fine)').matches) $('#lobby-address').focus();
+    if (quick && matchMedia('(pointer: fine)').matches) $('#lobby-address').focus({ preventScroll: true });
     root.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
       e.preventDefault();
+      if (e.target.id === 'lobby-filter') return;
       if (e.target.id === 'lobby-label') openAddress(true);
       else e.target.closest('.lobby-fields').querySelector('button').click();
     });
-    if (online) browse(root);
+    discovery(root);
   }
 
   async function join() {
@@ -390,7 +536,7 @@ const Lobby = (() => {
           Coop.host
             ? hostAdvice
             : Coop.peer
-              ? 'Ask the browser host for a fresh invitation when you return.'
+              ? 'Use the host’s invite and the same survivor name to return.'
               : 'Return to this address in the same browser to pick up where you left off.'
         }</p>
         <details><summary>Private survivor key</summary>

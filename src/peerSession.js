@@ -32,7 +32,7 @@ const PeerSession = (() => {
       }
       const auth = link.survivor;
       if (!auth || body.id !== auth.id || body.ticket !== auth.ticket)
-        throw Object.assign(Error('Rejoin with a new invitation.'), { status: 410 });
+        throw Object.assign(Error('Rejoin with an active invitation.'), { status: 410 });
       if (route === 'sync') return server.sync(body);
       if (route === 'leave') {
         server.leave(server.auth(body));

@@ -286,11 +286,11 @@ function main() {
   });
   const stop = () => {
     clearInterval(timer);
-    lan?.close();
     server.close();
     server.closeAllConnections();
     session?.flush();
-    process.exit(0);
+    if (lan) lan.close(() => process.exit(0));
+    else process.exit(0);
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

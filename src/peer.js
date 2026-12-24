@@ -12,7 +12,9 @@ const PeerWorld = (() => {
   let db,
     server,
     guest,
-    pending,
+    invitation,
+    listing = false,
+    signalStatus = '',
     release,
     wake,
     interval,
@@ -263,14 +265,12 @@ const PeerWorld = (() => {
     const auth = link.survivor;
     if (server && auth && server.clients.get(auth.id)?.ticket === auth.ticket)
       server.leave(server.clients.get(auth.id));
-    if (pending === link) pending = null;
-    if (!pending) resetInvite();
+
     status();
   }
   function releaseHost() {
     clearInterval(interval);
-    pending?.close();
-    pending = null;
+    revoke();
     for (const link of peers) link.close();
     peers.clear();
     server = null;
@@ -342,7 +342,7 @@ const PeerWorld = (() => {
       tag(label) +
       '<textarea rows="3" id="' +
       id +
-      '" placeholder="Paste pairing text" spellcheck="false"></textarea></label>' +
+      '" placeholder="Paste the invitation link" spellcheck="false"></textarea></label>' +
       (window.BarcodeDetector && navigator.mediaDevices?.getUserMedia
         ? btn('peerScan:' + id, 'Scan QR', 'small')
         : '')
@@ -351,8 +351,8 @@ const PeerWorld = (() => {
   const notice = '<p id="peer-info" role="status"></p><div id="peer-scan"></div>';
   function open(invite = '', intent = 'both') {
     const previous = read('peerWorld');
-    const canPair = !!window.RTCPeerConnection;
-    const canHost = canPair && window.crypto?.subtle && window.structuredClone;
+    const canPair = !!(window.RTCPeerConnection && window.crypto?.subtle);
+    const canHost = canPair && window.structuredClone;
     const official =
       '<a href="https://saltline.cabledknot9.chatgpt.site/" target="_blank" rel="noopener">Open the browser edition</a>';
     const fields =
@@ -394,14 +394,18 @@ const PeerWorld = (() => {
     const join = section(
       'Join a browser world',
       canPair
-        ? text(
-            'Paste a private invitation from someone you trust. Send the reply back to the host to finish pairing.'
-          ) +
-            input('peer-offer', 'Invitation') +
-            row(btn('peerAnswer', 'Create reply', 'primary')) +
-            text('Pairing shares your network connection details with the host.')
-        : text('This browser does not support WebRTC pairing. You can still join a server by address.') +
-            official
+        ? input('peer-offer', 'Invitation link') +
+            '<div class="lobby-fields"><label>' +
+            tag('Your name') +
+            '<input id="peer-survivor" maxlength="24" autocomplete="nickname"></label>' +
+            row(btn('peerConnect', 'Join world', 'primary')) +
+            '</div>' +
+            text(
+              'Join only a host you trust. A private link connects you directly to their device using WebRTC. You can enter a survivor key after connecting if needed.'
+            )
+        : text(
+            'This browser needs WebRTC and a secure context for invitations. You can still join a server by address.'
+          ) + official
     );
     const single = intent !== 'both';
     const content = single
@@ -416,7 +420,7 @@ const PeerWorld = (() => {
           ? 'Host a world'
           : intent === 'join'
             ? 'Browser invitation'
-            : 'Browser hosting &amp; pairing',
+            : 'Browser hosting &amp; invites',
         'Co-op · Experimental',
         intent === 'host' ? 'tent' : 'radio'
       ) +
@@ -430,7 +434,10 @@ const PeerWorld = (() => {
       $('#peer-name').value = previous || 'Home Quay';
       $('#peer-host-name').value = read('peerHostName') || read('coopName') || '';
     }
-    if ($('#peer-offer') && invite) $('#peer-offer').value = invite;
+    if ($('#peer-offer')) {
+      $('#peer-offer').value = invite;
+      $('#peer-survivor').value = read('coopName') || '';
+    }
   }
   function hosted() {
     if (!server?.world) return;
@@ -461,108 +468,156 @@ const PeerWorld = (() => {
   }
   function resetInvite() {
     const panel = $('#peer-invite');
-    if (panel && pending?.offerText) return displayInvite(pending.offerText);
-    if (panel && pending) {
-      panel.textContent = 'Preparing invitation…';
-      return;
-    }
-    if (panel)
-      panel.innerHTML = section(
-        'Invite one person',
-        text('They open your invitation and send back their reply. Accept only replies from your friends.') +
-          btn('peerInvite', 'New invitation', 'primary', peers.size >= (guest?.local ? 7 : 8))
-      );
+    if (!panel) return;
+    const privacy = text(
+      'Search shows your world name and player count to people sharing your internet connection. This may include other households. They still need your invite.'
+    );
+    panel.innerHTML = section(
+      'Invite friends',
+      invitation
+        ? text(
+            'Anyone with this link can join while it’s active. Revoke it to stop new arrivals. People already playing stay connected.'
+          ) +
+            output(invitation.url, 'Shared invite') +
+            row(btn('peerRevoke', 'Revoke invite', 'warn')) +
+            section(
+              'Game search',
+              privacy + btn('peerListing', listing ? 'Hide from search' : 'List in search', 'small')
+            ) +
+            '<p id="peer-signal" role="status"></p>'
+        : text(
+            'One link works for everyone. Saltline exchanges encrypted connection details online. Play and saves stay on your devices.'
+          ) +
+            btn('peerInvite', 'Create invite', 'primary') +
+            text('Hidden from search until you choose to list this world.')
+    );
+    renderSignal();
   }
-  async function invite() {
-    if (!server || pending || peers.size >= (guest?.local ? 7 : 8)) return;
+  function renderSignal() {
+    const out = $('#peer-signal');
+    if (!out) return;
+    out.textContent =
+      signalStatus === 'retry'
+        ? 'Reconnecting to the invitation service…'
+        : signalStatus === 'unlisted' && listing
+          ? 'Search unavailable for this connection. Your invite still works.'
+          : signalStatus === 'updating'
+            ? 'Updating listing…'
+            : listing
+              ? 'Listed in game search.'
+              : 'Hidden from search.';
+  }
+  function revoke() {
+    invitation?.close();
+    invitation = null;
+    listing = false;
+    signalStatus = '';
+    // Do not allow an unused connection from a revoked invite to join later.
+    for (const link of peers) if (!link.survivor) link.close();
+  }
+  function welcome() {
+    if (!invitation || !server?.world || peers.size >= (guest?.local ? 7 : 8)) return null;
+    const room = server;
     let request;
-    const link = (pending = PeerLink.create({
+    const link = PeerLink.create({
+      initiator: false,
       onRequest: (...args) => request(...args),
       onOpen() {
-        peers.add(link);
+        clearTimeout(link.deadline);
         link.deadline = setTimeout(() => {
           if (!link.survivor) link.close();
-        }, 180000);
-        pending = null;
-        report('Paired. Waiting for your guest to join.');
-        resetInvite();
+        }, 90000);
       },
-      onClose() {
-        unpair(link);
+      onClose: () => unpair(link),
+    });
+    peers.add(link);
+    link.deadline = setTimeout(() => link.close(), 45000);
+    request = PeerSession.attach(room, link, () => server === room && peers.has(link), uid, digest);
+    return link;
+  }
+  async function invite() {
+    if (!server?.world || invitation) return;
+    const room = server;
+    report('Creating invite…');
+    const active = await SaltlineInvites.host({
+      details: () => ({ name: listing ? room.meta.name : '', count: room.clients.size }),
+      accept: welcome,
+      onStatus(state) {
+        if (invitation !== active) return;
+        signalStatus = state;
+        if (state === 'expired') {
+          revoke();
+          resetInvite();
+          report('Your invite expired. Create another in Manage & invite.');
+        } else renderSignal();
       },
-    }));
-    request = PeerSession.attach(server, link, () => peers.has(link), uid, digest);
-    try {
-      const offer = await link.offer();
-      // A guest cannot open the host's local path or loopback address.
-      // The text after # is read by either the website or another saved HTML.
-      const online =
-        location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-      const base = online ? location.href.split('#')[0] : 'https://saltline.cabledknot9.chatgpt.site/';
-      const url = base + '#' + offer;
-      if (pending !== link) return;
-      link.offerText = url;
-      displayInvite(url);
-    } catch (err) {
-      link.close();
-      throw err;
+    });
+    if (room !== server || !room.world) {
+      active.close();
+      return;
     }
+    invitation = active;
+    report('');
+    resetInvite();
   }
-  function displayInvite(url) {
-    if (!$('#peer-invite')) return;
-    $('#peer-invite').innerHTML =
-      section(
-        '1 · Share your invite',
-        text('Your friend can open this link or paste it into Join by address in their own HTML file.') +
-          output(url, 'Private invitation')
-      ) +
-      section(
-        '2 · Accept their reply',
-        input('peer-reply', 'Reply') +
-          row(btn('peerAccept', 'Accept reply', 'primary'), btn('peerCancel', 'Cancel'))
-      );
-  }
-  async function answer() {
-    const invitation = $('#peer-offer').value;
-    if (!invitation.trim()) throw Error('Paste the invitation first.');
+  function connect() {
+    const raw = $('#peer-offer').value.trim();
+    const name = $('#peer-survivor').value.trim();
+    if (!SaltlineInvites.parse(raw)) throw Error('Paste the full invite link from the host.');
+    if (!name || /[<>]/.test(name)) throw Error('Enter a short survivor name.');
+    stopScan();
     const link = (guest = PeerLink.create({
-      onOpen: () => joinForm(link),
-      onClose: () => {
-        if (guest === link && !Coop.active) {
-          guest = null;
-          open();
-          report('Connection closed. Ask for another invitation.');
-        }
+      initiator: true,
+      onOpen: () => joinGuest(link, name),
+      onClose() {
+        clearTimeout(link.deadline);
+        if (guest === link && !Coop.active) failed('Connection closed. Check that the host is online.');
       },
     }));
-    try {
-      const reply = await link.answer(invitation);
-      if (link !== guest || link.open) return;
-      show(
-        'peer',
-        heading('Send your reply', 'Pairing · Waiting for host', 'radio') +
-          '<div class="scroll">' +
-          notice +
-          text(
-            'Send this reply to the host or let them scan it here. Keep this page open until they accept.'
-          ) +
-          output(reply, 'Your reply') +
-          row(btn('close', 'Cancel pairing')) +
-          '</div>',
-        'lobby peer-room'
-      );
-    } catch (err) {
+    function failed(message) {
+      if (guest !== link || Coop.active) return;
       disconnect();
-      throw err;
+      open(raw, 'join');
+      $('#peer-survivor').value = name;
+      report(message);
     }
+    show(
+      'peer',
+      heading('Joining world', 'Co-op · Browser invitation', 'radio') +
+        '<div class="scroll">' +
+        notice +
+        text('Connecting to the host… Keep this page open.') +
+        row(btn('close', 'Cancel')) +
+        '</div>',
+      'lobby peer-room peer-single'
+    );
+    link.deadline = setTimeout(
+      () => failed('No direct connection. Try the same Wi-Fi or join a reachable server by address.'),
+      55000
+    );
+    SaltlineInvites.connect(raw, link, () => guest === link).catch((err) => failed(err.message));
   }
-  async function joinForm(link) {
+  async function joinGuest(link, name) {
+    clearTimeout(link.deadline);
     try {
       const info = await link.request('info', {});
-      if (link !== guest) return;
+      if (guest !== link) return;
+      link.world = info.world;
+      report('Joining ' + info.world.name + '…');
+      ui.inert = true;
+      await Coop.join({ name, host: false });
+      write('coopName', name);
+    } catch (err) {
+      if (guest !== link) return;
+      if (!link.world) {
+        disconnect();
+        open('', 'join');
+        report(err.message);
+        return;
+      }
       show(
         'peer',
-        heading(escapedText(info.world.name), 'Paired · Browser world', 'radio') +
+        heading(escapedText(link.world.name), 'Connected · Browser world', 'radio') +
           '<div class="scroll">' +
           notice +
           '<div class="lobby-fields"><label>' +
@@ -575,13 +630,12 @@ const PeerWorld = (() => {
           text('Only load your key for a host you trust. Keep a copy from Crew if you change devices.') +
           row(btn('peerJoin', 'Join world', 'primary'), btn('close', 'Leave')) +
           '</div></div>',
-        'lobby peer-room'
+        'lobby peer-room peer-single'
       );
-      $('#peer-survivor').value = read('coopName') || '';
-      link.world = info.world;
-    } catch (err) {
-      link.close();
+      $('#peer-survivor').value = name;
       report(err.message);
+    } finally {
+      if (guest === link) ui.inert = false;
     }
   }
   function stopScan() {
@@ -610,11 +664,11 @@ const PeerWorld = (() => {
         if (scan !== camera) return;
         if (!panel.isConnected || !$('#' + target)) return stopScan();
         try {
-          const hit = (await detector.detect(video)).find((q) => q.rawValue.includes(PeerLink.tag));
+          const hit = (await detector.detect(video)).find((q) => SaltlineInvites.parse(q.rawValue));
           if (hit && scan === camera) {
             $('#' + target).value = hit.rawValue;
             stopScan();
-            report('Pairing text scanned.');
+            report('Invitation scanned.');
             return;
           }
           setTimeout(frame, 200);
@@ -644,7 +698,7 @@ const PeerWorld = (() => {
           await navigator.clipboard.writeText(field.value);
           report('Copied.');
         } catch {
-          report('Select and copy the pairing text.');
+          report('Select and copy the invite link.');
         }
         break;
       case 'peerShare':
@@ -670,18 +724,19 @@ const PeerWorld = (() => {
       case 'peerInvite':
         await invite();
         break;
-      case 'peerCancel':
-        stopScan();
-        pending?.close();
+      case 'peerRevoke':
+        revoke();
+        resetInvite();
+        report('Invite revoked. Existing players stay connected.');
         break;
-      case 'peerAccept':
-        stopScan();
-        await pending.accept($('#peer-reply').value);
-        report('Connecting… If the network blocks pairing, cancel and try the laptop server.');
+      case 'peerListing':
+        listing = !listing;
+        signalStatus = 'updating';
+        resetInvite();
+        await invitation.refresh();
         break;
-      case 'peerAnswer':
-        stopScan();
-        await answer();
+      case 'peerConnect':
+        connect();
         break;
       case 'peerKick': {
         const p = [...peers].find((p) => p.survivor?.id === v);
@@ -720,22 +775,29 @@ const PeerWorld = (() => {
     return true;
   }
   function invited() {
-    if (!location.hash.startsWith('#' + PeerLink.tag)) return false;
+    if (!location.hash.startsWith('#' + SaltlineInvites.tag) && !location.hash.startsWith('#' + PeerLink.tag))
+      return false;
     const invitation = location.hash.slice(1);
     try {
       history.replaceState(null, '', location.href.split('#')[0]);
     } catch {}
-    open(invitation, 'join');
+    const ok = SaltlineInvites.parse(invitation);
+    open(ok ? invitation : '', 'join');
+    if (!ok) report('This link is incomplete or from an older version. Ask the host for a current invite.');
     return true;
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       server?.flush();
       stopScan();
-    } else keepAwake();
+    } else {
+      keepAwake();
+      invitation?.refresh();
+    }
   });
   window.addEventListener('pagehide', () => {
     server?.flush();
+    revoke();
     stopScan();
   });
   return {
