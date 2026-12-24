@@ -565,6 +565,27 @@ function sleepHeat() {
   const bed = G.restMode() === 'sleep' && G.near('bed', 1);
   return G.fireMinutes(bed ? bed[0] : S.p);
 }
+// List only ongoing harm, independently of the rounded health number.
+function healthWarning(current) {
+  const activity = Coop.sharedRest ? G.restMode() : 'work';
+  const c = activity === 'work' ? current : G.conditions(activity);
+  const feel = G.comfort(c);
+  const rate = G.sleepFactor(activity) * (1 + feel.sleepBonus / 100);
+  const { hp, losses } = G.healthChange(1, c, feel, rate);
+  if (hp >= S.hp) return null;
+  const labels = {
+    bleeding: 'Bleeding',
+    dehydration: 'Dehydration',
+    starvation: 'Starvation',
+    exhaustion: 'Exhaustion',
+    freezing: 'Freezing',
+    illness: 'Illness ' + ceil(S.sick) + '%',
+  };
+  const causes = Object.keys(losses)
+    .filter((key) => losses[key] > 0)
+    .map((key) => labels[key]);
+  return { losses, causes };
+}
 function energyReadout() {
   const illness = G.illness(),
     load = G.load();
@@ -628,7 +649,7 @@ function sleepAdvice() {
 }
 function aidPanel(keep = false) {
   const reasons = [];
-  if (S.bleed >= 1)
+  if (S.bleed > 0)
     reasons.push('Bleeding costs ' + fmt(S.bleed * 0.6) + ' health per hour at this rate. Use a dressing.');
   if (S.sick > 0) {
     const { healthPerHour, floor } = G.illness();

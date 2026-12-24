@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Footwear, lost packs and health warnings
+
+- [ ] Run `python3 tests/footwear.py` on both releases. Swap identical boots from a bag, take them off and confirm the worn list, Clothes figure and Q panel match after reload, including for guests. Compare socks, bare feet, waders and gaiters. Check that Try on stays a preview until Change clothes.
+- [ ] Run `node --test tests/lost-pack.js`. On desktop and touch, open the red marker and use Recover all with and without space for the full load. Check the marker after both trips, nested bags, hand and pocket assignments, an occupied tile and a fall while hauling. Confirm there is no bulk action for ordinary loot or a different player’s pack.
+- [ ] Run `python3 tests/health_notes.py`. Check short screens, several causes, the transition at 40 health, treatment and the First aid shortcut. Check the warning during a shared rest vote, restorative sleep and a fire going out overnight.
+
 ### Energy and illness
 
 - [ ] Run the new cases in `tests/comfort.js` and compare illness at 0, 1, 18, 36 and 100 in solo and co-op. Check effort, treatment, warm and wet sleep, the 40 health limit, simultaneous wounds and empty meters. Compare rest estimates and outcomes.

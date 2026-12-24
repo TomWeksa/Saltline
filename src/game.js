@@ -522,7 +522,7 @@ function guide() {
     ],
     [
       'Health and recovery',
-      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Warm, dry sleep can cure it. A snug night adds 25% to sleep recovery. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
+      'Tap the bars when Losing health appears, or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Warm, dry sleep can cure it. A snug night adds 25% to sleep recovery. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
     ],
     [
       'Weather and shelter',
@@ -665,9 +665,15 @@ function paintHud() {
     d = G.site;
   const torch = G.burningTorch();
   const effects = carriedEffects();
+  const loss = healthWarning(effects.c);
+  const triage = loss
+    ? '<span class="health-loss"><strong>Losing health</strong>' + loss.causes.join(' · ') + '</span>'
+    : S.hp < 99.5 || S.bleed || S.sick > 0
+      ? '<span class="triage">+ First aid</span>'
+      : '';
   const stains = [
-    S.bleed > 0 ? 'Bleeding' : '',
-    S.sick > 0 ? 'Ill · ' + ceil(S.sick) + '%' : '',
+    S.bleed > 0 && !loss?.losses.bleeding ? 'Bleeding' : '',
+    S.sick > 0 && !loss?.losses.illness ? 'Ill · ' + ceil(S.sick) + '%' : '',
     load.ratio > 1 ? 'Overloaded' : '',
     S.stealth ? 'Quiet' : '',
     G.threat ? 'Danger' : '',
@@ -675,11 +681,11 @@ function paintHud() {
   $('#status').innerHTML =
     btn(
       'aid',
-      bars.map((a) => bar(...a)).join('') +
-        (S.hp < 99.5 || S.bleed || S.sick > 0 ? '<span class="triage">+ First aid</span>' : ''),
+      bars.map((a) => bar(...a)).join('') + triage,
       'bars',
       false,
       'Health and first aid' +
+        (loss ? ' · Losing health from ' + loss.causes.join(', ') : '') +
         (S.sick > 0
           ? ' · Energy ' + round(S.energy) + ' · Illness adds ' + G.illness().extra + '% effort'
           : '')
@@ -835,7 +841,7 @@ function finish() {
         text(
           S.rules?.keep
             ? 'Your pack came back with you.'
-            : 'Your worn gear is safe. Recover your pack and any furniture you were dragging at the red marker on the map.'
+            : 'Your worn gear is safe. Open your lost pack at the red marker and choose Recover all. Collect any furniture you were dragging separately.'
         ) +
         mainBtn('play', 'Get up'),
       'compact'
@@ -2026,6 +2032,9 @@ function respond(a) {
     case 'moveitem':
     case 'additems':
       inventory(n, lootP, k === 'additems' ? 'All' : currentTab, true, openBagId, k);
+      break;
+    case 'recoverPack':
+      recoverLostPack(n);
       break;
     case 'moveto':
       transferItem(n, u === 'store' ? 'store' : Number(u));

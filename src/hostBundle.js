@@ -99,6 +99,9 @@ class World {
     // the spatial indices stay on that Journey. No second seeded map is built.
     const g = Object.create(coast);
     const s = (g.s = saved || Journey.playerState(coast.world.start));
+    // Derive lost-pack ownership from the authenticated survivor, never
+    // from the command or a display name that could change on reconnect.
+    s.survivorId = id;
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};
@@ -346,6 +349,8 @@ function display(g, { op, p, n, slot }) {
 return function packing(g, c) {
   const { op, n, p } = c;
   switch (op) {
+    case 'recoverPack':
+      return serial(n) && g.recoverPack(p, n);
     case 'transfer':
       return transfer(g, c);
     case 'rename':

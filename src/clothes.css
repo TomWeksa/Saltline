@@ -9,6 +9,15 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.inventory .wearing-now {
+  margin-block: 8px;
+  padding: 6px;
+  border-left: 2px solid #8eb79d;
+  background: #15282a;
+}
+.inventory .wearing-now .sub > .tag {
+  color: #acd1bc;
+}
 .wardrobe {
   width: min(92vw, 820px);
   padding: clamp(14px, 2vw, 26px);
@@ -17,6 +26,12 @@
 }
 .wardrobe header {
   margin-bottom: 14px;
+}
+.wardrobe header > div {
+  min-width: 0;
+}
+.wardrobe header .tag {
+  white-space: normal;
 }
 .wardrobe header h2 {
   line-height: 1;

@@ -268,13 +268,23 @@ const Clothes = (() => {
     if (picker) return chooser();
     const now = wardrobe.current(),
       changed = !Wardrobe.same(now, set);
-    const feel = G.comfort();
+    const conditions = G.conditions();
+    const feel = G.comfort(conditions);
     const status = [
       feel.moisture,
       feel.warmth,
       feel.drying ? 'Drying off' : feel.wetting ? 'Getting wet' : '',
     ].filter(Boolean);
-    const header = heading('Clothes', status.join(' · '), G.equipped('body')?.i || 'cardigan');
+    // Keep the same live figure as the field HUD. The preview stays in
+    // its own column until Change clothes commits the selected pieces.
+    const header =
+      '<header>' +
+      BodyReading.portrait(conditions) +
+      '<div>' +
+      tag('Wearing now · ' + status.join(' · ')) +
+      '<h2>Clothes</h2></div>' +
+      closeBtn() +
+      '</header>';
     const f = wardrobe.stores.get(rack);
     const tabs = f
       ? '<div class="outfit-tabs">' +
@@ -308,7 +318,7 @@ const Clothes = (() => {
     const coat = wardrobe.pieces.get(set.body?.n)?.o;
     if (plan.error) feedback = '<p class="warn">' + escapedText(plan.error) + '</p>';
     else if (receipt) feedback = '<p class="good">' + receipt + '</p>';
-    else if (Stock.leaky(coat))
+    else if (!changed && Stock.leaky(coat))
       feedback =
         '<p class="warn">Rain can reach your pockets. Use a canvas strip to repair the seams in Items, or change your jacket.</p>';
     else if (!changed)
@@ -319,7 +329,9 @@ const Clothes = (() => {
       feedback = '<p class="warn">This change includes damp or wet clothing.</p>';
     else if (G.conditions().rain && !Stock.waterproof(coat))
       feedback = '<p class="warn">These clothes will let the rain through.</p>';
-    else feedback = text('Only the pieces you selected will change.');
+    else feedback = '';
+    if (changed && !plan.error)
+      feedback = text('Preview only. Select Change clothes to wear this outfit.') + feedback;
     const before = G.load().kg,
       after = plan.grams / 1000;
     const weight = before + ' kg' + (changed && after !== before ? ' → ' + after + ' kg' : '');
@@ -464,7 +476,8 @@ const Clothes = (() => {
       }
       case 'dressWear': {
         const plan = wardrobe.plan(set, destination);
-        let result = 'Clothes changed.';
+        const incoming = plan.incoming.map(({ o }) => defs[o.i].name);
+        let result = incoming.length ? 'Now wearing ' + incoming.join(', ') + '.' : 'Clothes changed.';
         if (plan.outgoing.length)
           result +=
             ' Removed pieces ' +

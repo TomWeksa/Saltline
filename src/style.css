@@ -2047,6 +2047,33 @@ body[data-mode='compose'] #notices {
 #env .coverRead svg:last-child {
   color: var(--gold);
 }
+.bars .health-loss {
+  display: block;
+  margin: 0 -5px -4px;
+  padding: 5px 4px;
+  border-top: 1px solid #ff8c6b;
+  background: #60291fee;
+  font: 12px/1.25 Mono, monospace;
+  text-align: center;
+  white-space: normal;
+  color: #fff1d9;
+}
+.health-loss strong {
+  display: block;
+  color: #ffaf91;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+@media (max-width: 960px), (max-height: 550px) {
+  .bars .health-loss {
+    margin: 0 -3px -2px;
+    padding: 3px 1px;
+    font-size: 11px;
+  }
+  .health-loss strong {
+    font-size: 10px;
+  }
+}
 .bars .triage {
   font:
     11px Mono,
@@ -4133,6 +4160,7 @@ body[data-mode='weather'] .roof-alert {
 .container-top .small svg {
   display: block;
 }
+.store-top .primary + .edit-name span,
 .container-top.bag-tools .small span {
   display: none;
 }

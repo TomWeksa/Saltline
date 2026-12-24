@@ -337,6 +337,10 @@ const Coop = (() => {
     get players() {
       return live?.players || [];
     },
+    get sharedRest() {
+      // Joining a vote doesn't start recovery. Waiting 15 minutes never sleeps.
+      return !!(live?.vote?.fast && live.vote.total > 15);
+    },
     get resting() {
       return !!(live?.paused || live?.vote?.yes.includes(live.auth.id));
     },

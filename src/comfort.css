@@ -38,6 +38,16 @@ svg.body-reading {
   stroke: none;
   background: #102128;
 }
+.wardrobe header > .body-reading {
+  width: clamp(54px, 12vw, 86px);
+  height: auto;
+  flex: none;
+}
+@media (max-height: 460px) {
+  .wardrobe header > .body-reading {
+    width: 52px;
+  }
+}
 .view-flip {
   position: absolute;
   top: -3px;
@@ -66,6 +76,16 @@ svg.body-reading {
 .body-detail .line {
   font-size: 14px;
   padding-block: 4px;
+}
+.body-detail > div,
+.body-detail .line > b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.body-detail .line small {
+  display: block;
+  color: #a8c4c8;
+  font: 11px/1.3 Mono;
 }
 .rest-state {
   margin-top: 10px;

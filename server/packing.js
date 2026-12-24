@@ -93,6 +93,8 @@ function display(g, { op, p, n, slot }) {
 module.exports = function packing(g, c) {
   const { op, n, p } = c;
   switch (op) {
+    case 'recoverPack':
+      return serial(n) && g.recoverPack(p, n);
     case 'transfer':
       return transfer(g, c);
     case 'rename':

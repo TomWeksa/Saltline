@@ -693,6 +693,29 @@ class Journey {
       activity === 'walk' ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
     return effort * illness.multiplier + cold;
   }
+  sleepFactor(activity) {
+    return activity === 'sleep' ? (this.boosted('bed', 1) ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
+  }
+  // Both the clock and the HUD use these amounts. An illness can still
+  // affect stamina after it has stopped damaging health.
+  healthChange(minutes, exposure, feel, sleepRate, illness = this.illness()) {
+    const s = this.s;
+    const recovery = exposure.sleep && !this.recovery(s).length && !exposure.shivering;
+    const treatment = recovery ? feel.illnessRecovery / 60 : 0;
+    const losses = {
+      bleeding: minutes * s.bleed * 0.01,
+      dehydration: !s.water ? minutes * 0.15 : 0,
+      starvation: !s.hunger ? minutes * 0.09 : 0,
+      exhaustion: !s.energy ? minutes * 0.05 : 0,
+      freezing: !s.heat ? minutes * 0.14 : 0,
+      illness: treatment
+        ? 0
+        : Math.min(Math.max(0, s.hp - illness.floor), (minutes * illness.healthPerHour) / 60),
+    };
+    const damage = Object.values(losses).reduce((sum, loss) => sum + loss, 0);
+    const healing = recovery && (!s.sick || treatment) ? minutes * 0.067 * sleepRate : 0;
+    return { losses, treatment, hp: Math.min(100, s.hp - damage + healing) };
+  }
   recovery(s = this.s) {
     const blockers = [];
     if (s.bleed >= 1) blockers.push('Stop bleeding');
@@ -1165,6 +1188,48 @@ class Journey {
     this.emit('loot');
     return true;
   }
+  // A collapse is the only source of a lost pack. A dropped backpack is
+  // just an item in a ground pile. Legacy solo packs have no owner ID.
+  lostPack(p) {
+    const f = this.openStorage(p);
+    if (f?.k !== 'bag' || !f.items.length || !this.s.piles.includes(p)) return;
+    if (this.s.rules?.coop || f.packOwner != null) {
+      if (!this.s.survivorId || f.packOwner !== this.s.survivorId) return;
+    }
+    return f;
+  }
+  recoverPack(p, first) {
+    const f = this.lostPack(p);
+    // A second fall can cover the first pack on the same square. Reject
+    // stale clicks instead of accidentally taking the layer underneath.
+    if (!f || f.items[0].n !== first) return this.fail('That lost pack is no longer in reach.');
+    this.freshen(f);
+    const count = f.items.length;
+    // Move whole bundles by their roots. Sling bags first so the loose
+    // contents of a hand or pocket can use any free room in them.
+    const roots = f.items
+      .filter((o) => !o.bagId)
+      .sort((a, b) => Number(this.isBag(b)) - Number(this.isBag(a)) || Stock.volumeOf(b) - Stock.volumeOf(a));
+    for (const o of roots) {
+      if (!this.fits(o, f.items)) continue;
+      const slot = f.returnSlots?.[o.n];
+      const original = slot < 0 ? this.item(slot) : null;
+      if (this.isBag(o)) {
+        const dest = original && !this.moveError(o, original, f.items) ? original : null;
+        this.moveItem(o, dest, f.items);
+      } else {
+        const dest = this.roomFor(o, f.items, original);
+        if (dest) this.moveItem(o, dest, f.items);
+      }
+    }
+    const left = f.items.length;
+    if (left === count) return this.fail('Nothing fits. Free up weight or space, or take individual items.');
+    this.updateStorage(p, f);
+    const taken = count - left;
+    const message = 'Recovered ' + taken + (taken === 1 ? ' item.' : ' items.');
+    this.log(message + (left ? ' ' + left + ' left here. Free up weight or space.' : ''), 'loot');
+    return true;
+  }
   stash(p, o, dest = null) {
     const f = this.get(p);
     if (!f || f.k === 'clothesRack' || (!f.items && f.action !== 'store')) return false;
@@ -1282,7 +1347,10 @@ class Journey {
   updateStorage(p, f) {
     if (!f.items.length && ['pile', 'corpse', 'bag'].includes(f.k)) {
       this.change(p, f.under || null);
-      if (f.under?.k !== 'bag') this.s.piles = this.s.piles.filter((q) => q !== p);
+      if (f.under?.k !== 'bag') {
+        this.s.piles = this.s.piles.filter((q) => q !== p);
+        if (f.k === 'bag' && this.s.pin === p) this.s.pin = null;
+      }
     } else this.change(p, f);
   }
   treatment(o) {
@@ -2062,8 +2130,7 @@ class Journey {
       sleep = rest && activity !== 'sit';
     const ratio = this.load().ratio,
       sitRate = activity === 'sit' ? 0.095 + this.seating() * 0.05 : 0,
-      comfort =
-        activity === 'sleep' ? (this.boosted('bed', 1) ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
+      comfort = this.sleepFactor(activity);
     if (rest) this.extinguish(this.burningTorch());
     while (minutes > 0) {
       // A long action must switch exposure at the same weather boundary as live ticks.
@@ -2102,26 +2169,13 @@ class Journey {
       const { shivering } = exposure;
       const feel = this.comfort(exposure);
       const illness = this.illness();
-      const recovery = asleep && !this.recovery(s).length && !shivering;
-      const treatment = recovery ? feel.illnessRecovery / 60 : 0;
       const sleepRate = comfort * (1 + feel.sleepBonus / 100);
       const gain = asleep ? 0.208 * sleepRate : torn ? 0.095 : sitRate;
       charge('energy', gain - this.energyDrain(activity, exposure, feel, ratio, illness));
       charge('heat', exposure.heatRate);
       this.advanceDamp(exposure, dt);
-      const hurt =
-        (!s.hunger ? 0.09 : 0) +
-        (!s.water ? 0.15 : 0) +
-        (!s.energy ? 0.05 : 0) +
-        (!s.heat ? 0.14 : 0) +
-        s.bleed * 0.01;
-      // Warm, dry, restorative sleep suspends illness damage and allows
-      // healing immediately. Otherwise a sick sleeper still regains energy.
-      const illnessLoss = treatment
-        ? 0
-        : Math.min(Math.max(0, s.hp - illness.floor), (dt * illness.healthPerHour) / 60);
-      const healing = recovery && (!s.sick || treatment) ? dt * 0.067 * sleepRate : 0;
-      s.hp = Math.min(100, s.hp - illnessLoss - dt * hurt + healing);
+      const { hp, treatment } = this.healthChange(dt, exposure, feel, sleepRate, illness);
+      s.hp = hp;
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
       // Recheck each time slice. A coat can dry mid-sleep or a fire can burn out.
       if (s.sick > 0) {
@@ -2183,9 +2237,17 @@ class Journey {
     const lost = s.rules?.keep ? [] : s.bag.filter((o) => !this.worn(o));
     if (!s.rules?.keep) s.bag = s.bag.filter((o) => this.worn(o));
     if (lost.length) {
-      for (const o of lost) if (o.bagId < 0) delete o.bagId;
       const p = s.p;
-      this.change(p, { k: 'bag', items: lost, under: this.get(p) || null, wet: 14 });
+      const pack = { k: 'bag', items: lost, under: this.get(p) || null, wet: 14 };
+      if (s.survivorId) pack.packOwner = s.survivorId;
+      // Hands and pockets stay with the survivor. Remember their former
+      // contents separately so all loose items remain visible at the site.
+      for (const o of lost) {
+        if (!(o.bagId < 0)) continue;
+        (pack.returnSlots ??= {})[o.n] = o.bagId;
+        delete o.bagId;
+      }
+      this.change(p, pack);
       if (!s.piles.includes(p)) s.piles.push(p);
       s.pin = p;
     }

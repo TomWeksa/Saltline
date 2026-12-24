@@ -211,7 +211,9 @@ function itemRow(o, items) {
   const info = [];
   const moisture = Stock.wetLabel(o.w);
   const allCarried = items === S.bag && !G.item(openBagId);
-  if (allCarried) info.push(itemPlace(o, items));
+  if (items === S.bag && G.worn(o) && defs[o.i].cat === 'Wear')
+    info.push('Equipped · ' + caps(defs[o.i].slot));
+  else if (allCarried) info.push(itemPlace(o, items));
   if (bag) {
     const { used, capacity } = G.bagLoad(o, items);
     info.push(used / 1000 + ' / ' + volume(capacity));
@@ -288,7 +290,7 @@ function itemActions(o, f) {
       ? mainBtn('extinguish:' + o.n, 'Snuff torch')
       : mainBtn('ignite:' + o.n, 'Light torch', !!G.ignitionError(o));
   if (a.slot && a.slot !== 'tool' && !bag) {
-    const label = a.slot === 'hand' ? (G.worn(o) ? 'Lower' : 'Wield') : G.worn(o) ? 'Remove' : 'Equip';
+    const label = a.slot === 'hand' ? (G.worn(o) ? 'Lower' : 'Wield') : G.worn(o) ? 'Remove' : 'Wear';
     actions += a.burn ? btn('equip:' + o.n, label) : mainBtn('equip:' + o.n, label);
   }
   actions += move;
@@ -611,6 +613,19 @@ function transferItem(n, id, dragged = false) {
   queueSave();
   showTransfer(n, id, dragged, from !== to);
 }
+function recoverLostPack(first) {
+  const p = lootP;
+  if (mode !== 'loot' || p < 0) return;
+  const refresh = () => {
+    if (G.lostPack(p)) inventory(0, p, 'All', true, 0);
+    else play();
+  };
+  if (Coop.active) return CrewPacking.send({ op: 'recoverPack', p, n: first }, refresh);
+  if (G.recoverPack(p, first)) {
+    queueSave();
+    refresh();
+  }
+}
 function showTransfer(n, id, dragged, moved) {
   const adding = !dragged && packingPanel === 'additems';
   inventory(adding ? id : moved ? 0 : n, lootP, currentTab, true, openBagId, adding ? packingPanel : '');
@@ -682,18 +697,29 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   const continueAdding = picker === 'additems' && packingPanel === picker;
   packingPanel = picker;
 
+  // Worn clothing belongs to Mae, never to the open bag. Keep these
+  // exact pieces selectable after the equip action clears their bagId.
+  const wearing = [];
   const carried = S.bag.filter((a) => {
     if (filter !== 'All' && filter !== defs[a.i].cat) return false;
+    if (defs[a.i].cat === 'Wear' && G.worn(a)) {
+      wearing.push(a);
+      return false;
+    }
     if (bag && !stored) return a.bagId === bag.n;
     return true;
   });
   const outside = !loot ? [] : stored ? G.contents(bag, f.items) : f.items.filter((a) => !a.bagId);
   const carriedFirst = bag && !stored;
   const pool = carriedFirst ? [...carried, ...outside] : [...outside, ...carried];
-  const o =
-    (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || (stored ? outside[0] : pool[0]) || bag;
+  const wornFirst = filter === 'Wear' && !loot;
+  if (wornFirst) pool.unshift(...wearing);
+  else pool.push(...wearing);
+  const first = stored ? outside[0] : carriedFirst && filter === 'All' ? carried[0] || outside[0] : pool[0];
+  const o = (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || first || bag;
   selected = o?.n || 0;
   // The open container stays above the scrolling rows, even in filtered views.
+  const lost = f?.k === 'bag' && G.lostPack(p);
   const summary = bag
     ? '<div class="bag-tools container-top">' +
       btn(
@@ -727,14 +753,14 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
         storeName(f) +
         '</b>' +
         tag(
-          itemCount(outside.length) +
+          itemCount(lost ? f.items.length : outside.length) +
             ' · ' +
             G.grams(f.items) / 1000 +
             ' kg · ' +
             (Stock.storageDamp(f) ? 'Damp storage' : 'Dry storage')
         ) +
         '</div>' +
-        layoutLink(p) +
+        (lost ? btn('recoverPack:' + f.items[0].n, 'Recover all', 'small primary') : layoutLink(p)) +
         renameButton('store') +
         '</div>'
       : '';
@@ -750,6 +776,13 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
       (outside.length
         ? ''
         : text(stored ? 'This bag is empty.' : 'Empty. Leave items here to pick up later.'));
+  const wornList = wearing.length
+    ? '<div class="wearing-now"><div class="sub">' +
+      tag('Wearing now · ' + wearing.length) +
+      '</div>' +
+      wearing.map((a) => itemRow(a, S.bag)).join('') +
+      '</div>'
+    : '';
   const ownList =
     (!carriedFirst
       ? '<div class="sub">' +
@@ -760,7 +793,9 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     (carried.map((a) => itemRow(a, S.bag)).join('') ||
       text(
         filter !== 'All'
-          ? 'No items in this category.'
+          ? wearing.length
+            ? 'No spare clothing here.'
+            : 'No items in this category.'
           : bag
             ? 'Empty. Choose Add items to put something here.'
             : 'Nothing carried.'
@@ -771,7 +806,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     (!loot && filter === 'Aid'
       ? btn('aid', 'First aid · ' + round(S.hp) + ' health ' + svg('next'), 'entry')
       : '') +
-    (carriedFirst ? ownList + lootList : lootList + ownList) +
+    (wornFirst ? wornList + ownList : (carriedFirst ? ownList + lootList : lootList + ownList) + wornList) +
     '</div>';
   const title = loot ? Paint.here(G, p) : 'Inventory';
   const header =
@@ -815,6 +850,15 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     },
     { passive: false }
   );
+  if (wearing.includes(o)) {
+    const pane = $('.item-list');
+    const visible = pane.getBoundingClientRect();
+    const row = pane.querySelector('.wearing-now .sel')?.getBoundingClientRect();
+    if (row?.height) {
+      if (row.top < visible.top) pane.scrollTop += row.top - visible.top;
+      else if (row.bottom > visible.bottom) pane.scrollTop += row.bottom - visible.bottom;
+    }
+  }
   if (scroll != null) rail.scrollLeft = scroll;
   else $('.bag-rail .current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   // Rebuilding the pane after a tap resets horizontal scrolling. Keep the

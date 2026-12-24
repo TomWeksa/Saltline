@@ -231,6 +231,8 @@ Untreated illness drains 6–18 health per game hour down to **40 health**. If y
 
 ## Recovering health
 
+**Losing health** appears beneath the survival bars for as long as an effect is draining health. It lists every active cause, including bleeding, illness, dehydration, starvation, exhaustion and freezing. Tap it to open **First aid**. Illness can still increase energy costs after the health warning clears at 40%.
+
 Click the health bars or open **R → First aid**. Use **Treat** beside a field dressing to stop most bleeding and recover health. You start with one. Make a replacement from a canvas strip or turn bed linen into three. A first aid kit restores more health and treats both bleeding and illness. Check surgeries for medicine. Hot porridge made at a fire restores health, warmth and energy.
 
 Stand next to the bunk west of your starting position or step into a pitched trail tent. **R** shows the expected health change, energy, warmth, wetness and illness after each rest. Stop bleeding and keep food and water above 10. A short seated rest restores energy. Sleeping in a bunk or tent also restores health unless you’re shivering or your other needs prevent healing.
@@ -255,6 +257,8 @@ Craft a **Trail tent** from three canvas strips, rope and wood, or use the alter
 ## Changing clothes and drying gear
 
 Press **T** or tap **Clothes** in Inventory. The panel starts with exactly what Mae is wearing. Tap a layer to replace or remove it. You can use clothes you carry, garments in searched storage within reach, or the contents of stores and racks inside your claimed building. Tap the destination under the list to choose where the old pieces go. Check the weight and storage preview, then tap **Change clothes**. **Reset** clears your choices. Closing a preview leaves your clothes alone.
+
+The **Wear** tab in inventory lists **Wearing now** separately from the open bag. The figure shows bare feet, socks, work boots, waders or marsh gaiters. Press **Q** to check which shoes you have on, whether they’re wet and whether their soles protect against scrap.
 
 Look for a **Harbour cardigan** and **Wool socks** in unsearched luggage in the cottage northeast of Home Quay on the latest maps. On any map, open **Craft → Wear**. A cardigan needs two spun yarn and a canvas strip. Socks need one spun yarn. Socks keep your feet warm but sharp scrap will cut through them.
 
@@ -334,6 +338,8 @@ Automatic selection uses ordinary stock first, then the pieces with the fewest s
 **Power a settlement.** Place a wind turbine within nine squares of a battery bank. Storms charge it faster. Add solar generation and use stored power for a mill, forge, distillery or heater. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
 
 **Take risks.** Your six skills improve through use. Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
+
+Open your lost pack and choose **Recover all**. Bags keep their contents. Loose items return to their previous hand or pocket where possible. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
 
 ## Shore mesh
 
