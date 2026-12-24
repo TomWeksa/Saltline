@@ -266,6 +266,12 @@ Build a **Clothes rack** with two driftwood, twine and a box of nails. Open **Ma
 
 You can see the garments on the rack in the world. Hold on its tile to check drying conditions. Under a sound roof, hanging clothes dry twice as fast as clothes in an ordinary cupboard at the same temperature. Rain can reach a rack through a roof gap. Drag the loaded rack to a dry spot near a fire or into a heated room. Its contents stay out of crafting supplies.
 
+### Choosing a colour
+
+Open **Craft → Wear** and select a garment. **Choose components** shows a swatch and a colour name for each piece. The main material sets the colour, so you can make a pine green pair of boots with pine leather and any colour of twine. If the selected pieces of leather are different colours, pick one under **Use colour from**. Check the preview and tap **Apply selection**. The finished pair lists the piece that supplied the colour.
+
+Colours carry through several recipes. Cut heather bed linen into canvas strips, spin those strips into yarn and knit a matching cardigan and socks. Stripping the cardigan gives you back heather yarn. Colour has no effect on warmth, protection or the qualities a material passes on.
+
 ## Reading the weather
 
 The figure at the top right shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to switch between it and the minimap. Tap the place name for the full chart. **Q** shows skin and clothing wetness, the temperature trend and indoor conditions. Hold on a tile to inspect it.

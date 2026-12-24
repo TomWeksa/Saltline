@@ -940,10 +940,10 @@ const Paint = (() => {
 
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
-  function fixture(c, f, u, v, seed, time, minute, occupied = false, animate = false) {
+  function fixture(c, f, u, v, seed, time, minute, occupant = null, animate = false) {
     if (f.k === 'tent') {
       const blink = (time + 1.02) % 3.4 < 0.11;
-      return Props.draw(c, 'tent', u, v, occupied ? (blink ? 2 : 1) : 0);
+      return Props.draw(c, 'tent', u, v, occupant ? (blink ? 2 : 1) : 0, false, null, null, occupant);
     }
     if (f.k === 'piano') return HistoryBook.upright(c, u, v, f.tuned);
     if (f.k === 'garden') {
@@ -1461,8 +1461,8 @@ const Paint = (() => {
               );
             else Props.draw(c, 'post', u, v, a);
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
-            Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i, u - 16, v - 20);
-          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered, !reduced);
+            Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0], u - 16, v - 20);
+          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered ? g.appearance() : null, !reduced);
           const lit = f.action === 'fire' && f.fireUntil > s.t;
           if (lit && f.k === 'fire' && !reduced)
             for (let n = 0; n < 6; n++) {
@@ -1544,20 +1544,7 @@ const Paint = (() => {
             Y = Math.round(r.v * tile + 16) - T;
           if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
           const gesture = sneeze(r, t, a.ill && a.state === 'Online', false, reduced);
-          Actors.player(
-            c,
-            X,
-            Y,
-            a.dir,
-            time,
-            r.moving,
-            a.hand,
-            false,
-            false,
-            a.body || 'shirt',
-            false,
-            gesture
-          );
+          Actors.player(c, X, Y, a.dir, time, r.moving, a.hand, false, false, a, gesture);
           if (!reduced) coatDrip(c, r, a.moisture, a.dir, X, Y, L, T, time);
           c.save();
           c.font = 'bold 10px sans-serif';
@@ -1603,8 +1590,7 @@ const Paint = (() => {
             { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
             t - this.hurt < 0.18,
             !!load,
-            g.equipped('body')?.i || 'shirt',
-            g.equipped('feet')?.i === 'socks',
+            g.appearance(),
             gesture
           );
           if (!reduced) coatDrip(c, hero, g.moisture(), s.dir, X, Y, L, T, time);

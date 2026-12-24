@@ -98,10 +98,11 @@ const Clothes = (() => {
         detail += '<small>→ ' + (target ? bagName(target) : storeTitle(destination)) + '</small>';
     } else if (ref) detail = '<small class="warn">Out of reach</small>';
     const content =
-      (ref && defs[ref.i] ? picture(ref.i) : '<i>' + svg('clothes') + '</i>') +
+      (ref && defs[ref.i] ? picture(o || ref.i) : '<i>' + svg('clothes') + '</i>') +
       '<span><b>' +
       title +
       '</b>' +
+      (o ? colourTag(o) : '') +
       detail +
       '</span>';
     if (worn) return btn('dressSlot:' + k, content, 'layer current' + (!ref ? ' bare' : ''));
@@ -170,10 +171,11 @@ const Clothes = (() => {
         if (slot === 'feet') stats.push(Stock.hardSoles(o) ? 'Hard soles' : 'Soft soles');
         body += choice(
           o.n,
-          picture(o.i) +
+          picture(o) +
             '<span><b>' +
             defs[o.i].name +
             '</b>' +
+            colourTag(o) +
             condition(piece) +
             '<small>' +
             location(piece) +
@@ -219,10 +221,11 @@ const Clothes = (() => {
       const packHint = bag ? bagName(bag) : !G.fits(o, f.items) ? 'Over weight limit' : 'No room';
       rows +=
         '<div class="layer hanging">' +
-        picture(o.i) +
+        picture(o) +
         '<span><b>' +
         defs[o.i].name +
         '</b>' +
+        colourTag(o) +
         condition(wardrobe.pieces.get(o.n)) +
         '<small>' +
         pct(o.d) +
@@ -382,10 +385,14 @@ const Clothes = (() => {
     if (!manualStore) destination = wardrobe.destination(set);
     onRack = false;
   }
+  function garmentName(o) {
+    const shade = Stock.shade(o);
+    return defs[o.i].name + (shade ? ' (' + shade.name + ')' : '');
+  }
   function transfer(n, hang) {
     const piece = wardrobe.pieces.get(n);
     if (!piece || !Wardrobe.same(wardrobe.current(), set)) return;
-    const result = defs[piece.o.i].name + (hang ? ' hung on the rack.' : ' packed.');
+    const result = garmentName(piece.o) + (hang ? ' hung on the rack.' : ' packed.');
     if (Coop.active) {
       CrewPacking.send({ op: 'rack', p: rack, n, hang }, (ok) => {
         refresh(ok ? result : '');
@@ -476,7 +483,7 @@ const Clothes = (() => {
       }
       case 'dressWear': {
         const plan = wardrobe.plan(set, destination);
-        const incoming = plan.incoming.map(({ o }) => defs[o.i].name);
+        const incoming = plan.incoming.map(({ o }) => garmentName(o));
         let result = incoming.length ? 'Now wearing ' + incoming.join(', ') + '.' : 'Clothes changed.';
         if (plan.outgoing.length)
           result +=

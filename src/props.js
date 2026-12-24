@@ -27,7 +27,7 @@ const Props = (() => {
   const pegs = [5, 12, 19, 26];
   const plum = ['#352741', '#4e3965', '#896099', '#c68eae', '#f7c7c4'];
 
-  function paint(key, v, open) {
+  function paint(key, v, open, occupant) {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 88;
@@ -1409,7 +1409,7 @@ const Props = (() => {
           c.beginPath();
           c.rect(7, 7, 14, 15);
           c.clip();
-          Actors.player(c, 14, 38, 2, v === 2 ? 2.4 : 0, false, '');
+          Actors.player(c, 14, 38, 2, v === 2 ? 2.4 : 0, false, '', false, false, occupant || {});
           c.restore();
         }
 
@@ -2624,7 +2624,8 @@ const Props = (() => {
   function hanging(item) {
     const k = item.i;
     const wet = Stock.wetLabel(item.w);
-    const key = 'hanger:' + k + ':' + wet;
+    const dye = Stock.shade(item);
+    const key = 'hanger:' + k + ':' + wet + ':' + (dye?.id || '');
     if (cache.has(key)) return cache.get(key);
     const sprite = document.createElement('canvas');
     sprite.width = 7;
@@ -2635,6 +2636,7 @@ const Props = (() => {
       c.fillRect(x, y, w, h);
     };
     const palette =
+      dye?.tones ||
       {
         coat: red,
         oilcoat: red,
@@ -2649,7 +2651,8 @@ const Props = (() => {
         snowboots: iron,
         mask: iron,
         lamp: gold,
-      }[k] || zinc;
+      }[k] ||
+      zinc;
     const shades = [ink, ...palette];
     const stamp = (y, rows) => {
       for (let j = 0; j < rows.length; j++)
@@ -2675,7 +2678,9 @@ const Props = (() => {
       stamp(25, ['0200020', '0430340', '0320230', '0000000']);
     } else {
       // Brass hook, bent wire hanger and a darker fold at the neck.
-      stamp(0, ['..040..', '..030..', '..232..', '.32123.']);
+      r(3, 0, 1, 2, gold[2]);
+      r(2, 2, 3, 1, iron[2]);
+      r(1, 3, 5, 1, iron[3]);
       if (k === 'socks') {
         stamp(4, [
           '0520520',
@@ -2791,14 +2796,21 @@ const Props = (() => {
     }
   }
 
-  function draw(ctx, key, x, y, seed = 0, opened = false, items, dripTime = null) {
+  function draw(ctx, key, x, y, seed = 0, opened = false, items, dripTime = null, occupant = null) {
     if (!key) return;
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
     // Most props have four visual states. Trader seeds are district numbers.
     const variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
     const index = key + (variant + (opened ? 8 : 0));
-    if (!cache.has(index)) cache.set(index, paint(key, variant, opened));
+    // Keep at most two occupied tent frames. A wardrobe change replaces
+    // the old frames instead of growing the prop cache with every outfit.
+    const look = occupant ? Actors.outfitKey(occupant) : '';
+    if (!cache.has(index) || (key === 'tent' && cache.get(index).look !== look)) {
+      const sprite = paint(key, variant, opened, occupant);
+      if (key === 'tent') sprite.look = look;
+      cache.set(index, sprite);
+    }
     const canvas = cache.get(index);
     if (canvas) ctx.drawImage(canvas, Math.round(x) - 32, Math.round(y) - 64);
     if (key === 'clothesRack' && items) {

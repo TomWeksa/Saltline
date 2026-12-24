@@ -207,7 +207,7 @@ function fireFuelRows(p, lit) {
     .map(({ o, minutes, info, count }) =>
       btn(
         'stoke:' + p + ':' + o.n,
-        picture(o.i) +
+        picture(o) +
           '<span>' +
           (lit ? 'Add ' : 'Light with ') +
           defs[o.i].name.toLowerCase() +
@@ -390,7 +390,7 @@ function trade(z, remote = false) {
       const ok = G.ingredients({ [o.i]: o.n });
       return btn(
         'deal:' + z + ':' + j,
-        picture(o.i) +
+        picture(o) +
           '<span>' +
           o.n +
           ' ' +

@@ -5,35 +5,92 @@
 const BodyReading = (() => {
   const percent = (n) => Math.round(Stock.clamp(n)) + '%';
   function fabric(slot) {
-    const o = G.equipped(slot);
-    return o && G.wornClothing(o) && !Stock.waterproof(o) ? o.w || 0 : 0;
+    const item = G.equipped(slot);
+    if (!item) return null;
+    const shade = Stock.shade(item);
+    return {
+      type: item.i,
+      id: shade?.id || '',
+      tone: shade?.hex || '#98957c',
+      shade: shade?.tones[1] || '#50615e',
+      shine: shade?.tones[3] || '#ccd1bf',
+      wet: !Stock.waterproof(item) && (item.w || 0) >= 4,
+    };
   }
   function colour(wet, dry) {
     return wet >= 65 ? '#49bde9' : wet >= 35 ? '#71c5ce' : wet >= 4 ? '#91b7a8' : dry;
   }
-  // Bare toes, knitted heels, steel caps and tall waterproof boots keep
-  // different silhouettes even when wetness gives them the same tint.
-  function footwear(skin) {
-    const item = G.equipped('feet');
-    if (!item) return '<path fill="' + skin + '" d="M38 59h7v7H35v-3h3zm13 0h7v4h3v3H51z"/>';
-    const type = item.i;
-    const dry = { boots: '#b87844', waders: '#488582', snowboots: '#788c98', socks: '#f2e4c8' };
-    const tone = colour(fabric('feet'), dry[type] || '#98957c');
+  // Keep a strip of the original colour visible even on soaked fabric.
+  // The drops mark wet layers independently of the two body gauges.
+  function footwear(skin, feet) {
+    if (!feet) return '<path fill="' + skin + '" d="M38 59h7v7H35v-3h3zm13 0h7v4h3v3H51z"/>';
+    const { type, tone, shade, shine } = feet;
     const tall = type === 'waders' || type === 'snowboots';
     const ankle = tall ? 47 : 54;
     // Paint the other foot by reflection so the steel toecaps point out.
     const foot =
       type === 'socks'
         ? `<path fill="${tone}" d="M37 57h9v9H34v-3h3z"/>
-         <path fill="#96575b" d="M37 58h9v2h-9zm-3 5h4v3h-4z"/>`
+         <path fill="${shade}" d="M37 58h9v2h-9zm-3 5h4v3h-4z"/>
+         <path fill="${shine}" d="M37 60h9v1h-9z"/>`
         : `<path fill="#16282a" d="M34 ${ankle}h13V67H30v-6h4z"/>
          <path fill="${tone}" d="M35 ${ankle}h11V65H31v-3h4z"/>
-         <rect x="34" y="${ankle}" width="13" height="3" fill="${type === 'snowboots' ? '#e6dbc3' : '#59463b'}"/>
+         <rect x="34" y="${ankle}" width="13" height="3" fill="${type === 'snowboots' ? '#e6dbc3' : shade}"/>
          <path fill="#293538" d="M30 65h17v2H30z"/>` +
           (type === 'boots'
             ? '<path fill="#d2d5c9" d="M31 62h7v3h-7zm6-5h5v1h-5zm1 2h4v1h-4z"/>'
-            : '<path fill="#98c2bc" d="M36 51h2v9h-2zm-5 11h6v1h-6z"/>');
-    return `<g data-footwear="${type}">${foot}<g transform="translate(96 0) scale(-1 1)">${foot}</g></g>`;
+            : `<path fill="${shine}" d="M36 51h2v9h-2zm-5 11h6v1h-6z"/>`);
+    return `<g data-footwear="${type}" data-colour="${feet.id}">${foot}<g transform="translate(96 0) scale(-1 1)">${foot}</g></g>`;
+  }
+  function headwear(hat) {
+    const hair = '<path fill="#745849" d="M40 7h2V5h3V3h7v2h3v2h1v8h-2v-4H42v4h-2z"/>';
+    if (!hat) return hair;
+    const { type, id, tone, shade, shine } = hat;
+    if (type === 'lamp')
+      return `${hair}<g data-colour="${id}">
+        <path fill="${tone}" d="M39 6h18v5H39z"/>
+        <path fill="${shade}" d="M39 10h18v1H39z"/>
+        <path fill="#253032" d="M44 5h8v6h-8z"/>
+        <path fill="#fbe6a5" d="M46 6h4v4h-4z"/>
+      </g>`;
+    return `<g data-colour="${id}">
+      <path fill="${tone}" d="M37 8h2V5h3V3h12v2h3v3h2v12h-4V10H41v10h-4z"/>
+      <path fill="${shine}" d="M41 6h3V4h6v1h-6v2h-3z"/>
+      <path fill="${shade}" d="M38 9h20v2H38zm-1 8h4v3h-4zm18 0h4v3h-4z"/>
+    </g>`;
+  }
+  function respirator(mask) {
+    if (!mask) return '<path fill="#dfa16a" d="M47 16h3v1h-3z"/>';
+    return `<g data-colour="${mask.id}">
+      <path fill="${mask.shade}" d="M39 14h18v4h-4v2H43v-2h-4z"/>
+      <path fill="${mask.tone}" d="M45 14h6v1h4v3h-4v2h-6v-2h-4v-3h4z"/>
+      <path fill="#273839" d="M40 16h4v3h-4zm12 0h4v3h-4z"/>
+      <path fill="${mask.shine}" d="M46 15h4v1h-4z"/>
+    </g>`;
+  }
+  function trim(coat) {
+    if (!coat) return '<path fill="#6a7776" d="M42 20h3v2h6v-2h3v3H42z"/>';
+    const { type, shade, shine } = coat;
+    const collar = `<path fill="${shade}" d="M40 19h16v3h-3v2h-4v19h-2V24h-4v-2h-3z"/>`;
+    switch (type) {
+      case 'jumper':
+        return `<path fill="${shade}" d="M41 19h14v4H41zm-6 21h26v4H35zm-9-3h7v4h-7zm37 0h7v4h-7z"/>
+          <path fill="${shine}" d="M36 27h24v2H36zm2 2h4v2h-4zm8 0h4v2h-4zm8 0h4v2h-4zM36 32h24v1H36z"/>`;
+      case 'cardigan':
+        return `${collar}<path fill="${shine}" d="M39 21h4v2h-4zm4 2h4v2h-4zm6 0h4v2h-4zm4-2h4v2h-4z"/>
+          <path fill="#efd594" d="M47 26h2v2h-2zm0 5h2v2h-2zm0 5h2v2h-2z"/>`;
+      case 'poncho':
+        return `<path fill="${coat.tone}" d="M27 34h42v4h3v5H24v-5h3z"/>
+          <path fill="${shade}" d="M24 40h48v3H24zM38 22h6v3h8v-3h6v2h-4v3H42v-3h-4z"/>
+          <path fill="${shine}" d="M28 37h40v2H28z"/>`;
+      case 'vest':
+      case 'oilcoat':
+        return `${collar}<path fill="#67757a" d="M32 24h9v6H30v-3h2zm23 0h9v3h2v3H55z"/>
+          <path fill="#c2c7be" d="M32 24h9v2h-9zm23 0h9v2h-9z"/>
+          <path fill="${shade}" d="M37 33h8v6h-8zm14 0h8v6h-8z"/>`;
+      default:
+        return `${collar}<path fill="#fbf2d1" d="M39 26h6v2h-6zm12 0h6v2h-6z"/>`;
+    }
   }
   function portrait(c) {
     const heat = S.heat;
@@ -49,8 +106,10 @@ const BodyReading = (() => {
               : '#ef9c58';
     const wet = Math.max(S.damp, c.wetLayer);
     const skin = colour(S.damp, heat < 40 ? '#b8ced1' : '#e4ae85');
-    const hat = colour(fabric('head'), G.equipped('head') ? '#ba7b4c' : '#745849');
-    const coat = colour(fabric('body'), G.equipped('body') ? core : '#b9b5a6');
+    const hat = fabric('head'),
+      mask = fabric('face'),
+      coat = fabric('body'),
+      feet = fabric('feet');
     function gauge(x, value, ink, icon) {
       const h = Math.round((44 * Stock.clamp(value)) / 100);
       return (
@@ -79,18 +138,30 @@ const BodyReading = (() => {
       <g stroke="none">
       <path fill="#08151a" d="M30 66h36v3H30z"/>
       <path fill="${skin}" d="M41 8h14v8h-2v3h-3v5h-5v-5h-2v-3h-2z"/>
-      <path fill="${hat}" d="M40 7h2V5h3V3h7v2h3v2h1v8h-2v-4H42v4h-2z"/>
+      ${headwear(hat)}
       <path fill="#1e2e30" d="M44 12h2v2h-2zm7 0h2v2h-2z"/>
-      <path fill="#dfa16a" d="M47 16h3v1h-3z"/>
+      ${respirator(mask)}
       <path fill="${skin}" d="M26 38h6v6h-2v2h-4zm38 0h6v8h-4v-2h-2z"/>
       <path fill="${colour(S.damp, '#81938d')}" d="M36 40h24v8h-1v11h-9V47h-4v12h-9V48h-1z"/>
-      ${footwear(skin)}
-      <path fill="${coat}" d="M40 20h16v2h6v3h3v5h3v6h2v5h-7v-4h-2v-5h-2v6h2v6H35v-6h2v-6h-2v5h-2v4h-7v-5h2v-6h3v-5h3v-3h6z"/>
+      ${footwear(skin, feet)}
+      <g data-colour="${coat?.id || ''}">
+      <path fill="${coat?.tone || '#b9b5a6'}" d="M40 20h16v2h6v3h3v5h3v6h2v5h-7v-4h-2v-5h-2v6h2v6H35v-6h2v-6h-2v5h-2v4h-7v-5h2v-6h3v-5h3v-3h6z"/>
       <path opacity=".28" fill="#193039" d="M55 23h4v15h2v6h-6zM35 28h2v9h-2zm4 8h6v5h-6zm12 0h6v5h-6z"/>
-      <path fill="#374444" d="M40 19h16v3h-3v2h-4v19h-2V24h-4v-2h-3z"/>
+      ${trim(coat)}
+      </g>
       <path fill="${core}" d="M43 19h10v2H43z"/>
-      <path fill="#fbf2d1" d="M39 26h6v2h-6zm12 0h6v2h-6z"/>
-      ${['head', 'body', 'feet'].map((part, n) => (fabric(part) >= 4 ? '<path fill="#82e1fe" transform="translate(70 ' + (8 + n * 23) + ')" d="M0 0l3 5-1 3h-4l-1-3z"/>' : '')).join('')}
+      ${[
+        [hat, 6],
+        [mask, 17],
+        [coat, 31],
+        [feet, 54],
+      ]
+        .map(([piece, y]) =>
+          piece?.wet
+            ? '<path fill="#82e1fe" transform="translate(72 ' + y + ')" d="M0 0l3 5-1 3h-4l-1-3z"/>'
+            : ''
+        )
+        .join('')}
       </g></svg>`;
   }
   function hud(c) {
@@ -101,12 +172,14 @@ const BodyReading = (() => {
     const map = !!opts.miniMap;
     mini.hidden = !map;
     panel.hidden = map;
-    const feet = G.equipped('feet');
+    const worn = Wardrobe.slots.map((slot) => {
+      const item = G.equipped(slot);
+      if (!item) return slot === 'feet' ? 'Bare feet' : '';
+      return [Stock.shade(item)?.name, Stock.defs[item.i].name].filter(Boolean).join(' ');
+    });
     const title = map
       ? 'Show body warmth and wetness'
-      : [feel.warmth, feel.moisture, feet ? Stock.defs[feet.i].name : 'Bare feet', 'Tap for minimap'].join(
-          ' · '
-        );
+      : [feel.warmth, feel.moisture, ...worn, 'Tap for minimap'].filter(Boolean).join(' · ');
     toggle.title = title;
     toggle.setAttribute('aria-label', title);
     if (map) Paint.atlas(mini, G, true);
@@ -135,7 +208,7 @@ const BodyReading = (() => {
       if (!item) return slot === 'feet' ? line(label, 'Bare feet') : '';
       const status = Stock.waterproof(item) ? 'Waterproof' : percent(item.w || 0) + ' wet';
       const soles = Stock.hardSoles(item) ? ' · Hard soles' : '';
-      return line(label, Stock.defs[item.i].name + '<small>' + status + soles + '</small>');
+      return line(label, Stock.defs[item.i].name + colourTag(item) + '<small>' + status + soles + '</small>');
     };
     return (
       '<div class="body-detail">' +

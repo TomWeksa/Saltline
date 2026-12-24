@@ -1071,8 +1071,9 @@ const Icons = (() => {
         spots(glint, 8, 15, 9, 14, 10, 13, 11, 24, 13, 10);
       });
     },
-    cloth() {
-      fold(Sea, 4, 20);
+    cloth(dyed) {
+      // Both folds belong to one physical strip.
+      fold(dyed ? Salt : Sea, 4, 20);
       fold(Salt, 6, 14, true);
     },
     scrap() {
@@ -3904,9 +3905,9 @@ const Icons = (() => {
       pin(15, 15);
       sheen(9, 12);
     },
-    linen() {
+    linen(dyed) {
       fold(Salt, 5, 19);
-      fold(Iron, 5, 15);
+      fold(dyed ? Salt : Iron, 5, 15);
       fold(Salt, 5, 11);
       for (const t of [0, 2]) line(Blue[2], 10 + t, 9 - t, 17 + t, 13 - t, 17 + t, 16 - t);
       line(glint, 6, 11, 17, 6);
@@ -4782,36 +4783,84 @@ const Icons = (() => {
       });
     },
   };
-  // Canvas cache is lazy so unpublished recipes cost nothing on startup.
+  // Replace only the material ramp. Outlines, buckles, glass lenses, trim
+  // and stitches keep their own inks, even on the darkest garments.
+  const materialRamp = {
+    lamp: Rust,
+    mask: Tar,
+    boots: Wood,
+    waders: Sea,
+    snowboots: Tar,
+    socks: Salt,
+    hood: Dusk,
+    jumper: Salt,
+    coat: Rust,
+    vest: Olive,
+    oilcoat: Rust,
+    poncho: Sun,
+    cardigan: Dusk,
+    sling: Salt,
+    pack: Olive,
+    frame: Sea,
+    satchel: Moss,
+    drybag: Blue,
+    linen: Salt,
+    cloth: Salt,
+    wool: Dusk,
+    fabric: Salt,
+    leather: Wood,
+    rubber: Tar,
+    sheet: Blue,
+    foam: Moss,
+    cord: Salt,
+    rope: Wood,
+    tape: Tar,
+    resin: Sun,
+    wax: Sun,
+    scrap: Iron,
+    nails: Iron,
+    ingot: Iron,
+    glass: Sea,
+    wire: Rust,
+    filter: Sun,
+    cell: Rust,
+  };
+  // Generic recipes keep their original art. Physical copies and previews
+  // share one cached sprite per validated colour, regardless of serial.
   const cache = new Map();
-  function sprite(id) {
+  function sprite(source, colour = source?.colour) {
+    let id = typeof source === 'string' ? source : source?.i;
     if (!Object.prototype.hasOwnProperty.call(drawings, id)) id = Stock.defs[id]?.icon;
     if (!Object.prototype.hasOwnProperty.call(drawings, id)) id = 'unknown';
-    if (!cache.has(id)) {
+    const original = materialRamp[id];
+    const shade = original && colour ? Stock.shade(colour) : null;
+    const key = shade ? id + ':' + shade.id : id;
+    if (!cache.has(key)) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 32;
       const ctx = canvas.getContext('2d');
       pixels = new Array(1024);
-      drawings[id]();
+      drawings[id](!!shade);
       for (let i = 0; i < 1024; i++) {
         if (!pixels[i]) continue;
-        ctx.fillStyle = pixels[i];
+        const tone = shade ? original.indexOf(pixels[i]) : -1;
+        ctx.fillStyle = tone < 0 ? pixels[i] : shade.tones[tone];
         ctx.fillRect(i % 32, i >> 5, 1, 1);
       }
       pixels = null;
-      cache.set(id, { canvas });
+      cache.set(key, { canvas });
     }
-    return cache.get(id);
+    return cache.get(key);
   }
-  function url(id) {
-    const item = sprite(id);
+  function url(source, colour) {
+    const item = sprite(source, colour);
     if (!item.url) item.url = item.canvas.toDataURL();
     return item.url;
   }
-  function draw(ctx, id, x, y, scale = 1) {
+  function draw(ctx, source, x, y, scale = 1, colour) {
     const old = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sprite(id).canvas, x, y, 32 * scale, 32 * scale);
+    ctx.drawImage(sprite(source, colour).canvas, x, y, 32 * scale, 32 * scale);
     ctx.imageSmoothingEnabled = old;
   }
   return { url, draw };

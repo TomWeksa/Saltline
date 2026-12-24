@@ -348,7 +348,7 @@ const CoastLife = (() => {
       o.colour = ['Vermilion', 'Amber', 'Faded blue', 'Cream'][s % 4];
       o.patina = 'Painted cork';
     }
-    if (o.colour) {
+    if (o.colour && ['seaglass', 'strandfloat', 'seashell'].includes(o.i)) {
       const book = g.s.coast.glossary;
       const key = o.i + '-' + o.colour + '-' + o.marking;
       const entry = (book[key] ??= {
@@ -523,7 +523,7 @@ const CoastLife = (() => {
       .map((o) =>
         btn(
           'coastRig:' + o.n,
-          picture(o.i) +
+          picture(o) +
             '<span>' +
             Stock.defs[o.i].name +
             tag(

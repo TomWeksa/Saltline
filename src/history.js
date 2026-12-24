@@ -567,7 +567,8 @@ const HistoryBook = (() => {
     const rows = [];
     if (o.make) rows.push(line('Maker', escapedText(o.make)));
     if (o.finishColour) rows.push(line('Finish', escapedText(o.finishColour)));
-    if (o.marking && !o.catchGrams && !o.colour) rows.push(line('Marking', escapedText(o.marking)));
+    if (o.marking && !o.catchGrams && (!o.colour || Stock.shade(o)))
+      rows.push(line('Marking', escapedText(o.marking)));
     if (o.copy) rows.push('<p class="pencil">' + escapedText(o.copy) + '</p>');
     const actions = [];
     const carried = !f && G.item(o.n) === o;
@@ -807,7 +808,7 @@ const HistoryBook = (() => {
       .map((o) =>
         btn(
           'clipping:' + o.n,
-          picture(o.i) +
+          picture(o) +
             '<span>' +
             escapedText(o.h) +
             tag(escapedText(o.marking || defs[o.i].name)) +

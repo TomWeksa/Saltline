@@ -61,7 +61,7 @@ function renameContainer(id, place = lootP, afterRename = null) {
   dialog.setAttribute('aria-labelledby', 'nameTitle');
   dialog.innerHTML =
     '<form method="dialog"><header>' +
-    picture(o === f ? containerIcon(f) : o.i) +
+    picture(o === f ? containerIcon(f) : o.virtual ? o.i : o) +
     '<div>' +
     tag('Rename container') +
     '<h2 id="nameTitle">' +
@@ -177,7 +177,7 @@ function bagRail(f) {
     items
       .filter((o) => G.isBag(o))
       .map((o) =>
-        choice(o.n, (items !== S.bag ? 'Stored · ' : '') + bagName(o, items), bagMeter(o, items), o.i)
+        choice(o.n, (items !== S.bag ? 'Stored · ' : '') + bagName(o, items), bagMeter(o, items), o)
       )
       .join('');
   return (
@@ -206,6 +206,11 @@ function qualitiesPanel(o) {
     '</div>'
   );
 }
+// Keep names on garments and their possible inputs so two otherwise
+// identical pieces can be distinguished without opening their details.
+function inventoryColour(o) {
+  return Stock.colourRelevant(o) ? colourTag(o) : '';
+}
 function itemRow(o, items) {
   const bag = G.isBag(o);
   const info = [];
@@ -221,9 +226,10 @@ function itemRow(o, items) {
   info.push(G.grams(G.bundle(o, items)) / 1000 + (bag ? ' kg packed' : ' kg'));
   return btn(
     'inspect:' + o.n,
-    picture(o.lit ? 'litTorch' : o.i) +
+    picture(o.lit ? 'litTorch' : o) +
       '<span>' +
       itemName(o, items) +
+      inventoryColour(o) +
       (o.traits?.length ? '<span class="material-mark">' + traitNames(o) + '</span>' : '') +
       tag(info.map((part) => part.replace(/ (kg|L)\b/, ' $1')).join(' · ')) +
       '</span>' +
@@ -346,7 +352,7 @@ function packingChoice(o, dest, from, to, adding) {
   const bag = dest && bagProjection(dest, to, size, G.parents(o, from));
   const remaining = bag && volume(bag.capacity - bag.after) + ' left';
   const name = adding
-    ? itemName(o, from)
+    ? itemName(o, from) + inventoryColour(o)
     : dest
       ? bagName(dest, to)
       : to === S.bag
@@ -362,7 +368,7 @@ function packingChoice(o, dest, from, to, adding) {
   const target = dest?.n ?? (to === S.bag ? 0 : 'store');
   return btn(
     'moveto:' + o.n + ':' + target,
-    (adding ? picture(o.i) : dest ? picture(dest.i) : svg(to === S.bag ? 'up' : 'back')) +
+    (adding ? picture(o) : dest ? picture(dest) : svg(to === S.bag ? 'up' : 'back')) +
       '<span>' +
       name +
       tag(error || info) +
@@ -404,6 +410,7 @@ function quickTake(o, f, x, y) {
   const title =
     '<div class="quick-head"><div id="quick-item">Take ' +
     itemName(o, f.items) +
+    inventoryColour(o) +
     carryHint(o, f.items, S.bag) +
     '</div>' +
     '<button class="quick-close" aria-label="Cancel transfer">' +
@@ -543,7 +550,7 @@ function packingOptions(o, items, f) {
     : volume(G.packedVolume(o, items)) + ' · ' + G.grams(G.bundle(o, items)) / 1000 + ' kg';
   return (
     '<div class="itemtop pack-title">' +
-    picture(o.lit ? 'litTorch' : o.i) +
+    picture(o.lit ? 'litTorch' : o) +
     '<div>' +
     tag(
       adding
@@ -554,7 +561,9 @@ function packingOptions(o, items, f) {
     ) +
     '<h3>' +
     itemName(o, items) +
-    '</h3></div>' +
+    '</h3>' +
+    inventoryColour(o) +
+    '</div>' +
     btn('inspect:' + o.n, adding ? 'Done' : 'Cancel', 'small') +
     '</div>' +
     '<div class="capacity"><span>' +
@@ -724,7 +733,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     ? '<div class="bag-tools container-top">' +
       btn(
         'inspect:' + bag.n,
-        picture(bag.i) +
+        picture(bag) +
           '<span>' +
           bagName(bag, items) +
           tag(

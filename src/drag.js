@@ -136,7 +136,7 @@ function beginPackingDrag(start, row, panel, rail) {
     ghost.className = 'packing-ghost';
     ghost.setAttribute('aria-hidden', 'true');
     ghost.innerHTML =
-      picture(o.lit ? 'litTorch' : o.i) +
+      picture(o.lit ? 'litTorch' : o) +
       '<span>' +
       itemName(o, from) +
       '<small></small><small class="carry-hint"></small></span>';

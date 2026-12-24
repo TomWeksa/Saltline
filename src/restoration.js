@@ -465,7 +465,7 @@ const Restoration = (() => {
     const entry = (id, o, items, desc, disabled = false) =>
       btn(
         id,
-        picture(o.i) + '<span>' + itemName(o, items) + tag(desc) + '</span>' + svg('next'),
+        picture(o) + '<span>' + itemName(o, items) + tag(desc) + '</span>' + svg('next'),
         'entry',
         disabled
       );

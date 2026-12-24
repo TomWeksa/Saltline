@@ -19,6 +19,13 @@ const pct = (v) => round(v) + '%';
 const fmt = (v) => Number(v.toFixed(2));
 const picture = (i, cl = '') =>
   '<img class="pixel ' + cl + '" src="' + Icons.url(i) + '" draggable="false" alt="">';
+// Both the chip text and CSS colour come from the curated palette.
+function colourTag(o) {
+  const swatch = Stock.shade(o);
+  return swatch
+    ? '<span class="colour-chip" style="--dye:' + swatch.hex + '">' + swatch.name + '</span>'
+    : '';
+}
 const paths = {
   clothes: 'M8 4c0 5 8 5 8 0l6 4-3 5-2-1v9H7v-9l-2 1-3-5z',
   view: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 7 7M7 10h6M10 7v6',
@@ -497,6 +504,10 @@ function guide() {
       'You can carry a bag by its strap, or put it in another bag if the whole bundle fits. Open a bag and choose Add items to pack one at a time. A roll-top dry bag or Longshore pack keeps everything inside dry, including smaller bags. Drop or store a bag to leave its contents together. Crafted goods go into the first space available. Check the ground if you run out of room.',
     ],
     [
+      'Choosing a colour',
+      'Open Craft and choose a garment. Choose components shows the colour of each piece. The outer material sets the colour. If you select several colours of that material, tap the one you want under Use colour from. Apply selection, then craft. Twine, yarn and sailcloth keep the colour of the canvas you use.',
+    ],
+    [
       'Item effects',
       'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil or pitch seals the surface of one item for three days. Use a waterproof bag to protect everything inside. Inspect stored supplies to check their own surroundings.',
     ],
@@ -949,7 +960,7 @@ function itemDesc(o, f = null) {
     '<div class="itemtop drag-title"' +
     (G.isBag(o) ? ' data-drop="' + o.n + '"' : '') +
     '>' +
-    picture(o.lit ? 'litTorch' : o.i) +
+    picture(o.lit ? 'litTorch' : o) +
     '<div>' +
     tag((o.d <= 0 && a.hours ? 'Spoiled' : cond(o)) + '  /  ' + (a.slot || a.cat)) +
     '<h3>' +
@@ -969,6 +980,10 @@ function itemDesc(o, f = null) {
     line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
     line(G.isBag(o) ? 'Empty size' : 'Volume', Stock.volumeOf(o) + ' ml') +
     line('Material', m.name) +
+    (Stock.shade(o) ? line('Colour', colourTag(o)) : '') +
+    (Number.isSafeInteger(o.colourFrom) && Stock.colourSource(o)
+      ? line('Colour from', defs[Stock.colourSource(o)].name + ' #' + o.colourFrom)
+      : '') +
     (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
     (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
     strength(o) +
@@ -1143,7 +1158,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
     .map((a) =>
       btn(
         'choose:' + a.k,
-        picture(a.icon) +
+        picture(a.colour ? a : a.icon) +
           '<span>' +
           a.name +
           (a.n > 1 ? ' ×' + a.n : '') +
@@ -1164,9 +1179,10 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
     }
     detail =
       '<div class="itemtop recipe-top">' +
-      picture(sel.icon) +
+      picture(sel.colour ? sel : sel.icon) +
       '<div>' +
       tag(sel.at + ' · ' + sel.time + ' min') +
+      colourTag(sel) +
       '<h3>' +
       sel.name +
       '</h3></div>' +

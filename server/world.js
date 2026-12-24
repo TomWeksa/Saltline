@@ -1,6 +1,6 @@
 'use strict';
 
-const { Journey, Coast, HomeLife, CoastLife, Restoration, HistoryBook } = require('./model');
+const { Journey, Coast, Stock, HomeLife, CoastLife, Restoration, HistoryBook } = require('./model');
 
 const FORMAT = 'saltline-coop-1';
 
@@ -157,8 +157,10 @@ class World {
     else {
       // An absent survivor is suspended. Do not charge a storm's worth of
       // damage to the returning player based on the weather at login.
-      for (const o of s.bag) o.t = s.t;
-      for (const o of s.haul?.object?.items || []) o.t = s.t;
+      for (const o of [...s.bag, ...(s.haul?.object?.items || [])]) {
+        Stock.colourItem(s.seed, o);
+        o.t = s.t;
+      }
     }
     g.assignCarry();
     g.reveal();

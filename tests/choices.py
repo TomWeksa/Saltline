@@ -54,6 +54,10 @@ def fixture(p):
         const part=(i,...traits)=>Object.assign(G.create(i,'Fixture',100,100,0,false),{traits});
         const [a,b,soft,second,spare]=[part('wool'),part('wool'),part('wool','fluffy'),
             part('wool','fluffy'),part('wool','warm')];
+        a.colour='oat';
+        b.colour='pine';
+        soft.colour='heather';
+        second.colour='rust';
         spare.protected=true;
         const bag=part('pack'),hidden=part('wool','fine');
         bag.protected=true;
@@ -119,7 +123,12 @@ def craft(p, stock):
     press(p, page.locator(".parts-actions button").first)
     assert box(p, a).is_checked() and box(p, b).is_checked()
     replace(p, a, soft)
+    check_fit(p, ".dye-options")
+    press(p, page.locator(f'.dye-options [data-pigment="{soft}"]'))
+    assert "Heather" in page.locator(".parts-preview").inner_text()
+    assert js("document.querySelector('.parts-picker header .pixel').src === Icons.url('cardigan','heather')")
     apply(p)
+    assert "Heather" in p.button("ingredients").inner_text()
     assert page.locator("#recipeQuery").input_value() == "cardigan"
     assert f"#{soft}" in page.locator(".right").inner_text()
     assert js("S.t") == now
@@ -131,6 +140,8 @@ def craft(p, stock):
     click(f"makeitem:{plan}")
     assert js("S.crafted") == 1
     out = js("G.tool('cardigan')")
+    assert out["colour"] == "heather" and out["colourFrom"] == soft
+    assert "Heather" in page.locator(".craft-result").inner_text()
     assert out["bonuses"]["warm"] == 6 and f"#{soft}" in out["from"] and f"#{b}" in out["from"]
     assert set(js("q=>G.get(q).items.filter(o=>o.i==='wool').map(o=>o.n)", stock["store"])) == {
         a,

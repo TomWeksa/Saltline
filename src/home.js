@@ -791,7 +791,7 @@ const HomeLife = (() => {
         '<div class="home-space full"><b>' +
         n +
         '</b>' +
-        picture(o.i) +
+        picture(o) +
         '<span>' +
         defs[o.i].name +
         '</span></div>'
@@ -842,7 +842,7 @@ const HomeLife = (() => {
         .map((o) =>
           btn(
             'hmput:' + p + ':' + o.n + '-' + empty,
-            picture(o.i) + label(o) + '<b>' + mass(o) + ' g</b>' + svg('next'),
+            picture(o) + label(o) + '<b>' + mass(o) + ' g</b>' + svg('next'),
             'entry'
           )
         )
@@ -1120,7 +1120,7 @@ const HomeLife = (() => {
         }
       } else {
         const size = f.k === 'mantel' ? 10 : 12;
-        Icons.draw(c, o.i, u + sx - floor(size / 2), v + sy - size + 1, size / 32);
+        Icons.draw(c, o, u + sx - floor(size / 2), v + sy - size + 1, size / 32);
         if (o.i === 'radio' && o.battery > 0 && o.d > 0) px('#71f4c2', sx - 1, sy - 6, 3, 2);
       }
       if (o.w > 40) {

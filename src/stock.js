@@ -1158,7 +1158,12 @@ const Stock = (() => {
       { wood: 2, nails: 1 },
       'Craft from its contents within four tiles or throughout your claimed building.',
     ],
-    fire: ['Campfire', 'wood', { wood: 2 }, 'Cook, dry gear and warm a bunk within two tiles. Add driftwood or charcoal to keep it lit.'],
+    fire: [
+      'Campfire',
+      'wood',
+      { wood: 2 },
+      'Cook, dry gear and warm a bunk within two tiles. Add driftwood or charcoal to keep it lit.',
+    ],
     bench: [
       'Work bench',
       'toolkit',
@@ -1309,6 +1314,131 @@ const Stock = (() => {
     const pressure = weather === 'storm' ? 4 : weather === 'snow' ? 1 : 2;
     return 1 - (o.d / seamLimit) ** pressure;
   }
+  // The save holds a short palette key. Never put arbitrary save strings in
+  // a CSS value or SVG. Each ramp keeps five levels for stitched pixel art.
+  const palette = new Map();
+  function swatch(id, name, ramp) {
+    const tones = Object.freeze(ramp.split(' ').map((v) => '#' + v));
+    palette.set(id, Object.freeze({ id, name, hex: tones[2], tones }));
+  }
+  swatch('ochre', 'Ochre', '603b22 9a5c26 d69a3d edbd5d ffe3a1');
+  swatch('brick', 'Brick red', '4b252b 853638 bb4d42 de7058 f6ac81');
+  swatch('claret', 'Claret', '351e2d 60233b 973752 c96077 ed97a0');
+  swatch('rust', 'Rust', '512c22 8d442e c56738 ec9252 fbc58b');
+  swatch('rose', 'Rose', '573443 975763 ce7c86 eca5a3 ffd1bd');
+  swatch('heather', 'Heather', '3b293f 69466d 956c9d c59bc6 ebd2df');
+  swatch('indigo', 'Indigo', '19233b 2c3863 465a93 7487b9 b2c0df');
+  swatch('harbour', 'Harbour blue', '182e45 245275 397fac 71accb addce4');
+  swatch('teal', 'Teal', '15363b 18595d 288987 53b5ad 9cddd0');
+  swatch('seafoam', 'Seafoam', '214946 48786d 78b3a0 9fd6bd d7f0d8');
+  swatch('pine', 'Pine', '162f2a 204d3c 397558 62956f a8c99a');
+  swatch('moss', 'Moss', '303925 505b32 818b48 a9ad6a d0d398');
+  swatch('peat', 'Peat', '30211f 52362b 78503b a07553 d3ae82');
+  swatch('tan', 'Saddle tan', '483126 77503a af8052 d3a56e f3d09a');
+  swatch('oat', 'Oat', '645345 9b8567 cdb286 e8cfaa fff1d2');
+  swatch('chalk', 'Chalk', '49505a 858e92 ccd0c3 e1e5d7 fffbea');
+  swatch('slate', 'Slate', '202c36 364656 5f7380 879ca4 bfcfcf');
+  swatch('tar', 'Tar black', '12171d 222931 363f47 56646b 889297');
+  const shade = (o) => palette.get(typeof o === 'string' ? o : o?.colour) || null;
+
+  // The outer material sets the visible colour. Fasteners, insulation
+  // and waterproofing still contribute all their usual qualities.
+  const colourSources = {
+    coat: 'cloth',
+    jumper: 'cloth',
+    cardigan: 'wool',
+    oilcoat: 'fabric',
+    vest: 'leather',
+    poncho: 'sheet',
+    hood: 'cloth',
+    mask: 'rubber',
+    lamp: 'wire',
+    boots: 'leather',
+    socks: 'wool',
+    waders: 'rubber',
+    snowboots: 'fabric',
+    sling: 'cloth',
+    pack: 'leather',
+    frame: 'cloth',
+    satchel: 'fabric',
+    drybag: 'sheet',
+    cloth: 'linen',
+    cord: 'cloth',
+    tape: 'cloth',
+    fabric: 'cloth',
+    wool: 'cloth',
+    rope: 'cord',
+  };
+  const colourSource = (r) => colourSources[r?.i];
+  // For a mixed batch the player's chosen piece comes first among the
+  // selected serials. The host resolves it against real stock as usual.
+  function colourPiece(r, items) {
+    const i = colourSource(r);
+    return i && items?.find((o) => o.i === i && shade(o));
+  }
+  const craftColour = (r, items) => colourPiece(r, items)?.colour;
+  const related = new Set(Object.values(colourSources));
+  for (const recipe of plans) {
+    if (colourSource(recipe)) for (const i of Object.keys(recipe.req)) related.add(i);
+  }
+  const colourRelevant = (o) => !!colourSource(o) || related.has(o?.i);
+  const dyes = [...palette.keys()];
+  const choices = {};
+  function range(kinds, ids) {
+    const list = ids.split(' ');
+    for (const i of kinds.split(' ')) choices[i] = list;
+  }
+  range('leather', 'peat tan claret rust tar pine slate ochre');
+  range('rubber', 'tar slate pine brick ochre teal indigo');
+  range('wire', 'rust brick ochre indigo pine teal chalk tar');
+  range('sheet tape cell', 'harbour pine rust slate tar ochre brick seafoam chalk');
+  range('glass water', 'seafoam harbour chalk');
+  range('scrap ingot nails spring chain parts file tinlid', 'rust slate tar chalk');
+  range('wood plank handle', 'peat tan oat slate');
+  range('resin honey wax', 'ochre oat rust');
+  range('oil charcoal filter', 'tar slate');
+  range('salt bone milk bandage', 'chalk');
+  range('tea herb', 'moss pine');
+  range('meat', 'claret brick rose');
+  range('fish mullet', 'slate seafoam');
+  range('carrot', 'rust');
+  range('wheat oats potato bread', 'oat tan');
+  range('pills', 'harbour');
+  const natural = {
+    cotton: dyes,
+    wool: dyes,
+    fibre: dyes,
+    hide: choices.leather,
+    rubber: choices.rubber,
+    glass: choices.glass,
+    liquid: choices.water,
+    copper: choices.wire,
+    wax: choices.wax,
+    iron: choices.scrap,
+    steel: choices.scrap,
+    wood: choices.wood,
+    food: choices.oats,
+    polymer: choices.sheet,
+    electrical: choices.sheet,
+  };
+  // Some plans are added by later scripts. Collect their ingredients on
+  // first use, once all of the workshop and household recipes exist.
+  let ingredients;
+  function colourItem(seed, o) {
+    if (!o || shade(o)) return;
+    if (!ingredients) {
+      ingredients = new Set(plans.flatMap((r) => Object.keys(r.req)));
+      for (const [, , req] of Object.values(structures))
+        for (const key of Object.keys(req || {})) ingredients.add(key);
+    }
+    const def = defs[o.i];
+    if (!def || (!colourRelevant(o) && !ingredients.has(o.i) && def.cat !== 'Salvage')) return;
+    // Collectible tide finds keep their established markings and names.
+    if (['seaglass', 'strandfloat', 'seashell', 'cabochon', 'pendant'].includes(o.i)) return;
+    const pool = choices[o.i] || (colourRelevant(o) ? dyes : natural[def.material]) || choices.oats;
+    // A separate hash leaves weather, loot, combat and rare traits untouched.
+    o.colour = pool[Coast.hash(seed ^ Math.imul(o.n, 0x9e3779b1)) % pool.length];
+  }
   const hardSoles = (o) => !!o && o.d > 0 && defs[o.i]?.hardSoles === true;
   const wetLabel = (wet = 0) => (wet < 0.5 ? 'Dry' : wet < 35 ? 'Damp' : wet < 70 ? 'Wet' : 'Soaked');
   // Earlier saves recorded trace moisture even in dry cupboards.
@@ -1342,6 +1472,12 @@ const Stock = (() => {
     leaky,
     rainIngress,
     hardSoles,
+    shade,
+    colourItem,
+    colourSource,
+    colourPiece,
+    craftColour,
+    colourRelevant,
     wetLabel,
     storageDamp,
     volumeOf,

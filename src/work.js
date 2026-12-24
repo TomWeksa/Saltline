@@ -57,6 +57,20 @@ const Work = (() => {
     if (finish()) return;
     if (!job) return back();
 
+    // Match the animation to the actual batch, including the host's
+    // choice in co-op and items set down when the inventory is full.
+    if (job.craft) {
+      const id = S.lastCraft?.ids?.[0];
+      let made = G.item(id);
+      if (!made && id) {
+        for (const p of [S.p, ...Coast.neighbours(S.p)]) {
+          const f = G.get(p);
+          if (f?.k === 'pile') made = f.items.find((o) => o.n === id);
+          if (made) break;
+        }
+      }
+      if (made?.i === job.icon) job.colour = made.colour;
+    }
     stop();
     TileInspector.clear();
     const minutes = S.t - before;
@@ -87,7 +101,7 @@ const Work = (() => {
     hud.hidden = ui.hidden = true;
     panel.innerHTML =
       '<div class="work-caption">' +
-      picture(job.icon) +
+      picture(job.colour ? { i: job.icon, colour: job.colour } : job.icon) +
       '<div class="work-detail"><div class="work-note">' +
       '<span>' +
       escapedText(job.site) +
@@ -457,8 +471,9 @@ const Work = (() => {
         }
       } else if (kind === 'stitch') {
         px(-11, -2, 24, 8);
-        px(-10, -1, 22, 6, '#527568');
-        px(-10, -1, 22, 2, '#86a98d');
+        const cloth = Stock.shade(job.colour)?.tones;
+        px(-10, -1, 22, 6, cloth?.[2] || '#527568');
+        px(-10, -1, 22, 2, cloth?.[3] || '#86a98d');
         for (let i = 0; i < 9 * built; i++) px(-9 + i * 2, 3, 1, 1, '#f6d595');
         px(10, -5, 5, 7, '#713e2c');
         px(11, -5, 3, 5, gold);
@@ -477,7 +492,7 @@ const Work = (() => {
       px(-6, 1, 16, 2, '#0a1517ac');
       c.save();
       c.scale(side, 1);
-      Icons.draw(c, job.icon, 2 * side - floor(size / 2), 3 - size, size / 32);
+      Icons.draw(c, job.icon, 2 * side - floor(size / 2), 3 - size, size / 32, job.colour);
       c.restore();
     }
     if (job.upgrade) {
@@ -487,10 +502,9 @@ const Work = (() => {
     }
     c.restore();
     const working = opts.reduce || (t > 0.06 && t < 0.9);
-    const body = G.equipped('body')?.i || 'shirt';
-    const socks = G.equipped('feet')?.i === 'socks';
-    if (working) Actors.work(c, u - side * 23, v + height + 3, side > 0 ? 1 : 3, kind, phase, t, body, socks);
-    else Actors.player(c, u - side * 25, v + 4, side > 0 ? 1 : 3, time, false, '', false, false, body, socks);
+    const outfit = G.appearance();
+    if (working) Actors.work(c, u - side * 23, v + height + 3, side > 0 ? 1 : 3, kind, phase, t, outfit);
+    else Actors.player(c, u - side * 25, v + 4, side > 0 ? 1 : 3, time, false, '', false, false, outfit);
     c.save();
     c.translate(u, v + height);
     c.scale(side, 1);

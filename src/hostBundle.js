@@ -6,7 +6,7 @@ function browserRuntime(identity) {
   libs['./world'] = (() => {
 'use strict';
 
-const { Journey, Coast, HomeLife, CoastLife, Restoration, HistoryBook } = load('./model');
+const { Journey, Coast, Stock, HomeLife, CoastLife, Restoration, HistoryBook } = load('./model');
 
 const FORMAT = 'saltline-coop-1';
 
@@ -163,8 +163,10 @@ class World {
     else {
       // An absent survivor is suspended. Do not charge a storm's worth of
       // damage to the returning player based on the weather at login.
-      for (const o of s.bag) o.t = s.t;
-      for (const o of s.haul?.object?.items || []) o.t = s.t;
+      for (const o of [...s.bag, ...(s.haul?.object?.items || [])]) {
+        Stock.colourItem(s.seed, o);
+        o.t = s.t;
+      }
     }
     g.assignCarry();
     g.reveal();
@@ -922,8 +924,7 @@ class Session {
         ride: g.s.restorations?.ride,
         r: this.execute.range?.(g) || 0,
         hand: g.equipped('hand')?.i,
-        body: g.equipped('body')?.i,
-        head: g.equipped('head')?.i,
+        ...g.appearance(),
         moisture: g.moisture(),
         ill: g.s.sick > 0,
         state: c.rest ? 'Resting' : c.busy > this.now() ? 'Working' : 'Online',

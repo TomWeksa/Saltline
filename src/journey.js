@@ -139,6 +139,7 @@ class Journey {
   restoreStoredItems() {
     const dry = (items) => {
       for (const o of items || []) {
+        Stock.colourItem(this.s.seed, o);
         if (Stock.waterproof(o)) o.w = 0;
         // Upgrade existing raw stock once. Prior crafts keep their original
         // ratings and never acquire new benefits just by being reloaded.
@@ -284,6 +285,7 @@ class Journey {
     const s = this.s;
     const item = { i, n: ++s.serial, h, q: Math.round(q), d, w, t: s.t, b: s.t, uses: 0, repairs: 0 };
     if (Stock.waterproof(item)) item.w = 0;
+    Stock.colourItem(s.seed, item);
     HistoryBook.identify(this, item);
     if (found) Traits.discover(s.seed, item);
     if (i === 'radio') item.battery = 100;
@@ -299,6 +301,30 @@ class Journey {
   }
   equipped(slot) {
     return this.item(this.s.kit[slot]);
+  }
+  // This is also the public view of a crew member. Share only what is
+  // visible on the sprite, without sending inventory records or serials.
+  appearance() {
+    const outfit = {};
+    for (const slot of ['body', 'feet', 'head', 'face']) {
+      if (!this.s.kit[slot]) continue;
+      const item = this.equipped(slot);
+      if (!item) continue;
+      outfit[slot] = item.i;
+      outfit[slot + 'Colour'] = item.colour;
+    }
+    // Match the default destination in the inventory. Nested bags
+    // and the current menu selection don't change the carried pack.
+    let capacity = -1;
+    outfit.packColour = null;
+    for (const o of this.s.bag) {
+      if (o.bagId || !this.isBag(o)) continue;
+      const litres = Stock.effective(o, 'litres');
+      if (litres <= capacity) continue;
+      capacity = litres;
+      outfit.packColour = o.colour || '';
+    }
+    return outfit;
   }
   tool(i) {
     if (i === 'raft' && Restoration.boat(this)) return Restoration.boat(this);
@@ -1435,6 +1461,7 @@ class Journey {
         false
       );
       // Recover a matching property only once, never roll new ones by stripping.
+      if (Stock.colourSource(o) === i && Stock.shade(o)) piece.colour = o.colour;
       const keep = [...recovered].filter((trait) => Traits.pools[i]?.includes(trait));
       if (keep.length) {
         piece.traits = keep;
@@ -1456,6 +1483,7 @@ class Journey {
     return {
       time: Math.ceil((bench ? (r.time * 2) / 3 : r.time) * (1 - speed / 100)),
       n: smoke ? r.n * 2 : r.n,
+      colour: Stock.craftColour(r, items),
       q: Math.round(Math.min(125, 55 + grade * 50 + 4 * this.tier('craft') + (bench ? 12 : 0))),
     };
   }
@@ -1482,6 +1510,10 @@ class Journey {
     for (let z = 0; z < project.n; z++) {
       const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100, 0, false);
       Traits.apply(thing, result);
+      if (project.colour) {
+        thing.colour = project.colour;
+        thing.colourFrom = Stock.colourPiece(r, items).n;
+      }
       thing.from = items.map(Traits.reference).join(', ');
       this.give(thing);
       ids.push(thing.n);

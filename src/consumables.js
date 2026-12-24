@@ -71,7 +71,7 @@ function treatmentButton(o) {
   const useful = needsTreatment(after);
   return btn(
     'heal:' + o.n,
-    picture(o.i) +
+    picture(o) +
       '<span class="treatment-name">' +
       d.name +
       useMeters(o, after) +

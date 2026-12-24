@@ -18,6 +18,18 @@
 .inventory .wearing-now .sub > .tag {
   color: #acd1bc;
 }
+.inventory .entry .colour-chip,
+.inventory .pack-title .colour-chip,
+.quick-head .colour-chip,
+.wardrobe .layer .colour-chip {
+  margin-inline-start: 6px;
+  max-width: calc(100% - 6px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.wardrobe .layer .colour-chip {
+  vertical-align: middle;
+}
 .wardrobe {
   width: min(92vw, 820px);
   padding: clamp(14px, 2vw, 26px);
@@ -429,6 +441,12 @@ button.layer {
   }
   .wardrobe header > img {
     display: none;
+  }
+  .layer-pair .layer .colour-chip {
+    display: flex;
+    width: fit-content;
+    margin: 3px 0 0;
+    font-size: 10px;
   }
   .layer-pair .layer em {
     display: block;

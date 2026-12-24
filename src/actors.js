@@ -73,6 +73,29 @@ const Actors = (() => {
     vest: { r: '#363835', R: '#5d5b41', o: '#848359', O: '#aca775', Y: '#d6ce8c' },
   };
 
+  // Remap just the five fabric values. The contrasting knit patterns,
+  // fasteners, skin and reflective trim use their own colours.
+  function dyedBrush(c, colour, original) {
+    const dye = Stock.shade(colour);
+    if (!dye) return brush(c, original);
+    const [r, R, o, O, Y] = dye.tones;
+    return brush(c, { ...original, r, R, o, O, Y });
+  }
+
+  function outfitKey(a) {
+    return [
+      a.body,
+      a.bodyColour,
+      a.head,
+      a.headColour,
+      a.face,
+      a.faceColour,
+      a.feet,
+      a.feetColour,
+      a.packColour === null ? '-' : a.packColour,
+    ].join(':');
+  }
+
   function brush(c, fabric) {
     function rect(x, y, w, h, colour) {
       c.fillStyle = fabric?.[colour] || p[colour] || colour;
@@ -109,16 +132,16 @@ const Actors = (() => {
 
   // The active area of the frame is 32×41. Leave 16px either side of
   // the shoulders for long tools and space below the boots for the shadow.
-  function frame(key, mirror, flash, build, body, socks) {
+  function frame(key, mirror, flash, build, outfit) {
     // Identical garments share frames across item serials and saves.
-    const id = key + (body ? ':' + body : '') + (socks ? ':socks' : '') + (flash ? ':hit' : '');
+    const id = key + (outfit ? ':' + outfitKey(outfit) : '') + (flash ? ':hit' : '');
     if (sprites.has(id)) return sprites.get(id);
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 64;
     const c = canvas.getContext('2d');
     if (flash) {
-      const base = frame(key, mirror, false, build, body, socks);
+      const base = frame(key, mirror, false, build, outfit);
       c.drawImage(base, 0, 0);
       canvas.torch = base.torch;
       c.globalCompositeOperation = 'source-atop';
@@ -128,10 +151,18 @@ const Actors = (() => {
       c.translate(mirror ? 48 : 16, 8);
       if (mirror) c.scale(-1, 1);
       const b = brush(c);
-      if (body) {
-        b.body = body;
-        b.socks = socks;
-        b.fabric = fabrics[body] ? brush(c, fabrics[body]) : b;
+      if (outfit) {
+        b.body = outfit.body || 'shirt';
+        b.fabric = dyedBrush(c, outfit.bodyColour, fabrics[b.body]);
+        if (outfit.packColour !== null) {
+          const ramp = Stock.shade(outfit.packColour)?.tones;
+          b.pack = ramp ? brush(c, { g: ramp[0], m: ramp[2], M: ramp[3], L: ramp[4] }) : b;
+        }
+        b.feet = outfit.feet;
+        b.shoes = Stock.shade(outfit.feetColour)?.tones;
+        b.head = outfit.head;
+        if (outfit.head) b.hat = dyedBrush(c, outfit.headColour, fabrics.cardigan);
+        if (outfit.face === 'mask') b.mask = dyedBrush(c, outfit.faceColour, fabrics.shirt);
       }
       build(b);
       // Cache the attachment point with each pose. Account for the width
@@ -405,33 +436,37 @@ const Actors = (() => {
     r(knee - 2, k - 2, 3, 1, 't');
     r(knee - 1, k, 3, 1, 't');
     dot(knee - 2, k - 1, 'l');
-    if (b.socks) {
+    if (b.feet === 'socks') {
       // Keep the knitted cuff at the moving knee and the toe on the floor.
-      line(knee, k + 1, ankle, y, '#b9ab8a', 4);
-      line(knee - 1, k + 1, ankle - 1, y, near ? '#fff2c9' : '#e4d6b2', 2);
+      const yarn = b.shoes || ['#544a50', '#897667', '#b9ab8a', '#e4d6b2', '#fff2c9'];
+      line(knee, k + 1, ankle, y, yarn[2], 4);
+      line(knee - 1, k + 1, ankle - 1, y, yarn[near ? 4 : 3], 2);
       r(knee - 2, k + 1, 4, 1, '#896099');
       r(ankle - 3, y, side ? 8 : 6, 4, '#');
-      r(ankle - 2, y, side ? 6 : 4, 3, '#896099');
-      r(ankle - 1, y, 3, side ? 3 : 1, '#e4d6b2');
+      r(ankle - 2, y, side ? 6 : 4, 3, yarn[1]);
+      r(ankle - 1, y, 3, side ? 3 : 1, yarn[3]);
       dot(ankle + (side ? 3 : 0), y + 1, '#c68eae');
       return;
     }
-    line(knee, k + 1, ankle, y, 'k', 4);
-    line(knee - 1, k + 1, ankle - 1, y, light);
-    r(knee - 2, k + 1, 4, 1, '#');
-    r(knee - 2, k + 1, 2, 1, 'a');
-    dot(knee, k + 1, 'B');
+    const shoe = b.shoes || ['#17202a', '#2e393e', '#495654', '#717669', '#93a6a0'];
+    const tall = b.feet === 'waders' || b.feet === 'snowboots';
+    const cuff = tall ? k - 1 : k + 1;
+    line(knee, cuff, ankle, y, b.feet ? shoe[1] : 'k', 4);
+    line(knee - 1, cuff, ankle - 1, y, b.feet ? shoe[near ? 3 : 2] : light, 2);
+    r(knee - 2, cuff, 4, 1, b.feet === 'snowboots' ? 'w' : '#');
+    if (tall) dot(knee + 1, cuff + 1, shoe[4]);
+    const toe = !b.feet ? 'S' : b.feet === 'boots' ? 'c' : shoe[4];
     if (side) {
       r(ankle - 3, y, 7, 4, '#');
       r(ankle + 3, y + 1, 2, 3, '#');
-      r(ankle - 2, y, 5, 2, 'k');
-      r(ankle + 1, y, 2, 1, light);
-      dot(ankle + 3, y + 1, 't');
+      r(ankle - 2, y, 5, 2, b.feet ? shoe[2] : 's');
+      r(ankle + 1, y, 2, 1, toe);
+      dot(ankle + 3, y + 1, b.feet ? shoe[1] : 's');
     } else {
       r(ankle - 3, y, 6, 4, '#');
-      r(ankle - 2, y, 4, 2, 't');
-      r(ankle - 2, y, 3, 1, light);
-      if (!north) r(ankle - 2, y + 2, 3, 1, 'k');
+      r(ankle - 2, y, 4, 2, b.feet ? shoe[2] : 's');
+      r(ankle - 2, y, 3, 1, north ? (b.feet ? shoe[3] : 'b') : toe);
+      if (!north) r(ankle - 2, y + 2, 3, 1, b.feet ? shoe[0] : 'b');
     }
   }
 
@@ -588,8 +623,9 @@ const Actors = (() => {
   }
 
   function kit(b, side, y, swing) {
+    if (!b.pack) return;
     if (!side) {
-      b.stamp(7, y + 14, [
+      b.pack.stamp(7, y + 14, [
         '.################.',
         '#CMLmBMMMMMMBMMmg#',
         '#MMMgaLLMLMMaMmmg#',
@@ -609,7 +645,7 @@ const Actors = (() => {
       b.stamp(7 + swing, y + 23, ['.###.', '#BAA#', '#B#B#', '#A#B#', '#B#B#', '#BaB#', '.###.']);
       b.stamp(18 + swing, y + 25, ['.###..', '#CCc##', '#clt#c', '#cTt##', '.###..']);
     } else {
-      b.stamp(3, y + 14, [
+      b.pack.stamp(3, y + 14, [
         '..#######.',
         '.#MLMmmmg#',
         '#MmggMMmg#',
@@ -703,6 +739,69 @@ const Actors = (() => {
         ]);
         stamp(8, y + 5, ['..####..', '.#hHhd#.', '#hHhddK#', '#hdhhdK#', '#hdhddK#', '.#ddKK#.', '..####..']);
       }
+    }
+    // The hood, lamp strap and respirator move with the head through
+    // sneezes and work poses. Keep the eye line clear in every direction.
+    if (b.head === 'hood') {
+      if (side) {
+        b.hat.stamp(9, y - 1, [
+          '....#######....',
+          '..##YOOoooR##..',
+          '.#YOOoooRRrR#..',
+          '#OOoooRrroooo#.',
+          '#OoooRrOOOOOOO#',
+          '#OooRr#########',
+          '#OooRr#........',
+          '#OooRr#........',
+          '#ooRr#.........',
+          '#oRRr#.........',
+          '#oRRr#.........',
+          '#RRrr#.........',
+          '.#RRrr#........',
+          '..#rrr##.......',
+        ]);
+      } else {
+        b.hat.stamp(8, y - 1, [
+          '....########....',
+          '..##YOOORooR##..',
+          '.#YOOOOORoooRR#.',
+          '.#OOooooRoooRR#.',
+          '#OOoooooRoooRRr#',
+          '#OoooooooooRRRr#',
+          '#YOOOOOOOOoooRr#',
+          '#orr########rrr#',
+        ]);
+        if (dir === 0) {
+          b.hat.stamp(8, y + 6, [
+            '#OooooooRoooRRr#',
+            '#OooooooRoooRRr#',
+            '#oooooooRoooRRr#',
+            '#ooRRoooRooRRrr#',
+            '.#oRRooRRoRRrr#.',
+            '.#RRRRRrRRrrrr#.',
+            '..#rrrrrrrrrr#..',
+            '...##########...',
+          ]);
+        } else {
+          b.hat.rect(9, y + 7, 2, 6, 'R');
+          b.hat.rect(21, y + 7, 2, 6, 'r');
+        }
+      }
+    } else if (b.head === 'lamp') {
+      const x = side ? 11 : 9;
+      r(x, y + 5, 14, 4, '#');
+      b.hat.rect(x, y + 6, 14, 2, 'o');
+      b.hat.rect(x + 1, y + 6, 6, 1, 'O');
+      if (dir !== 0) {
+        b.hat.stamp(side ? 20 : 13, y + 4, ['.####.', '#ORRc#', '#o#ww#', '#R#Cw#', '.####.']);
+      } else r(14, y + 6, 4, 2, 'v');
+    }
+    if (b.mask) {
+      if (side) {
+        b.mask.stamp(18, y + 11, ['..#####.', '.#OoooR#', '#TToRrr#', '#CToRr#.', '.#####..']);
+      } else if (dir === 2) {
+        b.mask.stamp(11, y + 11, ['..######..', '.#OooooR#.', '#TToooRvv#', '#CTRrrrCv#', '.########.']);
+      } else if (!b.head) b.mask.rect(10, y + 8, 12, 1, 'R');
     }
   }
 
@@ -976,13 +1075,13 @@ const Actors = (() => {
     glove(b, hx, hy);
   }
 
-  function work(ctx, x, y, dir, kind, phase, progress, body = 'coat', socks = false) {
+  function work(ctx, x, y, dir, kind, phase, progress, outfit) {
     // Quantise only the sprite key, never the action timer. Each cycle
     // includes a contact frame at exactly halfway.
     const pose = Math.round(phase * 24) % 24;
     const blink = progress >= 0.64 && progress < 0.665;
     const key = 'work:' + kind + ':' + dir + ':' + pose + (blink ? ':blink' : '');
-    const sprite = frame(key, dir === 3, false, (b) => workPose(b, kind, pose, blink), body, socks);
+    const sprite = frame(key, dir === 3, false, (b) => workPose(b, kind, pose, blink), outfit);
     ctx.drawImage(sprite, Math.round(x) - 32 + (dir === 3 ? 1 : 0), Math.round(y) - 39);
   }
 
@@ -1059,20 +1158,7 @@ const Actors = (() => {
     if (dir === 0) kit(b, false, y, wind);
   }
 
-  function player(
-    ctx,
-    x,
-    y,
-    dir,
-    t,
-    moving,
-    hand,
-    flash = false,
-    dragging = false,
-    body = 'coat',
-    socks = false,
-    sneeze = 0
-  ) {
+  function player(ctx, x, y, dir, t, moving, hand, flash = false, dragging = false, outfit = {}, sneeze = 0) {
     const phase = (t + 1.02) % 3.4;
     const pose = moving ? Math.floor(t * 13) % 8 : phase < 0.11 ? 10 : phase > 1.15 && phase < 2.63 ? 9 : 8;
     const shown = dragging && hand !== 'torch' ? '' : hand;
@@ -1089,8 +1175,7 @@ const Actors = (() => {
       dir === 3,
       flash,
       (b) => playerPose(b, dir, pose, shown, dragging, sneeze),
-      body,
-      socks
+      outfit
     );
     const left = Math.round(x) - 32,
       top = Math.round(y) - 39;
@@ -1456,5 +1541,5 @@ const Actors = (() => {
     ctx.drawImage(sprite, Math.round(x) - 32, Math.round(y) - 39);
   }
 
-  return { player, animal, work };
+  return { player, animal, work, outfitKey };
 })();

@@ -74,7 +74,11 @@ const IngredientChoice = (() => {
     ]
       .filter(Boolean)
       .join(' · ');
-    return '<div class="craft-result">' + tag('Just made · ' + count) + controls(pieces[0]) + '</div>';
+    const item = pieces[0].o;
+    const finish = Stock.colourRelevant(item) ? picture(item) + colourTag(item) : '';
+    return (
+      '<div class="craft-result">' + tag('Just made · ' + count) + finish + controls(pieces[0]) + '</div>'
+    );
   }
 
   function act(n, op) {
@@ -152,12 +156,30 @@ const IngredientChoice = (() => {
     return [carry, gain, note].filter(Boolean).join(' · ');
   }
 
+  function colourPreview(r, items) {
+    const material = Stock.colourPiece(r, items);
+    if (!material) {
+      const source = Stock.colourSource(r);
+      return source
+        ? '<span class="dye-preview">Colour comes from ' + defs[source].name.toLowerCase() + '.</span>'
+        : '';
+    }
+    return (
+      '<span class="dye-preview">' +
+      colourTag(material) +
+      ' from ' +
+      defs[material.i].name +
+      ' #' +
+      material.n +
+      '</span>'
+    );
+  }
   function panel(r, stock = G.stock()) {
     if (manual?.key !== r.k) manual = null;
     const parts = selected(r, stock);
     current = { recipe: r, ids: parts?.map((o) => o.n) };
     const pool = stock.filter((o) => r.req[o.i] && G.available(o, stock));
-    if (!pool.length) return '';
+    if (!pool.length) return colourPreview(r, []);
     const picked = parts || G.materials(r.req, null, stock);
     const spare = pool.filter((o) => special(o) && !picked.includes(o)).length;
     const heading = manual ? 'Review selection' : 'Choose components';
@@ -176,7 +198,9 @@ const IngredientChoice = (() => {
           : '') +
         '<span>' +
         hint +
-        '</span></span>' +
+        '</span>' +
+        colourPreview(r, parts || picked) +
+        '</span>' +
         svg('next'),
       'parts-open'
     );
@@ -219,6 +243,7 @@ const IngredientChoice = (() => {
       '">' +
       '<span><b>' +
       (labels(o) || 'Standard') +
+      colourTag(o) +
       '</b> <small>#' +
       o.n +
       '</small>' +
@@ -268,6 +293,7 @@ const IngredientChoice = (() => {
         picture(i) +
         defs[i].name +
         '<small></small></legend>' +
+        (Stock.colourSource(r) === i ? '<div class="dye-options" hidden></div>' : '') +
         options.map((o) => piece(r, o, stores)).join('') +
         '</fieldset>'
       );
@@ -292,7 +318,57 @@ const IngredientChoice = (() => {
     const fields = dialog.querySelectorAll('fieldset');
     const summary = dialog.querySelector('.parts-preview');
     const [cancel, auto, apply] = dialog.querySelectorAll('button');
-    let draft;
+    const colourPicker = dialog.querySelector('.dye-options');
+    const icon = dialog.querySelector('header .pixel');
+    let draft, preferred;
+    function updateColour() {
+      if (!colourPicker) return;
+      const sources = draft.filter((o) => o.i === Stock.colourSource(r) && Stock.shade(o));
+      const piece = sources.find((o) => o.n === preferred) || sources[0];
+      preferred = piece?.n;
+      if (piece) {
+        // Reorder only like-for-like ingredients. The server derives the
+        // colour from a verified input, never from a client-supplied paint.
+        const first = draft.indexOf(sources[0]);
+        const choice = draft.indexOf(piece);
+        [draft[first], draft[choice]] = [piece, sources[0]];
+      }
+      if (icon) icon.src = Icons.url(r.i, piece?.colour);
+      const options = [...new Map(sources.map((o) => [o.colour, o])).values()];
+      colourPicker.hidden = options.length < 2;
+      if (colourPicker.hidden) return;
+      const focused = document.activeElement?.dataset?.pigment;
+      colourPicker.innerHTML =
+        '<strong>Use colour from</strong>' +
+        options
+          .map((o) => {
+            const on = o.colour === piece.colour;
+            const source = on ? piece : o;
+            return (
+              '<button type="button" data-pigment="' +
+              source.n +
+              '" aria-pressed="' +
+              on +
+              '">' +
+              colourTag(source) +
+              ' #' +
+              source.n +
+              '</button>'
+            );
+          })
+          .join('');
+      if (focused)
+        [...colourPicker.children]
+          .find((el) => el.dataset.pigment === focused)
+          ?.focus({ preventScroll: true });
+    }
+    if (colourPicker)
+      colourPicker.onclick = (event) => {
+        const button = event.target.closest('button[data-pigment]');
+        if (!button) return;
+        preferred = Number(button.dataset.pigment);
+        update();
+      };
     function update() {
       draft = [];
       let missing = 0;
@@ -312,11 +388,16 @@ const IngredientChoice = (() => {
           (full && !fixed && need > 1 ? 'Untick to swap · ' : '') + checked.length + ' / ' + need;
         caption.className = full ? 'good' : 'warn';
       }
+      updateColour();
       apply.disabled = missing !== 0;
       const grade = !missing && r.i ? ' · Grade ' + G.project(plans[r.k], draft).q : '';
-      summary.innerHTML = tag((missing ? missing + ' still needed' : 'Result') + grade) + outcome(r, draft);
+      summary.innerHTML =
+        tag((missing ? missing + ' still needed' : 'Result') + grade) +
+        colourPreview(r, draft) +
+        outcome(r, draft);
     }
     function use(items) {
+      preferred = Stock.colourPiece(r, items)?.n;
       const ids = new Set(items.map((o) => o.n));
       for (const box of dialog.querySelectorAll('input')) box.checked = ids.has(Number(box.value));
       update();
@@ -332,7 +413,9 @@ const IngredientChoice = (() => {
         apply.disabled = true;
         return;
       }
-      manual = ids.every((n) => fallback.some((o) => o.n === n)) ? null : { key: r.k, ids };
+      const automatic =
+        ids.every((n) => fallback.some((o) => o.n === n)) && preferred === Stock.colourPiece(r, fallback)?.n;
+      manual = automatic ? null : { key: r.k, ids };
       dialog.close('apply');
     };
     dialog.addEventListener('close', () => {

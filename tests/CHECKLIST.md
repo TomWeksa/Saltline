@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Clothing and ingredient colours
+
+- [ ] Run `node --test tests/colours.js` and `python3 tests/choices.py` in the next simulation phase. Compare the source serial and colour of a mixed batch in the preview, finished item and inventory. Check Ordinary first, protection, cancelling and changing the available stock on a small touchscreen and with a keyboard.
+- [ ] Try two of the same garment in different colours, including very light and very dark pieces. Compare every layer in Clothes, the comfort panel, inventory, rack, ground pile, walking and work animations. Check that wetness, footwear protection, damage flashes and headlamps stay legible.
+- [ ] Reopen an older save with cupboard stock, a loaded rack in tow and a nested bag. Check colours through saving, death, recovery, recycling and crafting. Verify that sea glass and other shore finds retain their markings and that ordinary salvage never enters the shore collection.
+- [ ] Change clothes with a guest in both hosting modes. Compare outfits, the largest slung pack and a crafted result on both screens, then reconnect and check that colours persist.
+
 ### Footwear, lost packs and health warnings
 
 - [ ] Run `python3 tests/footwear.py` on both releases. Swap identical boots from a bag, take them off and confirm the worn list, Clothes figure and Q panel match after reload, including for guests. Compare socks, bare feet, waders and gaiters. Check that Try on stays a preview until Change clothes.

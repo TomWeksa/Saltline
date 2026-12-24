@@ -276,7 +276,7 @@ function statusItem(data) {
   const detail = data.sealed ? 'Sealed' : trend?.label || (data.shield ? 'Protected' : '');
   return btn(
     'gear:' + o.n,
-    picture(o.lit ? 'litTorch' : o.i) +
+    picture(o.lit ? 'litTorch' : o) +
       '<span>' +
       (G.isBag(o) ? bagName(o) : defs[o.i].name) +
       tag(location + (detail ? ' · ' + detail : '')) +
@@ -323,7 +323,7 @@ function weatherPanel() {
       .map((o) =>
         btn(
           'gear:' + o.n,
-          picture(o.lit ? 'litTorch' : o.i) +
+          picture(o.lit ? 'litTorch' : o) +
             '<span>' +
             defs[o.i].name +
             tag(
@@ -852,7 +852,7 @@ function effectsPanel(filter = 'all') {
         const main = effects.find((e) => e.id === filter) || effects[0];
         return btn(
           'gear:' + o.n,
-          picture(o.lit ? 'litTorch' : o.i) +
+          picture(o.lit ? 'litTorch' : o) +
             '<span>' +
             itemName(o) +
             tag(itemPlace(o, S.bag) + ' · ' + pct(o.d) + ' condition') +

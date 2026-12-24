@@ -27,7 +27,8 @@ function drawFixtures() {
       u,
       2 * u - 16,
       f.variant ?? Coast.hash(p),
-      G.isHearth(f) ? !G.fireRemaining(p) : !!f.items && !f.items.length
+      G.isHearth(f) ? !G.fireRemaining(p) : !!f.items && !f.items.length,
+      f.items
     );
   }
 }

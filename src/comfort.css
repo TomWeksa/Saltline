@@ -82,6 +82,11 @@ svg.body-reading {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.body-detail .line .colour-chip {
+  margin-inline-start: 6px;
+  max-width: calc(100% - 6px);
+  white-space: normal;
+}
 .body-detail .line small {
   display: block;
   color: #a8c4c8;
