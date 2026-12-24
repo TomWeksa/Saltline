@@ -11,12 +11,14 @@ const Clothes = (() => {
     onRack = p !== -1;
     rack = p;
     refresh();
-    if (onRack && !wardrobe.stores.has(p)) return note('Move closer to the rack.', 'warn');
+    if (p !== -1 && wardrobe.stores.get(p)?.k !== 'clothesRack')
+      return note('Move closer to the rack.', 'warn');
     render();
   }
   function refresh(message = '') {
     wardrobe = new Wardrobe(G, origin.at !== -1 ? origin.at : origin.p);
-    if (!wardrobe.stores.has(rack)) rack = wardrobe.racks()[0]?.[0];
+    if (wardrobe.stores.get(rack)?.k !== 'clothesRack') rack = wardrobe.racks()[0]?.[0];
+    if (rack == null) onRack = false;
     set = wardrobe.current();
     manualStore = false;
     destination = wardrobe.destination(set);
@@ -370,9 +372,16 @@ const Clothes = (() => {
   }
   function transfer(n, hang) {
     const piece = wardrobe.pieces.get(n);
-    if (!piece || !Wardrobe.same(wardrobe.current(), set) || !wardrobe.transfer(n, rack, hang)) return;
-    if (finish()) return;
-    refresh(defs[piece.o.i].name + (hang ? ' hung on the rack.' : ' packed.'));
+    if (!piece || !Wardrobe.same(wardrobe.current(), set)) return;
+    const result = defs[piece.o.i].name + (hang ? ' hung on the rack.' : ' packed.');
+    if (Coop.active) {
+      CrewPacking.send({ op: 'rack', p: rack, n, hang }, (ok) => {
+        refresh(ok ? result : '');
+        render();
+      });
+      return true;
+    }
+    if (wardrobe.transfer(n, rack, hang) && !finish()) refresh(result);
   }
   function handle(action, v) {
     if (action === 'clothes') {
@@ -385,10 +394,32 @@ const Clothes = (() => {
     }
     if (mode !== 'clothes') return false;
     const n = Number(v);
+    // Synchronized snapshots replace item records. Keep the chosen serials
+    // and refresh the live pieces before calculating any volume or swaps.
+    if (Coop.active && action.startsWith('dress')) {
+      wardrobe = new Wardrobe(G, wardrobe.open);
+      const missingRack = rack != null && wardrobe.stores.get(rack)?.k !== 'clothesRack';
+      const missingChoice =
+        action === 'dressPick' &&
+        n > 0 &&
+        (picker === 'store' || picker === 'rack' ? !wardrobe.stores.has(n) : !wardrobe.pieces.has(n));
+      if (missingRack || missingChoice) {
+        refresh('That piece or container has moved.');
+        render();
+        return true;
+      }
+    }
     receipt = '';
     switch (action) {
       case 'dressRename':
-        renameContainer('store', rack, render);
+        renameContainer('store', rack, () => {
+          // Rebind the rack after a network update without losing a try-on.
+          if (Coop.active) {
+            wardrobe = new Wardrobe(G, wardrobe.open);
+            if (wardrobe.stores.get(rack)?.k !== 'clothesRack') refresh('The rack has moved.');
+          }
+          render();
+        });
         return true;
       case 'dressTab':
         onRack = v === 'rack';
@@ -403,7 +434,7 @@ const Clothes = (() => {
         picker = v;
         break;
       case 'dressPack':
-        transfer(n, false);
+        if (transfer(n, false)) return true;
         break;
       case 'dressTry': {
         const piece = wardrobe.pieces.get(n);
@@ -418,8 +449,9 @@ const Clothes = (() => {
           manualStore = true;
           if (wardrobe.stores.get(n)?.k === 'clothesRack') rack = n;
         } else if (picker === 'rack') rack = n;
-        else if (picker === 'hang') transfer(n, true);
-        else {
+        else if (picker === 'hang') {
+          if (transfer(n, true)) return true;
+        } else {
           const piece = wardrobe.pieces.get(n);
           if (piece && !piece.o.d) {
             note('Repair this piece first.', 'warn');
@@ -432,12 +464,20 @@ const Clothes = (() => {
       }
       case 'dressWear': {
         const plan = wardrobe.plan(set, destination);
-        if (!wardrobe.wear(set, destination) || finish()) return true;
         let result = 'Clothes changed.';
         if (plan.outgoing.length)
           result +=
             ' Removed pieces ' +
             (destination === -1 ? 'packed.' : 'left in ' + storeTitle(destination) + '.');
+        if (Coop.active) {
+          const outfit = Object.fromEntries(Wardrobe.slots.map((key) => [key, set[key]?.n ?? 0]));
+          CrewPacking.send({ op: 'wear', outfit, destination }, (ok) => {
+            refresh(ok ? result : '');
+            render();
+          });
+          return true;
+        }
+        if (!wardrobe.wear(set, destination) || finish()) return true;
         refresh(result);
         break;
       }

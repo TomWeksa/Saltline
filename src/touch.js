@@ -165,6 +165,7 @@ const TouchWorld = (() => {
     dismiss();
     stop();
     if (action === 'pin') {
+      if (Coop.active) return Coop.send({ op: 'pin', p });
       S.pin = p;
       queueSave();
       return paintHud();
@@ -258,6 +259,7 @@ const TouchWorld = (() => {
   // weather and stamina use the same interruption rules as a walked route.
   function step() {
     if (!repeat || mode !== 'play' || building || document.hidden) return stopPad();
+    if (Coop.walking) return;
     const q = S.p + Coast.directions[repeat.dir];
     if (!G.visible(q) || !G.pass(q) || G.beast(q)) {
       stopPad();
@@ -314,6 +316,7 @@ const TouchWorld = (() => {
     }
     if (k === 'viewToggle') {
       if (v === 'quiet') {
+        if (Coop.active) return Coop.send({ op: 'quiet' });
         S.stealth = !S.stealth;
         queueSave();
       } else if (['markers', 'walkPad'].includes(v)) {

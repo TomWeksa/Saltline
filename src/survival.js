@@ -487,7 +487,7 @@ Object.assign(Journey.prototype, {
           (f.up ? 1.35 : 1) *
           (f.moist < 20 ? 0.48 : 1) *
           (f.fertile < 15 ? 0.56 : 1) *
-          (1 + this.tier('farmer') * 0.04);
+          (1 + (f.growerTier ?? this.tier('farmer')) * 0.04);
         f.growth = Stock.clamp(f.growth + (growing * 100 * speed) / (spec[0] * 1440));
         f.moist = Stock.clamp(f.moist - (growing * spec[3]) / 60);
         if (f.growth >= 100)
@@ -506,6 +506,8 @@ Object.assign(Journey.prototype, {
       const a = this.ingredients({ seeds: 1 });
       if (!a) return this.fail('Make a packet from nettles and brambles.');
       f.crop = i;
+      // A shared garden keeps the planter's skill when they log out.
+      if (this.deferTime) f.growerTier = this.tier('farmer');
       f.grade = a[0].q;
       f.seedGrowth = a[0].bonuses?.growth || 0;
       this.remove(a[0]);
@@ -536,6 +538,7 @@ Object.assign(Journey.prototype, {
       f.fertile = Stock.clamp(f.fertile - 28);
       f.crop = null;
       delete f.seedGrowth;
+      delete f.growerTier;
       f.growth = 0;
       this.gain('farmer', 5);
     } else return false;

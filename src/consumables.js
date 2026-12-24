@@ -82,8 +82,8 @@ function treatmentButton(o) {
   );
 }
 
-// Commit once, before drawing feedback. The save and the final frame both use
-// the real result, including the two minutes spent and any rolled illness.
+// Commit once, before drawing feedback. In co-op the host rolls for illness
+// and returns the resulting meters before the animation starts.
 function useSupply(o, firstAid) {
   if (!o || (firstAid && defs[o.i].use !== 'Treat')) return;
   const control = ui.querySelector('[data-a="' + (firstAid ? 'heal:' : 'use:') + o.n + '"]');
@@ -106,7 +106,17 @@ function useSupply(o, firstAid) {
     else if (bounds.bottom > area.bottom) list.scrollTop += bounds.bottom - area.bottom;
   }
   const before = Object.fromEntries([...bars.map(([k]) => k), 'bleed', 'sick'].map((k) => [k, S[k]]));
+  if (Coop.active) {
+    return CrewPacking.send({ op: 'use', n: o.n }, (ok) => {
+      if (!ok) return firstAid ? aidPanel(true) : inventory(o.n, lootP, currentTab, true);
+      animateSupply(control, firstAid, before, resume);
+    });
+  }
   if (!G.use(o) || finish()) return;
+  animateSupply(control, firstAid, before, resume);
+}
+
+function animateSupply(control, firstAid, before, resume) {
   const meters = control.querySelector('.use-meters');
   if (!meters) return resume(); // Hand flare.
   const risk = meters.querySelector('.use-risk');

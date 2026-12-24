@@ -232,6 +232,15 @@ function placeFixture(p) {
   if (!G.visible(p)) return note('Explore this ground before placing.', 'warn');
   if (building !== 'relocate') return Work.build(building, p, buildingLot, buildingParts);
   if (range(S.p, p) > 1) return carryTo(p);
+  if (Coop.active)
+    return Coop.send({ op: 'setDown', p }, (ok) => {
+      if (ok) {
+        building = '';
+        buildingLot = null;
+        stop();
+        play();
+      }
+    });
   if (!G.setDown(p)) return;
   building = '';
   buildingLot = null;

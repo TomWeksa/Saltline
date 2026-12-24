@@ -1,0 +1,191 @@
+// Run with node tests/coop-model.js during a simulation check phase.
+'use strict';
+const assert = require('node:assert/strict');
+const { World } = require('../server/world');
+const coast = require('../server/tides');
+const { Journey, Coast } = require('../server/model');
+
+const world = new World({ seed: 3 });
+const events = [];
+world.onEvent = (...args) => events.push(args);
+world.join('A');
+world.join('B');
+const a = world.run('A', (g) => g);
+const b = world.run('B', (g) => g);
+const start = a.world.start;
+const initial = world.time;
+assert.equal(a.world, b.world);
+assert.equal(a.s.p, start);
+assert.notEqual(b.s.p, start);
+assert.equal(a.s.beasts, b.s.beasts);
+assert.notEqual(a.seen, b.seen);
+assert(!a.placementClear(b.s.p));
+assert.equal(new Set([...a.s.bag, ...b.s.bag].map((o) => o.n)).size, a.s.bag.length + b.s.bag.length);
+a.s.slotNames = { '-3': 'Supplies' };
+a.s.skills.farmer = 35;
+assert(!b.s.slotNames);
+assert.equal(b.s.skills.farmer, 0);
+const before = world.view('A');
+const client = new Journey(before.seed, before);
+const oldWater = a.s.water;
+client.s.water = 0;
+assert.equal(a.s.water, oldWater, 'The browser received a live reference');
+const patch = () => {
+  const state = world.view('A', false);
+  assert(!Object.hasOwn(state, 'seen'));
+  const removed = Object.keys(client.s).filter((k) => k !== 'seen' && !Object.hasOwn(state, k));
+  client.applySnapshot(state, removed);
+};
+console.log('PASS · Shared coast with independent survivors and detached browser snapshots');
+
+// Notebooks and device settings are personal. A physical tide post can
+// be retrieved by the other player, exactly once.
+assert(coast(a, { task: 'coastWrite', text: 'The gulls returned' }));
+assert(coast(a, { task: 'writeHere', text: 'Home quay' }));
+assert(!coast(b, { task: 'forget', n: 0, time: initial, text: 'Home quay' }));
+assert.equal(b.s.coast.notes.length, 0);
+assert.equal(b.s.archive.notes.length, 0);
+assert.equal(a.s.archive.grid, b.s.archive.grid);
+assert.equal(a.s.restorations.sites, b.s.restorations.sites);
+a.s.restorations.air.frequency = 6150;
+assert.notEqual(b.s.restorations.air.frequency, 6150);
+b.s.coast.posts[start] = { gear: a.create('tidepost', 'Fixture') };
+assert(coast(b, { task: 'coastTake', n: start }));
+assert(!coast(a, { task: 'coastTake', n: start }));
+assert(!a.s.coast.posts[start]);
+assert.equal(world.time, initial);
+console.log('PASS · Shared tide gear, personal notebooks and receiver settings');
+
+// Passing an object through a real container cannot duplicate it.
+const box = start + 1;
+a.change(box, { k: 'chest', action: 'store', items: [], wet: 0 });
+const bandage = a.tool('bandage');
+assert(bandage);
+events.length = 0;
+assert(world.run('A', (g) => g.stash(box, bandage)));
+assert(events.some(([id, kind]) => id === 'A' && kind === 'pack'));
+assert.equal(b.get(box).items[0], bandage);
+patch();
+assert.equal(client.get(box), client.s.changes[box]);
+assert.equal(client.storedAt.get(client.get(box)), box);
+assert(world.run('B', (g) => g.take(box, bandage.n)));
+assert(!world.run('A', (g) => g.take(box, bandage.n)));
+assert.equal(b.item(bandage.n), bandage);
+assert(!a.item(bandage.n));
+assert(world.run('B', (g) => g.drop(bandage)));
+const drop = Number(Object.keys(a.s.changes).find((p) => a.get(p)?.items?.includes(bandage)));
+assert(Number.isInteger(drop));
+assert(world.run('A', (g) => g.take(drop, bandage.n)));
+assert.equal(a.item(bandage.n), bandage);
+assert(!b.item(bandage.n));
+assert(world.run('A', (g) => g.stash(box, bandage)));
+assert(world.run('A', (g) => g.haulFixture(box)));
+patch();
+assert(!client.get(box));
+assert.equal(client.s.haul.object.items[0].n, bandage.n);
+assert(!b.s.haul);
+assert.equal(world.time, initial);
+console.log('PASS · Container transfers, ground loot, hauling and client fixture indices');
+
+// A minute shared by two players advances the same garden exactly once.
+const garden = start + 4;
+const plot = { k: 'garden', built: true, items: [], crop: 'kale', growerTier: 2 };
+a.change(garden, plot);
+a.service(garden, plot);
+const expected = new Journey(a.s.seed, world.view('A'));
+expected.tickBase(1, expected.climate());
+a.s.energy = b.s.energy = 60;
+world.run('B', (g) => g.advance(120, 'work'));
+assert.equal(a.s.t, initial);
+assert.equal(b.s.t, initial);
+world.tick(
+  new Map([
+    ['A', 'sit'],
+    ['B', 'walk'],
+  ])
+);
+assert.equal(world.time, initial + 1);
+assert.equal(a.s.t, world.time);
+assert.equal(b.s.t, world.time);
+assert(a.s.energy > 60 && b.s.energy < 60);
+assert(plot.growth > 0);
+assert.equal(plot.growth, expected.get(garden).growth);
+assert.equal(a.weather, b.weather);
+const lastWater = b.s.water;
+// A claim is shared but does not give the crew a plan of an unvisited building.
+const remote = Object.values(a.world.lots).find(
+  (lot) => !lot.owner && !b.s.entered[lot.key] && Coast.range(start, lot.tiles[0]) > 40
+);
+assert(remote);
+a.s.bases[remote.key] = { since: world.time, p: remote.tiles[0], roof: true };
+patch();
+assert.equal(client.world.lots[remote.key].holes, 0);
+world.leave('B');
+world.tick();
+world.join('B');
+assert.equal(world.view('B').water, lastWater, 'Absent player kept losing water');
+const resumed = world.view('B');
+assert.equal(resumed.t, world.time);
+assert(resumed.bases[remote.key]?.roof);
+assert(!resumed.entered[remote.key]);
+console.log('PASS · Commands, shared time, garden, independent needs and disconnect');
+
+// Save through the exact JSON boundary with a laden chest in transit.
+const saved = JSON.parse(JSON.stringify(world.dump()));
+assert.equal(saved.shared.changes[box], null);
+assert(!Object.hasOwn(saved.players.A, 'changes'));
+assert(!Object.hasOwn(saved.shared, 'bag'));
+const next = new World({ saved });
+next.join('B');
+next.join('A');
+const a2 = next.run('A', (g) => g);
+const b2 = next.run('B', (g) => g);
+assert.equal(a2.s.haul.object.items[0].n, bandage.n);
+assert.equal(a2.s.slotNames[-3], 'Supplies');
+assert.equal(a2.s.archive.notes[0].copy, 'Home quay');
+assert.equal(a2.s.coast.notes[0].copy, 'The gulls returned');
+assert.equal(a2.s.restorations.air.frequency, 6150);
+assert.equal(b2.s.coast.notes.length, 0);
+assert(!b2.s.haul);
+assert(b2.create('cloth', 'New supply').n > saved.shared.serial);
+assert.equal(a2.s.serial, b2.s.serial);
+assert.equal(a2.get(garden), b2.get(garden));
+assert.equal(next.time, world.time);
+console.log('PASS · Persistent world, independent character saves, shared item serials');
+
+// Two simultaneous encounters must each resolve one combat turn.
+const clearings = [Coast.id(650, 274), Coast.id(620, 24)];
+a2.s.beasts = clearings.map((p) => {
+  for (const q of [p, p + 1]) {
+    a2.world.ground[q] = 'g';
+    a2.change(q, null);
+    delete a2.world.buildings[q];
+    delete a2.world.roofs[q];
+  }
+  return { p, home: p, type: 'dog', hp: 30, max: 30, anger: 0, scared: 0 };
+});
+a2.s.p = clearings[0] + 1;
+b2.s.p = clearings[1] + 1;
+a2.reveal();
+assert(!b2.visible(a2.s.p), 'Survey leaked across survivors');
+events.length = 0;
+next.onEvent = (...args) => events.push(args);
+next.tick();
+for (const id of ['A', 'B']) {
+  assert.equal(events.filter(([target, kind]) => target === id && kind === 'hurt').length, 1);
+}
+const time = next.time;
+const other = next.view('B');
+next.run('A', (g) => {
+  g.s.hp = 0;
+});
+assert.equal(next.time, time);
+assert.equal(a2.s.falls, 1);
+assert.equal(b2.s.falls, 0);
+assert.equal(b2.s.p, other.p);
+assert.equal(b2.s.hp, other.hp);
+assert.equal(b2.s.t, time);
+assert(!a2.s.haul);
+assert(!a2.s.bag.some((o) => o.n === bandage.n));
+assert(a2.get(clearings[0] + 1)?.k === 'bag');
+console.log('PASS · Independent exploration, simultaneous animal attacks and local collapse');

@@ -530,38 +530,38 @@ const HistoryBook = (() => {
       'guide'
     );
   }
-  function power() {
+  function improveQuay(G, z, task) {
+    const S = G.s;
+    const parts = G.ingredients(task[1]);
+    if (!parts) return false;
+    parts.forEach((o) => G.remove(o));
+    G.advance(task[2]);
+    const a = (S.archive.grid[z] ??= { stage: 0, reserve: 0 });
+    const result = FittingQualities.preview('quayside', parts);
+    if (result.traits.length) {
+      a.traits = [...new Set([...(a.traits || []), ...result.traits])];
+      a.bonuses = { ...a.bonuses, ...result.bonuses };
+    }
+    a.stage++;
+    a.inputs = [...(a.inputs || []), ...parts.map((o) => o.n)];
+    if (a.stage === 2) {
+      S.standing[z]++;
+      const flag = G.create('pennant', G.merchant(z), 100, 100);
+      flag.marking = Tales.sites[z * 4 + 2][0];
+      G.give(flag);
+    }
+    G.log(task[0] + ' · ' + Tales.sites[z * 4 + 2][0], 'goal');
+    return true;
+  }
+  function power(command) {
     const z = G.zone,
       p = G.world.marks[z * 4 + 2],
       stage = S.archive.grid[z]?.stage || 0,
       task = lighting[stage];
     if (!task || range(p, S.p) > 1 || !G.visible(p)) return;
-    Work.custom(
-      { p, site: Tales.sites[z * 4 + 2][0], name: task[0], kind: 'weld', icon: 'lamp' },
-      () => {
-        const parts = G.ingredients(task[1]);
-        if (!parts) return false;
-        parts.forEach((o) => G.remove(o));
-        G.advance(task[2]);
-        const a = (S.archive.grid[z] ??= { stage: 0, reserve: 0 });
-        const result = FittingQualities.preview('quayside', parts);
-        if (result.traits.length) {
-          a.traits = [...new Set([...(a.traits || []), ...result.traits])];
-          a.bonuses = { ...a.bonuses, ...result.bonuses };
-        }
-        a.stage++;
-        a.inputs = [...(a.inputs || []), ...parts.map((o) => o.n)];
-        if (a.stage === 2) {
-          S.standing[z]++;
-          const flag = G.create('pennant', G.merchant(z), 100, 100);
-          flag.marking = Tales.sites[z * 4 + 2][0];
-          G.give(flag);
-        }
-        G.log(task[0] + ' · ' + Tales.sites[z * 4 + 2][0], 'goal');
-        return true;
-      },
-      quay
-    );
+    const job = { p, site: Tales.sites[z * 4 + 2][0], name: task[0], kind: 'weld', icon: 'lamp' };
+    if (command) return Work.shared(job, { ...command, stage, n: p }, quay);
+    Work.custom(job, () => improveQuay(G, z, task), quay);
   }
   function details(o, f) {
     const rows = [];
@@ -613,17 +613,18 @@ const HistoryBook = (() => {
   function again(n) {
     inventory(n, lootP, currentTab, true);
   }
-  function darkroom(o) {
+  function darkroom(o, game = G) {
     return (
-      G.inside &&
-      !G.roofGap() &&
-      G.night &&
-      G.station('Bench') &&
-      !!G.ingredients({ water: 1, charcoal: 1 }) &&
-      !G.reserved(o)
+      game.inside &&
+      !game.roofGap() &&
+      game.night &&
+      game.station('Bench') &&
+      !!game.ingredients({ water: 1, charcoal: 1 }) &&
+      !game.reserved(o)
     );
   }
-  function takePhoto(camera) {
+  function takePhoto(G, camera) {
+    const S = G.s;
     const film = G.ingredients({ blankfilm: 1 })?.[0];
     if (!film || camera?.i !== 'boxcamera' || !camera.d) return;
     const p = S.p;
@@ -643,40 +644,44 @@ const HistoryBook = (() => {
     G.wear(camera, 1);
     G.advance(4);
     const negative = G.create('negative', 'Exposed at ' + Tales.sites[G.site][0], camera.q, 100);
-    Object.assign(negative, { shot, plate, marking: Tales.sites[G.site][0] + ' · Day ' + day(shot.time) });
+    Object.assign(negative, {
+      shot,
+      plate,
+      marking: Tales.sites[G.site][0] + ' · Day ' + (Math.floor(shot.time / 1440) + 1),
+    });
     G.give(negative);
     G.log('The shutter clicked. Develop the film indoors after dark.', 'craft');
-    if (!finish()) again(negative.n);
+    return negative;
   }
-  function develop(o) {
+  function contactPrint(G, o) {
+    const parts = G.ingredients({ water: 1, charcoal: 1 });
+    if (!parts) return false;
+    parts.forEach((a) => G.remove(a));
+    G.remove(o);
+    G.advance(35);
+    const photo = G.create('print', 'Developed by Mae', o.q, 100);
+    photo.plate = o.plate;
+    photo.shot = o.shot;
+    photo.copy = o.shot
+      ? o.marking + ' · ' + o.shot.weather
+      : 'The old flood wall. Someone has written “Before the breach” on the sleeve.';
+    photo.resident = o.resident;
+    photo.from = 'Film #' + o.n;
+    G.give(photo);
+    G.log('A print emerges.', 'craft');
+    return photo;
+  }
+  function develop(o, command) {
     if (o?.i !== 'negative' || !darkroom(o)) return;
     const p = G.stationTile('Bench') ?? S.p;
-    Work.custom(
-      { name: 'Develop contact print', p, site: 'Darkroom', icon: 'print', kind: 'stir' },
-      () => {
-        const parts = G.ingredients({ water: 1, charcoal: 1 });
-        if (!parts) return false;
-        parts.forEach((a) => G.remove(a));
-        G.remove(o);
-        G.advance(35);
-        const photo = G.create('print', 'Developed by Mae', o.q, 100);
-        photo.plate = o.plate;
-        photo.shot = o.shot;
-        photo.copy = o.shot
-          ? o.marking + ' · ' + o.shot.weather
-          : 'The old flood wall. Someone has written “Before the breach” on the sleeve.';
-        photo.resident = o.resident;
-        photo.from = 'Film #' + o.n;
-        G.give(photo);
-        G.log('A print emerges.', 'craft');
-        return true;
-      },
-      () => {
-        const photo = S.bag.find((a) => a.from === 'Film #' + o.n);
-        if (photo) read(photo);
-        else play();
-      }
-    );
+    const job = { name: 'Develop contact print', p, site: 'Darkroom', icon: 'print', kind: 'stir' };
+    const after = () => {
+      const photo = S.bag.find((a) => a.from === 'Film #' + o.n);
+      if (photo) read(photo, !!command);
+      else play();
+    };
+    if (command) return Work.shared(job, command, after);
+    Work.custom(job, () => !!contactPrint(G, o), after);
   }
   // A tiny contact print records the scene at exposure, never the later state
   // of the world. Paired household prints share the exact same negative.
@@ -749,21 +754,25 @@ const HistoryBook = (() => {
     }
     c.putImageData(photo, 0, 0);
   }
+  function fileClipping(book, o) {
+    if (book.clippings.some((a) => a.n === o.n)) return;
+    book.clippings.unshift({
+      i: o.i,
+      n: o.n,
+      copy: o.copy,
+      plate: o.plate,
+      marking: o.marking,
+      shot: o.shot,
+      resident: o.resident,
+      h: o.h,
+      personal: o.personal,
+    });
+  }
   function read(o, fromFile = false) {
     const book = S.archive;
     if (!o) return;
     if (!fromFile && !book.clippings.some((a) => a.n === o.n)) {
-      book.clippings.unshift({
-        i: o.i,
-        n: o.n,
-        copy: o.copy,
-        plate: o.plate,
-        marking: o.marking,
-        shot: o.shot,
-        resident: o.resident,
-        h: o.h,
-        personal: o.personal,
-      });
+      fileClipping(book, o);
       queueSave();
     }
     const who = G.households.get(o.resident);
@@ -886,7 +895,97 @@ const HistoryBook = (() => {
       'life-panel'
     );
   }
-  function handle(k, v, u) {
+  function examine(G, n, f) {
+    const page = G.create(
+      'postcard',
+      f.heirloom === 'door' ? 'Lookout Row · traced in soft pencil' : 'White Marsh · customs ticket'
+    );
+    page.copy =
+      f.heirloom === 'door'
+        ? doorRubbing
+        : 'Herringby upright. Deliver to the chapel at Lye Reach. Thirty-six tins retained at Customs. Key still missing.';
+    G.give(page);
+    f.examined = true;
+    G.change(n, f);
+    G.advance(3);
+    return page;
+  }
+  function tune(G, n, f, task) {
+    const parts = G.ingredients(task[2]);
+    if (!parts) return false;
+    parts.forEach((o) => G.remove(o));
+    f.tuned = (f.tuned || 0) + 1;
+    G.change(n, f);
+    G.advance(task[3]);
+    G.log(task[0] + ' · Herringby upright', 'craft');
+    return true;
+  }
+  // Only the host resolves materials, camera scene and physical discoveries.
+  // Include the displayed project stage to reject two attempts at the same step.
+  function action(G, c) {
+    const { task, n, stage, text } = c,
+      S = G.s;
+    switch (task) {
+      case 'writeHere':
+        S.archive.notes.unshift({ copy: text.trim(), t: S.t, p: S.p, place: Tales.sites[G.site][0] });
+        return true;
+      case 'forget':
+        if (!S.archive.notes[n] || S.archive.notes[n].t !== c.time || S.archive.notes[n].copy !== text)
+          return false;
+        S.archive.notes.splice(n, 1);
+        return true;
+      case 'studycopy': {
+        const p = c.store;
+        const near = Number.isInteger(p) && p >= 0 && p < Coast.N && range(p, S.p) <= 1 && G.visible(p);
+        const f = near && G.get(p);
+        const o = G.item(n) || (f && !f.lock && f.items?.find((a) => a.n === n));
+        if (!o || o.virtual || !(o.copy || o.resident != null)) return false;
+        fileClipping(S.archive, o);
+        return true;
+      }
+      case 'powerQuay': {
+        const z = G.zone;
+        if (
+          n !== G.world.marks[z * 4 + 2] ||
+          !G.visible(n) ||
+          range(n, S.p) > 1 ||
+          stage !== (S.archive.grid[z]?.stage || 0) ||
+          !lighting[stage]
+        )
+          return false;
+        return improveQuay(G, z, lighting[stage]);
+      }
+      case 'archiveRub':
+      case 'archivePanel':
+      case 'piano': {
+        const f = G.get(n);
+        if (!f?.heirloom || range(n, S.p) > 1 || !G.visible(n)) return false;
+        if (task === 'piano')
+          return (
+            f.heirloom === 'piano' &&
+            stage === (f.tuned || 0) &&
+            !!pianoSteps[stage] &&
+            tune(G, n, f, pianoSteps[stage])
+          );
+        if (f.examined) return false;
+        fileClipping(S.archive, examine(G, n, f));
+        return true;
+      }
+      case 'expose':
+        return !!takePhoto(G, G.item(n));
+      case 'film': {
+        const o = G.item(n);
+        if (o?.i !== 'negative' || !darkroom(o, G)) return false;
+        const photo = contactPrint(G, o);
+        if (!photo) return false;
+        fileClipping(S.archive, photo);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+  function handle(k, v, u, command) {
     const n = Number(v);
     switch (k) {
       case 'fieldbook':
@@ -902,25 +1001,15 @@ const HistoryBook = (() => {
         quay();
         break;
       case 'powerQuay':
-        power();
+        power(command);
         break;
       case 'archiveRub':
       case 'archivePanel': {
         const f = G.get(n);
         if (!f?.heirloom || !G.visible(n) || range(n, S.p) > 1) break;
         if (!f.examined) {
-          const page = G.create(
-            'postcard',
-            f.heirloom === 'door' ? 'Lookout Row · traced in soft pencil' : 'White Marsh · customs ticket'
-          );
-          page.copy =
-            f.heirloom === 'door'
-              ? doorRubbing
-              : 'Herringby upright. Deliver to the chapel at Lye Reach. Thirty-six tins retained at Customs. Key still missing.';
-          G.give(page);
-          f.examined = true;
-          G.change(n, f);
-          G.advance(3);
+          if (command) return CrewCoast.send(command, () => read(S.archive.clippings[0], true));
+          const page = examine(G, n, f);
           if (!finish()) read(page);
         } else scrapbook();
         break;
@@ -931,27 +1020,28 @@ const HistoryBook = (() => {
         const task = pianoSteps[f.tuned || 0];
         if (!task) {
           Sound.shortwave(1, [262, 330, 392, 523, 494, 392, 330, 294, 262]);
-          G.advance(4);
+          if (!command) G.advance(4);
           if (!finish()) layoutPanel(n);
           break;
         }
-        Work.custom(
-          { p: n, site: 'Herringby upright', name: task[0], kind: task[4], icon: task[1] },
-          () => {
-            const parts = G.ingredients(task[2]);
-            if (!parts) return false;
-            parts.forEach((o) => G.remove(o));
-            f.tuned = (f.tuned || 0) + 1;
-            G.change(n, f);
-            G.advance(task[3]);
-            G.log(task[0] + ' · Herringby upright', 'craft');
-            return true;
-          },
-          () => layoutPanel(n)
-        );
+        const job = { p: n, site: 'Herringby upright', name: task[0], kind: task[4], icon: task[1] };
+        if (command) Work.shared(job, { ...command, stage: f.tuned || 0 }, () => layoutPanel(n));
+        else
+          Work.custom(
+            job,
+            () => tune(G, n, f, task),
+            () => layoutPanel(n)
+          );
         break;
       }
       case 'studycopy':
+        if (command)
+          return CrewCoast.send({ ...command, store: lootP }, () =>
+            read(
+              S.archive.clippings.find((a) => a.n === n),
+              true
+            )
+          );
         read(local(n));
         break;
       case 'clipping':
@@ -961,11 +1051,19 @@ const HistoryBook = (() => {
         );
         break;
       case 'film':
-        develop(G.item(n));
+        develop(G.item(n), command);
         break;
-      case 'expose':
-        takePhoto(G.item(n));
+      case 'expose': {
+        if (command) {
+          const prior = S.serial;
+          return CrewCoast.send(command, () =>
+            again(S.bag.find((o) => o.n > prior && o.i === 'negative')?.n || n)
+          );
+        }
+        const negative = takePhoto(G, G.item(n));
+        if (negative && !finish()) again(negative.n);
         break;
+      }
       case 'showUse':
         $('.provenance')?.scrollIntoView({ block: 'start' });
         break;
@@ -1005,6 +1103,7 @@ const HistoryBook = (() => {
       case 'writeHere': {
         const copy = $('#scribble').value.trim();
         if (copy) {
+          if (command) return CrewCoast.send({ ...command, text: copy }, notebook);
           S.archive.notes.unshift({ copy, t: S.t, p: S.p, place: Tales.sites[G.site][0] });
           queueSave();
           notebook();
@@ -1012,6 +1111,11 @@ const HistoryBook = (() => {
         break;
       }
       case 'forget':
+        if (command)
+          return CrewCoast.send(
+            { ...command, text: S.archive.notes[n]?.copy, time: S.archive.notes[n]?.t },
+            notebook
+          );
         S.archive.notes.splice(n, 1);
         queueSave();
         notebook();
@@ -1031,6 +1135,7 @@ const HistoryBook = (() => {
         break;
       }
       case 'adrift':
+        if (command) return CrewCoast.send(command, play);
         if (CoastLife.castOff(G, G.item(n)) && !finish()) play();
         break;
       default:
@@ -1071,6 +1176,7 @@ const HistoryBook = (() => {
   return {
     init,
     identify,
+    action,
     find,
     at,
     focus,

@@ -43,7 +43,8 @@ Object.assign(Journey.prototype, {
           );
         }) ||
           (interior.length && interior.every((q) => seen[q])));
-      if (s.entered[lot.key] || used || s.bases[lot.key] || lot === this.lotAt()) {
+      // Another survivor can claim a building before this player enters it.
+      if (s.entered[lot.key] || used || (!s.rules?.coop && s.bases[lot.key]) || lot === this.lotAt()) {
         s.entered[lot.key] = true;
         for (const q of lot.tiles) seen[q] = 1;
       } else {

@@ -131,6 +131,10 @@ const Airwaves = (() => {
         ][Math.floor(g.day / 7) % 3],
     },
   ];
+  // Shared worlds keep the same clock during actions.
+  function duration(minutes) {
+    return S.rules?.coop ? '' : ' · ' + minutes + ' min';
+  }
   function button() {
     return btn('swRadio', 'Shortwave', mode === 'shortwave' ? 'on' : '');
   }
@@ -191,94 +195,135 @@ const Airwaves = (() => {
   function blank(g) {
     return g.s.bag.find((o) => o.i === 'reelTape' && !o.recording && g.available(o));
   }
-  function capture(signal, tape, khz, level) {
+  function capture(g, signal, tape, khz, level) {
+    const reading = g.timeReading();
+    const hhmm = [Math.floor(g.s.t / 60) % 24, g.s.t % 60].map((v) => String(v).padStart(2, '0')).join(':');
     return {
       title: signal.title,
       khz,
       level,
-      day: G.day,
-      copy: signal.copy(G),
-      time: when(S.t),
+      day: g.day,
+      copy: signal.copy(g),
+      time: reading.source === 'estimate' ? '≈ ' + reading.phase : hhmm,
       tape: tape?.n,
     };
   }
-  function listen(record = false, tape = null) {
-    const air = S.restorations.air,
-      o = receiver(G),
+  function listen(g, record = false, tape = null) {
+    const air = g.s.restorations.air,
+      o = receiver(g),
       cost = Stock.chargeCost(o, record ? 5 : 2);
-    if (power(o) < cost) return G.fail('Recharge the receiver.');
-    const tune = carrier(G, air.frequency, o);
+    if (power(o) < cost) return g.fail('Recharge the receiver.');
+    const tune = carrier(g, air.frequency, o);
     let entry;
     if (tape) {
       if (!tape.d || !tape.recording || tape.i !== 'reelTape') return;
       entry = { ...tape.recording, playback: true };
     } else if (tune.audible) {
-      const medium = record ? blank(G) : null;
-      if (record && !medium) return G.fail('Carry a blank cassette.');
-      entry = capture(tune.s, medium, air.frequency, tune.strength);
+      const medium = record ? blank(g) : null;
+      if (record && !medium) return g.fail('Carry a blank cassette.');
+      entry = capture(g, tune.s, medium, air.frequency, tune.strength);
       if (medium) medium.recording = { ...entry };
-    } else return G.fail('Only static. Try another frequency.');
-    const station = stations.find((s) => s.khz === entry.khz);
-    Sound.shortwave(Math.max(0.12, entry.level / 100), station?.notes || []);
+    } else return g.fail('Only static. Try another frequency.');
     o.power = Math.round((power(o) - cost) * 100) / 100;
     air.last = entry;
     if (!tape) {
       air.log = [entry, ...air.log.filter((q) => q.khz !== entry.khz)];
-      G.gain('radio');
+      g.gain('radio');
     }
-    G.advance(record ? 5 : 2, 'radio');
-    if (!finish()) panel();
+    g.advance(record ? 5 : 2, 'radio');
+    return true;
   }
-  function install() {
-    const base = G.baseAt(),
-      lot = G.lotAt();
-    if (!base || base.aerial) return;
-    Work.custom(
-      { p: lot.flue, site: lot.label, name: 'Raise a long wire aerial', icon: 'wireless', kind: 'weld' },
-      () => {
-        const pieces = G.ingredients(aerialReq);
-        if (!pieces) return G.fail('Missing aerial parts.');
-        pieces.forEach((o) => G.remove(o));
-        base.aerial = true;
-        G.log('Long wire aerial connected at ' + lot.label + '.', 'repair');
-        G.advance(55);
-        return true;
-      },
-      panel
-    );
-  }
-  function refill(useBank) {
-    const o = receiver(G);
+  function refill(g, useBank) {
+    const o = receiver(g);
     if (!o || power(o) >= 100) return;
     if (useBank) {
-      if (!charge(G)) return;
-      G.bank().charge--;
+      if (!charge(g)) return;
+      g.bank().charge--;
     } else {
-      const cell = G.ingredients({ cell: 1 })?.[0];
+      const cell = g.ingredients({ cell: 1 })?.[0];
       if (!cell) return;
-      G.remove(cell);
+      g.remove(cell);
     }
     o.power = 100;
-    G.advance(3);
-    if (!finish()) panel();
+    g.advance(3);
+    return true;
   }
-  function tune(k) {
-    const o = receiver(G);
-    const air = S.restorations.air;
+  function tune(g, k) {
+    const o = receiver(g);
+    const air = g.s.restorations.air;
     if (k === 'seek') {
-      const next = stations.filter((s) => grade(G, s, o) >= 30);
-      if (!next.length) return G.fail('No stations in range. Try after dark.');
+      const next = stations.filter((s) => grade(g, s, o) >= 30);
+      if (!next.length) return g.fail('No stations in range. Try after dark.');
       air.frequency = (next.find((s) => s.khz > air.frequency) || next[0]).khz;
     } else {
-      const f = Number(k);
-      if (!Number.isFinite(f)) return;
+      const f = k;
+      if (![-100, -10, 10, 100].includes(f) && !air.log.some((entry) => entry.khz === f)) return false;
       air.frequency = f >= 5000 ? f : Math.min(7800, Math.max(5000, air.frequency + f));
     }
     delete air.last;
-    const level = carrier(G, air.frequency, o).strength;
-    if (power(o)) Sound.shortwave(level / 100, []);
-    queueSave();
-    panel(true);
+    return true;
+  }
+  function aerialJob(g) {
+    const lot = g.lotAt();
+    return (
+      lot && {
+        p: lot.flue,
+        site: lot.label,
+        name: 'Raise a long wire aerial',
+        icon: 'wireless',
+        kind: 'weld',
+      }
+    );
+  }
+  function perform(g, action, value, expected) {
+    const air = g.s.restorations.air;
+    if (action === 'swSelect') {
+      if (!receivers(g).some((o) => o.n === value)) return false;
+      air.receiver = value;
+      return true;
+    }
+    if (action === 'swInstall') {
+      const base = g.baseAt();
+      if (!base || base.aerial) return false;
+      const pieces = g.ingredients(aerialReq);
+      if (!pieces) return g.fail('Missing aerial parts.');
+      pieces.forEach((o) => g.remove(o));
+      base.aerial = true;
+      g.log('Long wire aerial connected at ' + g.lotAt().label + '.', 'repair');
+      g.advance(55);
+      return true;
+    }
+    const set = receiver(g);
+    if (!set || (expected != null && expected !== set.n)) return g.fail('Check your receiver.');
+    switch (action) {
+      case 'swTune':
+        return tune(g, value);
+      case 'swListen':
+        return listen(g);
+      case 'swRecord':
+        return listen(g, true);
+      case 'swPlay': {
+        const tape = Number.isInteger(value) && g.item(value);
+        return !!tape && listen(g, false, tape);
+      }
+      case 'swCell':
+      case 'swBank':
+        return refill(g, action === 'swBank');
+      default:
+        return false;
+    }
+  }
+  function present(action) {
+    const air = S.restorations.air;
+    if (action === 'swTune') {
+      const o = receiver(G);
+      if (power(o)) Sound.shortwave(carrier(G, air.frequency, o).strength / 100, []);
+    } else if (['swListen', 'swRecord', 'swPlay'].includes(action) && air.last) {
+      const entry = air.last;
+      const station = stations.find((s) => s.khz === entry.khz);
+      Sound.shortwave(Math.max(0.12, entry.level / 100), station?.notes || []);
+    }
+    panel(action === 'swTune');
   }
   function transcript(entry) {
     return (
@@ -321,8 +366,13 @@ const Airwaves = (() => {
           .join('') +
         '</div>' +
         row(
-          mainBtn('swListen', 'Listen · 2 min', !audible || power(o) < Stock.chargeCost(o, 2)),
-          btn('swRecord', 'Record · 5 min', '', !audible || power(o) < Stock.chargeCost(o, 5) || !blank(G))
+          mainBtn('swListen', 'Listen' + duration(2), !audible || power(o) < Stock.chargeCost(o, 2)),
+          btn(
+            'swRecord',
+            'Record' + duration(5),
+            '',
+            !audible || power(o) < Stock.chargeCost(o, 5) || !blank(G)
+          )
         ) +
         text(
           'Listening uses ' +
@@ -395,7 +445,7 @@ const Airwaves = (() => {
         'Roof aerial',
         text('A permanent signal boost here. Connect a battery bank to recharge from the grid.') +
           needs(aerialReq) +
-          row(btn('swInstall', 'Fit aerial · 55 min', '', !G.ingredients(aerialReq)))
+          row(btn('swInstall', 'Fit aerial' + duration(55), '', !G.ingredients(aerialReq)))
       );
     else if (!base) log += text('At your own base you can fit a permanent roof aerial.');
     show(
@@ -426,7 +476,7 @@ const Airwaves = (() => {
         row(
           btn(
             'swPlay:' + o.n,
-            'Play · 2 min',
+            'Play' + duration(2),
             '',
             !G.item(o.n) || !o.d || power(set) < Stock.chargeCost(set, 2)
           )
@@ -442,38 +492,15 @@ const Airwaves = (() => {
     return '';
   }
   function handle(k, v) {
-    switch (k) {
-      case 'swRadio':
-        panel();
-        break;
-      case 'swSelect':
-        S.restorations.air.receiver = Number(v);
-        queueSave();
-        panel();
-        break;
-      case 'swTune':
-        tune(v);
-        break;
-      case 'swListen':
-        listen();
-        break;
-      case 'swRecord':
-        listen(true);
-        break;
-      case 'swPlay':
-        if (G.item(+v)) listen(false, G.item(+v));
-        break;
-      case 'swInstall':
-        install();
-        break;
-      case 'swCell':
-      case 'swBank':
-        refill(k === 'swBank');
-        break;
-      default:
-        return false;
+    if (!/^sw[A-Z]/.test(k)) return false;
+    if (k === 'swRadio') panel();
+    else if (k === 'swInstall') Work.custom(aerialJob(G), () => perform(G, k), panel);
+    else if (perform(G, k, v === 'seek' ? v : Number(v))) {
+      if (k === 'swSelect' || k === 'swTune') queueSave();
+      else if (finish()) return true;
+      present(k);
     }
     return true;
   }
-  return { button, handle, item };
+  return { button, handle, item, perform, present, receiver, aerialJob, duration };
 })();

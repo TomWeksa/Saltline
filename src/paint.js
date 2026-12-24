@@ -1123,6 +1123,7 @@ const Paint = (() => {
           if (chunk) chunks.push(chunk);
         }
       const actors = new Set([s.p, ...s.beasts.map((b) => b.p), ...g.wetTracks.map((a) => a.p)]);
+      if (typeof Coop !== 'undefined' && Coop.active) for (const a of Coop.players) actors.add(a.p);
       for (const a of Object.values(s.restorations.sites)) actors.add(a.p);
       const rainy = weather === 'rain' || weather === 'storm';
       for (let j = jmin; j <= jmax; j++) {
@@ -1360,6 +1361,17 @@ const Paint = (() => {
         this.smooth(a, b.p, t, 0.16);
         actors[b.p] = [b, a];
       }
+      const crew = new Map();
+      if (typeof Coop !== 'undefined' && Coop.active) {
+        this.peers ??= new Map();
+        for (const a of Coop.players) {
+          if (a.id === Coop.id || !sight.mask[a.p]) continue;
+          if (!this.peers.has(a.id)) this.peers.set(a.id, {});
+          const r = this.peers.get(a.id);
+          this.smooth(r, a.p, t, reduced ? 0.001 : 0.17);
+          crew.set(a.p, { a, r });
+        }
+      }
       for (const q of props) {
         const i = x(q),
           j = y(q);
@@ -1477,6 +1489,22 @@ const Paint = (() => {
             rect(c, '#142021', X - 12, Y - 23, 24, 4);
             rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
           }
+        }
+        if (crew.has(q)) {
+          const { a, r } = crew.get(q);
+          const X = Math.round(r.u * tile + 16) - L + (q === p ? 10 : 0),
+            Y = Math.round(r.v * tile + 16) - T;
+          if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
+          Actors.player(c, X, Y, a.dir, time, r.moving, a.hand, false, false, a.body || 'shirt');
+          c.save();
+          c.font = 'bold 10px sans-serif';
+          c.textAlign = 'center';
+          const label = a.name + (a.state === 'Resting' ? ' · z' : '');
+          const width = Math.min(116, Math.ceil(c.measureText(label).width)) + 10;
+          rect(c, '#0b2023e6', X - Math.floor(width / 2), Y - 45, width, 14);
+          c.fillStyle = '#91f5d4';
+          c.fillText(label, X, Y - 35, 106);
+          c.restore();
         }
         if (q === p && sheltered) {
           if (g.burningTorch()) lights.push([u - 4, v, true]);
@@ -1786,6 +1814,9 @@ const Paint = (() => {
     if (local)
       for (const b of s.beasts)
         if (b.hp && b.type !== 'hare' && g.visible(b.p)) rect(c, '#fb6f53', X(b.p) - 2, Y(b.p) - 2, 5, 5);
+    if (typeof Coop !== 'undefined' && Coop.active)
+      for (const a of Coop.players)
+        if (a.id !== Coop.id && g.visible(a.p)) badge(c, X(a.p), Y(a.p), '#74f3cc', local ? 4 : 7, 'dot');
     const r = local ? 3 : 6;
     c.beginPath();
     c.arc(X(s.p), Y(s.p), r + 1, 0, Math.PI * 2);

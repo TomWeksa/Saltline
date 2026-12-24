@@ -736,7 +736,7 @@ const CoastLife = (() => {
     g.log(v.name + ' · ' + detail + '.', 'discovery');
     return true;
   }
-  function advance(g, previous) {
+  function advance(g, previous, survivors = [g]) {
     const c = g.s.coast,
       m = g.world.coastal;
     const cycle = floor((g.s.t - firstLow) / period);
@@ -753,10 +753,13 @@ const CoastLife = (() => {
       g.night !== !g.climate(previous).sun
     )
       stations(g);
-    if (m.bars.has(g.s.p) && !g.tool('raft') && bankOpen(g, previous) && !bankOpen(g))
-      g.log('The bank is flooding. Keep wading along the ridge until you reach land.', 'warn');
-    if (floor(previous / 300) !== floor(g.s.t / 300) && g.weather === 'storm' && salt(g, g.s.p))
-      g.log('Storm surge. Look for stranded cargo after the next low water.');
+    // The tide only moves once. Warn the survivors standing in its path.
+    for (const member of survivors) {
+      if (m.bars.has(member.s.p) && !member.tool('raft') && bankOpen(g, previous) && !bankOpen(g))
+        member.log('The bank is flooding. Keep wading along the ridge until you reach land.', 'warn');
+      if (floor(previous / 300) !== floor(g.s.t / 300) && g.weather === 'storm' && salt(g, member.s.p))
+        member.log('Storm surge. Look for stranded cargo after the next low water.');
+    }
   }
   function context(g, p) {
     if (!accessible(g, p) || g.get(p)) return false;
@@ -1383,8 +1386,10 @@ const CoastLife = (() => {
       'guide tidal-guide'
     );
   }
-  function handle(k, v, u) {
+  function handle(k, v, u, command) {
     const p = Number(v);
+    const work = (job, action, back) =>
+      command ? Work.shared(job, command, back) : Work.custom(job, action, back);
     switch (k) {
       case 'coast':
         menu(v);
@@ -1392,6 +1397,7 @@ const CoastLife = (() => {
       case 'coastRig': {
         const part = G.item(p);
         if (p && (!part || !G.available(part) || !['leger', 'floatrig'].includes(part.i))) return true;
+        if (command) return CrewCoast.send(command, () => menu('catch'));
         S.coast.rig = p;
         G.emit('pack');
         queueSave();
@@ -1401,6 +1407,7 @@ const CoastLife = (() => {
       case 'coastWrite': {
         const message = document.querySelector('#coast-note')?.value.trim().slice(0, 164);
         if (!message) return true;
+        if (command) return CrewCoast.send({ ...command, text: message }, () => menu('notes'));
         S.coast.notes.unshift({ p: S.p, t: S.t, phase: when(S.t), copy: message });
         queueSave();
         menu('notes');
@@ -1410,7 +1417,7 @@ const CoastLife = (() => {
       case 'coastComb': {
         if (!accessible(G, p)) break;
         const parcel = k === 'coastOpen';
-        Work.custom(
+        work(
           {
             p,
             site: Tales.sites[G.site][0],
@@ -1425,7 +1432,7 @@ const CoastLife = (() => {
       }
       case 'coastFit':
         if (!['tidepost', 'creel', 'buoyreader'].includes(u)) break;
-        Work.custom(
+        work(
           {
             p,
             site: 'Shore gear',
@@ -1438,10 +1445,12 @@ const CoastLife = (() => {
         );
         break;
       case 'coastTake':
+        if (command) return CrewCoast.send(command, () => menu());
         if (haul(G, p) && !finish()) menu();
         break;
       case 'coastFeed':
       case 'coastObserve':
+        if (command) return CrewCoast.send(command, () => menu());
         if (watch(G, p, k === 'coastFeed') && !finish()) menu();
         break;
       default:
@@ -1461,6 +1470,10 @@ const CoastLife = (() => {
     menu,
     handle,
     canDrift,
+    comb,
+    install,
+    haul,
+    watch,
     castOff,
     hasGauge,
     forecast,
@@ -1474,3 +1487,24 @@ const CoastLife = (() => {
     itemInfo,
   };
 })();
+
+// A coastline and the district's rebuild are shared. Hand the host only the
+// requested action and its identifiers, including the stage seen on screen.
+const CrewCoast = {
+  send(command, back) {
+    const panel = ui.firstElementChild;
+    if (!panel || panel.getAttribute('aria-busy') === 'true') return true;
+    panel.setAttribute('aria-busy', 'true');
+    Coop.send(command, (ok) => {
+      panel.removeAttribute('aria-busy');
+      if (ok && panel === ui.firstElementChild && Coop.active) back();
+    });
+    return true;
+  },
+  handle(k, v, u) {
+    const command = { op: 'coast', task: k, n: Number(v || 0), item: u };
+    if (k.startsWith('coast')) return CoastLife.handle(k, v, u, command);
+    if (['protect', 'writeOn'].includes(k)) return false;
+    return HistoryBook.handle(k, v, u, command);
+  },
+};

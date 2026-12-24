@@ -589,6 +589,18 @@ function aidPanel(keep = false) {
   );
 }
 function sleepOption(hours) {
+  if (Coop.active) {
+    const blocked = G.threat || (hours > 1 && G.restMode() === 'sit');
+    return btn(
+      'sleep:' + hours,
+      (Coop.players.length > 1 ? 'Propose ' : 'Rest ') +
+        hours +
+        ' h' +
+        tag(G.threat ? 'Danger' : blocked ? 'Bunk or tent' : Coop.players.length > 1 ? 'Crew vote' : 'Solo'),
+      'sleep',
+      blocked
+    );
+  }
   const preview = G.previewRest(hours);
   const label = (hours === 1 && G.restMode() === 'sit' ? 'Rest ' : 'Sleep ') + hours + ' h';
   if (!preview)

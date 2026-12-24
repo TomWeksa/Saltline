@@ -135,7 +135,7 @@ Object.assign(Journey.prototype, {
   },
   // Older saves have the operator's name but no address.
   operator(m) {
-    if (!m || m.channel === 'farm') return -1;
+    if (!m || m.channel === 'farm' || m.channel === 'crew') return -1;
     if (Number.isInteger(m.z) && m.z >= 0 && m.z < 7) return m.z;
     return Tales.districts.findIndex((_, z) => this.merchant(z) === m.from);
   },
@@ -230,10 +230,28 @@ Object.assign(Journey.prototype, {
     }
     return Math.round(cost * (this.weather === 'storm' ? 1.25 : 1));
   },
+  handsetRange() {
+    const set = this.radio();
+    return set?.battery > 0 ? Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3) : 0;
+  },
+  // A handset can finish a route but cannot relay it. Check the final hop
+  // against both radios, using the same terrain losses and hop cap as links().
+  crewLink(peer, net = this.links()) {
+    if (!peer?.r || !net[0].r) return null;
+    let best = null;
+    for (const n of net) {
+      if (n.hop == null || n.hop >= 7 || (n.hop && !n.relay) || (best && n.hop + 1 >= best.hop)) continue;
+      const limit = Math.min(n.r, peer.r);
+      if (Coast.range(n.p, peer.p) > limit) continue;
+      const loss = this.loss(n.p, peer.p);
+      if (loss <= limit)
+        best = { hop: n.hop + 1, strength: Math.max(1, Math.round((1 - loss / limit) * 100)) };
+    }
+    return best;
+  },
   links() {
-    const set = this.radio(),
-      s = this.s;
-    const r = set && set.battery > 0 ? Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3) : 0;
+    const s = this.s;
+    const r = this.handsetRange();
     const nodes = [{ p: s.p, r, hop: 0, parent: null, name: 'Your handset' }];
     const relays = this.structures('relay');
     for (const p of relays)
@@ -264,6 +282,13 @@ Object.assign(Journey.prototype, {
       }
     }
     return nodes;
+  },
+  spendTransmission(r, terminal, cost) {
+    this.wear(terminal, 0.09);
+    r.battery = Math.round((r.battery - cost) * 100) / 100;
+    this.wear(r, 0.13);
+    this.advance(2, 'radio');
+    this.gain('radio', 2);
   },
   packet(channel, key, body = '', parent = null) {
     const r = this.radio(),
@@ -412,11 +437,7 @@ Object.assign(Journey.prototype, {
         ' risk. Marked on your chart.';
     }
     const sent = this.remember(n, kind, outgoing, n.p, true, parent);
-    this.wear(terminal, 0.09);
-    r.battery = Math.round((r.battery - cost) * 100) / 100;
-    this.wear(r, 0.13);
-    this.advance(2, 'radio');
-    this.gain('radio', 2);
+    this.spendTransmission(r, terminal, cost);
     this.remember(n, channel, copy, pin, false, sent.id);
     this.emit('radio');
     return true;

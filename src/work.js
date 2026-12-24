@@ -23,7 +23,17 @@ const Work = (() => {
     pending.push([kind, message]);
     return true;
   }
-  function run(job, action, back) {
+  function shared(job, command, back) {
+    if (current || pending) return;
+    const screen = mode;
+    Coop.send(command, (ok, reply) => {
+      if (!ok || mode !== screen) return;
+      if (command.op === 'work' && command.task === 'craft') IngredientChoice.reset();
+      run(job, () => true, back, null, reply.busy);
+    });
+  }
+  function run(job, action, back, command = null, duration = null) {
+    if (command && Coop.active) return shared(job, command, back);
     if (current || pending) return;
     const before = S.t;
     const messages = [];
@@ -47,7 +57,8 @@ const Work = (() => {
     stop();
     TileInspector.clear();
     const minutes = S.t - before;
-    const seconds = opts.reduce ? 2 : min(10, max(2, 1.65 + minutes * 0.135));
+    const seconds =
+      duration != null ? max(2, duration / 1000) : opts.reduce ? 2 : min(10, max(2, 1.65 + minutes * 0.135));
     const side = x(S.p) > x(job.p) ? -1 : 1;
     const left = job.p - side,
       right = job.p + side;
@@ -78,18 +89,18 @@ const Work = (() => {
       '<span>' +
       escapedText(job.site) +
       '</span><span>' +
-      minutes +
-      ' min</span></div>' +
+      (duration != null ? ceil(seconds) + ' sec' : minutes + ' min') +
+      '</span></div>' +
       '<h2>' +
       escapedText(job.name) +
       '</h2></div>' +
-      btn('skipwork', 'Skip' + key('Esc'), 'small') +
+      (duration != null ? '' : btn('skipwork', 'Skip' + key('Esc'), 'small')) +
       '<div class="work-track"><span></span></div>' +
       '<div class="work-stage" aria-live="polite"></div></div>';
     panel.hidden = false;
     current.meter = panel.querySelector('.work-track span');
     current.caption = panel.querySelector('.work-stage');
-    panel.querySelector('button').focus({ preventScroll: true });
+    panel.querySelector('button')?.focus({ preventScroll: true });
     cam.work = current;
     cam.resize();
     update(current.started);
@@ -218,7 +229,8 @@ const Work = (() => {
         IngredientChoice.reset();
         return true;
       },
-      () => recipeList(false, n, filter, true)
+      () => recipeList(false, n, filter, true),
+      { op: 'work', task: 'craft', key: n, parts: serials }
     );
   }
   function build(k, p, lot, serials = null) {
@@ -231,7 +243,14 @@ const Work = (() => {
       kind: technique(k),
       assemble: true,
     };
-    run(job, () => G.build(k, p, lot, serials), play);
+    run(job, () => G.build(k, p, lot, serials), play, {
+      op: 'work',
+      task: 'build',
+      key: k,
+      p,
+      indoor: !!lot,
+      parts: serials,
+    });
   }
   function base(op, back) {
     const lot = G.lotAt();
@@ -252,7 +271,7 @@ const Work = (() => {
           shell: op,
           kind: op === 'stove' ? 'turn' : op === 'clear' ? 'dig' : op === 'insulation' ? 'stitch' : 'hammer',
         };
-    run(job, () => G.fitBase(op), back);
+    run(job, () => G.fitBase(op), back, { op: 'work', task: 'base', key: op });
   }
   function improve(p, back) {
     const f = G.get(p);
@@ -261,7 +280,8 @@ const Work = (() => {
     run(
       { p, site: 'Upgrade', name: next[0], icon: structures[f.k][1], kind: technique(f.k), upgrade: true },
       () => G.improve(p),
-      back
+      back,
+      { op: 'work', task: 'improve', p }
     );
   }
   function generator(p, repair) {
@@ -275,14 +295,16 @@ const Work = (() => {
         upgrade: true,
       },
       () => (repair ? G.repairGenerator(p) : G.runGenerator(p)),
-      () => passage(p)
+      () => (G.get(p) ? passage(p) : play()),
+      { op: 'work', task: 'generator', p, repair }
     );
   }
   function dig() {
     run(
       { p: S.p, site: Coast.labels[G.ground] || 'Shore', name: 'Dig for bait', icon: 'bait', kind: 'dig' },
       () => G.dig(),
-      shore
+      shore,
+      { op: 'work', task: 'dig' }
     );
   }
 
@@ -508,5 +530,18 @@ const Work = (() => {
     c.restore();
   }
 
-  return { custom: run, craft, build, base, improve, generator, dig, update, paint, end, delayMessage };
+  return {
+    shared,
+    custom: run,
+    craft,
+    build,
+    base,
+    improve,
+    generator,
+    dig,
+    update,
+    paint,
+    end,
+    delayMessage,
+  };
 })();

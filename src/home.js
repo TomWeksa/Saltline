@@ -914,6 +914,10 @@ const HomeLife = (() => {
       d.remove();
       if (d.returnValue !== 'ok') return;
       const value = field.value.trim();
+      if (Coop.active)
+        return Coop.send({ op: 'hmnote', n, value }, (ok) => {
+          if (ok && document.querySelector('.home-panel')) collection();
+        });
       if (value) entry.note = value;
       else delete entry.note;
       const y = document.querySelector('.home-panel .scroll')?.scrollTop || 0;
@@ -982,6 +986,14 @@ const HomeLife = (() => {
         const [name, kind, icon] = furnishing[v];
         const point =
           v === 'curtain' ? G.lotAt().windows[bay(G.lotAt(), S.p)] : v === 'quilt' ? besideBunk(G)?.[0] : S.p;
+        if (typeof Coop !== 'undefined' && Coop.active) {
+          Work.shared(
+            { p: point ?? S.p, name, site: G.lotAt().label, kind, icon },
+            { op: 'work', task: 'room', key: v },
+            () => menu(true)
+          );
+          break;
+        }
         Work.custom(
           { p: point ?? S.p, name, site: G.lotAt().label, kind, icon },
           () => homeAction(G, v),

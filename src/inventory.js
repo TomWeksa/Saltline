@@ -53,6 +53,8 @@ function renameContainer(id, place = lootP, afterRename = null) {
   const f = place >= 0 ? G.get(place) : null;
   const o = id === 'store' ? f : G.item(id) || f?.items?.find((a) => a.n === id);
   if (!o || (o !== f && !G.isBag(o))) return;
+  const panel = ui.firstElementChild;
+  const stored = o === f || f?.items?.includes(o);
   const type = o === f ? Paint.here(G, place) : o.virtual ? o.name : defs[o.i].name;
   const dialog = document.createElement('dialog');
   dialog.className = 'panel nameplate';
@@ -79,16 +81,22 @@ function renameContainer(id, place = lootP, afterRename = null) {
   dialog.addEventListener('keydown', (e) => e.stopPropagation());
   dialog.addEventListener('close', () => {
     dialog.remove();
-    if (dialog.returnValue !== 'save') return;
+    if (dialog.returnValue !== 'save' || panel !== ui.firstElementChild) return;
     const name = field.value.trim().replace(/\s+/g, ' ');
+    const refresh =
+      afterRename || (() => inventory(selected, place, currentTab, true, openBagId, packingPanel));
+    if (Coop.active)
+      return CrewPacking.send(
+        { op: 'rename', n: o === f ? 0 : o.n, p: stored ? place : -1, value: name },
+        refresh
+      );
     // The same physical object can move between the pack and world storage.
     const target = o.virtual ? (S.slotNames ??= {}) : o;
     const key = o.virtual ? o.n : 'nickname';
     if (name) target[key] = name;
     else delete target[key];
-    if (o === f || f?.items?.includes(o)) G.change(place, f);
-    if (afterRename) afterRename();
-    else inventory(selected, place, currentTab, true, openBagId, packingPanel);
+    if (stored) G.change(place, f);
+    refresh();
     queueSave();
   });
   document.body.append(dialog);
@@ -360,7 +368,7 @@ function packingChoice(o, dest, from, to, adding) {
   );
 }
 function openStashBag(f) {
-  return openBagId > 0 ? f?.items.find((a) => a.n === openBagId && G.isBag(a)) : null;
+  return openBagId > 0 ? f?.items?.find((a) => a.n === openBagId && G.isBag(a)) : null;
 }
 
 // A carried bag selected in the rail takes priority. Otherwise the biggest
@@ -414,8 +422,10 @@ function quickTake(o, f, x, y) {
       return;
     }
     dialog.close();
-    if (button.dataset.a && mode === 'loot' && f === G.get(lootP) && f.items.includes(o))
-      respond(button.dataset.a);
+    if (!button.dataset.a || mode !== 'loot') return;
+    // An incoming world update may have replaced the fixture object.
+    if (G.get(lootP)?.items?.some((item) => item.n === o.n)) respond(button.dataset.a);
+    else if (Coop.active) inventory(0, lootP, currentTab, true);
   });
   dialog.showModal();
   // Position from the actual button bounds, including wrapped names and the
@@ -553,7 +563,8 @@ function packingOptions(o, items, f) {
 }
 function findTransfer(n, id) {
   const f = lootP < 0 ? null : G.get(lootP);
-  const find = (key) => G.item(key) || f?.items.find((a) => a.n === key);
+  if (lootP >= 0 && (!f?.items || f.cargo || f.k === 'clothesRack')) return;
+  const find = (key) => G.item(key) || f?.items?.find((a) => a.n === key);
   const o = find(n),
     dest = id && id !== 'store' ? find(id) : null;
   if (!o || o.virtual || (id && id !== 'store' && !dest)) return;
@@ -565,8 +576,25 @@ function findTransfer(n, id) {
 }
 function transferItem(n, id, dragged = false) {
   const move = findTransfer(n, id);
-  if (!move || move.unchanged) return;
+  if (!move) {
+    if (Coop.active) {
+      note('An item or container has moved.', 'warn');
+      inventory(0, lootP, currentTab, true);
+    }
+    return;
+  }
+  if (move.unchanged) return;
   const { o, dest, from, to } = move;
+  if (Coop.active) {
+    const location = (list) => (list === S.bag ? -1 : lootP);
+    return CrewPacking.send(
+      { op: 'transfer', n, dest: dest?.n ?? 0, from: location(from), to: location(to) },
+      (ok) => {
+        if (ok) showTransfer(n, id, dragged, from !== to);
+        else inventory(selected, lootP, currentTab, true);
+      }
+    );
+  }
   let ok;
   if (from === to) ok = G.moveItem(o, dest, from, to);
   else if (to === S.bag) ok = G.take(lootP, n, dest);
@@ -576,16 +604,12 @@ function transferItem(n, id, dragged = false) {
     if (from !== S.bag) G.change(lootP, G.get(lootP));
     Sound.play('pack');
   }
-  const adding = !dragged && packingPanel === 'additems';
   queueSave();
-  inventory(
-    adding ? id : from !== to ? 0 : n,
-    lootP,
-    currentTab,
-    true,
-    openBagId,
-    adding ? packingPanel : ''
-  );
+  showTransfer(n, id, dragged, from !== to);
+}
+function showTransfer(n, id, dragged, moved) {
+  const adding = !dragged && packingPanel === 'additems';
+  inventory(adding ? id : moved ? 0 : n, lootP, currentTab, true, openBagId, adding ? packingPanel : '');
   if (!adding) {
     const chip = $('.inventory [data-drop="' + id + '"]');
     if (chip) {
@@ -794,4 +818,5 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   // selected category reachable, including the last tab on a narrow screen.
   $('.inventory .tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (!continueAdding && $('.right .scroll')) $('.right .scroll').scrollTop = 0;
+  if (Coop.active) CrewPacking.remember();
 }

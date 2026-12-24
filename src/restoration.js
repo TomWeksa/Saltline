@@ -351,46 +351,46 @@ const Restoration = (() => {
 
   // A cleared slot can be revisited indefinitely. Every action validates
   // again before removing real copies so recipe previews and costs agree.
-  function projectJob(a, name, icon, kind, minutes, req, apply, back = () => menu(a.key)) {
-    Work.custom(
-      { p: a.p, site: label(a), name, icon, kind },
-      () => {
-        if (!nearby(G, a)) return G.fail('Stand beside the project first.');
-        const ingredients = G.ingredients(req);
-        if (!ingredients) return G.fail('Gather the missing materials first.');
+  function projectJob(g, a, name, icon, kind, minutes, req, apply) {
+    return {
+      job: { p: a.p, site: label(a), name, icon, kind },
+      run() {
+        if (!nearby(g, a)) return g.fail('Stand beside the project first.');
+        const ingredients = g.ingredients(req);
+        if (!ingredients) return g.fail('Gather the missing materials first.');
         const grade = ingredients.length
           ? Math.round(ingredients.reduce((v, o) => v + 100 * Stock.quality(o), 0) / ingredients.length)
           : 100;
-        for (const o of ingredients) G.remove(o);
+        for (const o of ingredients) g.remove(o);
         apply(ingredients, grade);
-        G.gain('craft', 2);
-        G.log(name + ' · ' + designs[a.key].name, 'repair');
-        G.advance(minutes);
+        g.gain('craft', 2);
+        g.log(name + ' · ' + designs[a.key].name, 'repair');
+        g.advance(minutes);
         return true;
       },
-      back
-    );
+    };
   }
-  function restore(a) {
+  function restore(g, a) {
     const n = a.parts.length,
       d = designs[a.key],
       part = d.parts[n];
     if (!part) return;
     const [name, , required, minutes, kind] = part;
     const req = a.motorRemoved && n === 2 ? { motor: 1, belt: 1, fuse: 1 } : required;
-    projectJob(a, name, d.icon, kind, minutes, req, (items, grade) => {
-      a.parts.push({ day: G.day, grade, serials: items.map((o) => o.n) });
+    return projectJob(g, a, name, d.icon, kind, minutes, req, (items, grade) => {
+      a.parts.push({ day: g.day, grade, serials: items.map((o) => o.n) });
       if (a.key === 'light' && n === 3) a.reserve = 1440;
       if (a.key === 'cutter' && n === 2) a.hull.q = Math.max(65, grade);
       if (a.key === 'tumbler' && n === 2) delete a.motorRemoved;
     });
   }
-  function glass(a, wrap) {
+  function glass(g, a, wrap) {
     if (!ready(a)) return;
-    const bank = G.bank(a.p);
+    const bank = g.bank(a.p);
     const fast = !wrap && a.parts.length >= 3 && bank?.charge >= 1;
     const i = wrap ? 'pendant' : 'cabochon';
-    projectJob(
+    return projectJob(
+      g,
       a,
       wrap ? 'Wrap the pendant' : 'Polish sea glass',
       i,
@@ -400,65 +400,63 @@ const Restoration = (() => {
       (items, grade) => {
         if (fast) bank.charge--;
         const first = items[0],
-          o = G.create(i, 'Jubilee Row · from ' + first.h, grade, 100, 0, false);
+          o = g.create(i, 'Jubilee Row · from ' + first.h, grade, 100, 0, false);
         Traits.apply(o, Traits.preview({ i }, items));
         o.colour = first.colour || 'Bottle green';
         o.marking = first.marking || 'Rounded by the tide';
         o.from = items.map(Traits.reference).join(', ');
-        G.give(o);
+        g.give(o);
       }
     );
   }
-  function salvage(a) {
+  function salvage(g, a) {
     if (a.motorRemoved || a.parts.length >= 3) return;
-    projectJob(a, 'Lift out the motor', 'motor', 'turn', 35, {}, () => {
-      G.give(G.create('motor', 'Jubilee Row · barrel polisher', 89, 67));
+    return projectJob(g, a, 'Lift out the motor', 'motor', 'turn', 35, {}, () => {
+      g.give(g.create('motor', 'Jubilee Row · barrel polisher', 89, 67));
       a.motorRemoved = true;
     });
   }
-  function exchange() {
-    const offer = G.ingredients({ pendant: 1 });
-    if (!offer || range(S.p, G.world.marks[6]) > 1 || !G.visible(G.world.marks[6])) return;
-    G.remove(offer[0]);
-    G.give(G.create('oil', 'Mill Wharf · exchanged for a pendant', 100, 100));
+  function exchange(g) {
+    const offer = g.ingredients({ pendant: 1 });
+    if (!offer || range(g.s.p, g.world.marks[6]) > 1 || !g.visible(g.world.marks[6])) return;
+    g.remove(offer[0]);
+    g.give(g.create('oil', 'Mill Wharf · exchanged for a pendant', 100, 100));
     for (let n = 0; n < 1 + (offer[0].bonuses?.trade || 0); n++)
-      G.give(G.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
-    G.advance(5);
-    if (!finish()) menu('tumbler');
+      g.give(g.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
+    g.advance(5);
+    return true;
   }
   function capacity(a) {
     if (a.key === 'cycle') return a.parts.length >= 3 ? [16000, 12000] : null;
     if (a.key === 'cutter' && ready(a)) return a.parts.length >= 5 ? [96000, 72000] : [36000, 28000];
     return null;
   }
-  function space(a) {
+  function space(a, g = G) {
     const used = a.items.reduce((total, o) => total + Stock.volumeOf(o), 0);
-    const [ml, g] = capacity(a);
-    return [ml - used, g - G.grams(a.items)];
+    const [ml, grams] = capacity(a);
+    return [ml - used, grams - g.grams(a.items)];
   }
-  function loadError(a, o) {
-    if (G.worn(o)) return 'Equipped';
-    const [ml, g] = space(a);
-    if (G.packedVolume(o) > ml) return 'Full';
-    if (G.grams(G.bundle(o)) > g) return 'Too heavy';
-    return G.moveError(o, null, S.bag, a.items);
+  function loadError(a, o, g = G) {
+    if (g.worn(o)) return 'Equipped';
+    const [ml, grams] = space(a, g);
+    if (g.packedVolume(o) > ml) return 'Full';
+    if (g.grams(g.bundle(o)) > grams) return 'Too heavy';
+    return g.moveError(o, null, g.s.bag, a.items);
   }
-  function transfer(a, n, dest) {
-    if (!capacity(a) || !nearby(G, a)) return;
-    const o = G.item(n);
-    if (o) {
-      if (o.virtual || loadError(a, o)) return;
-      if (!G.moveItem(o, null, S.bag, a.items)) return;
+  function transfer(g, a, n, dest, take) {
+    if (!capacity(a) || !nearby(g, a)) return;
+    const o = g.item(n);
+    if (!take) {
+      if (!o || o.virtual || loadError(a, o, g)) return;
+      if (!g.moveItem(o, null, g.s.bag, a.items)) return;
     } else {
       const item = a.items.find((v) => v.n === n);
       if (!item) return;
-      const bag = G.item(Number(dest));
-      if (!bag && !G.isBag(item)) return;
-      if (!G.moveItem(item, bag, a.items, S.bag)) return;
+      const bag = dest == null ? null : g.item(dest);
+      if (!bag && !g.isBag(item)) return;
+      if (!g.moveItem(item, bag, a.items, g.s.bag)) return;
     }
-    Sound.play('pack');
-    queueSave();
-    cargo(a);
+    return true;
   }
   function cargo(a, target) {
     if (!capacity(a) || !nearby(G, a)) return menu(a.key);
@@ -532,22 +530,23 @@ const Restoration = (() => {
       !targetItem
     );
   }
-  function toggle(a) {
-    if (!ready(a) || !nearby(G, a) || S.haul) return;
-    const w = S.restorations;
+  function toggle(g, a) {
+    if (!ready(a) || !nearby(g, a) || g.s.haul) return;
+    const w = g.s.restorations;
     if (w.ride === a.key) {
-      if (G.ground === 'w') return G.fail('Reach dry land before leaving the boat.');
-      park(G);
-      play();
-      return;
+      if (g.ground === 'w') return g.fail('Reach dry land before leaving the boat.');
+      park(g);
+      return true;
     }
-    if (w.ride || G.ground === 'w') return G.fail('Park the current vehicle on shore first.');
+    if (w.ride || g.ground === 'w') return g.fail('Park the current vehicle on shore first.');
     // Board from a neighbouring tile. Movement starts at the existing mooring.
-    if (a.key === 'cycle' && !road(G, S.p) && !neighbours(S.p).some((q) => road(G, q)))
-      return G.fail('Step onto a nearby road or path to mount.');
+    if (a.key === 'cycle' && !road(g, g.s.p) && !neighbours(g.s.p).some((q) => road(g, q)))
+      return g.fail('Step onto a nearby road or path to mount.');
     w.ride = a.key;
-    if (a.key === 'cycle') a.p = S.p;
-    play();
+    if (a.key === 'cycle') a.p = g.s.p;
+    return true;
+  }
+  function ridingNotice(a) {
     note(
       a.key === 'cycle'
         ? 'Riding · leaving a road or path parks the bike.'
@@ -559,16 +558,16 @@ const Restoration = (() => {
     if (a.key === 'tumbler') {
       const fast = n >= 3 && G.bank(a.p)?.charge >= 1;
       const buttons = [];
-      if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor · 35 min'));
+      if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor' + Airwaves.duration(35)));
       if (ready(a))
         buttons.push(
           btn(
             'rstGlass',
-            fast ? 'Polish · 12 min · 1 unit' : 'Hand polish · 50 min',
+            fast ? 'Polish' + Airwaves.duration(12) + ' · 1 unit' : 'Hand polish' + Airwaves.duration(50),
             '',
             !G.ingredients({ seaglass: 1 })
           ),
-          btn('rstWire', 'Make pendant · 15 min', '', !G.ingredients({ cabochon: 1, wire: 1 }))
+          btn('rstWire', 'Make pendant' + Airwaves.duration(15), '', !G.ingredients({ cabochon: 1, wire: 1 }))
         );
       return (
         (buttons.length ? row(...buttons) : '') +
@@ -592,15 +591,30 @@ const Restoration = (() => {
           'One unit from a nearby battery bank powers the lantern for six hours. One dry cell runs it for twelve.'
         ) +
         row(
-          btn('rstFill', 'Add dry cell · 5 min', '', a.reserve > 720 || !G.ingredients({ cell: 1 })),
+          btn(
+            'rstFill',
+            'Add dry cell' + Airwaves.duration(5),
+            '',
+            a.reserve > 720 || !G.ingredients({ cell: 1 })
+          ),
           Airwaves.button()
         ) +
         (a.reserve <= 720 ? needs({ cell: 1 }) : '')
       );
     const active = S.restorations.ride;
-    const ride = active === a.key ? 'Park here' : a.key === 'cycle' ? 'Ride bicycle' : 'Cast off';
+    const rider =
+      typeof Coop !== 'undefined' &&
+      Coop.active &&
+      Coop.players.find((p) => p.id !== Coop.id && p.ride === a.key);
+    const ride = rider
+      ? 'In use'
+      : active === a.key
+        ? 'Park here'
+        : a.key === 'cycle'
+          ? 'Ride bicycle'
+          : 'Cast off';
     let content = row(
-      mainBtn('rstRide:' + a.key, ride, !!S.haul || !!(active && active !== a.key)),
+      mainBtn('rstRide:' + a.key, ride, !!rider || !!S.haul || !!(active && active !== a.key)),
       capacity(a) ? btn('rstCargo:' + a.key, 'Cargo · ' + a.items.length) : ''
     );
     if (S.haul) content += text('Set down the furniture before travelling.');
@@ -614,7 +628,7 @@ const Restoration = (() => {
         row(
           btn(
             'rstHull',
-            'Patch hull · pitch + timber · 40 min',
+            'Patch hull · pitch + timber' + Airwaves.duration(40),
             '',
             a.hull.d >= 100 || !G.ingredients({ resin: 1, wood: 1 })
           )
@@ -697,7 +711,7 @@ const Restoration = (() => {
             row(
               mainBtn(
                 'rstFix:' + a.key,
-                near ? 'Fit parts · ' + minutes + ' min' : 'Move closer to fit parts',
+                near ? 'Fit parts' + Airwaves.duration(minutes) : 'Move closer to fit parts',
                 !near || !G.ingredients(req)
               )
             )
@@ -737,6 +751,7 @@ const Restoration = (() => {
       'wide salvage-bay',
       key === a.key && mode === 'restoration'
     );
+    $('#rstArt').dataset.part = String(n);
     const input = $('#rstName');
     if (input) input.value = a.name;
     const c = $('#rstArt').getContext('2d');
@@ -749,73 +764,156 @@ const Restoration = (() => {
     menu(a.key);
     return true;
   }
-  function handle(k, v, u) {
-    if (Airwaves.handle(k, v)) return true;
-    if (!k.startsWith('rst')) return false;
-    const sites = S.restorations.sites,
-      a = names.includes(v) ? sites[v] : null;
-    switch (k) {
-      case 'rstShow':
-        menu(a?.key);
-        break;
+  function project(g, action, a) {
+    if (!a) return;
+    switch (action) {
       case 'rstFix':
-        if (a) restore(a);
-        break;
+        return restore(g, a);
       case 'rstStrip':
-        salvage(sites.tumbler);
+        if (a.key === 'tumbler') return salvage(g, a);
         break;
       case 'rstGlass':
       case 'rstWire':
-        glass(sites.tumbler, k === 'rstWire');
+        if (a.key === 'tumbler') return glass(g, a, action === 'rstWire');
         break;
-      case 'rstTrade':
-        exchange();
-        break;
-      case 'rstPin':
-        if (a && known(G, a)) {
-          S.pin = a.p;
-          play();
-          note('Marked ' + label(a) + '.');
-        }
-        break;
-      case 'rstRide':
-        if (a) toggle(a);
-        break;
-      case 'rstLoad':
-        if (a) transfer(a, Number(u));
-        break;
-      case 'rstTake':
-        if (a) {
-          const [n, target] = u.split('~');
-          transfer(a, Number(n), target);
-        }
-        break;
-      case 'rstCargo':
-        if (a) cargo(a, Number(u));
-        break;
-      case 'rstName': {
-        const name = $('#rstName')?.value?.trim().replace(/\s+/g, ' ').slice(0, 26);
-        if (name && nearby(G, sites.cutter)) {
-          sites.cutter.name = name;
-          queueSave();
-          menu('cutter');
-        }
-        break;
-      }
       case 'rstHull':
-        if (sites.cutter.hull.d < 100 && ready(sites.cutter)) {
-          projectJob(sites.cutter, 'Pitch the seams', 'resin', 'hammer', 40, { wood: 1, resin: 1 }, () => {
-            sites.cutter.hull.d = 100;
+        if (a.key === 'cutter' && a.hull.d < 100 && ready(a))
+          return projectJob(g, a, 'Pitch the seams', 'resin', 'hammer', 40, { wood: 1, resin: 1 }, () => {
+            a.hull.d = 100;
           });
-        }
         break;
       case 'rstFill':
-        if (sites.light.reserve <= 720 && ready(sites.light)) {
-          projectJob(sites.light, 'Connect battery', 'cell', 'turn', 5, { cell: 1 }, () => {
-            sites.light.reserve += 720;
+        if (a.key === 'light' && a.reserve <= 720 && ready(a))
+          return projectJob(g, a, 'Connect battery', 'cell', 'turn', 5, { cell: 1 }, () => {
+            a.reserve += 720;
           });
+    }
+  }
+
+  // Commands identify the project and the part the player saw. Resolve
+  // ingredients and costs here, never from a remote recipe or inventory.
+  function perform(g, c) {
+    const { action, key, n, dest, name } = c;
+    const a = names.includes(key) && g.s.restorations.sites[key];
+    if (!a) return false;
+    switch (action) {
+      case 'rstTrade':
+        return exchange(g);
+      case 'rstPin':
+        if (!known(g, a)) return false;
+        g.s.pin = a.p;
+        return true;
+      case 'rstRide':
+        if (!['cutter', 'cycle'].includes(key) || !!c.park !== (g.s.restorations.ride === key)) return false;
+        return toggle(g, a);
+      case 'rstLoad':
+      case 'rstTake':
+        if (!Number.isInteger(n) || n <= 0 || (dest != null && !Number.isInteger(dest))) return false;
+        return transfer(g, a, n, dest, action === 'rstTake');
+      case 'rstName':
+        if (
+          key !== 'cutter' ||
+          !nearby(g, a) ||
+          !ready(a) ||
+          typeof name !== 'string' ||
+          !name.trim() ||
+          name.length > 26 ||
+          /[<>\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(name)
+        )
+          return false;
+        a.name = name.trim();
+        return true;
+      default:
+        if (c.part !== a.parts.length) return g.fail('This project has changed. Check the next step.');
+        return project(g, action, a)?.run();
+    }
+  }
+
+  function handle(k, v, u, shared = false) {
+    if (/^sw[A-Z]/.test(k)) {
+      if (!shared || k === 'swRadio') return Airwaves.handle(k, v);
+      const cmd = {
+        op: 'restore',
+        action: k,
+        value: v === 'seek' ? v : Number(v),
+        expected: Airwaves.receiver(G)?.n,
+      };
+      const back = () => Airwaves.present(k);
+      if (k === 'swInstall') Work.shared(Airwaves.aerialJob(G), cmd, back);
+      else {
+        const prior = mode;
+        Coop.send(cmd, (ok) => {
+          if (ok && mode === prior) back();
+        });
+      }
+      return true;
+    }
+    if (!k.startsWith('rst')) return false;
+    const key = names.includes(v)
+      ? v
+      : ['rstName', 'rstHull'].includes(k)
+        ? 'cutter'
+        : k === 'rstFill'
+          ? 'light'
+          : 'tumbler';
+    const a = S.restorations.sites[key];
+    if (k === 'rstShow') {
+      menu(names.includes(v) ? v : undefined);
+      return true;
+    }
+    if (k === 'rstCargo') {
+      cargo(a, Number(u));
+      return true;
+    }
+    if (shared && k === 'rstFix' && Number($('#rstArt')?.dataset.part) !== a.parts.length) {
+      menu(key);
+      note('A crewmate fitted this part. Check the next step.', 'warn');
+      return true;
+    }
+    const cmd = { op: 'restore', action: k, key, part: a.parts.length };
+    if (k === 'rstName') cmd.name = $('#rstName')?.value.trim().replace(/\s+/g, ' ').slice(0, 26);
+    if (k === 'rstRide') cmd.park = S.restorations.ride === key;
+    if (k === 'rstLoad' || k === 'rstTake') {
+      const [n, dest] = u.split('~');
+      cmd.n = Number(n);
+      if (dest) cmd.dest = Number(dest);
+    }
+    const back = () => {
+      const current = S.restorations.sites[key];
+      switch (k) {
+        case 'rstPin':
+          play();
+          note('Marked ' + label(current) + '.');
+          break;
+        case 'rstRide':
+          play();
+          if (S.restorations.ride) ridingNotice(current);
+          break;
+        case 'rstLoad':
+        case 'rstTake':
+          Sound.play('pack');
+          cargo(current);
+          break;
+        default:
+          menu(key);
+      }
+    };
+    const task = project(G, k, a);
+    if (task) {
+      if (shared) Work.shared(task.job, cmd, back);
+      else Work.custom(task.job, task.run, back);
+    } else if (shared) {
+      const prior = mode;
+      Coop.send(cmd, (ok) => {
+        if (mode === prior) {
+          if (ok) back();
+          else menu(key);
         }
-        break;
+      });
+    } else if (perform(G, cmd)) {
+      if (k === 'rstTrade' && finish()) return true;
+      if (['rstTake', 'rstLoad', 'rstName'].includes(k)) queueSave();
+      back();
     }
     return true;
   }
@@ -974,6 +1072,7 @@ const Restoration = (() => {
     draw,
     menu,
     handle,
+    perform,
     boat,
     riding,
     park,
@@ -986,3 +1085,9 @@ const Restoration = (() => {
     item: Airwaves.item,
   };
 })();
+
+const CrewRestore = {
+  handle(k, v, u) {
+    return Restoration.handle(k, v, u, true);
+  },
+};

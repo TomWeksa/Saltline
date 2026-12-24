@@ -41,18 +41,32 @@ const FurnitureDrag = (() => {
       if (e.timeStamp - grab.start >= 400) return cancel();
       if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < (TouchWorld.direct(e) ? 16 : 10)) return;
       if (building || grab.load !== S.haul) return cancel();
+      if (Coop.active && !S.haul) {
+        grab.active = true;
+        const drag = grab;
+        world.setPointerCapture(e.pointerId);
+        Coop.send({ op: 'haul', p: drag.q }, (ok) => {
+          if (!ok || !S.haul || mode !== 'play') return cancel();
+          unload();
+          if (drag.destination != null) placeFixture(drag.destination);
+        });
+        return;
+      }
       if (!S.haul && (!G.haulFixture(grab.q) || finish())) return cancel();
       if (!S.haul) return cancel();
       grab.active = true;
       world.setPointerCapture(e.pointerId);
       unload();
     }
+    if (Coop.active && grab.active && !S.haul) return;
     if (building !== 'relocate') return cancel();
     e.preventDefault();
     TileInspector.point(e);
   }
   function release(e) {
     if (!grab || grab.id !== e.pointerId) return;
+    if (Coop.active && grab.active && !S.haul && document.elementFromPoint(e.clientX, e.clientY) === world)
+      grab.destination = cam.coord(e.clientX, e.clientY);
     const drop = grab.active && mode === 'play' && building === 'relocate';
     const p = drop && cam.coord(e.clientX, e.clientY);
     cancel();
@@ -88,6 +102,10 @@ function carryTo(p) {
   route = path;
   goal = () => {
     cam.dropTarget = null;
+    if (Coop.active) {
+      if (S.haul?.source !== load.source) return;
+      return Coop.send({ op: 'setDown', p }, (ok) => (ok ? play() : unload()));
+    }
     if (S.haul !== load) return;
     if (G.setDown(p)) {
       if (!finish()) play();

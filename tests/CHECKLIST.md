@@ -4,6 +4,17 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Shared coasts
+
+Isolated network and session checks use a counter in place of the game. Keep the following gameplay and browser checks for the next requested simulation phase.
+
+- [ ] Run `node tests/coop-model.js` and `node tests/coop-radio.js`. Recheck solo inventory, starting kit, survey, outfits, storms, wildlife, rescues, tides, restoration and long-running saves for regressions.
+- [ ] Open two browser profiles. Host, join, reconnect, lose a network response, reopen after a process restart, change device with a survivor key and migrate the save to dedicated mode. Verify host closure, guest timeout, autosave, empty-server freeze and independent offline slots.
+- [ ] Compare discovery between two Wi-Fi computers, private IPv4 and local name links on phones, touch controls, hidden networks, guest isolation, expiry and changed addresses. Try joining through an HTTPS proxy.
+- [ ] Walk in opposite directions through fog and into buildings. Check player markers, labels, private discoveries, enemy targeting, distinct carried clothing, moving vehicles, and performance with eight survivors during a storm.
+- [ ] Race two players for one item and craft from the same cupboard. Drag the loaded cupboard while another inventory is open, work on one roof, heat the whole room, tend crops, exchange radio packets and rejoin after resting.
+- [ ] Propose every rest duration with one and several people. Confirm that the host cannot skip others' votes, disagreement leaves time running normally, a voter can withdraw, and a join, loss of shelter, attack or disconnect wakes everyone. Check stale votes, menus, timeouts and touch layouts.
+
 ### Weather and travel · 24 December 2026
 
 These changes follow the [last simulation report](REPORT.md). Save these checks for the next requested run.

@@ -11,33 +11,19 @@ const CarrySlots = Object.freeze(
 
 // Everything that costs time lives here. UI and audio react to emitted events.
 class Journey {
-  constructor(seed, old, emit = () => {}, generator = 3) {
-    this.emit = emit;
-    const worldVersion = old ? old.worldVersion || 1 : generator;
-    this.world = Coast.make(seed, worldVersion);
-    const { start } = this.world;
-    this.seen = new Uint8Array(Coast.N);
-    this.objectRevision = 0;
-    this.storedAt = new Map();
-    this.s = old || {
-      seed,
-      random: seed,
+  static playerState(start) {
+    return {
       p: start,
       home: start,
       dir: 2,
-      t: 450,
       bag: [],
-      serial: 0,
       kit: {},
-      changes: {},
-      beasts: this.world.beasts,
       notes: [],
       explored: [],
       barter: {},
       standing: [0, 0, 0, 0, 0, 0, 0],
       messages: [],
       network: [],
-      stations: [],
       talents: {},
       daysWorked: 0,
       hp: 100,
@@ -58,43 +44,75 @@ class Journey {
       journal: [],
       pin: null,
       skills: { craft: 0, field: 0, fight: 0, farmer: 0, angler: 0, radio: 0 },
-      piles: [],
       stealth: false,
     };
+  }
+  provision() {
     const s = this.s;
-    if (!old) {
-      for (const i of [
-        'knife',
-        'coat',
-        'sling',
-        'water',
-        'water',
-        'tins',
-        'biscuit',
-        'bandage',
-        'cloth',
-        'cord',
-      ]) {
-        // The old oilskin still sheds some rain. The starting cloth is
-        // enough to mend it if the player chooses to spend it here.
-        const o = this.create(i, 'From home', 92, i === 'coat' ? 42 : 97);
-        s.bag.push(o);
-        const slot = Stock.defs[i].slot;
-        if (slot && slot !== 'bag') s.kit[slot] = o.n;
+    for (const i of [
+      'knife',
+      'coat',
+      'sling',
+      'water',
+      'water',
+      'tins',
+      'biscuit',
+      'bandage',
+      'cloth',
+      'cord',
+    ]) {
+      // The old oilskin still sheds some rain. The starting cloth is
+      // enough to mend it if the player chooses to spend it here.
+      const o = this.create(i, 'From home', 92, i === 'coat' ? 42 : 97);
+      s.bag.push(o);
+      const slot = Stock.defs[i].slot;
+      if (slot && slot !== 'bag') s.kit[slot] = o.n;
+    }
+    this.log('You left supplies in the wooden chest beside the fire.');
+  }
+  restoreSight() {
+    const s = this.s;
+    this.seen = new Uint8Array(Coast.N);
+    if (s.seen) {
+      for (let j = 0; j < s.seen.length; j++) {
+        let a = s.seen.charCodeAt(j) - 40;
+        for (let b = 0; b < 6; b++) this.seen[j * 6 + b] = (a >> b) & 1;
       }
-      this.log('You left supplies in the wooden chest beside the fire.');
-    } else {
+    }
+  }
+  constructor(seed, old, emit = () => {}, generator = 3, worldOnly = false) {
+    this.emit = emit;
+    const worldVersion = old ? old.worldVersion || 1 : generator;
+    this.world = Coast.make(seed, worldVersion);
+    const { start } = this.world;
+    this.objectRevision = 0;
+    this.storedAt = new Map();
+    // A dedicated world keeps the physical simulation here and assigns a
+    // separate survivor to each connection. It needs no starter inventory.
+    this.s =
+      old && !worldOnly
+        ? old
+        : {
+            ...Journey.playerState(start),
+            seed,
+            random: seed,
+            t: 450,
+            serial: 0,
+            changes: {},
+            beasts: this.world.beasts,
+            stations: [],
+            piles: [],
+            ...old,
+          };
+    const s = this.s;
+    if (!old && !worldOnly) this.provision();
+    if (old) {
       for (const k in s.changes) {
         if (s.changes[k]) this.world.objects[k] = s.changes[k];
         else delete this.world.objects[k];
       }
-      if (s.seen) {
-        for (let j = 0; j < s.seen.length; j++) {
-          let a = s.seen.charCodeAt(j) - 40;
-          for (let b = 0; b < 6; b++) this.seen[j * 6 + b] = (a >> b) & 1;
-        }
-      }
     }
+    this.restoreSight();
     s.worldVersion = worldVersion;
     for (const [p, f] of Object.entries(s.changes)) if (f?.items) this.storedAt.set(f, +p);
     // The canvas is a single item wherever it is. The map index is rebuilt
@@ -146,6 +164,45 @@ class Journey {
       data += String.fromCharCode(40 + a);
     }
     this.s.seen = data;
+    return this.s;
+  }
+  // Co-op deltas replace whole save fields. Keep the journey and map alive
+  // for the renderer and rebind indices to the new fixture records. Like
+  // the disk save, changes includes a null entry for every removed fixture.
+  applySnapshot(patch, removedKeys = []) {
+    const previous = this.s.t;
+    for (const key of removedKeys) delete this.s[key];
+    Object.assign(this.s, patch);
+    if (patch.changes) {
+      this.objectRevision++;
+      this.storedAt.clear();
+      this.camps.clear();
+      for (const [key, f] of Object.entries(patch.changes)) {
+        const p = Number(key);
+        if (f) this.world.objects[p] = f;
+        else delete this.world.objects[p];
+        if (f?.items) this.storedAt.set(f, p);
+        if (f?.k === 'tent') this.camps.add(p);
+        HomeLife.track(this, p, f);
+      }
+    }
+    if (patch.bases) {
+      for (const key of Object.keys(patch.bases)) this.restoreBase(this.world.lots[key]);
+    }
+    // The host already sent any tide announcements and exploration rewards.
+    if (this.s.t > previous) {
+      const coast = Object.create(this);
+      coast.log = () => {};
+      CoastLife.advance(coast, previous, []);
+    }
+    this.homeSight = null;
+    if (patch.seen || patch.entered) {
+      const revision = this.sight().revision;
+      if (patch.seen) this.restoreSight();
+      this.initSurvey();
+      this._sight.revision = revision + 1;
+    }
+    this.recordSurvey();
     return this.s;
   }
   random() {
@@ -577,7 +634,7 @@ class Journey {
   }
   // A pitched fly gets wet outside while the occupant and pack stay dry.
   // Rest previews age a private copy of the occupied tent only.
-  ageCamps(climate) {
+  ageCamps(climate, survivors = [this]) {
     for (const p of this.camps) {
       const f = this.campAt(p);
       if (!f) continue;
@@ -588,8 +645,10 @@ class Journey {
         heat: this.heated(p) || this.dryingFire(p),
         airflow: 1.4,
       });
-      if (sound && !f.roll.d && p === this.s.p)
-        this.log('The tent has torn. Pack it up and repair it.', 'warn');
+      if (sound && !f.roll.d) {
+        for (const member of survivors)
+          if (p === member.s.p) member.log('The tent has torn. Pack it up and repair it.', 'warn');
+      }
     }
   }
   restMode() {
@@ -1288,6 +1347,7 @@ class Journey {
       p < Coast.N &&
       (!lot || this.lotAt(p) === lot) &&
       this.canAlter(p) &&
+      !this.otherSurvivorAt?.(p) &&
       !this.blocksExit(p) &&
       !Restoration.occupies(this, p) &&
       !this.s.coast?.parcels[p] &&
@@ -1728,7 +1788,7 @@ class Journey {
     }
     return first.get(best);
   }
-  animals(previousTime = this.s.t - 1, resting = false) {
+  animals(previousTime = this.s.t - 1, resting = false, crew = null) {
     const s = this.s;
     if (!s.beasts.length) return;
     const { range, dist, neighbours, hash } = Coast;
@@ -1741,6 +1801,7 @@ class Journey {
     // temporary paths so that a rising tide cannot strand a herd at sea.
     const free = (p) =>
       p !== s.p &&
+      !crew?.positions.has(p) &&
       !occupied.has(p) &&
       this.world.ground[p] !== 'w' &&
       this.pass(p, true) &&
@@ -1758,6 +1819,8 @@ class Journey {
     const routes = Array.from({ length: cadence }, () => []);
     const start = Math.floor(previousTime) + 1;
     for (const b of s.beasts) {
+      // Assign each animal once, before any movement, to the nearest survivor.
+      if (crew && crew.targets.get(b) !== this) continue;
       if (!b.hp) {
         if (s.t - b.dead >= 5760 && range(b.home, s.p) > 14 && free(b.home)) {
           b.p = b.home;
@@ -1873,7 +1936,10 @@ class Journey {
     }
     return dt;
   }
-  advance(minutes, activity = 'work', preview = false) {
+  advance(minutes, activity = 'work', preview = false, personalTick = false) {
+    // The host advances the coast once, then each survivor for that same
+    // interval. Commands report exertion without skipping anyone else's turn.
+    if (!personalTick && !preview && this.deferTime) return this.deferTime(minutes, activity);
     const previousSight = this.visibility,
       previousTime = this.s.t;
     const s = this.s,
@@ -1890,8 +1956,10 @@ class Journey {
       const dt = this.timeSlice(minutes);
       minutes -= dt;
       const climate = this.climate();
-      this.tickBase(dt, climate);
-      if (!preview) this.dryStores(dt);
+      if (!personalTick) {
+        this.tickBase(dt, climate);
+        if (!preview) this.dryStores(dt);
+      }
       const torn = activity === 'bivvy' && !this.campAt()?.roll.d;
       const asleep = sleep && !torn;
       const exposure = this.conditions(torn ? 'sit' : activity, climate);
@@ -1941,8 +2009,10 @@ class Journey {
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
       s.sick = Math.max(0, s.sick - dt * 0.014);
       s.t += dt;
-      if (!preview) HomeLife.advance(this, s.t - dt, climate);
-      if (this.camps.size) this.ageCamps(climate);
+      if (!personalTick) {
+        if (!preview) HomeLife.advance(this, s.t - dt, climate);
+        if (this.camps.size) this.ageCamps(climate);
+      }
       if (!preview && s.haul) this.ageHaul(exposure);
       if (climate.phase !== Almanac.season(s.t))
         this.log('First day of ' + this.climate().name + '.', 'discovery');
@@ -1961,10 +2031,12 @@ class Journey {
       if (s.hp <= 0) break;
     }
     if (preview) return;
-    Restoration.advance(this, previousTime);
-    HistoryBook.advance(this, previousTime);
-    CoastLife.advance(this, previousTime);
-    if (s.hp > 0) this.animals(previousTime, rest);
+    if (!personalTick) {
+      Restoration.advance(this, previousTime);
+      HistoryBook.advance(this, previousTime);
+      CoastLife.advance(this, previousTime);
+      if (s.hp > 0) this.animals(previousTime, rest);
+    }
     if (s.hp <= 0) this.rescue();
     else {
       if (!walk && this.visibility > previousSight) this.reveal();
@@ -2006,6 +2078,17 @@ class Journey {
         }
       }
     }
+    // In co-op the loss and return affect this survivor alone.
+    if (!this.deferTime) this.advanceRecovery();
+    s.line = null;
+    Object.assign(s, { hp: 65, hunger: 56, water: 60, heat: 90, energy: 82, bleed: 0, sick: 0 });
+    s.falls++;
+    for (const i of ['water', 'biscuit']) this.give(this.create(i, 'Emergency stores'));
+    this.reveal();
+    this.log('You made it back to camp. Your worn gear came with you.', 'fail');
+  }
+  advanceRecovery() {
+    const s = this.s;
     for (let remaining = 480; remaining > 0; ) {
       const dt = this.timeSlice(remaining);
       remaining -= dt;
@@ -2018,15 +2101,9 @@ class Journey {
       if (s.haul) this.ageHaul(shelter);
       for (const o of s.bag) this.ageInPack(o, s.t, shelter);
     }
-    s.line = null;
     Restoration.advance(this, s.t - 480);
     HistoryBook.advance(this, s.t - 480);
     CoastLife.advance(this, s.t - 480);
     this.animals(s.t - 480, true);
-    Object.assign(s, { hp: 65, hunger: 56, water: 60, heat: 90, energy: 82, bleed: 0, sick: 0 });
-    s.falls++;
-    for (const i of ['water', 'biscuit']) this.give(this.create(i, 'Emergency stores'));
-    this.reveal();
-    this.log('You made it back to camp. Your worn gear came with you.', 'fail');
   }
 }

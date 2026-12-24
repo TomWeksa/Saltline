@@ -22,6 +22,7 @@ const picture = (i, cl = '') =>
 const paths = {
   clothes: 'M8 4c0 5 8 5 8 0l6 4-3 5-2-1v9H7v-9l-2 1-3-5z',
   view: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 7 7M7 10h6M10 7v6',
+  radio: 'M12 8v13m-4 0h8M8 5a6 6 0 0 0 0 9m8 0a6 6 0 0 0 0-9M5 2a10 10 0 0 0 0 15m14 0a10 10 0 0 0 0-15',
   mail: 'M2 5h20v14H2zM2 6l10 8L22 6',
   pencil: 'M14 5l5 5M4 15 16 3l5 5L9 20l-6 1zM13 21h8',
   store: 'M12 2v12m-5-5 5 5 5-5M3 12v9h18v-9',
@@ -155,7 +156,7 @@ function info(n) {
   return read('info' + n);
 }
 function save() {
-  if (!G) return;
+  if (!G || Coop.active) return;
   const good = write('save' + slot, G.snapshot());
   if (good) {
     write('last', slot);
@@ -165,6 +166,7 @@ function save() {
 }
 let lazy;
 function queueSave() {
+  if (Coop.active) return;
   clearTimeout(lazy);
   lazy = setTimeout(save, 280);
 }
@@ -298,6 +300,7 @@ function title() {
       (slotInfo
         ? nav('continue', 'Continue', 'play', 'hot') + nav('worlds', 'Worlds', 'book')
         : nav('new', 'New world', 'play', 'hot')) +
+      nav('coop', 'Co-op', 'radio') +
       nav('guide', 'Field guide', 'book') +
       nav('settings', 'Settings', 'settings') +
       '</nav>' +
@@ -390,6 +393,7 @@ function enter(n, old, seed = old?.seed ?? floor(Math.random() * 2147483647)) {
   } else showIntro();
 }
 function pause() {
+  if (Coop.active) return Lobby.crew();
   save();
   show(
     'pause',
@@ -670,7 +674,7 @@ function paintHud() {
     ['fieldbook', 'fieldbook', 'Y', 'Life'],
     ['radio', 'radio', 'V', 'Radio'],
     ['rest', 'pitchedTent', 'R', 'Rest'],
-    ['pause', null, 'Esc', 'Menu'],
+    ['pause', null, 'Esc', Coop.active ? 'Crew · ' + Coop.players.length : 'Menu'],
   ];
   TouchWorld.extendToolbar(icons, workshop);
   $('#toolbar').innerHTML = icons
@@ -783,7 +787,9 @@ function finish() {
       tag('Day ' + G.day + ' · ' + when(S.t)) +
         '<h2>Back at camp</h2>' +
         text(
-          'You lost eight hours getting back to your bunk. Your neighbours left you a bottle and a little food.'
+          Coop.active
+            ? 'Your crew’s clock kept running. You recovered at your bunk.'
+            : 'You lost eight hours getting back to your bunk. Your neighbours left you a bottle and a little food.'
         ) +
         text(
           S.rules?.keep
@@ -1194,7 +1200,11 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       '</div>' +
       (p >= 0 ? HomeLife.link(p) : '') +
       tentControls(roll) +
-      sleepAdvice() +
+      (Coop.active
+        ? text(
+            'Everyone online must agree to speed up time. Anyone can wake the crew. Rest for one hour in place or find a bunk or tent to sleep longer.'
+          )
+        : sleepAdvice()) +
       (G.restMode() === 'sit' && G.seating()
         ? line(
             'Short rest',
@@ -1487,6 +1497,7 @@ function interact(p, direct = false) {
   if (b) {
     cam.enemy = b;
     cam.hit = tick;
+    if (Coop.active) return Coop.send({ op: 'attack', p });
     G.attack(b);
     finish();
     return;
@@ -1505,15 +1516,21 @@ function interact(p, direct = false) {
     return paintHud();
   }
   if (f?.cargo) {
+    if (Coop.active)
+      return Coop.send({ op: 'recover', p }, (ok) => {
+        if (ok) play();
+      });
     if (G.recoverCart(p) && !finish()) play();
     return;
   }
   if (f?.k === 'clothesRack' && direct) return Clothes.open(p);
   if (direct && f?.items?.length && HomeLife.capacity(f)) {
+    if (Coop.active) return Coop.open(p);
     G.freshen(f);
     return inventory(0, p);
   }
   if (direct && f?.action === 'offline' && f.items?.length) {
+    if (Coop.active) return Coop.open(p);
     G.freshen(f);
     return inventory(0, p);
   }
@@ -1521,6 +1538,7 @@ function interact(p, direct = false) {
   if (!f || f.decor) return note(Paint.here(G, p));
   if (f.built && !direct) return passage(p);
   if (f.built && f.items?.length) {
+    if (Coop.active) return Coop.open(p);
     G.freshen(f);
     return inventory(0, p);
   }
@@ -1529,10 +1547,12 @@ function interact(p, direct = false) {
     return recipeList(false, null, f.action === 'fire' ? 'Food' : 'All');
   if (f.action === 'trade') return trade(f.s >> 2);
   if (f.action === 'log') {
+    if (Coop.active) return Coop.open(p, true);
     G.record(p);
     if (!finish()) story(f.s);
     return;
   }
+  if (Coop.active) return Coop.open(p);
   if (f.action === 'store') {
     G.freshen(f);
     G.change(p, f);
@@ -1589,7 +1609,7 @@ function clickWorld(p) {
   beginWalk(p);
 }
 function move(t) {
-  if (mode !== 'play' || t < movingAt) return;
+  if (mode !== 'play' || t < movingAt || Coop.walking) return;
   const d = held.at(-1),
     walking = route.length > 0;
   if (d == null && !walking) return;
@@ -1616,9 +1636,12 @@ function move(t) {
     interact(q);
     return;
   }
-  const moved = G.step(q);
+  if (Coop.active) return Coop.step(q, (ok) => afterStep(ok, walking, prev));
+  afterStep(G.step(q), walking, prev);
+}
+function afterStep(moved, walking, prev) {
   if (!moved) stop();
-  if (finish()) return;
+  if (!Coop.active && finish()) return;
   if (
     walking &&
     (G.threat || prev.hp > S.hp || ['energy', 'water', 'hunger'].some((k) => prev[k] > 15 && S[k] <= 15))
@@ -1639,6 +1662,7 @@ function close() {
   if (mode === 'title') return;
   if (mode === 'clothes') return Clothes.back();
   if (mode === 'line') {
+    if (Coop.active) return Coop.send({ op: 'reel', key: 'cut' }, play);
     G.reel('cut');
     play();
     return;
@@ -1749,6 +1773,9 @@ function respond(a) {
   const [k, v, u] = a.split(':'),
     n = Number(v),
     o = G?.item(n);
+  if (k === 'coop') return Lobby.open();
+  if (Lobby.handle(k, v, u)) return;
+  if (Coop.active && Coop.handle(k, v, u)) return;
   if (TouchWorld.handle(k, v, u)) return;
   if (!['inspect', 'choose', 'switch', 'mute', 'act', 'attack'].includes(k))
     Sound.play(k === 'close' ? 'back' : 'select');
@@ -2263,7 +2290,7 @@ document.addEventListener('keydown', (e) => {
   if (mode === 'work') {
     if (['escape', ' ', 'enter'].includes(k)) {
       e.preventDefault();
-      if (!e.repeat) Work.end();
+      if (!e.repeat && !Coop.active) Work.end();
     }
     return;
   }
@@ -2377,6 +2404,7 @@ function frame(now) {
     move(tick);
     if (
       mode === 'play' &&
+      !Coop.active &&
       S.rules?.live &&
       tick >= idleAt &&
       !document.hidden &&
@@ -2399,4 +2427,5 @@ function frame(now) {
 }
 mix();
 title();
+if (Coop.available) Lobby.open();
 requestAnimationFrame(frame);

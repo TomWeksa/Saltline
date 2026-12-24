@@ -1,0 +1,40 @@
+'use strict';
+
+// The offline build loads these as classic scripts, in order. Keep their
+// lexical bindings together without putting them on the Node global object.
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { createContext, runInContext } = require('node:vm');
+
+const model = createContext({ structuredClone });
+for (const name of [
+  'stock',
+  'effects',
+  'coast',
+  'tales',
+  'interiors',
+  'districts',
+  'journey',
+  'survival',
+  'mesh',
+  'base',
+  'sight',
+  'tides',
+  'home',
+  'airwaves',
+  'restoration',
+  'history',
+  'wardrobe',
+  'fittings',
+  'traits',
+]) {
+  const filename = join(__dirname, '..', 'src', name + '.js');
+  runInContext(readFileSync(filename, 'utf8'), model, { filename });
+}
+
+module.exports = runInContext(
+  `({ Journey, Coast, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
+      HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves,
+      Tales, ShoreStories, Districts, Interiors, ignitionBlock })`,
+  model
+);

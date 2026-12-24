@@ -30,7 +30,9 @@ function meshScreen(net, radio, device) {
   const n = log.length,
     peer = msg?.out ? msg.to : msg?.from;
   const unread = new Set(G.unread());
-  const live = net.some((n) => n.hop);
+  const crew = CrewRadio.contacts(net);
+  const signals = net.concat(crew.filter((p) => p.link).map((p) => p.link));
+  const live = signals.some((n) => n.hop);
   const bars =
     '<span class="aerial" aria-hidden="true">' +
     [1, 2, 3, 4]
@@ -39,7 +41,7 @@ function meshScreen(net, radio, device) {
           '<b style="height:' +
           3 * i +
           'px;opacity:' +
-          (net.some((n) => n.hop && n.strength >= (i - 1) * 25) ? 1 : 0.22) +
+          (signals.some((n) => n.hop && n.strength >= (i - 1) * 25) ? 1 : 0.22) +
           '"></b>'
       )
       .join('') +
@@ -90,14 +92,17 @@ function meshScreen(net, radio, device) {
     tag((n ? n - mailCursor : 0) + ' / ' + n) +
     btn('newer', 'Newer' + svg('next'), 'small', mailCursor === 0) +
     '</div></div>';
-  const inRange = operatorAvailable(z, net);
+  const friend = msg?.channel === 'crew';
+  const inRange = friend ? !!crew.find((p) => p.id === msg.peer)?.link : operatorAvailable(z, net);
   const canSend = device && active && radio.battery >= Stock.chargeCost(radio, 4) && inRange;
   const actions = row(
-    device && z >= 0
-      ? msg.out
-        ? mainBtn('compose:' + z, 'Write again', !canSend)
-        : mainBtn('reply', 'Reply', !canSend)
-      : '',
+    device && friend
+      ? mainBtn('crewReply', msg.out ? 'Write again' : 'Reply', !canSend)
+      : device && z >= 0
+        ? msg.out
+          ? mainBtn('compose:' + z, 'Write again', !canSend)
+          : mainBtn('reply', 'Reply', !canSend)
+        : '',
     msg && Number.isInteger(msg.pin) ? btn('point:' + msg.pin, 'Map pin') : '',
     parent ? btn('readPacket:' + log.indexOf(parent), msg.out ? 'Original' : 'In reply to') : ''
   );
@@ -131,8 +136,14 @@ function meshScreen(net, radio, device) {
     '<div class="messenger"><section class="receiver-side">' +
     board +
     actions +
-    (device && z >= 0 && !canSend
-      ? text(!inRange ? 'Outside coverage. Your messages are saved.' : 'Recharge to transmit.')
+    (device && (z >= 0 || friend) && !canSend
+      ? text(
+          !inRange
+            ? friend
+              ? 'Crew handset offline or out of range.'
+              : 'Outside coverage. Your messages are saved.'
+            : 'Recharge to transmit.'
+        )
       : '') +
     '</section><section class="mail-side">' +
     (device
@@ -210,9 +221,37 @@ function meshStations(net, radio, device, target) {
     : !ready
       ? text('Recharge your handset to transmit.')
       : section('Quick requests', queries) +
-        text('Each transmission costs ' + Stock.chargeCost(radio, 4) + '% charge and 2 minutes.');
+        text(
+          'Each transmission costs ' +
+            Stock.chargeCost(radio, 4) +
+            (CrewRadio.active() ? '% charge.' : '% charge and 2 minutes.')
+        );
+  const crew = CrewRadio.contacts(net);
+  const contacts = crew
+    .map((p) =>
+      btn(
+        'crewWrite:' + p.id,
+        picture('radio') +
+          '<span>' +
+          escapedText(p.name) +
+          tag(
+            !p.r
+              ? 'Radio off'
+              : !p.link
+                ? 'Out of range'
+                : !device
+                  ? 'Receive only'
+                  : 'Write · ' + p.link.hop + (p.link.hop === 1 ? ' hop' : ' hops')
+          ) +
+          '</span>' +
+          (p.link ? svg('next') : ''),
+        'entry',
+        !device || !p.link || !ready
+      )
+    )
+    .join('');
   return split(
-    items,
+    (contacts ? section('Crew', contacts) + '<h3>Stations</h3>' : '') + items,
     '<div class="scroll">' +
       tag('Handset range · ' + net[0].r + ' tiles') +
       '<h3>' +
@@ -268,7 +307,7 @@ function mesh(page = 'mail', target = null) {
         row(mainBtn('charge', 'Recharge'), Restoration.radioButton()),
       'compact'
     );
-  if (!S.stationDirectory) {
+  if (!S.stationDirectory && !CrewRadio.active()) {
     S.stationDirectory = true;
     queueSave();
   }
@@ -295,7 +334,10 @@ function mesh(page = 'mail', target = null) {
     mailCursor = Math.max(0, Math.min(S.messages.length - 1, target ?? 0));
     // A preview or a visit to the station list never acknowledges a packet.
     const current = S.messages[mailCursor];
-    if (current && G.readMessage(current)) queueSave();
+    if (current?.unread) {
+      if (CrewRadio.active()) Coop.send({ op: 'radio', action: 'read', id: current.id });
+      else if (G.readMessage(current)) queueSave();
+    }
     content = meshScreen(net, radio, device);
   } else
     content =
@@ -312,6 +354,14 @@ function mesh(page = 'mail', target = null) {
           'Carry either device in working order to pair automatically. Find phones in vehicles and remote inns, laptops in control rooms and substations, or build one at a work bench. Select a station to write to its operator or reply to an incoming message.'
         )
       ) +
+      (CrewRadio.active()
+        ? section(
+            'Crew messages',
+            text(
+              'Open Stations and select a crew member to write to them. Both players need a powered radio within range, directly or through repeaters. Carry a working phone or laptop to send or reply.'
+            )
+          )
+        : '') +
       section(
         'Harbour operators',
         text(
@@ -335,10 +385,12 @@ function mesh(page = 'mail', target = null) {
         text(
           'A transmission costs ' +
             Stock.chargeCost(radio, 4) +
-            '% charge and two minutes. Recharge a handset or a ten-day repeater with a dry cell or six units from a battery bank. Solar repeaters stay on.'
+            (CrewRadio.active() ? '% charge.' : '% charge and two minutes.') +
+            ' Recharge a handset or a ten-day repeater with a dry cell or six units from a battery bank. Solar repeaters stay on.'
         )
       ) +
       '</div>';
+  if (CrewRadio.active()) CrewRadio.track(page, target, net);
   show('radio', header + tabs + content + footer, 'wide', page === 'links' && mode === 'radio');
   if (page === 'mail') {
     const history = $('.history'),
@@ -354,19 +406,29 @@ function mesh(page = 'mail', target = null) {
   }
 }
 
-function composeMessage(z, index = null) {
+function composeMessage(z, index = null, peer = null) {
   const device = G.terminal(),
     original = index === null ? null : S.messages[index];
-  if (!device || !G.radio() || !operatorAvailable(z, G.links())) return mesh();
-  writing = { z, index };
+  if (!device || !G.radio() || !(peer ? peer.link : operatorAvailable(z, G.links()))) return mesh();
+  writing = {
+    z,
+    parent: original?.id,
+    to: peer?.id,
+    // Incoming packets prepend to the log while the keyboard is open.
+    get index() {
+      return original?.id ? S.messages.findIndex((m) => m.id === original.id) : index;
+    },
+  };
   show(
     'compose',
     heading(original ? 'Reply' : 'New message', defs[device.i].name + ' · Channel 08', device.i) +
-      line('To', G.merchant(z) + ' · ' + Tales.districts[z]) +
+      line('To', peer ? escapedText(peer.name) + ' · Crew' : G.merchant(z) + ' · ' + Tales.districts[z]) +
       (original ? '<div class="quoted" dir="auto">' + escapedText(original.copy) + '</div>' : '') +
-      '<label for="meshText">Message</label><textarea id="meshText" maxlength="160" rows="4" placeholder="Ask about weather, trade or salvage…" dir="auto"></textarea>' +
+      '<label for="meshText">Message</label><textarea id="meshText" maxlength="160" rows="4" placeholder="' +
+      (peer ? 'Send a message to your crew…' : 'Ask about weather, trade or salvage…') +
+      '" dir="auto"></textarea>' +
       '<div class="sub">' +
-      tag(Stock.chargeCost(G.radio(), 4) + '% charge · 2 min') +
+      tag(Stock.chargeCost(G.radio(), 4) + (CrewRadio.active() ? '% charge' : '% charge · 2 min')) +
       '<span id="length" class="tag">0 / 160</span></div>' +
       row(mainBtn('transmit', 'Send message', true), btn('close', 'Cancel')),
     'compact'
@@ -441,3 +503,95 @@ function meshCommand(k, v, u) {
   }
   return true;
 }
+
+// Keep inspection and navigation local. The server checks ownership, battery,
+// terrain and the live roster again before making a change.
+const CrewRadio = (() => {
+  const active = () => typeof Coop !== 'undefined' && Coop.active;
+  const contacts = (net) =>
+    !active()
+      ? []
+      : Coop.players.filter((p) => p.id !== Coop.id).map((p) => ({ ...p, link: G.crewLink(p, net) }));
+
+  let screen;
+  // A walking crewmate shouldn't redraw the whole panel at every footstep.
+  // Compare the displayed route, not the survivor's exact position.
+  const stamp = (net) =>
+    JSON.stringify([
+      S.messages[0]?.id,
+      G.unread().length,
+      G.radio()?.battery,
+      G.weather,
+      contacts(net).map((p) => [p.id, !!p.r, p.link?.hop, Math.floor(p.link?.strength / 25)]),
+    ]);
+  function track(page, target, net) {
+    screen = { page, target, net, selected: S.messages[mailCursor]?.id, stamp: stamp(net) };
+  }
+
+  // Preserve the packet under the cursor if the server prepends new mail.
+  function refresh() {
+    if (
+      !active() ||
+      !screen ||
+      mode !== 'radio' ||
+      screen.page === 'manual' ||
+      !G.radio()?.battery ||
+      screen.stamp === stamp(screen.net)
+    )
+      return;
+    const index = S.messages.findIndex((m) => m.id === screen.selected);
+    mesh(screen.page, screen.page === 'mail' ? Math.max(index, 0) : screen.target);
+  }
+
+  function handle(k, v, u) {
+    if (!active()) return false;
+    const prior = mode;
+    const send = (action, options = {}, after = () => mesh()) =>
+      Coop.send({ op: 'radio', action, ...options }, (ok) => {
+        if (ok && mode === prior && active()) after();
+      });
+    switch (k) {
+      case 'radio':
+        $$('#notices .radio').forEach((e) => e.remove());
+        if (G.radio()?.battery) send('listen');
+        else mesh();
+        break;
+      case 'crewWrite':
+      case 'crewReply': {
+        const original = k === 'crewReply' ? S.messages[mailCursor] : null;
+        const peer = contacts(G.links()).find((p) => p.id === (original?.peer ?? v));
+        if (peer?.link) composeMessage(-1, original && !original.out ? mailCursor : null, peer);
+        else note('Crew handset offline or out of range.', 'warn');
+        break;
+      }
+      case 'transmit': {
+        if (mode !== 'compose' || !writing) break;
+        const field = $('#meshText');
+        const submit = $('[data-a="transmit"]');
+        if (submit.disabled) break;
+        field.readOnly = submit.disabled = true;
+        const { parent, to, z } = writing;
+        const action = to ? { action: 'crew', to } : { action: 'write', key: z };
+        Coop.send({ op: 'radio', ...action, body: field.value, parent }, (ok) => {
+          if (!field.isConnected) return;
+          if (ok) mesh();
+          else field.readOnly = submit.disabled = false;
+        });
+        break;
+      }
+      case 'send':
+        send('request', { channel: v, key: Number(u) });
+        break;
+      case 'charge': {
+        const p = v ? Number(v) : null;
+        send('recharge', { p }, () => (v ? passage(p) : mesh()));
+        break;
+      }
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  return { active, handle, contacts, track, refresh };
+})();
