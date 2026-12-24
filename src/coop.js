@@ -6,6 +6,7 @@ const Coop = (() => {
   let live = null;
   const available = document.documentElement.hasAttribute('data-coop');
   async function post(route, data = {}, quiet = false) {
+    if (PeerWorld.connected) return PeerWorld.request(route, data);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), route === 'join' ? 30000 : 7000);
     try {
@@ -25,11 +26,14 @@ const Coop = (() => {
     }
   }
   const info = () => post('info');
-  const identity = (world, name) => 'crew.' + world.id + '.' + name.toLowerCase();
+  const identity = (world, name) =>
+    (PeerWorld.connected ? 'paired.' : 'crew.') + world.id + '.' + name.toLowerCase();
   async function join(options) {
     if (live) return;
     const { world: host } = await info();
-    const secret = options.secret || (host && read(identity(host, options.name)));
+    // A WebRTC invitation identifies one particular host. Only share a
+    // returning survivor key that the guest has explicitly supplied.
+    const secret = options.secret || (!PeerWorld.connected && host && read(identity(host, options.name)));
     const reply = await post('join', { ...options, secret });
     const { ticket, id, players, world, patch } = reply;
     const saved = write(identity(world, options.name), reply.secret);
@@ -37,6 +41,7 @@ const Coop = (() => {
       auth: { ticket, id },
       secret: reply.secret,
       host: reply.host,
+      peer: PeerWorld.connected,
       players,
       name: options.name,
       world,
@@ -66,6 +71,7 @@ const Coop = (() => {
     clearTimeout(lazy);
     G = S = cam = null;
     live = null;
+    if (link.peer) PeerWorld.disconnect();
     title();
     if (message) {
       Lobby.open();
@@ -140,6 +146,14 @@ const Coop = (() => {
     }
     if (changed) G.applySnapshot(patch, removed);
     votePanel(link, vote);
+    if (reply.paused) {
+      const box = $('#restVote');
+      box.hidden = false;
+      box.textContent = 'World paused by the host';
+      box.dataset.key = '';
+      stop();
+    }
+    link.paused = reply.paused;
     for (const [kind, msg] of events) effect(kind, msg);
     if (flashFall) link.walking = false;
     if (flashFall && mode === 'work') Work.end();
@@ -295,11 +309,14 @@ const Coop = (() => {
       'Menus leave the clock running. Rest or wait proposes a group vote. Everyone must agree. Long sleeps need a bunk or tent for each survivor. Anyone can wake the crew.'
     ) +
     text(
-      'An empty dedicated world pauses until someone joins. A hosted world closes when its host leaves. Use the same name, browser and address to return.'
+      'An empty dedicated world pauses by default. A hosted world closes when its host leaves. Use the same name, browser and address to return.'
     ) +
     '</details>';
   return {
     available,
+    get peer() {
+      return !!live?.peer;
+    },
     get active() {
       return !!live;
     },
@@ -319,7 +336,7 @@ const Coop = (() => {
       return live?.players || [];
     },
     get walking() {
-      return !!(live?.walking || live?.vote?.yes.includes(live.auth.id));
+      return !!(live?.paused || live?.walking || live?.vote?.yes.includes(live.auth.id));
     },
     info,
     join,

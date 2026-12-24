@@ -1659,6 +1659,7 @@ function afterStep(moved, walking, prev) {
   }
 }
 function close() {
+  if (mode === 'peer') return PeerWorld.close();
   if (mode === 'title') return;
   if (mode === 'clothes') return Clothes.back();
   if (mode === 'line') {
@@ -1773,6 +1774,8 @@ function respond(a) {
   const [k, v, u] = a.split(':'),
     n = Number(v),
     o = G?.item(n);
+  if (k === 'browserHost') return PeerWorld.open();
+  if (mode === 'peer' && PeerWorld.handle(k, v)) return;
   if (k === 'coop') return Lobby.open();
   if (Lobby.handle(k, v, u)) return;
   if (Coop.active && Coop.handle(k, v, u)) return;
@@ -2427,5 +2430,5 @@ function frame(now) {
 }
 mix();
 title();
-if (Coop.available) Lobby.open();
+if (!PeerWorld.invited() && Coop.available) Lobby.open();
 requestAnimationFrame(frame);

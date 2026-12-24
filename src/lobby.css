@@ -14,6 +14,39 @@
   margin-inline: -6px;
 }
 
+.lobby-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+
+.lobby-top a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+#lobby-actions {
+  margin-top: 0;
+}
+
+#lobby-actions button:first-child {
+  background: var(--orange);
+  color: var(--deep);
+}
+
+.lobby-qr summary {
+  min-height: 44px;
+  margin-bottom: 4px;
+}
+
+.lobby-qr svg {
+  margin: 0 auto 16px;
+}
+
 .lobby-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -35,7 +68,7 @@
 }
 
 .lobby .tag {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lobby a,
@@ -150,6 +183,13 @@
   margin-left: auto;
 }
 
+.lobby-pair .lobby-world {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.lobby-saved-list,
 #lobby-games {
   max-height: 15rem;
   overflow: auto;

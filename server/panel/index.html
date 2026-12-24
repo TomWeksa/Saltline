@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101c20" />
+    <title>Saltline · Dedicated server</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23151e21'/%3E%3Cpath fill='%23fa8a45' d='M5 25h22v3H5zM13 14h6l3 9H10zm0-6h6v4h-6zm3-6 5 5H11z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/admin/panel.css" />
+    <script defer src="/src/qr.js"></script>
+    <script defer src="/admin/panel.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wrap bar">
+        <div class="brand">
+          <svg aria-hidden="true" viewBox="0 0 64 50">
+            <path
+              d="M8 39q5-5 12 0t12 0 12 0 12 0M14 45q5-4 12 0t12 0 12 0M24 34l4-17h8l4 17M22 17h20M26 8h12v9H26zm-3 0 9-6 9 6zM2 9l19 3L2 17M62 9l-19 3 19 5"
+            />
+          </svg>
+          <span>Saltline</span>
+          <small>Dedicated server</small>
+        </div>
+        <div class="connection" role="status" id="connection">Connecting</div>
+        <a href="/" target="_blank" rel="noopener" class="button">Open lobby</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <noscript>Enable JavaScript to manage this world.</noscript>
+      <section id="outage" class="warning" hidden>
+        <p id="outageText" role="alert"></p>
+        <button id="retry" type="button">Retry now</button>
+      </section>
+      <p id="recovery" class="warning" hidden></p>
+      <div id="dashboard" hidden>
+        <section class="world" aria-labelledby="worldName">
+          <div class="panorama">
+            <div class="tag" id="conditions"></div>
+            <h1 id="worldName"></h1>
+            <p id="clock"></p>
+          </div>
+          <div class="monitor">
+            <dl>
+              <div>
+                <dt>Uptime</dt>
+                <dd id="uptime"></dd>
+              </div>
+              <div>
+                <dt>Last save</dt>
+                <dd id="lastSave"></dd>
+              </div>
+              <div>
+                <dt>Save size</dt>
+                <dd id="size"></dd>
+              </div>
+              <div>
+                <dt>Map seed</dt>
+                <dd id="seed"></dd>
+              </div>
+            </dl>
+            <div class="actions">
+              <button id="pause" type="button">Pause world</button>
+              <button type="button" id="save" class="primary">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M4 3h12l5 5v13H4zM8 3v6h8V3M8 21v-7h9v7" />
+                </svg>
+                Save now
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div class="columns">
+          <section class="box invite" aria-labelledby="inviteHeading">
+            <h2 id="inviteHeading">Invite players</h2>
+            <div id="joinOptions">
+              <label for="address">Join address</label>
+              <div class="attached">
+                <select id="address"></select>
+                <button type="button" id="copyLink">Copy link</button>
+              </div>
+              <div class="ticket">
+                <button
+                  type="button"
+                  id="qr"
+                  aria-label="Enlarge invite QR code"
+                  title="Enlarge QR code"
+                ></button>
+                <div>
+                  <p id="instructions"></p>
+                  <div id="protected">
+                    <label for="code">Join code</label>
+                    <div class="attached">
+                      <input type="password" readonly id="code" autocomplete="off" />
+                      <button type="button" id="reveal" aria-controls="code">Show</button>
+                    </div>
+                    <button class="link" type="button" id="copyCode">Copy code</button>
+                  </div>
+                  <p id="open" class="accent" hidden>Open to anyone who can reach this address.</p>
+                </div>
+              </div>
+            </div>
+            <p id="noAddress" hidden>
+              There’s no local network address to share yet. Check your connection or enter a custom address
+              in settings.
+            </p>
+            <div class="divider">
+              <p>Joining from another network at home? Use an address both networks can reach.</p>
+              <button type="button" id="network" class="link">Set a custom join address</button>
+            </div>
+          </section>
+          <section class="box" aria-labelledby="playersHeading">
+            <div class="sectionTitle">
+              <h2 id="playersHeading">Survivors online</h2>
+              <span class="tag accent" id="count"></span>
+            </div>
+            <p class="vote" id="vote" hidden></p>
+            <p id="empty" hidden>Waiting for players. This server runs without a host player.</p>
+            <ul id="players"></ul>
+          </section>
+          <section class="box backups" aria-labelledby="backupsHeading">
+            <div class="sectionTitle">
+              <h2 id="backupsHeading">Backups</h2>
+              <button type="button" id="backup">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>
+                Back up now
+              </button>
+            </div>
+            <p id="noBackups">Automatic backups will appear here. You can also create one now.</p>
+            <ul id="backups" class="scroll" aria-label="Saved backups"></ul>
+            <button type="button" class="link" id="download">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 14v6h16v-6" />
+              </svg>
+              Download current save
+            </button>
+          </section>
+          <section class="box controls" aria-labelledby="controlsHeading">
+            <h2 id="controlsHeading">Server controls</h2>
+            <p id="policy"></p>
+            <div class="actions">
+              <button type="button" id="edit">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h9m4 0h5M11 4v4M6 10v4m10 2v4" />
+                </svg>
+                Settings
+              </button>
+              <button class="danger" type="button" id="stop">Save and shut down</button>
+            </div>
+          </section>
+          <section class="box log" aria-labelledby="logHeading">
+            <h2 id="logHeading">Server log</h2>
+            <p id="noLog">No recent events.</p>
+            <ol id="events" class="scroll" aria-label="Recent events"></ol>
+          </section>
+        </div>
+        <footer>You can close this tab. Keep the server running and the computer awake.</footer>
+      </div>
+    </main>
+    <p id="notice" role="status" hidden></p>
+
+    <dialog id="scan" aria-labelledby="scanHeading">
+      <form method="dialog">
+        <h2 id="scanHeading">Scan to join</h2>
+        <div id="largeQR"></div>
+        <p id="scanAddress"></p>
+        <div class="actions"><button value="close" autofocus>Close</button></div>
+      </form>
+    </dialog>
+    <dialog id="settings" aria-labelledby="settingsHeading">
+      <form id="config" autocomplete="off">
+        <h2 id="settingsHeading">World settings</h2>
+        <label for="name">World name</label>
+        <input id="name" type="text" maxlength="48" required />
+        <label for="joinCode">Join code</label>
+        <div class="attached">
+          <input
+            id="joinCode"
+            type="password"
+            autocomplete="new-password"
+            minlength="4"
+            maxlength="64"
+            aria-describedby="codeHint"
+          />
+          <button id="showEdit" type="button" aria-controls="joinCode">Show</button>
+        </div>
+        <small id="codeHint"></small>
+        <label for="preferred">Custom join address</label>
+        <input
+          id="preferred"
+          type="text"
+          inputmode="url"
+          spellcheck="false"
+          placeholder="http://saltline.home.arpa:8731/"
+          aria-describedby="networkHint"
+        />
+        <small id="networkHint"
+          >Enter a private address your players can reach. This changes the invite link and QR code. Your
+          router must already allow the connection. Clear to use the detected addresses.</small
+        >
+        <label class="check" for="advance">
+          <input id="advance" type="checkbox" />
+          <span>Keep time moving when everyone leaves</span>
+        </label>
+        <small>Weather, fires and crops will continue to change while the world is empty.</small>
+        <p id="problem" role="alert" hidden></p>
+        <div class="actions">
+          <button type="button" id="cancel">Cancel</button>
+          <button type="submit" class="primary">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirmHeading" aria-describedby="description">
+      <form method="dialog">
+        <h2 id="confirmHeading"></h2>
+        <p id="description"></p>
+        <div class="actions">
+          <button autofocus value="cancel">Cancel</button>
+          <button value="accept" class="danger" id="accept">Confirm</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

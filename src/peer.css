@@ -1,0 +1,42 @@
+.peer-room textarea {
+  width: 100%;
+  padding: 12px;
+  color: var(--paper, #ebe7d9);
+  background: #102124;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  font-size: 16px;
+  font-family: inherit;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.peer-room label,
+.peer-share {
+  display: grid;
+  gap: 8px;
+}
+.peer-room .peer-qr svg {
+  display: block;
+  margin: 4px auto;
+  width: min(100%, 330px);
+  height: auto;
+}
+.peer-room .peer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.peer-room .peer-row .line {
+  flex: 1;
+}
+#peer-info:empty {
+  display: none;
+}
+#peer-info {
+  color: #edbc87;
+}
+#peer-scan video {
+  width: min(100%, 325px);
+  display: block;
+  margin: auto;
+}

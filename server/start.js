@@ -3,9 +3,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
-const { randomBytes } = require('node:crypto');
+const { storage } = require('./backup');
+const { Admin, access } = require('./admin');
 const { gzip } = require('node:zlib');
-const { homedir } = require('node:os');
+
 const { parseArgs } = require('node:util');
 const { Session, check } = require('./session');
 const { startLan, addresses } = require('./lan');
@@ -22,7 +23,7 @@ const help = `Saltline  |  Shared worlds
   node server/start.js dedicated     Run without an owner being online
 Options
   --world home       Save slot inside ~/.saltline/worlds
-  --launch           Open the local lobby in your browser
+  --launch           Open the management page or host lobby
   --port 8731        HTTP port
   --bind 0.0.0.0     Listening IPv4 address
   --name "Harbour"   New dedicated world name
@@ -32,44 +33,32 @@ Options
   --no-lan           Disable discovery and announcements
 Use SALTLINE_CODE for a fixed dedicated invite or keep the random code.
 Set SALTLINE_HOME to move the storage directory. Ctrl+C saves and closes.`;
-function storage(slot) {
-  check(/^[a-zA-Z0-9_-]{1,48}$/.test(slot), 'World slots use letters, numbers, underscores and hyphens.');
-  const dir = path.resolve(process.env.SALTLINE_HOME || path.join(homedir(), '.saltline'), 'worlds');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, slot + '.json'),
-    lock = file + '.lock';
-  try {
-    fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    throw Error(
-      'World already in use. If the process stopped unexpectedly, confirm it is closed before deleting ' +
-        lock
-    );
-  }
-  const close = () => fs.rmSync(lock, { force: true });
-  process.once('exit', close);
-  const stored = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-  if (stored)
-    check(
-      stored.data?.format === 'saltline-coop-1' && stored.meta?.members,
-      'Unrecognised world file. Refusing to overwrite it.'
-    );
-  return {
-    file,
-    stored,
-    save(data) {
-      const tmp = file + '.' + process.pid + '.tmp';
-      const fd = fs.openSync(tmp, 'w', 0o600);
-      try {
-        fs.writeFileSync(fd, JSON.stringify(data));
-        fs.fsyncSync(fd);
-      } finally {
-        fs.closeSync(fd);
-      }
-      fs.renameSync(tmp, file);
-    },
-  };
+function localControl(req) {
+  return (
+    loopback(req.socket.remoteAddress) &&
+    /^(?:localhost|127\.0\.0\.1)(?::[0-9]+)?$/.test(req.headers.host) &&
+    !Object.keys(req.headers).some((k) => k === 'forwarded' || k.startsWith('x-forwarded-'))
+  );
+}
+function panelFile(req, res, enabled) {
+  if (!enabled || !localControl(req) || !['GET', 'HEAD'].includes(req.method))
+    return res.writeHead(404).end();
+  const file = new Map([
+    ['/admin', 'index.html'],
+    ['/admin/', 'index.html'],
+    ['/admin/panel.css', 'panel.css'],
+    ['/admin/panel.js', 'panel.js'],
+  ]).get(req.url.split('?')[0]);
+  if (!file) return res.writeHead(404).end();
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', types[path.extname(file)] + '; charset=utf-8');
+  fs.readFile(path.join(__dirname, 'panel', file), (err, body) =>
+    err ? res.writeHead(404).end() : res.end(body)
+  );
 }
 function staticFile(req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
@@ -115,12 +104,14 @@ async function read(req) {
   check(body && typeof body === 'object' && !Array.isArray(body), 'Invalid request.');
   return body;
 }
-function httpGame({ getSession, nearby, urls, mode }) {
+function httpGame({ getSession, nearby, urls, mode, getAdmin = () => null, shutdown }) {
   const attempts = new Map();
   return http.createServer({ requestTimeout: 10000, headersTimeout: 8000 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    const admin = mode === 'dedicated' ? getAdmin() : null;
+    if (req.url.startsWith('/admin')) return panelFile(req, res, admin);
     if (!req.url.startsWith('/api/')) return staticFile(req, res);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'application/json');
@@ -128,16 +119,21 @@ function httpGame({ getSession, nearby, urls, mode }) {
       const body = await read(req),
         session = getSession();
       const ip = req.socket.remoteAddress;
-      const local =
-        loopback(ip) &&
-        /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host) &&
-        !Object.keys(req.headers).some((key) => key === 'forwarded' || key.startsWith('x-forwarded-'));
+      const local = localControl(req);
       let result;
       switch (req.url) {
+        case '/api/admin':
+          check(admin && local, 'Open the management page on the server computer.', 403);
+          result = admin.run(body);
+          if (body.op === 'download')
+            res.setHeader('Content-Disposition', 'attachment; filename="saltline-backup.json"');
+          if (body.op === 'stop') res.once('finish', () => setImmediate(shutdown));
+          break;
         case '/api/info':
           result = {
             mode,
             local,
+            admin: !!admin && local,
             running: !!session.world,
             world: session.summary(),
             urls: local ? urls() : [],
@@ -171,15 +167,13 @@ function httpGame({ getSession, nearby, urls, mode }) {
       } else res.end(data);
     } catch (error) {
       if (!error.status) console.error(error);
-      res
-        .writeHead(error.status || 500)
-        .end(
-          JSON.stringify({
-            error: error.status
-              ? error.message
-              : 'The server could not complete the action. Check the host terminal.',
-          })
-        );
+      res.writeHead(error.status || 500).end(
+        JSON.stringify({
+          error: error.status
+            ? error.message
+            : 'The server could not complete the action. Check the host terminal.',
+        })
+      );
     }
   });
 }
@@ -213,17 +207,27 @@ function main() {
   const local = bind === '0.0.0.0' || bind === '127.0.0.1';
   check(local || mode !== 'host', 'Host mode needs access on 127.0.0.1.');
   const discover = bind === '0.0.0.0' && !o['no-lan'];
-  const code = o.open ? '' : process.env.SALTLINE_CODE || randomBytes(6).toString('hex');
-  check(!code || (code.length >= 4 && code.length <= 64), 'Use a 4–64 character code.');
   const file = storage(o.world || (mode === 'host' ? 'home' : 'harbour'));
+  const policy =
+    mode === 'dedicated' ? access(file, o.open ? '' : process.env.SALTLINE_CODE || undefined) : null;
+  const code = policy?.code;
   const { World } = require('./world');
+  const { Tales } = require('./model');
   const execute = require('./commands');
-  let lan, session, timer;
+  let lan, session, timer, admin;
   const urls = () => [
+    ...(session?.meta?.preferred ? [session.meta.preferred] : []),
     ...(bind === '0.0.0.0' ? addresses(port) : []),
     ...(lan?.hostname ? ['http://' + lan.hostname + ':' + port] : []),
   ];
-  const server = httpGame({ getSession: () => session, nearby: () => lan, urls, mode });
+  const server = httpGame({
+    getSession: () => session,
+    nearby: () => lan,
+    urls,
+    mode,
+    getAdmin: () => admin,
+    shutdown: () => stop(),
+  });
   server.on('error', (error) => {
     console.error(error.message);
     process.exitCode = 1;
@@ -238,6 +242,18 @@ function main() {
       name: o.name || 'Harbour',
       seed: o.seed == null ? null : Number(o.seed),
     });
+    if (policy)
+      admin = new Admin({
+        getSession: () => session,
+        replace: (next) => {
+          session = next;
+        },
+        file,
+        urls,
+        access: policy,
+        place: (g) => Tales.sites[g.site]?.[0] || 'On the coast',
+      });
+    if (file.recovery) console.warn(file.recovery);
     if (discover)
       lan = startLan({
         port,
@@ -247,12 +263,13 @@ function main() {
       });
     console.log('Saltline · ' + mode + ' · ' + file.file);
     console.log('Open http://' + (local ? '127.0.0.1' : bind) + ':' + port + '/');
+    if (local && policy) console.log('Manage http://127.0.0.1:' + port + '/admin');
     if (bind === '0.0.0.0') for (const url of urls()) console.log('Join on Wi-Fi  ' + url + '/');
     if (mode === 'dedicated')
       console.log(code ? 'Invite code  ' + code : 'Open world · Anyone with access can join.');
     timer = setInterval(() => session.pulse(), 100);
     if (o.launch && local) {
-      const url = 'http://127.0.0.1:' + port + '/';
+      const url = 'http://127.0.0.1:' + port + (policy ? '/admin' : '/');
       const [app, ...args] =
         process.platform === 'win32'
           ? ['rundll32.exe', 'url.dll,FileProtocolHandler']

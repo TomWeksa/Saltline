@@ -1,8 +1,5 @@
 'use strict';
-const { randomBytes, createHash, scryptSync, timingSafeEqual } = require('node:crypto');
-const uid = () => randomBytes(18).toString('base64url');
-const digest = (value) => createHash('sha256').update(value).digest('hex');
-const lock = (code, salt) => scryptSync(code, salt, 32).toString('hex');
+const { uid, randomSeed, lock, matches, credentials } = require('./identity');
 function check(ok, message, status = 400) {
   if (!ok) throw Object.assign(new Error(message), { status });
 }
@@ -29,6 +26,8 @@ class Session {
     this.clients = new Map();
     this.meta = stored?.meta;
     this.saved = stored?.data;
+    this.audit = () => {};
+    this.paused = false;
     this.version = 0;
     this.lastSave = 0;
     if (mode === 'dedicated') {
@@ -39,7 +38,7 @@ class Session {
   }
   start({ name, seed }) {
     if (!this.meta) {
-      if (seed == null) seed = randomBytes(4).readUInt32LE(0) >>> 1;
+      if (seed == null) seed = randomSeed();
       check(
         Number.isInteger(seed) && seed >= 0 && seed <= 2147483647,
         'Choose a seed between 0 and 2147483647.'
@@ -72,8 +71,9 @@ class Session {
     this.save({ meta: this.meta, data: this.world.dump() });
     this.dirty = false;
     this.lastSave = this.now();
+    this.savedAt = Date.now();
   }
-  join(body, local) {
+  join(body, local, proof = null) {
     const name = label(body.name, 24);
     const host = this.mode === 'host' && body.host === true;
     const code = body.code || '';
@@ -89,17 +89,13 @@ class Session {
     const owner = host && members.find((m) => m.id === this.meta?.owner);
     const same = members.find((m) => m.name.toLowerCase() === name.toLowerCase());
     const secret = typeof body.secret === 'string' ? body.secret : '';
-    if (!host && this.meta.invite)
-      check(
-        timingSafeEqual(Buffer.from(lock(code, this.meta.id), 'hex'), Buffer.from(this.meta.invite, 'hex')),
-        'Check the invite code.',
-        403
-      );
+    if (!host && this.meta.invite) check(matches(code, this.meta), 'Check the invite code.', 403);
     if (owner && same && owner !== same) check(false, 'That survivor name belongs to someone else.');
     const member = owner || same;
+    const access = proof || credentials(secret);
     if (member && !owner)
       check(
-        member.key === digest(secret),
+        member.key === access.hash,
         'Use your private survivor key to return to this character, or choose another name.',
         403
       );
@@ -112,12 +108,14 @@ class Session {
     }
     const id = member?.id || uid();
     check(!this.clients.get(id)?.host, 'The host is already playing.');
-    const key = member && member.key === digest(secret) ? secret : uid() + uid();
+    const returning = member && member.key === access.hash;
+    const key = returning ? secret : access.key;
+    const keyHash = returning ? access.hash : access.keyHash;
     const ticket = uid() + uid();
     this.endRest('Someone joined. Agree on a new rest time.');
     if (!this.clients.has(id)) this.world.join(id);
-    if (!member) this.meta.members.push({ id, name, key: digest(key) });
-    else if (owner) Object.assign(owner, { name, key: digest(key) });
+    if (!member) this.meta.members.push({ id, name, key: keyHash });
+    else if (owner) Object.assign(owner, { name, key: keyHash });
     if (host) this.meta.owner = id;
     const client = {
       id,
@@ -133,6 +131,7 @@ class Session {
     };
     if (!this.clients.size) this.next = this.now() + MINUTE;
     this.clients.set(id, client);
+    this.audit(name + ' joined.');
     this.changed();
     this.flush();
     return { ticket, id, host, secret: key, world: this.summary(), ...this.response(client, true) };
@@ -148,6 +147,7 @@ class Session {
     for (const c of group) {
       this.world.leave(c.id);
       this.clients.delete(c.id);
+      this.audit(c.name + ' left.');
     }
     this.changed();
     this.flush();
@@ -196,6 +196,7 @@ class Session {
     }
     return {
       patch,
+      paused: this.paused,
       removed,
       players: this.roster(),
       events: who.events.splice(0),
@@ -216,7 +217,10 @@ class Session {
     let ok = true;
     if (c) {
       check(typeof c.op === 'string', 'Missing action.');
-      if (c.op === 'wake') {
+      if (this.paused) {
+        who.events.push(['warn', 'The host has paused the world.']);
+        ok = false;
+      } else if (c.op === 'wake') {
         if (c.vote === this.vote?.id) this.endRest(who.name + ' ended the rest.');
       } else if (who.busy > now) {
         who.events.push(['warn', 'Finish your current job first.']);
@@ -297,7 +301,7 @@ class Session {
   pulse() {
     const now = this.now();
     for (const c of this.clients.values()) if (now - c.last > TIMEOUT) this.leave(c);
-    if (!this.clients.size) return;
+    if (!this.world || this.paused || (!this.clients.size && !this.meta?.emptyRuns)) return;
     const clients = [...this.clients.values()];
     if (this.vote && !this.vote.fast && this.vote.until <= now) this.endRest('Rest vote expired.');
     if (
@@ -328,4 +332,4 @@ class Session {
     if (now - this.lastSave >= 10000) this.flush();
   }
 }
-module.exports = { Session, check };
+module.exports = { Session, check, label };

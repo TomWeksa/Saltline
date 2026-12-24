@@ -4,6 +4,14 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Home servers and browser hosting
+
+- [ ] Start each dedicated launcher on Windows, macOS and Linux. Verify dashboard access only on the host, empty clock policy, active pause, joining and leaving, code change, disconnect, deliberate shutdown, interrupted restart and recovery. Test opt-in login startup and removal using a disposable account.
+- [ ] Verify invites and QR codes on phones, direct addresses on a routed subnet and internal NAT mapping on a second router, bookmarked hosts, local DNS, firewall denial and a preferred address. Verify discovery remains local.
+- [ ] Test real WebRTC pairings on different desktop and phone browsers, invitation QR, paste and camera scanning, rejection, duplicate tab protection, repeat invites, switching apps, dropped links, return by private key, browser reload and a downloaded world on Node. Compare clock and shared inventory across eight peers.
+- [ ] Let a world run empty through tide changes, rain, heater depletion, crop growth and wildlife movement, then rejoin. Compare the paused policy and confirm absent survivors stayed suspended. Restore a backup during an active rest and during work. Rejoin from separate browsers and verify saved items.
+
+
 ### Shared coasts
 
 Isolated network and session checks use a counter in place of the game. Keep the following gameplay and browser checks for the next requested simulation phase.

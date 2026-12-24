@@ -15,6 +15,9 @@ class Counter {
     this.clients.set(id, {
       s: { p: 1 },
       equipped() {},
+      handsetRange() {
+        return 0;
+      },
       restMode() {
         return 'sleep';
       },
@@ -172,4 +175,151 @@ test('HTTP serves the co-op client, validates origins and keeps world files priv
   );
   assert.ok(!JSON.stringify(reply).includes(b.secret));
   assert.equal((await post('leave', { id: a.id, ticket: a.ticket })).status, 200);
+});
+
+test('A dedicated server can be managed without joining. Only local requests can manage it.', async (t) => {
+  const { Admin, access } = require('../server/admin');
+  const fs = require('node:fs'),
+    os = require('node:os'),
+    path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saltline-dashboard-'));
+  t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
+  let now = 0;
+  const copies = [];
+  const file = {
+    file: path.join(dir, 'tiny.json'),
+    save(data) {
+      fs.writeFileSync(file.file, JSON.stringify(data));
+    },
+    list: () => copies.map((_, n) => ({ id: String(n), size: 1, time: Date.now() })),
+    backup: (data) => copies.push(structuredClone(data)),
+    read: (id) => structuredClone(copies[id]),
+  };
+  const policy = access(file);
+  assert.equal(access(file).code, policy.code);
+  const options = {
+    mode: 'dedicated',
+    World: Counter,
+    execute: () => true,
+    code: policy.code,
+    save: file.save,
+    now: () => now,
+  };
+  let game = new Session(options);
+  const getSession = () => game;
+  const urls = () => ['http://192.168.1.90:8731'];
+  const admin = new Admin({
+    getSession,
+    file,
+    access: policy,
+    urls,
+    place: () => 'The quay',
+    replace: (next) => (game = next),
+  });
+  let stopped = false;
+  const server = httpGame({
+    getSession,
+    nearby: () => null,
+    urls,
+    mode: 'dedicated',
+    getAdmin: () => admin,
+    shutdown: () => {
+      stopped = true;
+    },
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const call = (body, route = 'admin', headers = {}) =>
+    fetch(origin + '/api/' + route, {
+      method: 'POST',
+      headers: { origin, 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+    });
+  const run = async (body) => {
+    const res = await call(body);
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  const forwarded = { 'X-Forwarded-For': '192.168.20.5' };
+  const start = await run({ op: 'status' });
+  assert.equal(start.players.length, 0);
+  assert.equal(start.code, policy.code);
+  assert.equal((await call({ op: 'status' }, 'admin', forwarded)).status, 403);
+  assert.equal((await call({ op: 'stop' }, 'admin', { origin: 'https://elsewhere.test' })).status, 403);
+  assert.equal((await fetch(origin + '/admin', { headers: forwarded })).status, 404);
+  for (const route of ['/admin', '/admin/panel.js', '/admin/panel.css', '/src/qr.js'])
+    assert.equal((await fetch(origin + route)).status, 200);
+  const info = await (await call({}, 'info', forwarded)).json();
+  assert.equal(info.admin, false);
+  assert.ok(!JSON.stringify(info).includes(policy.code));
+  const settings = {
+    op: 'settings',
+    name: 'Boathouse',
+    preferred: 'saltline.home.arpa',
+    emptyRuns: true,
+    code: '1234',
+  };
+  assert.equal((await call({ ...settings, preferred: 'https://guest@example.com/' })).status, 400);
+  const result = await run(settings);
+  assert.equal(result.preferred, 'http://saltline.home.arpa:8731');
+  assert.equal(access(file).code, '1234');
+  assert.equal(access(file, 'environment').code, 'environment');
+  assert.throws(() => access(file, 'environment').set('nope'));
+  now = 4000;
+  game.pulse();
+  assert.equal(game.world.number, 1);
+  await run({ op: 'backup' });
+  await run({ op: 'pause', value: true });
+  now += 4000;
+  game.pulse();
+  assert.equal(game.world.number, 1);
+  const guest = game.join({ name: 'Pat', code: '1234' }, false);
+  assert.equal(game.sync({ ...guest, seq: 1, command: { op: 'count' } }).ok, false);
+  const kicked = await run({ op: 'kick', id: guest.id });
+  assert.equal(kicked.players.length, 0);
+  assert.throws(() => game.auth(guest), /ended/);
+  await run({ op: 'pause', value: false });
+  now += 4000;
+  game.pulse();
+  assert.equal(game.world.number, 2);
+  const restored = await run({ op: 'restore', id: '0' });
+  assert.equal(restored.backups.length, 2);
+  assert.equal(game.world.number, 1);
+  assert.equal((await run({ op: 'download' })).data.number, 1);
+  assert.equal((await run({ op: 'download', id: '1' })).data.number, 2);
+  assert.equal(game.summary().count, 0);
+  await run({ op: 'stop' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(stopped, true);
+});
+
+test('The portable browser bundle loads its shared host protocol without Node APIs', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const core = require('../server/model');
+  const { uid, randomSeed, credentials } = require('../server/identity');
+  const code = fs.readFileSync(path.join(__dirname, '../src/hostBundle.js'), 'utf8');
+  const sandbox = vm.createContext({ ...core, structuredClone, uid, randomSeed });
+  const runtime = vm.runInContext(code + '\nbrowserRuntime({uid,randomSeed})', sandbox);
+  let saved;
+  const room = new runtime.Session({
+    World: Counter,
+    execute: runtime.execute,
+    now: () => 0,
+    mode: 'dedicated',
+    save: (value) => (saved = structuredClone(value)),
+    code: '',
+  });
+  assert.equal(room.clients.size, 0);
+  const member = room.join({ name: 'River' }, false, credentials(''));
+  assert.equal(room.clients.size, 1);
+  room.leave(room.auth(member));
+  assert.equal(saved.meta.members.length, 1);
+  const back = room.join({ name: 'River', secret: member.secret }, false, credentials(member.secret));
+  assert.equal(back.id, member.id);
+  assert.equal(typeof runtime.World, 'function');
+  assert.equal(typeof runtime.execute.range, 'function');
 });
