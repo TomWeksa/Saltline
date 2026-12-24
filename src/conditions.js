@@ -34,6 +34,11 @@ function fieldChanges(c, counts) {
   const gap = roofExposure(c);
   if (gap) add(gap, 'damp');
   if (c.shivering) add('Shivering · energy loss', 'wear');
+  if (c.hot) {
+    const fire = G.fireMinutes();
+    if (fire) add('Fire · ' + burnTime(fire), fire < 60 ? 'outside' : 'warm');
+    else add('Heater on', 'warm');
+  }
   if (c.shallows) add('Wading', 'damp');
   const feel = G.comfort(c);
   add(feel.moisture, feel.moisture === 'Dry' ? 'safe' : 'damp');
@@ -59,6 +64,7 @@ function announceWeather(c) {
   const prevailing = warmthTrend(c);
   const next = {
     game: G,
+    position: S.p,
     sky: c.weather,
     wet: feel.moisture,
     soaking: feel.wetting,
@@ -69,6 +75,7 @@ function announceWeather(c) {
     trend: prevailing,
     cover: c.sheltered,
     hot: c.hot,
+    snug: feel.snug,
     wading: c.shallows,
     time: S.t,
   };
@@ -97,6 +104,11 @@ function announceWeather(c) {
     alert = 'Shivering stopped' + (warming ? ' · warming up.' : '.');
   } else if (next.wading && !was.wading && !c.waders) {
     alert = 'Wading · clothes and pockets getting wet.';
+  } else if (was.hot && !next.hot && was.game === G && was.position === S.p) {
+    alert = 'Heat has faded. Check your fuel or power.';
+  } else if (next.snug && !was.snug && next.wet === was.wet) {
+    tone = 'safe';
+    alert = 'Snuggly · sleep restores 25% more health and energy.';
   } else if (turn && cooling) {
     alert =
       (c.wind ? caps(c.weather) + ' · ' : '') +
@@ -337,6 +349,7 @@ function weatherPanel() {
     caps(c.weather) +
     '</strong></div></div>' +
     line('How you feel', feel.moisture + ' · ' + feel.warmth) +
+    BodyReading.panel(c) +
     line('Warmth', '<span class="' + (c.heatRate < 0 ? 'warn' : 'good') + '">' + warmthTrend(c) + '</span>') +
     (feel.wetting
       ? text(
@@ -543,29 +556,63 @@ function tentControls(roll) {
     '</section>'
   );
 }
+function burnTime(minutes) {
+  const h = floor(minutes / 60),
+    m = floor(minutes % 60);
+  return [h ? h + 'h' : '', m ? m + 'm' : ''].filter(Boolean).join(' ') || 'under 1m';
+}
+function sleepHeat() {
+  const bed = G.restMode() === 'sleep' && G.near('bed', 1);
+  return G.fireMinutes(bed ? bed[0] : S.p);
+}
 function sleepAdvice() {
+  if (G.threat) return '<p class="warn">Animals are too close to rest.</p>';
   const rest = G.restMode(),
     blocks = G.recovery();
-  const intro = G.threat
-    ? 'Animals are too close to rest.'
-    : rest === 'sit'
-      ? 'Rest restores energy. Sleep beside a bunk or in a pitched tent to heal.'
-      : (rest === 'sleep' ? 'Bunk' : 'Trail tent') +
-        ' · Sleep restores up to ' +
-        (rest === 'sleep' && G.boosted('bed', 1) ? 6 : 4) +
-        ' health per hour.';
-  const help = blocks.length
-    ? blocks.join(' · ') + ' before sleeping.'
-    : 'Keep food and water above 10 and stop bleeding to heal.';
-  const bed = rest === 'sleep' && G.near('bed', 1);
-  const shelter = bed && G.world.roofs[bed[0]] == null ? ' Exposed bunk. Shivering stops healing.' : '';
-  return text(intro + shelter) + '<p class="' + (blocks.length ? 'warn' : 'fine') + '">' + help + '</p>';
+  const exposure = G.conditions(rest),
+    feel = G.comfort(exposure);
+  const fire = sleepHeat();
+  const at = rest === 'sleep' ? 'Bunk' : rest === 'bivvy' ? 'Tent' : 'Short rest';
+  const heat = fire
+    ? line('Fire warmth', burnTime(fire) + ' left')
+    : exposure.hot
+      ? line('Heat', 'Electric heater')
+      : '';
+  const advice =
+    rest === 'sit'
+      ? 'Rest restores energy. Use a bunk or pitched tent to heal and fight illness.'
+      : exposure.shivering
+        ? 'Shivering stops healing. Find cover or heat.'
+        : !feel.dry
+          ? 'Dry off to recover from illness. Change wet layers or sleep near a fire.'
+          : !feel.comfortable
+            ? 'Warm up for deeper sleep and faster illness recovery.'
+            : '+' +
+              feel.sleepBonus +
+              '% sleep recovery while ' +
+              (feel.snug ? 'snug' : 'warm and dry') +
+              '.' +
+              (S.sick > 0 ? ' Illness clears faster during healthy sleep.' : '');
+  return (
+    '<div class="rest-state">' +
+    line(at, feel.warmth + ' · ' + feel.moisture) +
+    heat +
+    (S.sick > 0 ? line('Illness', ceil(S.sick) + '%') : '') +
+    '<p class="' +
+    (feel.comfortable && rest !== 'sit' ? 'good' : 'fine') +
+    '">' +
+    advice +
+    '</p>' +
+    (blocks.length ? '<p class="warn">' + blocks.join(' · ') + ' to resume healing.</p>' : '') +
+    '</div>'
+  );
 }
 function aidPanel(keep = false) {
   const reasons = [];
   if (S.bleed >= 1)
     reasons.push('Bleeding costs ' + fmt(S.bleed * 0.6) + ' health per hour at this rate. Use a dressing.');
   if (S.sick > 32) reasons.push('Illness is draining health. Blue tablets or salve can help.');
+  if (S.sick > 0) reasons.push('Warm, dry sleep can cure illness. Eat and drink first.');
   if (!S.water || !S.hunger || !S.energy || !S.heat)
     reasons.push('Empty survival meters cost health. Restore them first.');
   show(
@@ -575,7 +622,7 @@ function aidPanel(keep = false) {
       bar(...bars[0]) +
       '<div class="numbers">' +
       line('Bleeding', S.bleed > 0 ? fmt(S.bleed) : 'None') +
-      line('Illness', pct(S.sick)) +
+      line('Illness', ceil(S.sick) + '%') +
       line('Food', pct(S.hunger)) +
       line('Water', pct(S.water)) +
       '</div>' +
@@ -589,24 +636,26 @@ function aidPanel(keep = false) {
   );
 }
 function sleepOption(hours) {
-  if (Coop.active) {
-    const blocked = G.threat || (hours > 1 && G.restMode() === 'sit');
-    return btn(
-      'sleep:' + hours,
-      (Coop.players.length > 1 ? 'Propose ' : 'Rest ') +
-        hours +
-        ' h' +
-        tag(G.threat ? 'Danger' : blocked ? 'Bunk or tent' : Coop.players.length > 1 ? 'Crew vote' : 'Solo'),
-      'sleep',
-      blocked
-    );
-  }
+  const proposal = Coop.active && Coop.players.length > 1;
+  const label = (proposal ? 'Propose ' : G.restMode() === 'sit' ? 'Rest ' : 'Sleep ') + hours + ' h';
   const preview = G.previewRest(hours);
-  const label = (hours === 1 && G.restMode() === 'sit' ? 'Rest ' : 'Sleep ') + hours + ' h';
   if (!preview)
     return btn('sleep:' + hours, label + tag(G.threat ? 'Danger' : 'Bunk or tent'), 'sleep', true);
   const delta = round(preview.hp) - round(S.hp);
   const result = preview.falls ? '<b class="warn">Collapse</b>' : changeLabel(delta) + ' health';
+  const fire = sleepHeat();
+  const duration =
+    fire > 0
+      ? fire >= 60 * hours
+        ? '<b class="good">Fire lasts</b>'
+        : '<b class="warn">Fire short by ' + burnTime(60 * hours - fire) + '</b>'
+      : '';
+  const illness =
+    S.sick > 0 && !preview.falls
+      ? preview.sick <= 0
+        ? '<b class="good">Illness clears</b>'
+        : tag(ceil(preview.sick) + '% ill')
+      : '';
   return btn(
     'sleep:' + hours,
     '<strong>' +
@@ -615,7 +664,10 @@ function sleepOption(hours) {
       result +
       '</span>' +
       tag(pct(preview.energy) + ' energy') +
-      tag(pct(preview.heat) + ' warmth') +
+      tag(preview.warmth) +
+      tag(preview.moisture) +
+      illness +
+      duration +
       (preview.torn ? '<b class="warn">Tent will tear</b>' : ''),
     'sleep'
   );

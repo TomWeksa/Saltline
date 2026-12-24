@@ -262,7 +262,7 @@ const HomeLife = (() => {
       wet = rain(climate);
     const a = outside ? null : air(g, p, climate, time);
     const source = outside ? (wet ? 'Exposed to rain' : 'Outside') : 'On display';
-    const heat = (!outside || !wet) && (!!g.near('fire', 2, p) || a?.heat >= 8 || (!a && g.heated(p)));
+    const heat = (!outside || !wet) && (g.dryingFire(p, time) || a?.heat >= 8 || (!a && g.heated(p)));
     // Humidity still affects comfort, but gear left under an intact roof
     // dries the same way it would in a cupboard.
     const moisture = outside && wet ? (climate.weather === 'storm' ? 95 : 72) : 0;
@@ -275,7 +275,7 @@ const HomeLife = (() => {
     const wet = max(rain, wading ? 90 : 0);
     // Falling water reaches the fabric directly. Moving the rack one tile
     // under a sound roof lets the stove or heater help again.
-    const heat = !wet && (g.dryingFire(p) || g.heaterAt(p) || g.baseAt(p)?.heatUntil > time);
+    const heat = !wet && (g.dryingFire(p, time) || g.heaterAt(p) || g.baseAt(p)?.heatUntil > time);
     let source = sheltered ? 'Hanging under cover' : 'Hanging outside';
     if (heat) source = 'Near heat';
     if (rain) source = g.roofGap(p) ? 'Roof leak' : climate.weather === 'snow' ? 'Snow' : 'Rain';
@@ -424,10 +424,18 @@ const HomeLife = (() => {
     const start = g.climate().temp;
     return round(start + (82 - start) * clamp(((o.hotUntil || 0) - g.s.t) / 75, 0, 1));
   }
-  function useMug(g, o, op) {
-    if (o?.i !== 'mug' || (!o.d && op !== 'empty') || !g.s.bag.includes(o)) return false;
-    const amount = o.waterMl || 0,
-      safe = ['water', 'tea'].includes(o.liquid);
+  function sipVitals(g, o) {
+    if (o?.i !== 'mug' || !o.d || !o.waterMl || !['water', 'tea'].includes(o.liquid)) return null;
+    const fraction = o.waterMl / 350;
+    const after = { water: clamp(g.s.water + 34 * fraction) };
+    if (warmDrink(o, g.s.t)) after.heat = clamp(g.s.heat + (12 * fraction * (o.hotUntil - g.s.t)) / 75);
+    if (o.liquid === 'tea') after.energy = clamp(g.s.energy + 16 * fraction);
+    return after;
+  }
+  function useMug(g, o, op, p = -1) {
+    if (o?.i !== 'mug' || (!o.d && op !== 'empty') || (p !== -1 && op !== 'sip')) return false;
+    if (g.usableItem(o.n, p) !== o) return false;
+    const amount = o.waterMl || 0;
     if (op === 'fill') {
       if (amount || !g.onWater()) return g.fail('Stand by the water with an empty mug.');
       if (g.grams(g.s.bag) + 350 > g.maxKg * 1000) return g.fail('Make room for another 350 g first.');
@@ -449,16 +457,15 @@ const HomeLife = (() => {
     } else if (op === 'sip' || op === 'empty') {
       if (!amount) return false;
       if (op === 'sip') {
-        if (!safe) return g.fail('Boil this water before drinking it.');
-        const fraction = amount / 350;
-        g.s.water = clamp(g.s.water + 34 * fraction);
-        if (warmDrink(o, g.s.t)) g.s.heat = clamp(g.s.heat + (12 * fraction * (o.hotUntil - g.s.t)) / 75);
-        if (o.liquid === 'tea') g.s.energy = clamp(g.s.energy + 16 * fraction);
+        const after = sipVitals(g, o);
+        if (!after) return g.fail('Boil this water before drinking it.');
+        Object.assign(g.s, after);
         g.emit('drink');
       }
       delete o.waterMl;
       delete o.liquid;
       delete o.hotUntil;
+      if (p !== -1) g.change(p, g.get(p));
     } else return false;
     g.advance(2);
     return true;
@@ -554,7 +561,6 @@ const HomeLife = (() => {
         const use = (key, label, off = false) => btn('hm' + key + ':' + o.n, label, 'small', off);
         html += o.waterMl
           ? row(
-              use('sip', 'Drink', ['brine', 'rain'].includes(o.liquid)),
               use('heat', 'Boil · 10 min', !G.hasFire()),
               o.liquid !== 'tea'
                 ? use(
@@ -566,9 +572,13 @@ const HomeLife = (() => {
               use('empty', 'Pour out')
             )
           : row(use('fill', 'Fill at water’s edge', !G.onWater()));
-        if (['brine', 'rain'].includes(o.liquid))
-          html += text('Boil before drinking. Steep nettles in at least 200 ml.');
       }
+      if (['brine', 'rain'].includes(o.liquid))
+        html += text(
+          carried
+            ? 'Boil before drinking. Steep nettles in at least 200 ml.'
+            : 'Take the mug to a fire and boil the water before drinking.'
+        );
     }
     if (lamp) html += line(shining(o, S.t) ? 'Lantern on' : 'Battery', lanternTime(o, S.t) + ' min');
     if (carried && displayable(G, o)) {
@@ -1237,6 +1247,7 @@ const HomeLife = (() => {
     air,
     place,
     operateLamp,
+    sipVitals,
     useMug,
     homeAction,
     draw,

@@ -119,5 +119,34 @@
   rest.s.damp = 100;
   rest.rescue();
   assert.equal(rest.comfort().moisture, 'Dry');
-  console.log('Personal dampness, clothing, fire, sleep, migration and recovery checked');
+  // A wet traveller must dry off, even under a sound roof. Warm, dry
+  // sleep cures a food illness without medicine and predicts the same result.
+  const recovery = quay();
+  recovery.s.p = recovery.world.start - 1;
+  const bed = recovery.near('bed', 1)[0];
+  recovery.world.roofs[bed] = 0;
+  Object.assign(recovery.s, { sick: 36, heat: 96, damp: 80, hp: 45, energy: 10, water: 100, hunger: 100 });
+  const dampNight = recovery.previewRest(1);
+  assert(dampNight.sick === 36 && dampNight.damp < 80);
+  assert.equal(recovery.s.damp, 80);
+  recovery.s.damp = 0;
+  const beforeNap = state(recovery);
+  const warmNight = recovery.previewRest(4);
+  assert.deepEqual(state(recovery), beforeNap);
+  assert.equal(warmNight.sick, 0);
+  assert(recovery.sleep(4));
+  for (const field of ['hp', 'energy', 'sick', 'heat', 'damp'])
+    assert.equal(recovery.s[field], warmNight[field]);
+  assert(recovery.s.hp > beforeNap.hp);
+  const traveller = quay();
+  traveller.s.energy = 80;
+  traveller.s.heat = 85;
+  const walkCost = (damp) => {
+    traveller.s.energy = 80;
+    traveller.s.damp = damp;
+    traveller.advance(1, 'walk');
+    return 80 - traveller.s.energy;
+  };
+  assert(Math.abs(walkCost(0) / walkCost(55) - 0.85) < 1e-6);
+  console.log('Personal dampness, walking, clothing, fire, sleep, illness, migration and recovery checked');
 })();

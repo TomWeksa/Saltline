@@ -27,7 +27,7 @@ function drawFixtures() {
       u,
       2 * u - 16,
       f.variant ?? Coast.hash(p),
-      !!f.items && !f.items.length
+      G.isHearth(f) ? !G.fireRemaining(p) : !!f.items && !f.items.length
     );
   }
 }
@@ -135,6 +135,11 @@ function layoutDetail(p) {
   let description = '';
   if (generator)
     description = 'Repair the generator here or drag it to a new site. Salvage stays in the casing.';
+  else if (G.isHearth(f))
+    description = G.fireRemaining(p)
+      ? heatDuration(G.fireRemaining(p)) +
+        ' of fuel. The fire burns down in transit and warms its surroundings once set down.'
+      : 'Cold. Set down and add driftwood or charcoal to relight.';
   else if (f.built) description = f.up ? Stock.improvements[f.k][2] : structures[f.k][3];
   else if (Stock.cabinets.includes(f.k))
     description =

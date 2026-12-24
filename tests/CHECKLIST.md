@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Comfort, fire, using supplies and crafting
+
+- [ ] Run `node tests/comfort.js`, the inventory and co-op cases in `tests/coop-model.js`, and the browser checks in `tests/supplies.py` and `tests/choices.py`. Test both the source and the single HTML. Confirm an overweight player can eat or treat a wound straight from a bag inside a chest. Check two survivors racing for one serving.
+- [ ] Compare skin, head, body, feet and core readings during a storm, after changing clothes, while drying near a fire and after sleeping. Check 15% walking savings, 10% and 25% sleep bonuses, illness recovery with and without food, interrupted co-op sleep, and the final readings against the forecasts. Toggle the minimap and reload.
+- [ ] Walk into a placed, built and relocated fire by keys, click, double-tap and pad. Fuel it from storage. Compare the duration for dry wood, wet wood and charcoal, burn out mid-sleep, try cooking without enough fuel, relight and check both sides of a wall. Check the HUD, inspection, glow, heating and gear drying at expiry and after reconnecting.
+- [ ] Check mouse wheel, repeated arrows, Home, End, Page Up and Page Down over independent columns, tabs, rail, modal dialogs and the radio log. Swipe a list, then long-press to drag. Verify map panning, world zoom and input editing stay independent. Check 320 × 568, short landscape, large touchscreens and desktop.
+
 ### Shared invites and game search
 
 - [ ] Test file-to-file and website invites on phones and desktops. Check that several people can use one QR code or link concurrently and the host gets no confirmation prompts. Test a returning survivor key, cancellation, a full coast and reconnecting while the host is playing.

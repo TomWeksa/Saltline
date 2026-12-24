@@ -161,6 +161,7 @@ const Coop = (() => {
     const collapsed = (changed || events.length || moved) && finish();
     if (!collapsed && entry?.done) entry.done(reply.ok, reply);
     if (!entry && (patch.changes || patch.bag || patch.kit)) CrewPacking.sync();
+    if (!entry && mode === 'fire' && (patch.t || patch.changes || patch.bag)) refreshFirePanel();
     if (mode === 'radio') CrewRadio.refresh();
   }
   async function poll(link) {

@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="src/traits.css" />
     <link rel="stylesheet" href="src/lobby.css" />
     <link rel="stylesheet" href="src/peer.css" />
+    <link rel="stylesheet" href="src/comfort.css" />
   </head>
   <body>
     <div id="poster"></div>
@@ -28,10 +29,14 @@
     <div id="hud" hidden>
       <div id="status"></div>
       <div id="local">
-        <button data-a="map" id="locator">
-          <canvas id="mini" width="153" height="101"></canvas>
-          <div id="place"></div>
-        </button>
+        <div id="locator">
+          <button data-a="bodyView" id="body-view">
+            <canvas id="mini" width="153" height="101" hidden></canvas>
+            <span id="body-icon"></span>
+            <span class="view-flip" aria-hidden="true">⇄</span>
+          </button>
+          <button data-a="map" id="place" title="Open the map (M)"></button>
+        </div>
         <button data-a="weather" id="env" aria-label="Weather and protection (Q)"></button>
         <button id="radio-hud" hidden></button>
         <div id="hint"></div>
@@ -97,6 +102,7 @@
     <script src="src/radio.js"></script>
     <script src="src/receiver.js"></script>
     <script src="src/consumables.js"></script>
+    <script src="src/comfort.js"></script>
     <script src="src/conditions.js"></script>
     <script src="src/inventory.js"></script>
     <script src="src/clothes.js"></script>
@@ -117,6 +123,7 @@
     <script src="src/coop.js"></script>
     <script src="src/packing.js"></script>
     <script src="src/lobby.js"></script>
+    <script src="src/panels.js"></script>
     <script src="src/game.js"></script>
   </body>
 </html>

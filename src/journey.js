@@ -120,6 +120,7 @@ class Journey {
     this.camps = new Set();
     for (const [p, f] of Object.entries(s.changes)) if (f?.k === 'tent') this.camps.add(+p);
     this.initialiseBases();
+    this.initialiseFires();
     this.initSurvey();
     CoastLife.init(this);
     this.assignCarry();
@@ -183,6 +184,7 @@ class Journey {
         else delete this.world.objects[p];
         if (f?.items) this.storedAt.set(f, p);
         if (f?.k === 'tent') this.camps.add(p);
+        this.trackFire(p, f);
         HomeLife.track(this, p, f);
       }
     }
@@ -342,7 +344,10 @@ class Journey {
     const { heat } = this.s;
     const wet = Math.max(this.s.damp, c.wetLayer);
     const moisture = wet < 4 ? 'Dry' : wet < 35 ? 'Damp' : wet < 65 ? 'Wet' : 'Wet through';
-    const snug = wet < 4 && !c.soak && (c.sheltered || c.hot);
+    // Contact with wet clothing matters, even when the rain has stopped.
+    const dry = wet < 4 && !c.soak;
+    const comfortable = dry && heat >= 60;
+    const snug = comfortable && heat >= 80 && (c.sheltered || c.hot);
     const warmth =
       heat <= 20
         ? 'Freezing'
@@ -358,6 +363,13 @@ class Journey {
     return {
       moisture,
       warmth,
+      dry,
+      comfortable,
+      snug,
+      walkSaving: comfortable ? 15 : 0,
+      sleepBonus: snug ? 25 : comfortable ? 10 : 0,
+      // Percentage points of illness cleared per hour of healthy sleep.
+      illnessRecovery: snug ? 12.6 : comfortable ? 9 : 0,
       drying: wet >= 4 && c.skinWater < wet - 0.5,
       wetting: c.skinWater > wet + 0.5,
     };
@@ -642,7 +654,7 @@ class Journey {
       const sound = f.roll.d > 0;
       ItemEffects.advance(f.roll, this.s.t, {
         wet: roof ? 0 : (Almanac.precipitation[climate.weather] || 0) * (pine ? 0.65 : 1),
-        heat: this.heated(p) || this.dryingFire(p),
+        heat: this.heaterAt(p) || this.fireMinutes(p, 2, f.roll.t) > 0,
         airflow: 1.4,
       });
       if (sound && !f.roll.d) {
@@ -687,6 +699,7 @@ class Journey {
     sim.emit = () => {};
     sim.advance(hours * 60, activity, true);
     const result = sim.s;
+    const feel = sim.comfort();
     return {
       hp: result.hp,
       energy: result.energy,
@@ -694,6 +707,9 @@ class Journey {
       hunger: result.hunger,
       heat: result.heat,
       damp: result.damp,
+      sick: result.sick,
+      moisture: feel.moisture,
+      warmth: feel.warmth,
       falls: result.hp <= 0,
       torn: !!tent?.roll.d && !sim.campAt()?.roll.d,
     };
@@ -892,6 +908,7 @@ class Journey {
   }
   change(p, f) {
     this.objectRevision++;
+    this.trackFire(p, f);
     if (f?.k === 'tent') this.camps.add(p);
     else this.camps.delete(p);
     this.storedAt.delete(this.get(p));
@@ -919,10 +936,14 @@ class Journey {
     return a.sort((a, b) => Coast.dist(p, a[0]) - Coast.dist(p, b[0]));
   }
   boosted(action, r = 3) {
-    return this.nearby(r).some(([, f]) => f.action === action && f.up);
+    return this.nearby(r).some(
+      ([q, f]) => f.action === action && f.up && (action !== 'fire' || this.fireReaches(q))
+    );
   }
   near(action, r = 3, p = this.s.p) {
-    return this.nearby(r, p).find(([, f]) => f.action === action);
+    return this.nearby(r, p).find(
+      ([q, f]) => f.action === action && (action !== 'fire' || this.fireReaches(q, p))
+    );
   }
   // A claimed building shares supplies throughout its footprint. Away from
   // home a searched cabinet contributes only items deliberately left there.
@@ -1042,7 +1063,7 @@ class Journey {
     return parts.length === Object.values(req).reduce((total, n) => total + n, 0) ? parts : null;
   }
   hasFire(r = 3) {
-    return this.baseAt()?.heatUntil > this.s.t || !!this.near('fire', r);
+    return this.fireMinutes(this.s.p, r) > 0;
   }
   station(at) {
     if (Almanac.stations[at]) return !!this.near(Almanac.stations[at]);
@@ -1113,10 +1134,7 @@ class Journey {
       if (!dest && this.fits(o, f.items)) return this.fail('No space in your bags, pockets or hands.');
     }
     if (!this.moveItem(o, dest, f.items)) return false;
-    if (!f.items.length && ['pile', 'corpse', 'bag'].includes(f.k)) {
-      this.change(p, f.under || null);
-      if (f.under?.k !== 'bag') this.s.piles = this.s.piles.filter((q) => q !== p);
-    } else this.change(p, f);
+    this.updateStorage(p, f);
     this.emit('loot');
     return true;
   }
@@ -1152,8 +1170,50 @@ class Journey {
     if (['tea', 'stew', 'porridge'].includes(o.i)) after.heat = Stock.clamp(s.heat + 25);
     return after;
   }
-  use(o) {
-    if (!o || !this.s.bag.includes(o)) return false;
+  // Physical access is narrower than crafting access. Use only a searched
+  // container in reach, even if the rest of this building shares materials.
+  openStorage(p) {
+    if (!Number.isInteger(p) || p < 0 || p >= Coast.N || Coast.range(this.s.p, p) > 1 || !this.visible(p))
+      return;
+    const f = this.get(p);
+    if (!f || f.lock || f.cargo || f.k === 'clothesRack' || !Array.isArray(f.items)) return;
+    if (f.pool && !f.opened) return;
+    if (
+      f.action === 'store' ||
+      f.pool ||
+      ['pile', 'corpse', 'bag'].includes(f.k) ||
+      f.built ||
+      f.action === 'offline' ||
+      HomeLife.capacity(f) ||
+      this.harvestWait(f) != null
+    )
+      return f;
+  }
+  usableItem(n, p = -1) {
+    if (!Number.isSafeInteger(n) || n <= 0) return;
+    if (p === -1) return this.item(n);
+    const items = this.openStorage(p)?.items;
+    const o = items?.find((a) => a.n === n);
+    // Follow the whole chain to a real bag in this fixture. Refuse a
+    // dangling parent or cycle without exposing the contents of other bags.
+    if (o?.bagId && (this.parents(o, items).at(-1) || o).bagId) return;
+    return o;
+  }
+  study(n, p = -1) {
+    const o = this.usableItem(n, p);
+    if (o?.i !== 'manual' || o.studied) return this.fail('The manual has moved or already been studied.');
+    o.studied = true;
+    if (p !== -1) this.change(p, this.get(p));
+    this.gain('craft', 22);
+    this.advance(90);
+    this.log('Studied the service notes. +22 fabrication.', 'discovery');
+    return true;
+  }
+  use(o, p = -1) {
+    if (!o || this.usableItem(o.n, p) !== o) return false;
+    const f = p === -1 ? null : this.get(p);
+    if (f) this.freshen(f);
+    if (o.i === 'mug') return HomeLife.useMug(this, o, 'sip', p);
     const s = this.s,
       d = Stock.defs[o.i],
       hp = s.hp,
@@ -1170,10 +1230,15 @@ class Journey {
     } else {
       const sickens = d.cat === 'Food' && (o.d <= 0 || this.random() * 100 < (d.risk || 0));
       Object.assign(s, this.consumedVitals(o, sickens));
-      if (sickens) this.log('Stomach cramps. Find tablets or resin salve.', 'hurt');
+      if (sickens) this.log('Stomach cramps. Sleep warm and dry, or use tablets or resin salve.', 'hurt');
       this.emit(d.use === 'Drink' ? 'drink' : 'eat');
     }
-    this.remove(o);
+    if (f) {
+      // Harvested foods and loose ground items are not crafting stock.
+      // Remove the exact serving in place, without a temporary transfer.
+      f.items.splice(f.items.indexOf(o), 1);
+      this.updateStorage(p, f);
+    } else this.remove(o);
     this.advance(2);
     const gained = Math.round(s.hp) - Math.round(hp);
     if (falls === s.falls && ((d.cat === 'Aid' && o.i !== 'flare') || gained > 0)) {
@@ -1186,6 +1251,12 @@ class Journey {
       if (note) this.log(d.name + ' · ' + note);
     }
     return true;
+  }
+  updateStorage(p, f) {
+    if (!f.items.length && ['pile', 'corpse', 'bag'].includes(f.k)) {
+      this.change(p, f.under || null);
+      if (f.under?.k !== 'bag') this.s.piles = this.s.piles.filter((q) => q !== p);
+    } else this.change(p, f);
   }
   treatment(o) {
     return ['steel', 'iron', 'copper', 'electrical'].includes(Stock.defs[o.i].material) ? 'oil' : 'resin';
@@ -1282,10 +1353,11 @@ class Journey {
   }
   project(r, items) {
     const bench = r.at === 'Bench' && this.boosted('bench');
-    const smoke = ['jerky', 'smoked'].includes(r.i) && this.boosted('fire');
     const grade = items ? items.reduce((a, o) => a + Stock.quality(o), 0) / items.length : 0;
-    const site = r.at === 'Hand' ? null : this.stationTile(r.at);
-    const speed = site == null ? 0 : this.get(site)?.bonuses?.batchTime || 0;
+    const site = r.at === 'Hand' ? null : this.stationTile(r.at, r.time);
+    const station = site == null ? null : this.get(site);
+    const smoke = ['jerky', 'smoked'].includes(r.i) && station?.action === 'fire' && station.up;
+    const speed = station?.bonuses?.batchTime || 0;
     return {
       time: Math.ceil((bench ? (r.time * 2) / 3 : r.time) * (1 - speed / 100)),
       n: smoke ? r.n * 2 : r.n,
@@ -1301,18 +1373,25 @@ class Journey {
     const items = this.ingredients(r.req, null, this.stock(), serials);
     if (!items) return this.fail('Materials missing or in use.');
     const project = this.project(r, items);
+    if (r.at === 'Fire' && this.fireMinutes(this.s.p, 3) < project.time)
+      return this.fail('Add fuel to keep the fire lit for the whole recipe.');
     const result = Traits.preview(r, items);
     if (bank) bank.charge -= Almanac.watts[r.at];
     for (const o of items) this.remove(o);
     if (r.at === 'Bench' && !this.near('bench')) this.wear(this.tool('toolkit'));
     const d = Stock.defs[r.i];
     this.advance(project.time);
+    // Keep the exact batch on the survivor's snapshot. A shared serial
+    // counter can move again before a guest's crafting animation finishes.
+    const ids = [];
     for (let z = 0; z < project.n; z++) {
       const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100, 0, false);
       Traits.apply(thing, result);
       thing.from = items.map(Traits.reference).join(', ');
       this.give(thing);
+      ids.push(thing.n);
     }
+    this.s.lastCraft = { key: j, ids };
     this.s.crafted += project.n;
     this.gain('craft', 2);
     const outcome = Traits.describe(result);
@@ -1374,6 +1453,8 @@ class Journey {
           action: Stock.cabinets.includes(k) ? 'store' : k,
           items: [],
           built: true,
+          // The first log forms the hearth, the second is its first fuel.
+          ...(k === 'fire' ? { fireUntil: this.s.t + this.logMinutes(items[1], null) } : {}),
           last: ['garden', 'net'].includes(k) ? this.s.t : null,
         },
         Traits.preview({ k }, items)
@@ -1928,6 +2009,12 @@ class Journey {
     let dt = Math.min(30, minutes, 60 - (t % 60), Almanac.weatherPeriod - (t % Almanac.weatherPeriod));
     for (const room of Object.values(this.s.bases))
       if (room.heatUntil > t) dt = Math.min(dt, room.heatUntil - t);
+    if (dt > 1) {
+      for (const p of this.fires) {
+        const left = this.fireRemaining(p, t);
+        if (left > 0) dt = Math.min(dt, left);
+      }
+    }
     // Near depletion, resolve each minute so a partly charged bank can
     // still heat the room for part of a long action, just as in live play.
     if (dt > 1 && this.s.stations.length) {
@@ -1983,15 +2070,19 @@ class Journey {
       // Being cold outside costs stamina. Bedding and shelter make longer
       // stops useful, while severe exposure can interrupt recovery.
       const { shivering } = exposure;
+      const feel = this.comfort(exposure);
+      const recovery = asleep && !this.recovery(s).length && !shivering;
+      const sleepRate = comfort * (1 + feel.sleepBonus / 100);
+      const effort = walk ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
       charge(
         'energy',
         (asleep
-          ? 0.208 * comfort
+          ? 0.208 * sleepRate
           : torn
             ? 0.095
             : rest
               ? sitRate
-              : -0.028 - (walk ? 0.085 * Math.max(0.35, ratio) : 0)) - (shivering ? 0.065 : 0)
+              : -effort) - (shivering ? 0.065 : 0)
       );
       charge('heat', exposure.heatRate);
       this.advanceDamp(exposure, dt);
@@ -2004,10 +2095,19 @@ class Journey {
         Math.max(0, s.sick - 32) * 0.0016;
       s.hp = Math.min(
         100,
-        s.hp - dt * hurt + (asleep && !this.recovery(s).length && !shivering ? dt * 0.067 * comfort : 0)
+        s.hp - dt * hurt + (recovery ? dt * 0.067 * sleepRate : 0)
       );
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
-      s.sick = Math.max(0, s.sick - dt * 0.014);
+      // Recheck each time slice. A coat can dry mid-sleep or a fire can burn out.
+      if (s.sick > 0) {
+        const treatment = recovery ? feel.illnessRecovery / 60 : 0;
+        const rate = treatment || (feel.dry && !shivering ? 0.014 : 0);
+        s.sick = Math.max(0, s.sick - dt * rate);
+        if (s.sick < 1e-8) {
+          s.sick = 0;
+          if (!preview) this.log('Illness cleared. You feel well again.');
+        }
+      }
       s.t += dt;
       if (!personalTick) {
         if (!preview) HomeLife.advance(this, s.t - dt, climate);

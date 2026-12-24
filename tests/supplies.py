@@ -33,7 +33,7 @@ def preview(control, expected):
     assert meters == expected, (meters, expected)
 
 
-def use(p, n, expected, *, mode="pack", risk=None, action="click"):
+def use(p, n, expected, *, mode="pack", risk=None, action="click", stored=False):
     button = p.button(("heal:" if mode == "aid" else "use:") + str(n))
     preview(button, expected)
     if risk is not None:
@@ -92,7 +92,7 @@ def use(p, n, expected, *, mode="pack", risk=None, action="click"):
             framesSeen.length,!!opts.reduce];
     }""", n)
     t, count, remains, frame, actual, length, reduce = state
-    assert [t, count, remains] == [before[0]+2, before[1]-1, False], state
+    assert [t, count, remains] == [before[0]+2, before[1]-(0 if stored else 1), False], state
     assert (length == 1) == reduce, state
     keys = set(expected)
     if risk:
@@ -243,8 +243,8 @@ def packing(p):
     p.mode("loot")
     before = p.js(signature, n)
     p.click(f"inspect:{n}")
-    preview(p.page.locator(".stored-use"), dict(water=73))
-    assert not p.button(f"use:{n}").count()
+    preview(p.button(f"use:{n}"), dict(water=73))
+    assert p.button(f"use:{n}").is_enabled()
     assert p.js("!G.use(G.get(lootP).items[0])")
     assert p.js(signature, n) == before
     p.click(f"openbag:{bag}")
@@ -253,6 +253,29 @@ def packing(p):
     p.click(f"inspect:{n}")
     use(p, n, dict(water=73), mode="loot")
     print("Tab, heading drag, bag target, Move, pocket, nested storage and loot return passed.", flush=True)
+
+
+def stored_supplies(p):
+    outer, inner, drink, dressing, load = p.js("""()=>{
+        Object.assign(S,{water:20,hp:45,bleed:5,sick:0,beasts:[]});
+        const [outer,inner,drink,dressing]=['pack','drybag','water','bandage']
+            .map(i=>G.create(i,'Storage test',100,100));
+        inner.bagId=outer.n;
+        drink.bagId=dressing.bagId=inner.n;
+        const place=G.spill([outer,inner,drink,dressing]);
+        inventory(outer.n,place);
+        return [outer.n,inner.n,drink.n,dressing.n,G.load().kg];
+    }""")
+    p.click(f"openbag:{outer}")
+    p.click(f"openbag:{inner}")
+    use(p, drink, {"water":68}, mode="loot", stored=True)
+    assert p.js("[openBagId,selected,G.load().kg]") == [inner,dressing,load]
+    hp = p.js("round(S.hp+12)")
+    use(p, dressing, {"hp":hp,"bleed":0}, mode="loot", stored=True)
+    assert p.js("[openBagId,selected,G.load().kg]") == [inner,inner,load]
+    assert p.js("ids=>G.get(lootP).items.every(o=>!ids.includes(o.n))", [drink, dressing])
+    p.click("close")
+    print("Direct storage use, nested selection, animated previews and unchanged carried load passed.", flush=True)
 
 
 def repeat_servings(p):
@@ -330,6 +353,7 @@ if __name__ == "__main__":
             risks(player)
             aid(player)
             packing(player)
+            stored_supplies(player)
             repeat_servings(player)
             touch_reload(player)
             collapse(player)

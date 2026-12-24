@@ -109,19 +109,23 @@ const TouchWorld = (() => {
         plan.label = 'Walk closer';
       } else {
         plan.action = 'use';
-        plan.label = stove
-          ? 'Stove'
-          : strand
-            ? 'Examine'
-            : project
-              ? 'Project'
-              : f.pool && !f.items
-                ? 'Search'
-                : f.items
-                  ? 'Open'
-                  : f.decor
-                    ? 'Examine'
-                    : 'Use';
+        plan.label = G.isHearth(f)
+          ? G.fireRemaining(p)
+            ? 'Tend fire'
+            : 'Light fire'
+          : stove
+            ? 'Stove'
+            : strand
+              ? 'Examine'
+              : project
+                ? 'Project'
+                : f.pool && !f.items
+                  ? 'Search'
+                  : f.items
+                    ? 'Open'
+                    : f.decor
+                      ? 'Examine'
+                      : 'Use';
       }
       if (dist <= 1 && !S.haul && G.movable(f) && G.canAlter(p)) plan.move = true;
     } else if (p !== S.p && G.pass(p)) {
@@ -263,6 +267,7 @@ const TouchWorld = (() => {
     const q = S.p + Coast.directions[repeat.dir];
     if (!G.visible(q) || !G.pass(q) || G.beast(q)) {
       stopPad();
+      if (G.visible(q) && G.isHearth(G.get(q))) return interact(q);
       if (G.visible(q) && G.needsBoat(q)) G.waterWarning();
       return;
     }

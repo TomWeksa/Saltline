@@ -55,10 +55,13 @@ const TileInspector = (() => {
     }
     const wait = G.harvestWait(f);
     if (wait != null) return datum('Gather', wait > 0 ? 'In ' + ceil(wait / 60) + ' h' : 'Ready');
+    if (G.isHearth(f)) {
+      const left = G.fireRemaining(p);
+      return datum('Fire', left ? heatDuration(left) + ' left' : 'Cold · add fuel', left ? 'good' : 'warn');
+    }
     if (f.built) return datum('Status', G.status(p));
     if (f.decor && Stock.fittings[f.k]) return datum('Salvage', G.canAlter(p) ? 'Can dismantle' : 'Occupied');
     if (f.action === 'bed') return datum('Use', 'Rest or sleep');
-    if (f.action === 'fire') return datum('Use', 'Cooking · heat');
     if (f.action === 'bench') return datum('Use', 'Crafting');
     return '';
   }

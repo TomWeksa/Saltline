@@ -27,8 +27,11 @@ const Work = (() => {
     if (current || pending) return;
     const screen = mode;
     Coop.send(command, (ok, reply) => {
-      if (!ok || mode !== screen) return;
-      if (command.op === 'work' && command.task === 'craft') IngredientChoice.reset();
+      if (mode !== screen) return;
+      if (!ok) {
+        if (screen === 'craft' && command.task === 'craft') recipeList(false, selected, currentTab, true);
+        return;
+      }
       run(job, () => true, back, null, reply.busy);
     });
   }
@@ -192,7 +195,7 @@ const Work = (() => {
     const free = at === 'Hand' && (defs[i].use || ['Aid', 'Food'].includes(defs[i].cat));
     let job = null;
     if (!free) {
-      const station = G.stationTile(at);
+      const station = G.stationTile(at, recipe.time);
       // A hand project can use a work surface without making it a requirement.
       const surface =
         station == null
@@ -224,12 +227,8 @@ const Work = (() => {
     const filter = currentTab;
     run(
       job,
-      () => {
-        if (!G.craft(n, serials)) return false;
-        IngredientChoice.reset();
-        return true;
-      },
-      () => recipeList(false, n, filter, true),
+      () => G.craft(n, serials),
+      () => IngredientChoice.complete(n, filter),
       { op: 'work', task: 'craft', key: n, parts: serials }
     );
   }

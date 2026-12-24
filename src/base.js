@@ -9,7 +9,7 @@ Object.assign(Journey.prototype, {
       (f.built ||
         (f.decor && !!Stock.fittings[f.k]) ||
         f.action === 'store' ||
-        ['bed', 'bench', 'pump', 'stove', 'machinery'].includes(f.k) ||
+        ['bed', 'bench', 'pump', 'fire', 'stove', 'machinery'].includes(f.k) ||
         Stock.cabinets.includes(f.k))
     );
   },
@@ -80,7 +80,7 @@ Object.assign(Journey.prototype, {
     }
     const outside = this.world.roofs[p] == null;
     const rain = outside && ['rain', 'storm', 'snow'].includes(exposure.weather);
-    const heat = this.dryingFire(p) || this.heated(p);
+    const heat = this.heaterAt(p) || this.fireMinutes(p, 2, f.items[0].t) > 0;
     if (this.groundAt(p) === 'm') f.wet = 90;
     else if (rain || this.roofGap(p)) f.wet = 36;
     else f.wet = this.baseAt(p)?.roof ? 0 : outside ? 5 : 7;
@@ -106,6 +106,11 @@ Object.assign(Journey.prototype, {
     const f = haul.object;
     if (f.items) this.freshen(f);
     if (f.pool) this.detachSalvage(f);
+    if (this.isHearth(f)) {
+      // A legacy load may have been saved mid-haul, before fuel was tracked.
+      f.fireUntil ??= 0;
+      this.restoreFire(f);
+    }
     if (f.k === 'bed' && f.decor) {
       delete f.decor;
       f.action = 'bed';
@@ -413,7 +418,7 @@ Object.assign(Journey.prototype, {
   },
   // Fuel efficiency depends on the individual piece of timber selected.
   logMinutes(o, base = this.baseAt()) {
-    return Math.round((base?.insulation ? 720 : 360) * (1 - o.w * 0.0075));
+    return Math.round((base?.insulation ? 720 : 360) * (1 - (o.w || 0) * 0.0075));
   },
   fitBase(op) {
     const lot = this.lotAt();
@@ -458,7 +463,9 @@ Object.assign(Journey.prototype, {
     if (op === 'claim') s.bases[lot.key] = { since: s.t, p: s.p };
     const base = s.bases[lot.key];
     if (op === 'stoke') {
-      base.heatUntil = Math.max(s.t + plan.time, base.heatUntil || 0) + this.logMinutes(parts[0], base);
+      base.heatUntil =
+        Math.max(s.t + (this.deferTime ? 0 : plan.time), base.heatUntil || 0) +
+        this.logMinutes(parts[0], base);
     } else if (op !== 'claim') {
       base[op] = true;
     }

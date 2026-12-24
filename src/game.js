@@ -122,6 +122,7 @@ let opts = {
   markers: false,
   tapMode: false,
   walkPad: false,
+  miniMap: false,
   zoom: 1,
   ...read('options'),
 };
@@ -469,11 +470,11 @@ function guide() {
     ],
     [
       'Explore',
-      'Press and hold to inspect a tile. Release to hide the details. Double-click or double-tap to walk or interact. On a touchscreen you can also tap once and choose an action above the toolbar. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
+      'Press and hold to inspect a tile. Release to hide the details. Double-click or double-tap to walk or interact. On a touchscreen you can also tap once and choose an action above the toolbar. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Point at a list to scroll with the wheel or arrows. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
     ],
     [
       'Telling the time',
-      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display by the mini map to open the newest unread message.',
+      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display below the weather to open the newest unread message.',
     ],
     [
       'Change clothes',
@@ -500,20 +501,24 @@ function guide() {
       'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil or pitch seals the surface of one item for three days. Use a waterproof bag to protect everything inside. Inspect stored supplies to check their own surroundings.',
     ],
     [
+      'Keeping warm overnight',
+      'Walk into a fire to add driftwood or charcoal from your pack or stores. Check the burn time against eight hours or dawn. A fire warms a bunk within two tiles on the same side of a wall. Moving a hearth keeps its fuel and burn time.',
+    ],
+    [
       'Firelight',
       'Craft a pitch torch under Tools. Stand near a campfire or inside a base with a lit stove and choose Light torch in inventory. It takes your weapon hand and extends your survey radius by four tiles. Snuff it to save fuel. Rest, stowing it, wading and exposed storms put the flame out.',
     ],
     [
       'Food, drink and treatment',
-      'Select a supply to see its effects. The solid bar shows your current level. Stripes show the expected change. Orange stripes warn of a loss or worsening illness. Check the numbers before eating salty food or drinking ditch water. Take supplies into your pack, pocket or hand to use them. Your inventory stays open after use.',
+      'Select a supply to see its effects. The solid bar shows your current level. Stripes show the expected change. Orange stripes warn of a loss or worsening illness. Check the numbers before eating salty food or drinking ditch water. Use food and aid directly in an open container, or use the batch you just made from the crafting window. Your inventory stays open after use.',
     ],
     [
       'Health and recovery',
-      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
+      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Warm, dry sleep can cure it. A snug night adds 25% to sleep recovery. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
     ],
     [
       'Weather and shelter',
-      'Check the words under the mini map to see whether you’re warming or cooling and how your gear is drying. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap it to switch to the mini map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
@@ -638,7 +643,7 @@ function paintHud() {
   const effects = carriedEffects();
   const stains = [
     S.bleed > 0 ? 'Bleeding' : '',
-    S.sick > 8 ? 'Ill' : '',
+    S.sick > 0 ? 'Ill · ' + ceil(S.sick) + '%' : '',
     load.ratio > 1 ? 'Overloaded' : '',
     S.stealth ? 'Quiet' : '',
     G.threat ? 'Danger' : '',
@@ -647,7 +652,7 @@ function paintHud() {
     btn(
       'aid',
       bars.map((a) => bar(...a)).join('') +
-        (S.hp < 99.5 || S.bleed || S.sick > 8 ? '<span class="triage">+ First aid</span>' : ''),
+        (S.hp < 99.5 || S.bleed || S.sick > 0 ? '<span class="triage">+ First aid</span>' : ''),
       'bars',
       false,
       'Health and first aid'
@@ -666,11 +671,11 @@ function paintHud() {
     (Coast.danger(G.world, S.p) >= 4 ? ' elevated' : '') +
     '">' +
     Districts.risk(G.world, S.p) +
-    ' risk</small>';
+    ' risk</small><small id="comfort-gain"></small>';
   const time = G.timeReading();
   weatherBar(time, effects);
   radioHud(time);
-  Paint.atlas($('#mini'), G, true);
+  BodyReading.hud(effects.c);
   const workshop = buildingInRange();
   const icons = [
     ['attack', torch ? 'litTorch' : G.equipped('hand')?.i || 'club', 'Space', 'Attack'],
@@ -1065,16 +1070,18 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
     : plans.map((r, k) => ({ ...r, k, icon: r.i, name: defs[r.i].name, desc: defs[r.i].desc }));
   const list = [];
   const stock = G.stock();
+  const fire = build ? 0 : G.fireMinutes(S.p, 3);
   for (const r of recipes) {
     if (!build && filter !== 'All' && filter !== 'Ready' && filter !== r.at && filter !== defs[r.i].cat)
       continue;
     const ingredients = Object.keys(r.req).map((i) => defs[i].name);
     if (query && ![r.name, ...ingredients].some((n) => n.toLowerCase().includes(query))) continue;
     const parts = IngredientChoice.selected(r, stock);
-    r.ok = !!parts && G.station(r.at) && G.powered(r.at);
-    if (filter === 'Ready' && !r.ok) continue;
+    if (!build) Object.assign(r, G.project(r, parts));
+    r.ok = !!parts && G.station(r.at) && G.powered(r.at) && (r.at !== 'Fire' || fire >= r.time);
+    // Spending the last ingredient must not hide the finished batch in Ready.
+    if (filter === 'Ready' && !r.ok && !(j === r.k && IngredientChoice.justMade(r.k))) continue;
     if (!build) {
-      Object.assign(r, G.project(r, parts));
       const others = plans.filter((p) => p.i === r.i);
       if (others.length > 1) {
         const key =
@@ -1116,13 +1123,37 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
       Traits.apply(sample, Traits.preview(sel, parts));
     }
     detail =
-      '<div class="scroll"><div class="itemtop">' +
+      '<div class="itemtop recipe-top">' +
       picture(sel.icon) +
       '<div>' +
       tag(sel.at + ' · ' + sel.time + ' min') +
       '<h3>' +
       sel.name +
-      '</h3></div></div>' +
+      '</h3></div>' +
+      mainBtn(
+        build ? 'place:' + sel.k : 'makeitem:' + sel.k,
+        build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
+        !sel.ok
+      ) +
+      '</div>' +
+      IngredientChoice.requirements(sel, stock) +
+      '<div class="scroll">' +
+      (build ? '' : IngredientChoice.result(sel.k)) +
+      (!G.station(sel.at)
+        ? '<p class="warn">Stand within three squares of a ' +
+          sel.at.toLowerCase() +
+          '.</p>' +
+          (Almanac.stations[sel.at]
+            ? btn('facility:' + Almanac.stations[sel.at], 'View building', 'small')
+            : '')
+        : sel.at === 'Fire' && fire < sel.time
+          ? '<p class="warn">Add fuel to keep the fire lit for the whole recipe.</p>'
+          : '') +
+      (Almanac.watts[sel.at]
+        ? line('Power cost', Almanac.watts[sel.at] + ' units') +
+          (!G.powered(sel.at) ? text('Charge a bank within nine tiles of the machine.') : '')
+        : '') +
+      IngredientChoice.panel(sel, stock) +
       text(sel.desc) +
       (!build
         ? '<div class="numbers">' +
@@ -1131,27 +1162,8 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
           strength(sample) +
           '</div>'
         : '') +
-      section('Materials', IngredientChoice.panel(sel, stock) + needs(sel.req, stock, parts)) +
-      (!G.station(sel.at)
-        ? '<p class="warn">Stand within three squares of a ' +
-          sel.at.toLowerCase() +
-          '.</p>' +
-          (Almanac.stations[sel.at]
-            ? btn('facility:' + Almanac.stations[sel.at], 'View building', 'small')
-            : '')
-        : '') +
-      (Almanac.watts[sel.at]
-        ? line('Power cost', Almanac.watts[sel.at] + ' units') +
-          (!G.powered(sel.at) ? text('Charge a bank within nine tiles of the machine.') : '')
-        : '') +
+      section('Material sources', needs(sel.req, stock, parts)) +
       storageNote() +
-      '</div>' +
-      '<div class="foot">' +
-      mainBtn(
-        build ? 'place:' + sel.k : 'makeitem:' + sel.k,
-        build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
-        !sel.ok
-      ) +
       '</div>';
   } else
     detail = text(
@@ -1179,7 +1191,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
             filter
           )) +
       split(body || text('No matching recipes.'), detail),
-    'wide',
+    'wide recipes',
     retain
   );
   if (!build) {
@@ -1209,11 +1221,10 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       '</div>' +
       (p >= 0 ? HomeLife.link(p) : '') +
       tentControls(roll) +
+      sleepAdvice() +
       (Coop.active
-        ? text(
-            'Everyone online must agree to speed up time. Anyone can wake the crew. Rest for one hour in place or find a bunk or tent to sleep longer.'
-          )
-        : sleepAdvice()) +
+        ? text('Your estimates assume uninterrupted rest. Everyone online must agree. Anyone can wake the crew.')
+        : '') +
       (G.restMode() === 'sit' && G.seating()
         ? line(
             'Short rest',
@@ -1532,6 +1543,7 @@ function interact(p, direct = false) {
     if (G.recoverCart(p) && !finish()) play();
     return;
   }
+  if (G.isHearth(f) && !(direct && f.items?.length)) return firePanel(p);
   if (f?.k === 'clothesRack' && direct) return Clothes.open(p);
   if (direct && f?.items?.length && HomeLife.capacity(f)) {
     if (Coop.active) return Coop.open(p);
@@ -1552,8 +1564,7 @@ function interact(p, direct = false) {
     return inventory(0, p);
   }
   if (f.action === 'bed' || ['chair', 'sofa', 'table'].includes(f.k)) return bedMenu(p);
-  if (f.action === 'bench' || f.action === 'fire')
-    return recipeList(false, null, f.action === 'fire' ? 'Food' : 'All');
+  if (f.action === 'bench') return recipeList(false, null, 'All');
   if (f.action === 'trade') return trade(f.s >> 2);
   if (f.action === 'log') {
     if (Coop.active) return Coop.open(p, true);
@@ -1926,7 +1937,7 @@ function respond(a) {
       break;
     case 'heal':
     case 'use':
-      useSupply(o, k === 'heal');
+      useSupply(n, k === 'heal');
       break;
     case 'gear':
       inventory(n);
@@ -2045,6 +2056,9 @@ function respond(a) {
     case 'ingredients':
       IngredientChoice.open();
       break;
+    case 'craftresult':
+      IngredientChoice.act(n, u);
+      break;
     case 'place':
       buildingParts = mode === 'build' ? IngredientChoice.serials(v) : null;
       if (mode === 'build' && !buildingParts) return note('Check the materials for this build.', 'warn');
@@ -2122,6 +2136,11 @@ function respond(a) {
       if (ok && !finish()) play();
       break;
     }
+    case 'bodyView':
+      opts.miniMap = !opts.miniMap;
+      write('options',opts);
+      BodyReading.hud(G.conditions());
+      break;
     case 'map':
       map();
       break;

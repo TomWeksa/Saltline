@@ -852,11 +852,16 @@ const Props = (() => {
         box(6, 0, 20, 21, 8, iron);
         trim(8, 9, 13, 10, iron);
         r(10, 11, 9, 6, ink);
-        oval(11, 13, 7, 4, red[2]);
-        r(12, 13, 2, 3, red[3]);
-        r(16, 12, 1, 4, red[3]);
-        r(12, 15, 5, 2, gold[3]);
-        r(14, 14, 2, 2, amber);
+        if (!open) {
+          oval(11, 13, 7, 4, red[2]);
+          r(12, 13, 2, 3, red[3]);
+          r(16, 12, 1, 4, red[3]);
+          r(12, 15, 5, 2, gold[3]);
+          r(14, 14, 2, 2, amber);
+        } else {
+          r(11, 15, 7, 1, iron[1]);
+          r(13, 14, 3, 1, iron[2]);
+        }
         r(21, 13, 3, 2, ink);
         dot(22, 13, iron[4]);
         r(5, 7, 22, 2, ink);
@@ -871,7 +876,7 @@ const Props = (() => {
         r(13, -6, 3, 3, ink);
         r(7, -3, 3, 2, ink);
         r(18, -3, 3, 2, ink);
-        halo(14, 15, 13, '#ff832f54');
+        if (!open) halo(14, 15, 13, '#ff832f54');
         break;
       }
       case 'bed': {
@@ -986,6 +991,15 @@ const Props = (() => {
           const p = [pine[3], oak[2], oak[1], ink][i];
           line(8, 12 + i, 22, 19 + i, p);
           line(8, 19 + i, 22, 12 + i, p);
+        }
+        if (open) {
+          oval(10, 13, 12, 6, iron[1]);
+          line(11, 14, 19, 18, ink);
+          line(12, 18, 18, 13, coal);
+          dot(14, 16, salt[2]);
+          dot(17, 15, salt[3]);
+          dot(19, 17, salt[1]);
+          break;
         }
         oval(9, 10, 14, 11, red[1]);
         for (const [x, y, w, h] of [

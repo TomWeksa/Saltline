@@ -48,17 +48,18 @@ function needsTreatment(after) {
   return Object.keys(after).some((k) => after[k] !== S[k]);
 }
 
-// Loot can be compared in place. Using a supply still requires carrying it.
-function supplyControl(o, carried) {
+// Craft results and open storage use the same preview as the field kit.
+function supplyControl(o, action = 'use:' + o.n) {
   const d = defs[o.i],
-    after = G.previewUse(o);
-  if (!after) return carried ? mainBtn('use:' + o.n, d.use, d.cat === 'Aid' && !o.d) : '';
+    mug = o.i === 'mug',
+    after = mug ? HomeLife.sipVitals(G, o) : G.previewUse(o);
+  if (!after) return mug ? '' : mainBtn(action, d.use, d.cat === 'Aid' && !o.d);
   const meters = useMeters(o, after);
-  if (!carried) return '<div class="stored-use">' + tag('If used') + meters + '</div>';
   const unneeded = d.use === 'Treat' && !needsTreatment(after);
+  const verb = mug ? 'Drink' : d.use;
   return btn(
-    'use:' + o.n,
-    '<span class="use-verb">' + (unneeded ? 'No need' : d.use + svg('next')) + '</span>' + meters,
+    action,
+    '<span class="use-verb">' + (unneeded ? 'No need' : verb + svg('next')) + '</span>' + meters,
     'primary supply-use',
     unneeded
   );
@@ -82,21 +83,44 @@ function treatmentButton(o) {
   );
 }
 
+function supplySource(n) {
+  return mode === 'loot' && !G.item(n) ? lootP : -1;
+}
+
 // Commit once, before drawing feedback. In co-op the host rolls for illness
 // and returns the resulting meters before the animation starts.
-function useSupply(o, firstAid) {
-  if (!o || (firstAid && defs[o.i].use !== 'Treat')) return;
-  const control = ui.querySelector('[data-a="' + (firstAid ? 'heal:' : 'use:') + o.n + '"]');
+function useSupply(n, firstAid, redraw, action = (firstAid ? 'heal:' : 'use:') + n, p = supplySource(n)) {
+  const control = ui.querySelector('[data-a="' + action + '"]');
   if (!control || control.disabled) return;
-  // Stay in this filter and container. Prefer the next matching serving,
-  // otherwise the row occupying the same position in the refreshed list.
-  const visible = $$('.item-list .movable').map((row) => Number(row.dataset.a.split(':')[1]));
-  const at = visible.indexOf(o.n);
-  const alternatives = [...visible.slice(at + 1), ...visible.slice(0, at).reverse()];
-  const next = alternatives.find((n) => G.item(n)?.i === o.i) ?? alternatives[0] ?? openBagId;
-  function resume() {
+  const o = G.usableItem(n, p);
+  const place = lootP,
+    original = G.get(place)?.k,
+    bag = openBagId,
+    filter = currentTab;
+  function refresh(selected) {
+    if (redraw) return redraw();
     if (firstAid) return aidPanel(true);
-    inventory(next, lootP, currentTab, true);
+    // Finishing a loose pile can uncover another container. Return to the
+    // pack instead of silently opening the new fixture underneath it.
+    const here = original && G.openStorage(place)?.k === original ? place : -1;
+    inventory(selected, here, filter, true, bag);
+  }
+  if (!o || (firstAid && defs[o.i].use !== 'Treat')) {
+    note('That supply has moved or is out of reach.', 'warn');
+    return refresh(n);
+  }
+  // Stay in this filter and container. Prefer another serving from this
+  // same source, then a neighbouring row. An emptied mug stays selected.
+  const visible = $$('.item-list .movable')
+    .map((row) => Number(row.dataset.a.split(':')[1]))
+    .filter((id) => supplySource(id) === p);
+  const at = visible.indexOf(n);
+  const alternatives = [...visible.slice(at + 1), ...visible.slice(0, at).reverse()];
+  const next =
+    o.i === 'mug' ? n : (alternatives.find((id) => G.usableItem(id, p)?.i === o.i) ?? alternatives[0] ?? bag);
+  function resume() {
+    refresh(next);
+    if (redraw || firstAid) return;
     const list = $('.item-list');
     const row = list?.querySelector('.sel');
     if (!row) return;
@@ -107,12 +131,14 @@ function useSupply(o, firstAid) {
   }
   const before = Object.fromEntries([...bars.map(([k]) => k), 'bleed', 'sick'].map((k) => [k, S[k]]));
   if (Coop.active) {
-    return CrewPacking.send({ op: 'use', n: o.n }, (ok) => {
-      if (!ok) return firstAid ? aidPanel(true) : inventory(o.n, lootP, currentTab, true);
+    return CrewPacking.send({ op: 'use', n, p }, (ok) => {
+      if (!ok) return refresh(n);
+      if (!control.isConnected) return refresh(next);
       animateSupply(control, firstAid, before, resume);
     });
   }
-  if (!G.use(o) || finish()) return;
+  if (!G.use(o, p)) return refresh(n);
+  if (finish()) return;
   animateSupply(control, firstAid, before, resume);
 }
 
@@ -159,6 +185,7 @@ function animateSupply(control, firstAid, before, resume) {
     if (progress < 1) return requestAnimationFrame(draw);
     setTimeout(() => {
       if (!control.isConnected) return;
+      ui.inert = false;
       resume();
     }, 240);
   }

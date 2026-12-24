@@ -463,6 +463,10 @@ Object.assign(Journey.prototype, {
           ? 'Solar · on'
           : Math.ceil((f.powerUntil - this.s.t) / 60) + ' h left'
         : 'No power';
+    if (this.isHearth(f)) {
+      const left = this.fireRemaining(p);
+      return left ? Math.floor(left / 60) + ' h ' + (left % 60) + ' min of fuel' : 'Cold · add fuel';
+    }
     if (f.k === 'heater') return f.on ? (f.active ? 'Warm' : 'No power') : 'Off';
     if (f.k === 'beehive') return Math.floor(f.honey) + '% honey';
     return f.up ? 'Improved' : 'Ready';

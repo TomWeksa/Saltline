@@ -907,7 +907,8 @@ const Paint = (() => {
     if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
-    Props.draw(c, f.k, u, v, frame, !!f.items && !f.items.length, f.items);
+    const empty = f.action === 'fire' ? !(f.fireUntil > minute) : !!f.items && !f.items.length;
+    Props.draw(c, f.k, u, v, frame, empty, f.items);
     HomeLife.surface(c, f, u, v, time, minute);
   }
 
@@ -1416,7 +1417,8 @@ const Paint = (() => {
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i, u - 16, v - 20);
           } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered);
-          if (f.k === 'fire' && !reduced)
+          const lit = f.action === 'fire' && f.fireUntil > s.t;
+          if (lit && f.k === 'fire' && !reduced)
             for (let n = 0; n < 6; n++) {
               const life = (time * 0.62 + n * 0.21) % 1;
               rect(
@@ -1428,8 +1430,8 @@ const Paint = (() => {
                 1
               );
             }
-          if (f.k === 'fire' || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
-            lights.push([u, v - (f.k === 'lamp' ? 41 : 9), f.k === 'fire']);
+          if (lit || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
+            lights.push([u, v - (f.k === 'lamp' ? 41 : 9), lit]);
           if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
           if (interactive(f) && (!f.decor || hints || q === inspected)) {
             const done =

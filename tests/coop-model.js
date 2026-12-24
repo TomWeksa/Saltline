@@ -189,3 +189,74 @@ assert(!a2.s.haul);
 assert(!a2.s.bag.some((o) => o.n === bandage.n));
 assert(a2.get(clearings[0] + 1)?.k === 'bag');
 console.log('PASS · Independent exploration, simultaneous animal attacks and local collapse');
+
+// Two survivors have the same bag open while one has no carrying capacity.
+// Actions always resolve the exact source, even if its contents change.
+{
+  const packing = require('../server/packing');
+  const p = clearings[1];
+  a2.s.p = p;
+  a2.s.beasts = [];
+  a2.reveal();
+  b2.reveal();
+  const make = (i) => a2.create(i, 'Storage fixture', 100, 100, 0, false);
+  const [pack, inner, drink, aid, mug, book] = ['pack', 'drybag', 'water', 'bandage', 'mug', 'manual'].map(
+    make
+  );
+  const items = [pack, inner, drink, aid, mug, book];
+  inner.bagId = pack.n;
+  for (const o of [drink, aid, mug, book]) o.bagId = inner.n;
+  const f = { k: 'chest', action: 'store', items, wet: 0 };
+  a2.change(p, f);
+  const use = (g, o, tile = p) => packing(g, { op: 'use', n: o.n, p: tile });
+  a2.s.water = b2.s.water = 10;
+  for (let j = 0; j < 50; j++) a2.s.bag.push(make('wood'));
+  assert(!a2.fits(drink, items));
+  const load = a2.load().kg;
+  assert(!use(a2, drink, -1));
+  assert(!use(a2, drink, p + 10));
+  assert(!a2.use({ ...drink }, p));
+  f.lock = true;
+  assert(!use(a2, drink));
+  delete f.lock;
+  f.pool = 'food';
+  assert(!use(a2, drink));
+  f.opened = a2.s.t;
+  f.cargo = {};
+  assert(!use(a2, drink));
+  delete f.cargo;
+  inner.bagId = drink.n;
+  assert(!use(a2, drink));
+  inner.bagId = pack.n;
+  a2.seen[p] = 0;
+  assert(!use(a2, drink));
+  a2.seen[p] = 1;
+  assert.equal(a2.s.water, 10);
+  assert(use(a2, drink));
+  assert.equal(a2.s.water, 58);
+  assert.equal(a2.load().kg, load);
+  assert(!use(b2, drink));
+  assert.equal(b2.s.water, 10);
+  b2.s.hp = 40;
+  b2.s.bleed = 8;
+  assert(use(b2, aid));
+  assert.equal(b2.s.hp, 52);
+  assert.equal(b2.s.bleed, 0);
+  assert(!use(a2, aid));
+  Object.assign(mug, { waterMl: 350, liquid: 'rain' });
+  assert(!use(b2, mug));
+  mug.liquid = 'water';
+  assert(use(b2, mug));
+  assert(!mug.waterMl && items.includes(mug));
+  assert.equal(b2.s.water, 44);
+  const command = { op: 'study', n: book.n, p };
+  assert(packing(b2, command));
+  assert(!packing(a2, command));
+  assert.deepEqual(items, [pack, inner, mug, book]);
+  const apple = make('apple');
+  a2.change(p, { k: 'pile', wet: 0, items: [apple], under: f });
+  assert(use(a2, apple));
+  assert.equal(a2.get(p), f);
+  assert(!use(a2, apple));
+}
+console.log('PASS · Direct use in shared nested storage, load limits, stale requests and pile cleanup');

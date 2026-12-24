@@ -114,6 +114,7 @@ function execute(g, c, context) {
     case 'checktrap':
     case 'honey':
     case 'heater':
+    case 'stoke':
       break;
     default:
       return packing(g, c) ?? false;
@@ -154,6 +155,8 @@ function execute(g, c, context) {
       return g.setTrap(p, key);
     case 'checktrap':
       return f.k === 'net' && g.checkTrap(p);
+    case 'stoke':
+      return Number.isInteger(c.n) && g.stokeFire(p, c.n);
     case 'heater':
       if (f.k !== 'heater') return false;
       f.on = !f.on;

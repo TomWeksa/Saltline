@@ -1158,7 +1158,7 @@ const Stock = (() => {
       { wood: 2, nails: 1 },
       'Craft from its contents within four tiles or throughout your claimed building.',
     ],
-    fire: ['Campfire', 'wood', { wood: 2 }, 'Cook meals, dry out and purify water.'],
+    fire: ['Campfire', 'wood', { wood: 2 }, 'Cook, dry gear and warm a bunk within two tiles. Add driftwood or charcoal to keep it lit.'],
     bench: [
       'Work bench',
       'toolkit',

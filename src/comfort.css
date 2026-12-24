@@ -1,0 +1,121 @@
+/* The two views share the old chart footprint. The district remains a map button. */
+#local #locator {
+  flex-direction: row;
+  gap: 4px;
+  padding: 4px;
+}
+#locator #place,
+#body-view {
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+}
+#locator #place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#locator #place:hover,
+#body-view:hover {
+  background: #97d5c30e;
+  border-color: #71928c;
+}
+#body-view {
+  flex: 0 0 auto;
+  position: relative;
+}
+#body-icon,
+.body-reading {
+  width: 106px;
+  height: 79px;
+  display: block;
+}
+svg.body-reading {
+  fill: none;
+  stroke: none;
+  background: #102128;
+}
+.view-flip {
+  position: absolute;
+  top: -3px;
+  right: 13%;
+  font: 14px Mono;
+  color: #eef4df;
+  text-shadow: 1px 1px #142323;
+}
+#comfort-gain {
+  font: 11px/1.2 Mono;
+}
+#comfort-gain.cool {
+  color: #a8d7e4;
+}
+.body-detail {
+  display: grid;
+  grid-template-columns: minmax(80px, 34%) 1fr;
+  gap: 12px;
+  margin: 10px 0;
+  align-items: center;
+}
+.body-detail .body-reading {
+  width: 100%;
+  height: auto;
+}
+.body-detail .line {
+  font-size: 14px;
+  padding-block: 4px;
+}
+.rest-state {
+  margin-top: 10px;
+  border-left: 2px solid #d7ad71;
+  padding: 3px 12px 6px;
+  background: #0d1e227d;
+}
+.rest-state .line {
+  padding-block: 3px;
+}
+.sleepchoices .sleep {
+  min-width: 0;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.sleepchoices .sleep > b {
+  font-size: 13px;
+}
+.sleepchoices .sleep .tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.03em;
+}
+@media (max-width: 900px), (max-height: 550px) {
+  #body-icon,
+  #body-icon .body-reading {
+    width: 74px;
+    height: 55px;
+  }
+  #comfort-gain {
+    font-size: 10px;
+  }
+  #locator #place b {
+    font-size: 17px;
+    line-height: 1;
+  }
+  #locator #place {
+    gap: 1px;
+  }
+}
+@media (max-width: 410px) {
+  #body-icon,
+  #body-icon .body-reading {
+    width: 65px;
+    height: 50px;
+  }
+  #locator #place .tag,
+  #comfort-gain,
+  #place .risk {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+}

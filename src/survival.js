@@ -190,17 +190,25 @@ Object.assign(Journey.prototype, {
   },
   // Animate the actual station supplying the upgrade or power. A portable
   // tool roll and hand recipes have no fixed point in the world.
-  stationTile(at) {
+  stationTile(at, minutes = 0) {
     const action = at === 'Fire' ? 'fire' : at === 'Bench' ? 'bench' : Almanac.stations[at];
     if (!action) return null;
-    const sites = this.nearby(3).filter(([, f]) => f.action === action);
+    const sites = this.nearby(3).filter(([q, f]) => {
+      if (f.action !== action) return false;
+      if (action !== 'fire') return true;
+      // One fire must last the entire batch to supply its own upgrades.
+      const duration = Math.ceil(minutes * (1 - (f.bonuses?.batchTime || 0) / 100));
+      return this.fireReaches(q) && this.fireRemaining(q) >= duration;
+    });
     if (sites.length > 1)
       sites.sort(([, a], [, b]) => (b.bonuses?.batchTime || 0) - (a.bonuses?.batchTime || 0));
     const cost = Almanac.watts[at];
     if (cost) return sites.find(([p]) => this.bank(p)?.charge >= cost)?.[0] ?? null;
     const site = sites.find(([, f]) => f.up) || sites[0];
     if (site) return site[0];
-    return at === 'Fire' && this.baseAt()?.heatUntil > this.s.t ? this.lotAt().flue : null;
+    return at === 'Fire' && this.baseAt()?.heatUntil >= this.s.t + Math.max(1, minutes)
+      ? this.lotAt().flue
+      : null;
   },
   // Reach is measured from Mae to the station. The cable run starts at
   // that station, even when Mae stands on the far side of its work area.
@@ -382,16 +390,85 @@ Object.assign(Journey.prototype, {
   heated(p = this.s.p) {
     return this.baseAt(p)?.heatUntil > this.s.t || this.heaterAt(p);
   },
-  // A campfire or free-standing iron stove can warm a nearby chest.
-  // Heating through a wall still requires a heater inside that building.
-  dryingFire(p) {
-    const lot = this.lotAt(p);
-    for (let j = -2; j <= 2; j++)
-      for (let i = -2; i <= 2; i++) {
-        const q = p + i + Coast.W * j;
-        if (this.get(q)?.action === 'fire' && this.lotAt(q) === lot && Coast.range(p, q) <= 2) return true;
-      }
-    return false;
+  // An absolute deadline travels with each fixture, even in tow. Only fires
+  // standing in the world supply heat. The map is a derived clock index.
+  isHearth(f) {
+    return f?.k === 'fire' || f?.k === 'stove';
+  },
+  restoreFire(f) {
+    f.action = 'fire';
+    delete f.decor;
+    if (!Number.isFinite(f.fireUntil)) f.fireUntil = this.s.t + 360;
+  },
+  trackFire(p, f) {
+    if (this.isHearth(f)) this.restoreFire(f);
+    if (f?.fireUntil > this.s.t) this.fires.add(p);
+    else this.fires.delete(p);
+  },
+  initialiseFires() {
+    this.fires = new Set();
+    const s = this.s;
+    // The starting fire has one dry log. Other abandoned hearths start
+    // cold. Saved fires without a deadline get one final, finite burn.
+    const hearth = this.world.start + 1 - Coast.W;
+    for (const key in this.world.objects) {
+      const f = this.get(key);
+      if (!this.isHearth(f)) continue;
+      const p = Number(key);
+      if (!(p in s.changes)) f.fireUntil = p === hearth ? 450 + 360 : 0;
+      this.trackFire(p, f);
+    }
+    const load = s.haul?.object;
+    if (this.isHearth(load)) {
+      load.fireUntil ??= 0;
+      this.restoreFire(load);
+    }
+  },
+  fireRemaining(p, time = this.s.t) {
+    const f = this.get(p);
+    return f?.action === 'fire' ? Math.max(0, (f.fireUntil || 0) - time) : 0;
+  },
+  fireReaches(q, p = this.s.p, time = this.s.t) {
+    return this.fireRemaining(q, time) > 0 && this.lotAt(q) === this.lotAt(p);
+  },
+  // Separate fires burn concurrently. The last one to go out determines
+  // the length of cover, including the flue stove throughout its building.
+  fireMinutes(p = this.s.p, radius = 2, time = this.s.t, includeFlue = true) {
+    let minutes = includeFlue ? Math.max(0, (this.baseAt(p)?.heatUntil || 0) - time) : 0;
+    for (const q of this.fires) {
+      const left = this.fireRemaining(q, time);
+      if (left > minutes && Coast.range(p, q) <= radius && this.lotAt(q) === this.lotAt(p)) minutes = left;
+    }
+    return minutes;
+  },
+  dryingFire(p, time = this.s.t) {
+    return this.fireMinutes(p, 2, time, false) > 0;
+  },
+  fuelMinutes(item) {
+    if (item.i === 'wood') return this.logMinutes(item, null);
+    if (item.i === 'charcoal') return Math.round(this.logMinutes(item, null) / 3);
+    return 0;
+  },
+  stokeFire(p, n) {
+    const f = this.get(p);
+    if (!this.isHearth(f) || Coast.range(p, this.s.p) > 1 || this.lotAt(p) !== this.lotAt())
+      return this.fail('Stand beside the fire on the same side of the wall.');
+    const left = this.fireRemaining(p);
+    if (left > 720) return this.fail('Let the fire burn down before adding more.');
+    const stock = this.stock();
+    const fuel = stock.find((o) => o.n === n);
+    if (!fuel || !this.fuelMinutes(fuel) || !this.available(fuel, stock))
+      return this.fail('That fuel is no longer available.');
+    const duration = this.fuelMinutes(fuel);
+    this.remove(fuel);
+    // Solo tending takes three minutes. Shared worlds advance on their own
+    // clock, so there is no extra three-minute allowance per log there.
+    const delay = this.deferTime ? 0 : 3;
+    f.fireUntil = this.s.t + Math.max(left, delay) + duration;
+    this.change(p, f);
+    this.advance(3);
+    this.log((left ? 'Added ' : 'Lit with ') + Stock.defs[fuel.i].name.toLowerCase() + '.', 'craft');
+    return true;
   },
   // Extend the existing cabinet drying interval only for minutes actually
   // powered. Settle the previous, colder interval first. Hanging clothes

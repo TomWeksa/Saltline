@@ -3,15 +3,124 @@
 // A recipe panel owns one preview. The dialog edits a private draft. Only
 // serials leave the panel, so the model can check them again before crafting.
 const IngredientChoice = (() => {
-  let current, manual;
+  let current, manual, batch;
   function reset() {
-    current = manual = null;
+    current = manual = batch = null;
   }
   function selected(r, stock = G.stock()) {
     return G.ingredients(r.req, null, stock, manual && manual.key === r.k ? manual.ids : null);
   }
   function serials(key) {
     return current && current.recipe.k === key && current.ids ? current.ids.slice() : null;
+  }
+
+  // Both the immediate field action and the last frame of a work scene
+  // arrive here, after the authoritative survivor snapshot has changed.
+  function complete(key, filter) {
+    reset();
+    if (S.lastCraft?.key === key) batch = S.lastCraft;
+    recipeList(false, key, filter, true);
+    $('.left .sel')?.scrollIntoView({ block: 'nearest' });
+    const detail = $('.right .scroll');
+    if (detail) detail.scrollTop = 0;
+  }
+
+  const justMade = (key) => !!batch && batch.key === key;
+  function output(key) {
+    if (!justMade(key)) return [];
+    const ids = new Set(batch.ids);
+    const made = (o) => o.i === plans[key].i && ids.has(o.n);
+    const pieces = S.bag.filter(made).map((o) => ({ o }));
+    if (pieces.length < ids.size) {
+      for (const p of [S.p, ...Coast.neighbours(S.p)]) {
+        const pile = G.openStorage(p);
+        if (pile?.k === 'pile') {
+          for (const o of pile.items) if (made(o)) pieces.push({ o, p });
+        }
+      }
+    }
+    return pieces;
+  }
+
+  function controls({ o, p }) {
+    const d = defs[o.i],
+      action = 'craftresult:' + o.n + ':';
+    if (d.use) return supplyControl(o, action + 'use');
+    if (p != null) return btn(action + 'pile', 'View pile');
+    if (G.isBag(o)) return btn('openbag:' + o.n, 'Open bag');
+    if (['radio', 'laptop', 'phone'].includes(o.i)) return btn('radio', 'Open radio');
+    if (o.i === 'rod') return btn('shore', 'Fishing');
+    if (o.i === 'tent') return btn('campmenu:' + o.n, 'Pitch tent…');
+    if (o.i === 'trap') return btn('facility:net', 'Build snare');
+    if (!d.slot || d.slot === 'tool') return btn('gear:' + o.n, 'Inspect');
+    const worn = G.worn(o);
+    const equip = btn(action + 'equip', worn ? 'Equipped' : d.slot === 'hand' ? 'Wield' : 'Equip', '', worn);
+    if (!d.burn) return equip;
+    return (
+      equip +
+      (o.lit
+        ? btn(action + 'extinguish', 'Snuff torch')
+        : btn(action + 'ignite', 'Light torch', '', !!G.ignitionError(o)))
+    );
+  }
+
+  function result(key) {
+    const pieces = output(key);
+    if (!pieces.length) return '';
+    const onGround = pieces.filter(({ p }) => p != null).length;
+    const count = [
+      pieces.length > onGround && pieces.length - onGround + ' carried',
+      onGround && onGround + ' on ground',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return '<div class="craft-result">' + tag('Just made · ' + count) + controls(pieces[0]) + '</div>';
+  }
+
+  function act(n, op) {
+    const key = current?.recipe.k;
+    if (mode !== 'craft' || !justMade(key)) return;
+    const redraw = () => {
+      if (mode === 'craft' && current?.recipe.k === key) recipeList(false, key, currentTab, true);
+    };
+    const piece = output(key).find(({ o }) => o.n === n);
+    if (!piece) {
+      note('That item is no longer here.', 'warn');
+      return redraw();
+    }
+    const { o, p } = piece;
+    if (op === 'use') return useSupply(n, false, redraw, 'craftresult:' + n + ':use', p);
+    if (op === 'pile' && p != null) return inventory(n, p);
+    if (p != null || !['equip', 'ignite', 'extinguish'].includes(op)) return;
+    if (Coop.active) return CrewPacking.send({ op, n }, redraw);
+    G[op](o);
+    if (!finish()) redraw();
+  }
+
+  function requirements(r, stock) {
+    const rows = Object.entries(r.req).map(([i, need]) => {
+      const have = stock.filter((o) => o.i === i && G.available(o, stock)).length;
+      return (
+        '<div>' +
+        picture(i) +
+        '<span>' +
+        defs[i].name +
+        '</span><b class="' +
+        (have >= need ? 'good' : 'warn') +
+        '">' +
+        have +
+        ' / ' +
+        need +
+        '</b></div>'
+      );
+    });
+    return (
+      '<div class="recipe-materials">' +
+      tag('Materials · have / need') +
+      '<div class="recipe-counts">' +
+      rows.join('') +
+      '</div></div>'
+    );
   }
 
   const special = (o) => !!o.traits?.length;
@@ -234,5 +343,5 @@ const IngredientChoice = (() => {
     document.body.append(dialog);
     dialog.showModal();
   }
-  return { reset, selected, serials, panel, open };
+  return { reset, selected, serials, panel, open, complete, justMade, result, act, requirements };
 })();

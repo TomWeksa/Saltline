@@ -29,6 +29,22 @@ def check_fit(p, selector):
     assert not p.errors, p.errors
 
 
+def check_materials(p):
+    check_fit(p, ".recipe-materials")
+    assert p.js("""() => {
+        const req = mode === 'build' ? structures[selected][2] : plans[selected].req;
+        const area = $('.recipes .right').getBoundingClientRect();
+        const rows = $$('.recipe-counts > div');
+        return rows.length === Object.keys(req).length && rows.every((row,index) => {
+            const bounds = row.getBoundingClientRect(), id = Object.keys(req)[index];
+            return bounds.top >= area.top && bounds.bottom <= area.bottom &&
+                row.clientWidth + 1 >= row.scrollWidth &&
+                row.textContent.includes(defs[id].name) &&
+                row.querySelector('b').textContent.endsWith('/ ' + req[id]);
+        });
+    }""")
+
+
 def fixture(p):
     return p.js("""() => {
         opts.reduce=true;
@@ -140,6 +156,7 @@ def build(p, stock):
     page, js, click = p.page, p.js, p.click
     click("build")
     click("choose:clothesRack")
+    check_materials(p)
     click("ingredients")
     check_fit(p, ".parts-picker")
     replace(p, x, z)
@@ -230,6 +247,54 @@ def clothing(p, stock, pos, knit):
     print("PASS · rack appearance, rename, hang, full swap, pack and reload", flush=True)
 
 
+def craft_results(p):
+    page, js, click = p.page, p.js, p.click
+    old, bandages, club, phone = js("""() => {
+        S.beasts = [];
+        S.rules.live = false;
+        S.hp = 40;
+        S.bag = [];
+        S.kit = {};
+        const older = G.create('bandage', 'Existing supply', 100, 100, 0, false);
+        for (const o of [G.create('pack', 'Fixture'), older, G.create('linen', 'Fixture'), G.create('wood', 'Fixture')])
+            if (!G.give(o)) throw Error('Craft result fixture needs room');
+        play();
+        return [older.n, plans.findIndex(r => r.i === 'bandage' && r.req.linen),
+            projectId('club'), projectId('phone')];
+    }""")
+    click("craft")
+    for width, height in ([(320, 568), (568, 320), (360, 740)] if p.touch else [(1280, 720)]):
+        page.set_viewport_size({"width": width, "height": height})
+        click(f"choose:{phone}")
+        check_materials(p)
+        assert page.locator(".recipe-counts > div").count() == 5
+    click("crafttab:Ready")
+    page.locator("#recipeQuery").fill("linen")
+    click(f"choose:{bandages}")
+    click(f"makeitem:{bandages}")
+    first, second, third = js("S.lastCraft.ids")
+    assert js("selected") == bandages and page.locator("#recipeQuery").input_value() == "linen"
+    assert p.button(f"makeitem:{bandages}").is_disabled()
+    assert page.locator(".craft-result .use-meter[data-vital='hp']").is_visible()
+    hp = js("S.hp")
+    click(f"craftresult:{first}:use")
+    page.wait_for_function("!ui.inert")
+    p.mode("craft")
+    assert js("S.hp") > hp and js("selected") == bandages
+    assert js("ids => ids.map(n => !!G.item(n))", [old, first, second, third]) == [True, False, True, True]
+    assert p.button(f"craftresult:{second}:use").is_visible()
+    click("crafttab:All")
+    click(f"choose:{club}")
+    click(f"makeitem:{club}")
+    weapon = js("S.lastCraft.ids[0]")
+    click(f"craftresult:{weapon}:equip")
+    p.mode("craft")
+    assert js("S.kit.hand") == weapon and js("selected") == club
+    assert p.button(f"craftresult:{weapon}:equip").is_disabled()
+    click("close")
+    print("PASS · material visibility, exact servings, Ready filter and equipping after work", flush=True)
+
+
 def run():
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -245,6 +310,7 @@ def run():
                 knit = craft(p, stock)
                 pos = build(p, stock)
                 clothing(p, stock, pos, knit)
+                craft_results(p)
                 assert not p.errors, p.errors
             except Exception:
                 if os.getenv("SALTLINE_CAPTURES"):

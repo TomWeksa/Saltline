@@ -4,18 +4,38 @@
 // The server replies after resolving the live contents of shared containers.
 const CrewPacking = (() => {
   const pending = new WeakSet();
-  let lastContents;
+  let lastContents, lastKind;
 
   // Ignore clock and weather ticks. Rebuilding rows on every packet breaks
   // double clicks and releases pointer capture during a drag.
   function contents() {
     const f = lootP < 0 ? null : G.get(lootP);
-    const info = (o) => [o.n, o.bagId, o.protected, o.nickname, o.personal, o.lit, o.displaySlot];
-    return JSON.stringify([S.kit, S.bag.map(info), f?.k, f?.nickname, f?.items?.map(info)]);
+    const info = (o) => [
+      o.n,
+      o.bagId,
+      o.protected,
+      o.nickname,
+      o.personal,
+      o.lit,
+      o.displaySlot,
+      o.studied,
+      o.waterMl,
+      o.liquid,
+    ];
+    return JSON.stringify([
+      S.kit,
+      S.bag.map(info),
+      f?.k,
+      f?.nickname,
+      f?.items?.map(info),
+      !!f?.lock,
+      !!f?.cargo,
+    ]);
   }
 
   function remember() {
     lastContents = contents();
+    lastKind = G.get(lootP)?.k;
   }
 
   function sync() {
@@ -28,6 +48,8 @@ const CrewPacking = (() => {
       document.querySelector('dialog[open]')
     )
       return;
+    if (mode === 'loot' && G.openStorage(lootP)?.k !== lastKind)
+      return inventory(selected, -1, currentTab, true);
     if (lastContents === contents()) return;
     const present = G.item(selected) || G.get(lootP)?.items?.some((o) => o.n === selected);
     inventory(selected, lootP, currentTab, true, openBagId, present ? packingPanel : '');
@@ -54,7 +76,10 @@ const CrewPacking = (() => {
     switch (k) {
       case 'use':
       case 'heal':
-        useSupply(G.item(n), k === 'heal');
+        useSupply(n, k === 'heal');
+        break;
+      case 'study':
+        send({ op: k, n, p: supplySource(n) }, refresh);
         break;
       case 'rename':
         renameContainer(v === 'store' ? v : n);
@@ -87,7 +112,6 @@ const CrewPacking = (() => {
       case 'treat':
       case 'drop':
       case 'recycle':
-      case 'study':
       case 'hmfill':
       case 'hmsip':
       case 'hmempty':

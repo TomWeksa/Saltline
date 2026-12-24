@@ -14,6 +14,7 @@ function fittingBenefit(f) {
 function passage(p) {
   const f = G.get(p);
   if (!f) return play();
+  if (G.isHearth(f)) return firePanel(p);
   const k = f.k,
     plan = structures[k],
     improve = Stock.improvements[k];
@@ -178,6 +179,121 @@ function passage(p) {
     'guide',
     mode === 'structure'
   );
+}
+// Keep the burn forecast and the fuel choices together while topping up.
+// Each button identifies the exact piece, including its source and traits.
+function fireFuelRows(p, lit) {
+  const stock = G.stock();
+  const stores = G.stores();
+  const groups = new Map();
+  for (const o of stock) {
+    const minutes = G.fuelMinutes(o);
+    if (!minutes || !G.available(o, stock)) continue;
+    const [q, f] = stores.find(([, f]) => f.items.includes(o)) || [];
+    const origin = f
+      ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(q) + ' / ' + y(q))
+      : 'Carried';
+    const info = origin + ' · ' + Stock.wetLabel(o.w) + (o.traits?.length ? ' · ' + traitNames(o) : '');
+    const key = [o.i, info, minutes].join('/');
+    if (!groups.has(key)) groups.set(key, { o, minutes, info, count: 0 });
+    groups.get(key).count++;
+  }
+  if (!groups.size)
+    return text(
+      'Gather driftwood from trees or use charcoal. Carry it or leave it in accessible storage. Protected pieces stay in reserve.'
+    );
+  return [...groups.values()]
+    .sort((a, b) => (a.o.traits?.length || 0) - (b.o.traits?.length || 0) || b.minutes - a.minutes)
+    .map(({ o, minutes, info, count }) =>
+      btn(
+        'stoke:' + p + ':' + o.n,
+        picture(o.i) +
+          '<span>' +
+          (lit ? 'Add ' : 'Light with ') +
+          defs[o.i].name.toLowerCase() +
+          (count > 1 ? ' · 1 of ' + count : '') +
+          tag(info) +
+          '</span><b>+' +
+          heatDuration(minutes) +
+          '</b>' +
+          svg('next'),
+        'entry'
+      )
+    )
+    .join('');
+}
+function fireForecast(left) {
+  const end = S.t + left;
+  const tomorrow = day(end) > day(S.t);
+  const cover = (minutes) =>
+    left >= minutes
+      ? '<span class="good">Covered</span>'
+      : '<span class="warn">Short by ' + heatDuration(minutes - left) + '</span>';
+  let report = line('Fuel remaining', left ? heatDuration(left) : 'Cold · add fuel');
+  if (left) report += line('Burns until', when(end) + (tomorrow ? ' tomorrow' : ''));
+  report += line('8 hours of rest', cover(480));
+  if (!G.climate().sun) {
+    let dawn = floor(S.t / 1440) * 1440;
+    if (dawn + Almanac.sunrise[Almanac.season(dawn)] * 60 <= S.t) dawn += 1440;
+    report += line('Until dawn', cover(dawn + Almanac.sunrise[Almanac.season(dawn)] * 60 - S.t));
+  }
+  return report;
+}
+function firePanel(p) {
+  const f = G.get(p);
+  if (!G.isHearth(f) || range(S.p, p) > 1 || !G.visible(p)) return play();
+  const left = G.fireRemaining(p);
+  const reachable = G.lotAt() === G.lotAt(p);
+  const upgrade = f.built && Stock.improvements[f.k];
+  const choice = !reachable
+    ? text('Stand on the same side of the wall as the fire to tend it.')
+    : left > 720
+      ? text('Full. Add fuel once 12 hours or less remain.')
+      : fireFuelRows(p, left);
+  const details = upgrade
+    ? fittingBenefit(f) +
+      (f.up
+        ? text(upgrade[2])
+        : section(
+            'Upgrade to ' + upgrade[0],
+            text(upgrade[2]) +
+              needs(upgrade[1]) +
+              row(btn('improve:' + p, 'Upgrade · 45 min', '', !reachable || !G.ingredients(upgrade[1])))
+          ))
+    : '';
+  show(
+    'fire',
+    heading(namedContainer(G.fixtureName(f), f), left ? 'Burning · ' + heatDuration(left) : 'Cold', 'wood') +
+      '<div class="scroll" data-hearth="' +
+      p +
+      '">' +
+      fireForecast(left) +
+      text(
+        'Warms sleepers and dries gear within two tiles on this side of the wall. Damp fuel burns faster.'
+      ) +
+      section((left ? 'Add fuel' : 'Light the fire') + (Coop.active ? '' : ' · 3 min'), choice) +
+      details +
+      (f.items?.length ? row(btn('station:' + p, 'Open contents')) : '') +
+      '</div>' +
+      row(
+        btn('crafttab:Fire', 'Cook &amp; boil', 'primary', !left || !reachable),
+        layoutLink(p),
+        f.built ? btn('dismantle:' + p, 'Dismantle', '', !!f.items?.length) : ''
+      ),
+    'guide',
+    mode === 'fire'
+  );
+}
+function refreshFirePanel() {
+  if (mode !== 'fire') return;
+  const panel = $('[data-hearth]');
+  if (!panel) return;
+  const focus = document.activeElement?.dataset.a;
+  firePanel(Number(panel.dataset.hearth));
+  if (focus)
+    $$('[data-a]')
+      .find((el) => el.dataset.a === focus)
+      ?.focus({ preventScroll: true });
 }
 function shore() {
   if (S.line) return linePanel();
@@ -572,7 +688,9 @@ function projectDescription(lot, base, plan) {
   } else if (code === 'stoke') {
     if (supplied) extra += line('Heat added', heatDuration(G.logMinutes(G.ingredients(req)[0], base)));
     if (base.heatUntil > S.t)
-      extra += row(btn('crafttab:Food', 'Cook on stove'), btn('weather', 'Check warmth'));
+      extra +=
+        fireForecast(base.heatUntil - S.t) +
+        row(btn('crafttab:Fire', 'Cook on stove'), btn('weather', 'Check warmth'));
   }
   const supplies = Object.keys(req).length
     ? '<div class="roof-needs"><span class="' +
@@ -667,8 +785,12 @@ function buildingList(lot, selected, filter) {
   }
   const survey = buildingSurvey(lot, base, choice);
   const action = choice ? projectAction(lot, base, choice) : '';
+  const materials = choice && Object.keys(choice.req).length && !['Complete', 'Installed'].includes(choice.block)
+    ? IngredientChoice.requirements(choice, G.stock())
+    : '';
   const detail =
     '<div class="scroll">' +
+    materials +
     survey +
     row(
       btn('homelife', 'Household', 'small'),
@@ -778,6 +900,11 @@ function activities(k, v, u) {
   if (meshCommand(k, v, u)) return;
   const p = Number(v);
   switch (k) {
+    case 'stoke':
+      if (Coop.active) return Coop.send({ op: 'stoke', p, n: Number(u) }, refreshFirePanel);
+      G.stokeFire(p, Number(u));
+      if (!finish()) firePanel(p);
+      break;
     case 'base':
       basePanel();
       break;
@@ -870,13 +997,7 @@ function activities(k, v, u) {
       Work.dig();
       break;
     case 'study': {
-      const item = G.item(p);
-      if (item && !item.studied) {
-        item.studied = true;
-        G.gain('craft', 22);
-        G.advance(90);
-        G.log('Studied the service notes. +22 fabrication.', 'discovery');
-      }
+      G.study(p, supplySource(p));
       if (!finish()) inventory(p, lootP, currentTab, true);
       break;
     }

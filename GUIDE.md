@@ -118,7 +118,7 @@ With storage open, **double-click or double-tap** a carried item to put it in th
 
 Drag an item from the list or its picture onto a bag, pocket or hand. On a touch screen, hold it briefly before dragging. To reach more containers, hold the item at either end of the top row. Green highlights show where it fits. Hover over a target to see remaining volume, the change in carried weight and the resulting total against your limit. The preview includes nested bags and their contents. Moving goods between two of your own bags leaves the carried weight unchanged. Release elsewhere or press **Escape** to cancel.
 
-The open container stays at the top of the list while you scroll. Select **Rename** or the pencil to give a bag, pocket, hand or storage container a secondary name of up to 24 characters. Leave it blank to clear the name. The original type stays visible, and the label follows the container when moved or saved.
+Point at a scrollable list and use the mouse wheel, arrow keys or Page Up and Page Down. On touchscreens, swipe to scroll or hold a row first to drag an item. The open container stays at the top of the list while you scroll. Select **Rename** or the pencil to give a bag, pocket, hand or storage container a secondary name of up to 24 characters. Leave it blank to clear the name. The original type stays visible, and the label follows the container when moved or saved.
 
 Drag a carried item onto **Drop to store** to leave it in the chest or pile named on the target. You can also drag it straight into a bag inside the chest. If a bag is full or too heavy to carry, open it and take individual items.
 
@@ -210,7 +210,7 @@ Craft a **pitch torch** under **C → Tools** with driftwood, a canvas strip and
 
 Select a supply or tab to it in the item list. The solid bars show your current levels. Stripes show how much each level would change, up to its limit. Orange stripes mark a harmful change. For example, tinned sprats fill your stomach but leave you thirstier. The figures beside each bar show the current and expected readings.
 
-You can inspect supplies in storage. Take one into a bag, hand or pocket to use it. **Drink**, **Eat** and **Treat** show the result on the button and keep the inventory open. Your bag and filter stay selected. The next serving of the same item is selected when available. Loot and First aid also stay open. With reduced motion enabled, the bars jump to the result and hold briefly.
+Eat, drink or treat yourself from an open container within reach, including a bag inside a chest. You can also use a flare, sip from a filled mug or study a manual there. The item never has to fit in your pack. **Drink**, **Eat** and **Treat** show the result on the button and keep the inventory open. Your bag and filter stay selected. The next serving of the same item is selected when available. Loot and First aid also stay open. With reduced motion enabled, the bars jump to the result and hold briefly.
 
 The preview accounts for quality, condition and wetness. Illness risks are rolled when you consume the item. The final bars include what actually happened over those two game minutes.
 
@@ -218,7 +218,15 @@ The preview accounts for quality, condition and wetness. Illness risks are rolle
 
 Click the health bars or open **R → First aid**. Use **Treat** beside a field dressing to stop most bleeding and recover health. You start with one. Make a replacement from a canvas strip or turn bed linen into three. A first aid kit restores more health and treats both bleeding and illness. Check surgeries for medicine. Hot porridge made at a fire restores health, warmth and energy.
 
-Stand next to the bunk west of your starting position or step into a pitched trail tent. **R** shows predicted health change, energy and warmth after each rest option. Keep food and water above 10 and stop bleeding first. Sleep usually restores about four health points per hour, or six with an upgraded bunk. Illness can offset the gain. Stove fuel runs down overnight. A bunk under a roof gap can let rain through, and shivering interrupts healing. Sitting without a bunk or tent restores energy only.
+Stand next to the bunk west of your starting position or step into a pitched trail tent. **R** shows the expected health change, energy, warmth, wetness and illness after each rest. Stop bleeding and keep food and water above 10. A short seated rest restores energy. Sleeping in a bunk or tent also restores health unless you’re shivering or your other needs prevent healing.
+
+Warm, dry sleep can clear an illness without medicine. Dry skin and clothes first. Your illness stops improving while you’re wet or shivering. A night in a leaking room can cost you the benefit midway through. Check the forecast on the rest buttons before you commit, especially when other players can change conditions during a shared rest.
+
+## Keeping a fire going
+
+Walk into a campfire or stove, or select it from an adjacent tile. Add driftwood or charcoal straight from your pack or accessible stores. Each fuel choice shows how much time it adds. Damp fuel burns faster. The fire panel shows when the heat will end, whether you have eight hours of fuel and, at night, whether it will last until dawn.
+
+Put the fire within two tiles of your bunk on the same side of the wall. Moving a fire keeps the original burn deadline. Relight a cold hearth by adding fuel. Cooking checks you have enough burn time for the recipe before using any ingredients. A stove with a flue can heat the entire base.
 
 ## Camping away from home
 
@@ -241,7 +249,9 @@ You can see the garments on the rack in the world. Hold on its tile to check dry
 
 ## Reading the weather
 
-Check the words below the minimap, press **Q** for weather and shelter or hold on a tile to inspect it.
+The figure at the top right shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to switch between it and the minimap. Tap the place name for the full chart. **Q** shows skin and clothing wetness, the temperature trend and indoor conditions. Hold on a tile to inspect it.
+
+Walking while comfortable and dry saves 15% of the energy you would otherwise spend. Sleep restores 10% more energy and health while comfortable and dry. Reach **Snuggly** under cover or beside heat for a 25% bonus instead. The bonus changes as you dry out or cool down.
 
 - **Dry**, **Damp**, **Wet** and **Wet through** describe Mae. **Drying off** means her skin and clothes are getting drier. A dry change helps straight away, but her skin takes time to dry. The warmth reading runs from **Freezing** through **Cold** and **Chilly** to **Comfortable** and **Warm**. When she’s dry and warm enough under cover or beside heat, you’ll see **Snuggly**.
 - **Warming** means you’re recovering warmth. **Steady** means your warmth is holding. **Cooling** means you’re losing warmth. If you see **Freezing**, get to a fire, stove or powered heater.
@@ -261,6 +271,8 @@ Wet gear dries gradually under cover and faster near heat. You can seal individu
 Fog slows exploration. Storms reduce radio range and increase wind turbine output.
 
 ## Making use of salvage
+
+In **Craft** and **Build**, the selected recipe keeps its required materials in view. The building projects in **L** show them above the floor plan. Compare the number available on the left with the number needed on the right. **Just made** lets you eat, drink, treat an injury, equip or inspect the exact items you made, even if an older copy is in your pack.
 
 Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
 
@@ -290,7 +302,7 @@ Automatic selection uses ordinary stock first, then the pieces with the fewest s
 
 **Look for ochre cloth.** Someone has adapted the room as a shelter. Look for a bunk, rugs and supplies. Check the roof and doors yourself. An empty shelter can become a base. Press the book beside the minimap inside any building to compare what it was used for before the flood with the traces left since. **J → Coast** keeps those observations under the relevant district, including after a move or renovation.
 
-**Head inland prepared.** Read the local risk beside the minimap or select surveyed ground on the chart. With a powered mesh set and a phone or laptop, ask a harbour trader about **roads** for sightings near the works or **deliveries** for news of the neighbourhood chest. Hounds patrol roads. Hares and boar favour rough ground and scrub. Wildlife moves while you travel, work and rest. A clear return route can change by the time you reach it. At high risk, expect animals to hear you farther off and give chase for longer. Bring food, dressings and a quiet weapon. An inland boar can yield more meat and a hound more hide.
+**Head inland prepared.** Read the local risk beside the place name or select surveyed ground on the chart. With a powered mesh set and a phone or laptop, ask a harbour trader about **roads** for sightings near the works or **deliveries** for news of the neighbourhood chest. Hounds patrol roads. Hares and boar favour rough ground and scrub. Wildlife moves while you travel, work and rest. A clear return route can change by the time you reach it. At high risk, expect animals to hear you farther off and give chase for longer. Bring food, dressings and a quiet weapon. An inland boar can yield more meat and a hound more hide.
 
 **Choose a destination.** Past the houses, hard roads lead to the works. Look for bearings and billet steel near the machines, circuits in control rooms and medical supplies in clinics. Bring a key, picks or a bar. Lockers and locked stores on higher ground carry extra supplies. Look out for spills and sharp scrap in the yards. The risk label describes the area. The separate Danger alert means an animal is close.
 
@@ -314,7 +326,7 @@ Press **V** to check the handset requirements. Search substations and remote equ
 
 ### Listen on the radio
 
-The small display by the mini map shows the current time, channel, charge and unread count. When a message arrives you can see the sender and the start of the newest unread message. Tap the display to open that message. Only the message you open is marked as read. Tap the remaining unread count in the log to read the next one. The game remembers unread messages across saves. Messages from saves made before this feature count as read.
+The small display below the weather shows the current time, channel, charge and unread count. When a message arrives you can see the sender and the start of the newest unread message. Tap the display to open that message. Only the message you open is marked as read. Tap the remaining unread count in the log to read the next one. The game remembers unread messages across saves. Messages from saves made before this feature count as read.
 
 A charged transceiver receives local broadcasts on channel 08, even when it is the only electronic device in your pack. A reachable harbour broadcasts once per six-hour watch. Press **V → Display** to read the latest message. Use **Older** and **Newer** or select a message from the log. The last 40 incoming and outgoing messages are readable even outside coverage. TX marks a sent message and RX marks a received one.
 

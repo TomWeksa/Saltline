@@ -253,15 +253,21 @@ function itemActions(o, f) {
     actions +=
       openBagId === o.n ? mainBtn('additems:' + o.n, 'Add items') : mainBtn('openbag:' + o.n, 'Open bag');
   if (bag && openBagId !== o.n) actions += renameButton(o.n);
+  if (mine || G.usableItem(o.n, lootP)) {
+    if (o.i === 'manual' && !o.studied) actions += mainBtn('study:' + o.n, 'Study · 90 min');
+    if (a.use || o.i === 'mug') actions += supplyControl(o);
+  }
   if (!mine) {
+    const takeButton = (action, label, off) =>
+      actions && !bag ? btn(action, label, '', off) : mainBtn(action, label, off);
     const into = G.item(openBagId);
     if (!into && !bag) {
       const heavy = !G.fits(o, f.items);
       // Changing bags within a cupboard never adds to Mae's carried mass.
       // Keep the same choices available through taps and direct dragging.
       const canRepack = o.bagId || f.items.some((a) => G.isBag(a));
-      if (heavy && canRepack) return row(move);
-      return row(mainBtn('moveitem:' + o.n, heavy ? 'Too heavy' : 'Take into…', heavy));
+      if (heavy && canRepack) return row(actions, move);
+      return row(actions, takeButton('moveitem:' + o.n, heavy ? 'Too heavy' : 'Take into…', heavy));
     }
     const error = G.moveError(o, into, f.items);
     const label = error
@@ -271,13 +277,11 @@ function itemActions(o, f) {
       : into
         ? 'Take → ' + (escapedText(containerLabel(into)) || bagName(into))
         : 'Carry bag';
-    return row(actions, mainBtn('take:' + o.n, label, !!error), move);
+    return row(actions, takeButton('take:' + o.n, label, !!error), move);
   }
   if (['radio', 'laptop', 'phone'].includes(o.i)) actions += mainBtn('radio', 'Open radio');
-  if (o.i === 'manual' && !o.studied) actions += mainBtn('study:' + o.n, 'Study · 90 min');
   if (o.i === 'rod') actions += mainBtn('shore', 'Fishing');
   if (o.i === 'tent' && o.d) actions += mainBtn('campmenu:' + o.n, 'Pitch tent…');
-  if (a.use) actions += supplyControl(o, true);
   if (a.stats?.ammo) actions += btn('ammo:' + a.stats.ammo, 'Craft ammo');
   if (a.burn)
     actions += o.lit
@@ -658,7 +662,6 @@ function inventoryDetail(o, f, picker) {
     HomeLife.item(o, location) +
     Restoration.item(o, location) +
     '</div><div class="foot">' +
-    (location && defs[o.i].use ? supplyControl(o, false) : '') +
     itemActions(o, f) +
     '</div>'
   );
