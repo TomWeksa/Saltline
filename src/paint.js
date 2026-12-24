@@ -496,6 +496,51 @@ const Paint = (() => {
     sprites.set(key, cv);
     return cv;
   }
+  // The simulation's sunrise and sunset are exact for solar equipment and
+  // survey range. Sky colour follows the *distance* from those events.
+  function smoothstep(start, end, value) {
+    const f = Math.min(1, Math.max(0, (value - start) / (end - start)));
+    return f * f * (3 - 2 * f);
+  }
+  function daylight(hour, season, weather) {
+    const rising = hour - Almanac.sunrise[season],
+      setting = Almanac.sunset[season] - hour,
+      height = Math.min(rising, setting),
+      cloud = { clear: 1, fog: 0.46, rain: 0.24, snow: 0.52, storm: 0.1 }[weather] ?? 1;
+    // The first light touches the east long before sunrise. Keep the warm
+    // colour longer in the west, then leave a cool blue hour before night.
+    const gold = cloud * smoothstep(-0.95, 0.4, height);
+    return {
+      east: gold * (1 - smoothstep(0.55, 2.2, rising)),
+      west: gold * (1 - smoothstep(0.5, 2.8, setting)),
+      dark: 1 - smoothstep(-1.7, 1.25, height),
+    };
+  }
+  function sunGradient(c, w, h, east) {
+    const rays = c.createLinearGradient(east ? w : 0, 0, east ? 0 : w, h * 0.78);
+    rays.addColorStop(0, east ? '#fff2a377' : '#ffb55c75');
+    rays.addColorStop(0.35, east ? '#ffc4563c' : '#ff874538');
+    rays.addColorStop(0.65, east ? '#f4984019' : '#ef614525');
+    rays.addColorStop(1, east ? '#50365821' : '#4024523a');
+    return rays;
+  }
+  // Shear each of the six existing canopy silhouettes into the plane of
+  // the ground once per direction. The trunk's foot stays on its tile.
+  function treeShadow(variant, east) {
+    const key = 'tree-shadow' + variant + east;
+    if (!sprites.has(key)) {
+      const cv = makeCanvas(180, 32),
+        c = cv.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      c.setTransform(1, 0, east ? 0.56 : -0.56, -0.27, 90, 4);
+      c.drawImage(natural('tree', variant, false), -48, -91);
+      c.resetTransform();
+      c.globalCompositeOperation = 'source-in';
+      rect(c, '#19263650', 0, 0, cv.width, cv.height);
+      sprites.set(key, cv);
+    }
+    return sprites.get(key);
+  }
   function glow(c, a, b, r, colour) {
     const m = c.createRadialGradient(a, b, 0, a, b, r);
     m.addColorStop(0, colour);
@@ -526,6 +571,7 @@ const Paint = (() => {
   }
   // Reject the whole particle when it crosses a roof or the edge of the
   // survey. Most drops occupy just one cell, even during storms.
+  const soundTent = (f) => f?.k === 'tent' && f.roll?.d > 0;
   function outside(world, mask, x0, y0, x1, y1) {
     const i0 = Math.floor(x0 / tile),
       j0 = Math.floor(y0 / tile);
@@ -535,7 +581,7 @@ const Paint = (() => {
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const q = id(i, j);
-        if (!mask[q] || world.roofs[q] != null) return false;
+        if (!mask[q] || world.roofs[q] != null || soundTent(world.objects[q])) return false;
       }
     }
     return true;
@@ -621,9 +667,11 @@ const Paint = (() => {
     }
     c.restore();
   }
-  function seaFog(c, w, h, t, night) {
+  function seaFog(c, w, h, t, dark) {
     const bank = c.createRadialGradient(w * 0.5, h * 0.53, 24, w * 0.5, h * 0.53, Math.max(w, h) * 0.54);
-    const tint = night ? '#7c97ae' : '#d5e0d5';
+    const tint =
+      '#' +
+      [213 - 89 * dark, 224 - 73 * dark, 213 - 39 * dark].map((n) => Math.round(n).toString(16)).join('');
     bank.addColorStop(0, tint + '0a');
     bank.addColorStop(0.44, tint + '31');
     bank.addColorStop(0.8, tint + '76');
@@ -769,6 +817,7 @@ const Paint = (() => {
     if (b) return b.type === 'dog' ? 'Feral hound' : b.type === 'hare' ? 'Hare' : 'Wild boar';
     if (a?.relief) return 'Neighbourhood chest';
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
+    if (a?.k === 'tent') return Stock.defs.tent.name;
     if (a?.built && !a.up) return Stock.structures[a.k][0];
     if (a?.up) return Stock.improvements[a.k][0];
     if (a?.cargo) return 'Recover ' + g.fixtureName(a.cargo.object);
@@ -776,9 +825,12 @@ const Paint = (() => {
     if (a?.action === 'store') return g.fixtureName(a);
     if (a) return (Coast.names[a.k] || a.k) + (a.lock ? ' · Locked' : '');
   }
-  function leakFloor(c, u, v, rainy, snow, sun) {
-    if (!rainy && !snow && sun)
+  function leakFloor(c, u, v, rainy, snow, daylight) {
+    if (!rainy && !snow && daylight) {
+      c.globalAlpha = daylight;
       for (let l = 0; l < 8; l++) rect(c, '#ffe29b39', u - 8 - l, v - 16 + l * 4, 22, 4);
+      c.globalAlpha = 1;
+    }
     // A tide mark survives dry spells. Water or slush pools inside it.
     const rim = snow ? '#b7d6e0ac' : rainy ? '#254552b8' : '#503a2857';
     const fill = snow ? '#f5fcfaca' : rainy ? '#649cafb0' : '#c0a17277';
@@ -842,7 +894,11 @@ const Paint = (() => {
   }
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
-  function fixture(c, f, u, v, seed, time, minute) {
+  function fixture(c, f, u, v, seed, time, minute, occupied = false) {
+    if (f.k === 'tent') {
+      const blink = (time + 1.02) % 3.4 < 0.11;
+      return Props.draw(c, 'tent', u, v, occupied ? (blink ? 2 : 1) : 0);
+    }
     if (f.k === 'piano') return HistoryBook.upright(c, u, v, f.tuned);
     if (f.k === 'garden') {
       const stage = !f.crop ? 0 : f.growth >= 100 ? 3 : f.growth > 38 ? 2 : 1;
@@ -963,6 +1019,39 @@ const Paint = (() => {
       this.ctx.imageSmoothingEnabled = false;
       this.scene = null;
       this.vignette = null;
+      this.east = sunGradient(this.ctx, this.width, this.height, true);
+      this.west = sunGradient(this.ctx, this.width, this.height, false);
+    }
+    // Blend the last rendered sky towards the new one, even after an hour
+    // spent crafting or a full night's sleep. Never advance the game clock.
+    sunlight(t, season, weather, reduced) {
+      const minute = this.g.s.t;
+      if (this.skyMinute !== minute || this.skyWeather !== weather) {
+        this.skyMinute = minute;
+        this.skyWeather = weather;
+        this.skyTo = daylight(this.g.hour, season, weather);
+      }
+      const to = this.skyTo,
+        from = this.skyLight,
+        elapsed = t - this.skyTick;
+      this.skyTick = t;
+      if (reduced || !from || from === to) return (this.skyLight = to);
+      // A new step may arrive before the last fade finishes. Approach the
+      // latest reading from the displayed light without restarting a timer.
+      // Returning from a menu may leave seconds between draws.
+      const f = 1 - Math.exp(-Math.min(0.08, Math.max(0, elapsed)) / 0.2);
+      const delta = Math.max(
+        Math.abs(to.dark - from.dark),
+        Math.abs(to.east - from.east),
+        Math.abs(to.west - from.west)
+      );
+      if (delta < 0.001) return (this.skyLight = to);
+      this.skyLight = {
+        dark: from.dark + f * (to.dark - from.dark),
+        east: from.east + f * (to.east - from.east),
+        west: from.west + f * (to.west - from.west),
+      };
+      return this.skyLight;
     }
     coord(clientX, clientY) {
       const a = this.el.getBoundingClientRect();
@@ -1016,7 +1105,11 @@ const Paint = (() => {
       const chunks = [],
         surfaces = [],
         props = [],
-        sky = weather === 'clear' ? null : new Path2D();
+        trees = [],
+        // Reuse the rain mask for cast shadows at close range. The overview
+        // skips both the shadow pass and clear-weather mask construction.
+        castShadows = weather === 'clear' && this.stride === 1,
+        sky = weather === 'clear' && !castShadows ? null : new Path2D();
       const visible = sight.mask,
         stride = this.stride,
         sz = 8 * stride;
@@ -1036,7 +1129,9 @@ const Paint = (() => {
         let start = -1;
         for (let i = imin; i <= imax; i++) {
           const q = id(i, j),
-            exposed = world.roofs[q] == null;
+            object = visible[q] ? world.objects[q] : null,
+            roofGap = world.roofs[q] == null,
+            exposed = roofGap && !soundTent(object);
           if (sky) {
             if (visible[q] && exposed) {
               if (start < 0) start = i;
@@ -1055,11 +1150,13 @@ const Paint = (() => {
             coastFeature(world, s.coast, q) ||
             raw === 't' ||
             (raw === 'w' && (fine || hash(q) % 9 === 0)) ||
-            (exposed && (lot || (rainy && (fine || hash(q) % 11 === 0))))
+            (roofGap && lot) ||
+            (exposed && rainy && (fine || hash(q) % 11 === 0))
           )
             surfaces.push(q);
-          if (world.objects[q] || world.trim[q] || lot || actors.has(q) || g.harbourPositions.has(q))
-            props.push(q);
+          if (castShadows && exposed && object?.k === 'tree' && (!object.last || s.t - object.last >= 5760))
+            trees.push(q);
+          if (object || world.trim[q] || lot || actors.has(q) || g.harbourPositions.has(q)) props.push(q);
         }
         if (start >= 0) sky.rect(start * tile, j * tile, (imax + 1 - start) * tile, tile);
       }
@@ -1071,6 +1168,7 @@ const Paint = (() => {
         chunks,
         surfaces,
         props,
+        trees,
         sky,
         revision: sight.revision,
         p: s.p,
@@ -1119,7 +1217,7 @@ const Paint = (() => {
         s = g.s,
         p = s.p,
         hero = this.hero;
-      const { weather, phase: season, sun, temp } = g.climate();
+      const { weather, phase: season, temp } = g.climate();
       if (this.roofRevision !== g.world.roofRevision || this.season !== season) {
         this.roofRevision = g.world.roofRevision;
         this.season = season;
@@ -1139,12 +1237,14 @@ const Paint = (() => {
         v1 = v0 + Math.ceil(h / 32) + 7;
       const U = (q) => x(q) * 32 - L + 16,
         V = (q) => y(q) * 32 - T + 16;
-      const night = !sun,
+      const { dark, east, west } = this.sunlight(t, season, weather, reduced),
+        gold = east + west,
+        sheltered = !job && !hero.moving && !s.haul && soundTent(g.get(p)),
         sight = g.sight(),
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
-        { sky, chunks, surfaces, props } = this.viewport(u0, v0, u1, v1, sight, season, weather);
+        { sky, chunks, surfaces, props, trees } = this.viewport(u0, v0, u1, v1, sight, season, weather);
       const lights = [],
         marks = [],
         leaks = [],
@@ -1175,15 +1275,16 @@ const Paint = (() => {
           a = hash(q),
           u = U(q),
           v = V(q);
-        const exposed = g.world.roofs[q] == null,
+        const roofGap = g.world.roofs[q] == null,
           sea = wet(k);
-        if (exposed && k !== 'h') {
+        if (roofGap && k !== 'h') {
           const lot = g.lotAt(q);
           if (lot) {
             // A ruin can be entirely open. Scatter a few puddles but still flag
             // storage, the player's square and any gap under the pointer.
             const sample = !g.isOpenRoof(lot) || a % 53 === 0;
-            if (sample) leakFloor(c, u, v, rainy, snow, sun);
+            // A pitched tent shields the floor but doesn't repair the gap.
+            if (sample && !soundTent(g.get(q))) leakFloor(c, u, v, rainy, snow, 1 - dark);
             if (sample || q === p || q === inspected || g.get(q)?.items) leaks.push(q);
           }
         }
@@ -1194,14 +1295,16 @@ const Paint = (() => {
             const l = (a >> (n * 4)) & 15,
               m = (a >> (n * 3)) & 7;
             const z = (time * 0.5 + (a % 17) + n * 0.3) % 1;
-            rect(
-              c,
-              z > 0.4 && z < 0.68 ? '#b2d4b3' : '#93c7b067',
-              u - 14 + l + 5 * z,
-              v - 14 + n * 9 + m,
-              Math.floor(2 + Math.sin(z * 3.14) * 8),
-              1
-            );
+            const crest = z > 0.4 && z < 0.68,
+              X = u - 14 + l + 5 * z,
+              Y = v - 14 + n * 9 + m,
+              width = Math.floor(2 + Math.sin(z * 3.14) * 8);
+            rect(c, crest ? '#b2d4b3' : '#93c7b067', X, Y, width, 1);
+            if (gold && crest && fine) {
+              c.globalAlpha = gold;
+              rect(c, east > west ? '#fff1ae' : '#ffbc70', X, Y, width, 1);
+              c.globalAlpha = 1;
+            }
           }
         } else if (k === 't') {
           for (let n = 0; n < (fine ? 3 : 0); n++)
@@ -1209,8 +1312,30 @@ const Paint = (() => {
           rect(c, '#d4e67b', u - 2, v, 5, 2);
         }
         if (coastFeature(g.world, s.coast, q)) CoastLife.draw(c, g, q, u, v, time);
-        if (rainy && exposed && (fine || a % 11 === 0) && u > -16 && v > -16 && u < w + 16 && v < h + 16)
+        if (
+          rainy &&
+          roofGap &&
+          (fine || a % 11 === 0) &&
+          u > -16 &&
+          v > -16 &&
+          u < w + 16 &&
+          v < h + 16 &&
+          !soundTent(g.get(q))
+        )
           wetSurface(c, k, u, v, a, time, sea, storm);
+      }
+      if (gold && trees.length) {
+        c.save();
+        c.translate(-L, -T);
+        c.clip(sky);
+        c.translate(L, T);
+        for (const side of [true, false]) {
+          const strength = side ? east : west;
+          if (!strength) continue;
+          c.globalAlpha = strength;
+          for (const q of trees) c.drawImage(treeShadow(hash(q) % 6, side), U(q) - 90, V(q) - 4);
+        }
+        c.restore();
       }
       const dot = Math.max(2, stride);
       for (const q of route) rect(c, '#ffe89dbe', U(q) - dot, V(q) - dot, 2 * dot, 2 * dot);
@@ -1278,7 +1403,7 @@ const Paint = (() => {
             else Props.draw(c, 'post', u, v, a);
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i, u - 16, v - 20);
-          } else fixture(c, f, u, v, a, time, s.t);
+          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered);
           if (f.k === 'fire' && !reduced)
             for (let n = 0; n < 6; n++) {
               const life = (time * 0.62 + n * 0.21) % 1;
@@ -1353,7 +1478,10 @@ const Paint = (() => {
             rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
           }
         }
-        if (q === p && !job) {
+        if (q === p && sheltered) {
+          if (g.burningTorch()) lights.push([u - 4, v, true]);
+          if (s.stealth) rect(c, '#a1ddd1', u - 4, v - 19, 8, 2);
+        } else if (q === p && !job) {
           const X = Math.round(cx) - L,
             Y = Math.round(cy) - T;
           if (k === 'w' && !Restoration.boat(g)) Props.draw(c, 'dinghy', X, Y + 2, 0);
@@ -1405,7 +1533,8 @@ const Paint = (() => {
           if (s.stealth) rect(c, '#a1ddd1', X - 4, Y - 37, 8, 2);
         }
       }
-      if (!night && !reduced && weather === 'clear') {
+      if (dark < 1 && !reduced && weather === 'clear') {
+        c.globalAlpha = 1 - dark;
         // Moving cloud shadow and occasional gull shadows over the coastal strip.
         const a = ((time * 9 + 40) % (w + 370)) - 160;
         glow(c, a, h * 0.14, 177, '#14292f25');
@@ -1417,23 +1546,37 @@ const Paint = (() => {
             line(c, '#14252a75', u - 6, v + j, u, v, 2);
             line(c, '#14252a75', u + 6, v + j, u, v, 2);
           }
+        c.globalAlpha = 1;
       }
-      if ((g.hour >= 17.5 && g.hour < 21) || (g.hour >= 5 && g.hour < 7)) rect(c, '#ef873624', 0, 0, w, h);
-      if (sky && weather !== 'fog') {
+      if (gold) {
+        if (east) {
+          c.globalAlpha = east;
+          rect(c, this.east, 0, 0, w, h);
+        }
+        if (west) {
+          c.globalAlpha = west;
+          rect(c, this.west, 0, 0, w, h);
+        }
+        c.globalAlpha = 1;
+      }
+      if (rainy || snow) {
         c.save();
         c.translate(-L, -T);
         c.fillStyle = storm ? '#0a2a426a' : rainy ? '#153c5340' : '#93b7cf2a';
         c.fill(sky);
         c.restore();
       }
-      if (night) {
-        const radius = Math.max(4, sight.r) * tile;
-        const dark = c.createRadialGradient(w / 2, h * 0.53, 12, w / 2, h * 0.53, radius);
-        dark.addColorStop(0, '#0614312f');
-        dark.addColorStop(0.6, '#03132d67');
-        dark.addColorStop(1, '#030d2088');
-        c.fillStyle = dark;
-        c.fillRect(0, 0, w, h);
+      if (dark) {
+        // Survey range changes on the hour. Let the penumbra contract only
+        // after twilight, reaching the actual sight radius at full dark.
+        const radius = (10 + (Math.max(4, sight.r) - 10) * smoothstep(0.5, 1, dark)) * tile;
+        const shade = c.createRadialGradient(w / 2, h * 0.53, 12, w / 2, h * 0.53, radius);
+        shade.addColorStop(0, '#0614312f');
+        shade.addColorStop(0.6, '#03132d67');
+        shade.addColorStop(1, '#030d2088');
+        c.globalAlpha = dark;
+        rect(c, shade, 0, 0, w, h);
+        c.globalAlpha = 1;
       }
       c.globalCompositeOperation = 'lighter';
       // Warm light stops at the four walls and falls off from the flue.
@@ -1451,15 +1594,22 @@ const Paint = (() => {
           c.beginPath();
           c.rect(lot.X * tile - L, lot.Y * tile - T - 12, lot.width * tile, lot.height * tile + 12);
           c.clip();
-          glow(c, U(lot.flue), V(lot.flue) + 32, tile * lot.height, night ? '#f28a394a' : '#fb7b2214');
+          c.globalAlpha = 0.27 + 0.73 * dark;
+          glow(c, U(lot.flue), V(lot.flue) + 32, tile * lot.height, '#f28a394a');
           c.restore();
         }
       }
-      for (const [u, v, fire] of lights)
-        if (fire || night) glow(c, u, v, night ? 91 : 38, fire ? '#ff740e73' : '#f4b65360');
+      for (const [u, v, fire] of lights) {
+        if (!fire && !dark) continue;
+        c.globalAlpha = fire ? 1 : dark;
+        glow(c, u, v, 38 + 53 * dark, fire ? '#ff740e73' : '#f4b65360');
+      }
+      c.globalAlpha = 1;
       if (torch) {
         const pulse = 1 + 0.04 * Math.sin(time * 11) + 0.03 * Math.sin(time * 21);
-        glow(c, torch.x, torch.y - 3, (night ? 80 : 29) * pulse, night ? '#ff88204b' : '#ff730d39');
+        c.globalAlpha = 0.76 + 0.24 * dark;
+        glow(c, torch.x, torch.y - 3, (29 + 51 * dark) * pulse, '#ff88204b');
+        c.globalAlpha = 1;
       }
       c.globalCompositeOperation = 'source-over';
       if (sky && weather === 'fog') {
@@ -1467,7 +1617,7 @@ const Paint = (() => {
         c.translate(-L, -T);
         c.clip(sky);
         c.translate(L, T);
-        seaFog(c, w, h, time, night);
+        seaFog(c, w, h, time, dark);
         c.restore();
       } else if (rainy || snow) {
         precipitation(c, weather, time, reduced, g.world, sight.mask, L, T, stride);

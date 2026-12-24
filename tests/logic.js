@@ -79,7 +79,7 @@
     assert(j.seen[s.p] && !j.seen[j.world.home[26]], 'Starting survey radius');
     assert(new Set(s.bag.map((o) => o.n)).size === s.bag.length, 'Duplicate serial');
     assert(j.equipped('hand')?.i === 'knife' && j.equipped('body')?.i === 'coat', 'Initial kit');
-    assert(j.stat('damage') > 0 && j.conditions().rainproof && j.load().ratio < 1, 'Initial stats');
+    assert(j.stat('damage') > 0 && j.conditions().leaky && j.load().ratio < 1, 'Initial stats');
     assert(
       j.get(first)?.first && j.near('store') && j.station('Bench') && j.station('Fire'),
       'Missing camp service'
@@ -529,15 +529,30 @@
     verifyCarry(j);
   });
 
-  test('Waterproof equipment is all or nothing regardless of grade and normal wear', () => {
+  test('Bags and waders stay sealed until broken, while worn rain shells begin to leak', () => {
     const j = quiet();
-    for (const i of ['coat', 'oilcoat', 'poncho', 'waders', 'snowboots', 'drybag', 'satchel']) {
+    for (const i of ['waders', 'snowboots', 'drybag', 'satchel']) {
       const item = j.create(i, 'Rain', 45, 1);
       assert(Stock.waterproof(item) === true, i + ' lost its protection before breaking');
       Stock.age(item, j.s.t + 60, 95);
       assert(!item.w, i + ' got wet while intact');
       item.d = 0;
       assert(Stock.waterproof(item) === false, i + ' stayed waterproof when broken');
+    }
+    for (const i of ['coat', 'oilcoat', 'poncho']) {
+      const shell = j.create(i, 'Rain', 45, Stock.seamLimit);
+      assert(Stock.waterproof(shell) && !Stock.rainIngress(shell, 'storm'), i + ' leaked too soon');
+      shell.d -= 1;
+      const slight = Stock.rainIngress(shell, 'rain');
+      assert(
+        Stock.leaky(shell) && !Stock.waterproof(shell) && slight > 0 && slight < 0.1,
+        i + ' seam failure'
+      );
+      shell.d = 30;
+      const worse = Stock.rainIngress(shell, 'rain');
+      assert(worse > slight && worse < Stock.rainIngress(shell, 'storm'), i + ' ignores wear or storm');
+      shell.d = 0;
+      assert(!Stock.leaky(shell) && Stock.rainIngress(shell, 'rain') === 1, i + ' still sheds rain');
     }
     for (const i of ['jumper', 'vest', 'hood', 'boots', 'sling', 'pack', 'frame'])
       assert(Stock.waterproof(j.create(i, 'Rain', 100, 100)) === false, i + ' gave unintended protection');
@@ -548,10 +563,54 @@
     );
   });
 
+  test('The starter oilskin leaks into clothing and pockets until mended, without changing load', () => {
+    const j = quiet(3);
+    j.change(j.world.start + 1 - W, null);
+    const storm = { ...j.climate(), weather: 'storm' };
+    j.climate = () => storm;
+    const coat = j.equipped('body'),
+      cloth = j.tool('cloth'),
+      hood = give(j, 'hood'),
+      hand = j.equipped('hand'),
+      pouch = give(j, 'sling'),
+      dry = give(j, 'drybag'),
+      damp = give(j, 'knife'),
+      safe = give(j, 'knife');
+    assert(j.equip(hood), 'Could not wear hood');
+    assert(j.moveItem(damp, pouch) && j.moveItem(pouch, j.item(-1)), 'Pouch in pocket');
+    assert(j.moveItem(safe, dry) && j.moveItem(dry, j.item(-2)), 'Dry bag in pocket');
+    const c = j.conditions(),
+      mass = j.load().kg;
+    assert(c.leaky && !c.rainproof && c.soak > 0 && c.soak < c.rain && !c.hot, 'Starter seam exposure');
+    assert(
+      j.itemEffects(coat).some((e) => e.id === 'leaky'),
+      'Missing seam warning'
+    );
+    for (const o of [coat, hood, damp, pouch])
+      assert(j.itemEnvironment(o, c).wet === c.soak, o.i + ' missed seepage');
+    assert(j.itemEnvironment(hand, c).wet === c.rain && !j.itemEnvironment(safe, c).wet, 'Outer exposure');
+    j.advance(60, 'walk');
+    assert(j.s.damp > 0 && coat.w > 0 && hood.w > 0 && !safe.w && damp.w > 0 && damp.w < hand.w, 'Wet kit');
+    assert(coat.d < 42 && j.load().kg === mass, 'Seam wear or water weight');
+    const saved = restore(j);
+    equal(saved.equipped('body'), coat, 'Loading altered the wet jacket');
+    assert(saved.conditions().leaky && saved.repair(saved.equipped('body')), 'Could not mend starter jacket');
+    assert(
+      !saved.item(cloth.n) && saved.conditions().rainproof && saved.s.damp > 0,
+      'Repair erased skin dampness'
+    );
+    assert(
+      saved.bagShield(saved.item(-1)) &&
+        !saved.itemEffects(saved.equipped('body')).some((e) => e.id === 'leaky'),
+      'Repair did not seal pockets'
+    );
+  });
+
   test('A waterproof coat covers pockets in rain and waders protect them in shallows', () => {
     const j = quiet();
     const p = j.s.p,
       coat = j.equipped('body');
+    coat.d = 97;
     const cloth = give(j, 'cloth');
     assert(j.moveItem(cloth, j.item(-1)), 'Cannot assign a pocket');
     const climate = { ...j.climate(), weather: 'rain' };
@@ -560,7 +619,8 @@
     function check(protectedPocket) {
       const c = j.conditions(),
         preview = j.itemWeather(cloth, c);
-      assert(c.water > 0 && c.soak === (protectedPocket ? 0 : c.water), 'Unexpected body exposure');
+      const expected = protectedPocket ? 0 : c.shallows && !c.waders ? 90 : c.rain;
+      assert(c.water > 0 && c.soak === expected, 'Unexpected body exposure');
       assert(
         j.bagShield(j.item(-1)) === protectedPocket && preview.shield === protectedPocket,
         'Pocket disagrees with body protection'
@@ -586,6 +646,7 @@
 
   test('Pockets protect against rain and hands expose their contents to it', () => {
     const j = quiet();
+    j.equipped('body').d = 97;
     const a = give(j, 'radio');
     const b = give(j, 'radio');
     j.change(j.world.start + 1 - W, null);
@@ -1283,7 +1344,8 @@
     j.world.ground[j.world.start] = 'm';
     j.world.coastal.top[j.world.start] = -200;
     assert(j.conditions('work', storm).soak > 0, 'A roof prevented contact with shallow water');
-    assert(!j.conditions('bivvy', storm).soak, 'Sleeping in a bivvy left gear in the water');
+    const roll = give(j, 'tent');
+    assert(!j.pitchTent(roll) && j.item(roll.n) === roll, 'Tent pitched in shallow water');
   });
 
   test('A dry bag protects its contents, and item forecasts respect wear, seals and storage', () => {
@@ -1370,6 +1432,8 @@
     j.climate = () => storm;
     j.change(j.world.start + 1 - W, null);
     const resin = give(j, 'resin');
+    assert(!j.treat(j.equipped('body')) && j.item(resin.n), 'A surface seal was offered for leaking seams');
+    j.equipped('body').d = 97;
     assert(!j.treat(j.equipped('body')) && j.item(resin.n), 'Waterproof coat used up sealant');
     assert(j.moveItem(cloth, sling) && j.treat(sling), 'Could not seal a canvas satchel');
     assert(!sling.w && cloth.w > 0 && !j.bagShield(sling), 'Surface seal affected the contents');
@@ -1381,6 +1445,7 @@
     const drybag = j.create('drybag', 'Cache'),
       broken = j.create('poncho', 'Cache', 85, 0, 40);
     const knit = j.create('jumper', 'Cache', 85, 88, 55);
+    coat.d = 97;
     coat.w = 70;
     coat.waterWear = 2;
     drybag.w = 80;
@@ -1630,7 +1695,7 @@
       equal(j.s[k], preview[k], 'Rest forecast mismatch for ' + k);
   }
 
-  test('Bunk, bivvy and short rest previews match play without advancing crops or wearing equipment', () => {
+  test('Bunk, trail tent and short rest previews match play without advancing crops or wearing equipment', () => {
     const j = quiet();
     const p = j.world.start + W;
     supply(j, Stock.structures.garden[2]);
@@ -1643,12 +1708,67 @@
     checkRest(j, 1);
     assert(j.s.hp === 30 && j.get(p).growth > initial, 'Short rest regenerated health or stopped growth');
     const tent = give(j, 'tent');
-    assert(j.restMode() === 'bivvy', 'Bivvy ignored');
+    assert(j.restMode() === 'sit' && !j.previewRest(4), 'Packed tent granted shelter');
+    assert(j.pitchTent(tent) && j.restMode() === 'bivvy', 'Pitched tent ignored');
     checkRest(j, 4);
-    assert(j.s.hp > 30 && tent.uses === 1, 'Bivvy wear or recovery');
+    assert(j.s.hp > 30 && !j.item(tent.n) && j.campAt().roll === tent, 'Tent lost or duplicated');
+    assert(j.packTent() && tent.uses === 1 && j.item(tent.n) === tent, 'Tent packing or wear');
     assert(j.step(j.world.start - 1) && j.restMode() === 'sleep', 'Bunk should take precedence');
     checkRest(j, 8);
     assert(tent.uses === 1, 'Bunk consumed the tent');
+  });
+
+  test('Camp cover, tree and indoor bonuses, saved tent identity and rejected packing', () => {
+    const j = quiet(3);
+    const p = j.s.p;
+    const storm = { ...j.climate(), temp: 2, weather: 'storm', sun: false };
+    j.climate = () => storm;
+    j.change(p + 1 - W, null);
+    const roll = give(j, 'tent');
+    const parent = roll.bagId;
+    const kg = j.grams(j.s.bag);
+    assert(j.pitchTent(roll) && j.pass(p) && !j.item(roll.n));
+    assert(j.grams(j.s.bag) < kg && !j.pitchTent(roll), 'A tent was counted twice');
+    const open = j.conditions();
+    assert(open.camp && !open.water && !open.soak, 'Rain penetrating pitched tent');
+    j.change(p + 1, { k: 'tree' });
+    const pine = j.conditions();
+    assert(pine.camp.pine && pine.warm > open.warm, 'Pine windbreak missing');
+    j.change(p + 1, { k: 'tree', last: j.s.t });
+    assert(!j.conditions().camp.pine, 'Cut pine still blocks wind');
+    j.world.roofs[p] = 0;
+    assert(j.conditions().warm > pine.warm, 'Roof insulation missing');
+    delete j.world.roofs[p];
+    j.advance(60);
+    assert(roll.w > 0 && j.s.damp < 4, 'Canvas did not take the rain');
+    const loaded = new Journey(3, JSON.parse(JSON.stringify(j.snapshot())));
+    loaded.s.beasts = [];
+    assert(loaded.camps.has(p) && loaded.campAt().roll.n === roll.n);
+    const time = loaded.s.t;
+    assert(!loaded.packTent(p, 999999) && loaded.s.t === time && loaded.campAt());
+    assert(loaded.packTent(p, parent) && loaded.item(roll.n).bagId === parent);
+    assert(!loaded.get(p) && !loaded.camps.size && loaded.grams(loaded.s.bag) === kg);
+    assert(!loaded.packTent(p), 'Retrieved a second copy');
+  });
+
+  test('Cold exposure drains energy, shelter stops shivering and a torn fly ends sleep', () => {
+    const g = quiet(3);
+    const sky = { ...g.climate(), weather: 'storm', temp: 0, sun: false };
+    g.climate = () => sky;
+    g.change(g.s.p + 1 - W, null);
+    Object.assign(g.s, { heat: 32, damp: 76, hp: 60, energy: 80 });
+    assert(g.conditions().shivering && g.conditions().heatRate < 0);
+    g.advance(10);
+    assert(g.s.energy < 79.5, 'Shivering used no extra energy');
+    const roll = give(g, 'tent');
+    assert(g.pitchTent(roll) && !g.conditions().shivering);
+    roll.w = 95;
+    roll.d = 0.0001;
+    const preview = g.previewRest(4);
+    assert(preview.torn && roll.d === 0.0001, 'Missing tear warning or destructive preview');
+    checkRest(g, 4);
+    assert(!roll.d && !g.conditions().sheltered && g.restMode() === 'sit');
+    assert(g.packTent() && g.item(roll.n) === roll);
   });
 
   test('Rest previews include hunger, thirst, bleeding, threats and collapse risk', () => {

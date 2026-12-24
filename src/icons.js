@@ -2042,6 +2042,58 @@ const Icons = (() => {
       });
     },
     tent() {
+      // A bundled fly and a pair of jointed poles, held by two buckles.
+      layer(() => {
+        line(Olive[1], 10, 10, 12, 5, 14, 4, 19, 4, 22, 9);
+        line(Olive[3], 9, 10, 11, 5, 13, 3, 19, 3, 23, 9);
+        line(Salt[4], 12, 4, 14, 3, 17, 3);
+        box(Wood[1], 2, 9, 27, 3);
+        box(Wood[4], 2, 9, 26, 1);
+        box(Iron[1], 25, 9, 3, 3);
+        box(Iron[3], 25, 9, 2, 1);
+        box(Wood[2], 3, 6, 25, 2);
+        box(Salt[3], 4, 6, 23, 1);
+        box(Iron[3], 5, 6, 2, 2);
+      });
+      layer(() => {
+        poly(Olive[0], 3, 13, 5, 11, 23, 11, 27, 15, 27, 22, 24, 26, 5, 26, 3, 24);
+        box(Olive[1], 4, 12, 20, 13);
+        box(Olive[2], 4, 12, 18, 9);
+        box(Olive[3], 5, 12, 17, 4);
+        box(Olive[4], 5, 12, 18, 1);
+        line(Olive[1], 4, 18, 7, 17, 12, 18, 21, 18);
+        line(Olive[0], 4, 23, 7, 24, 20, 23);
+        box(Rust[1], 11, 17, 6, 6);
+        box(Rust[2], 11, 17, 6, 5);
+        poly(Salt[4], 12, 21, 14, 18, 16, 21);
+        line(Rust[0], 14, 20, 14, 21);
+        for (const x of [7, 18]) {
+          box(Wood[0], x, 6, 3, 21);
+          box(Wood[2], x, 6, 2, 4);
+          box(Wood[4], x, 6, 2, 1);
+          box(Wood[2], x, 11, 2, 12);
+          box(Wood[3], x, 11, 2, 5);
+          box(Wood[4], x, 11, 2, 1);
+          box(ink, x - 1, 16, 5, 5);
+          box(Iron[2], x, 16, 3, 4);
+          box(Iron[4], x, 16, 3, 1);
+          box(Iron[3], x, 17, 1, 3);
+          box(Wood[0], x + 1, 17, 1, 2);
+          dot(Salt[3], x, 21);
+        }
+      });
+      layer(() => {
+        oval(Rust[0], 25, 19, 4, 7);
+        oval(Rust[2], 25, 18, 4, 6);
+        oval(Rust[1], 25, 19, 3, 5);
+        oval(Sun[2], 25, 18, 2, 4);
+        line(Rust[0], 24, 21, 25, 22, 26, 20, 26, 17, 25, 16, 24, 18, 24, 19);
+        line(Sun[4], 21, 17, 22, 14, 24, 12, 26, 12);
+        line(Rust[4], 24, 15, 25, 14, 26, 15);
+        line(Rust[3], 28, 17, 28, 21);
+      });
+    },
+    pitchedTent() {
       layer(() => {
         poly(Olive[0], 3, 22, 10, 6, 22, 8, 28, 22, 15, 26, 3, 24);
         poly(Olive[1], 4, 22, 10, 6, 22, 8, 28, 22, 15, 25, 4, 23);

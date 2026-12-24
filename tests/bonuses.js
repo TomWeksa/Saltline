@@ -132,10 +132,13 @@
   // Better padding only helps inside the tent. The instrument bonus adds
   // to existing surveyed range while the player carries a working copy.
   const bivvy = carry('tent');
-  const camp = g.conditions('bivvy').warm,
-    outside = g.conditions().warm;
+  const outside = g.conditions().warm;
+  assert(g.pitchTent(bivvy));
+  const camp = g.conditions('bivvy').warm;
   bivvy.bonuses = { bedding: 6 };
   assert.equal(g.conditions('bivvy').warm, camp + 6);
+  assert.equal(g.conditions().warm, camp + 6);
+  assert(g.packTent());
   assert.equal(g.conditions().warm, outside);
   const compass = carry('compass');
   const view = g.visualRange();

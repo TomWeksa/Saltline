@@ -71,10 +71,12 @@ const Clothes = (() => {
     if (!o.d) return '<em class="warn">Broken</em>';
     const trend = weatherTrend(piece);
     const state = Stock.wetLabel(o.w);
+    const leak = Stock.leaky(o);
     return (
       '<em class="' +
-      (state === 'Dry' ? 'good' : 'wet-state') +
+      (state === 'Dry' && !leak ? 'good' : 'wet-state') +
       '">' +
+      (leak ? 'Leaky seams · ' : '') +
       state +
       (trend ? ' · ' + (trend === 'drying' ? 'Drying' : 'Getting wetter') : '') +
       '</em>'
@@ -301,15 +303,19 @@ const Clothes = (() => {
       )
       .join('');
     let feedback = '';
+    const coat = wardrobe.pieces.get(set.body?.n)?.o;
     if (plan.error) feedback = '<p class="warn">' + escapedText(plan.error) + '</p>';
     else if (receipt) feedback = '<p class="good">' + receipt + '</p>';
+    else if (Stock.leaky(coat))
+      feedback =
+        '<p class="warn">Rain can reach your pockets. Use a canvas strip to repair the seams in Items, or change your jacket.</p>';
     else if (!changed)
       feedback = text(
         'Tap a layer to replace or remove it.' + (f ? '' : ' Build a clothes rack to hang and air your gear.')
       );
     else if (plan.incoming.some(({ o }) => o.w >= 0.5))
       feedback = '<p class="warn">This change includes damp or wet clothing.</p>';
-    else if (G.conditions().rain && !Stock.waterproof(wardrobe.pieces.get(set.body?.n)?.o))
+    else if (G.conditions().rain && !Stock.waterproof(coat))
       feedback = '<p class="warn">These clothes will let the rain through.</p>';
     else feedback = text('Only the pieces you selected will change.');
     const before = G.load().kg,

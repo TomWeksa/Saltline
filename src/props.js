@@ -1352,42 +1352,100 @@ const Props = (() => {
         break;
       }
       case 'tent': {
-        const p = [gold, sea, red, moss][v];
-        shade(0, 5, 32, 20, 21);
-        for (let i = 0; i < 22; i++) {
-          const a = Math.floor(i * 0.59);
-          r(12 - a, i, 9 + 2 * a, 1, ink);
-          r(13 - a, i, 7 + 2 * a, 1, p[2]);
-          r(13 - a, i, a + 4, 1, p[3]);
-          r(13 - a, i, 2, 1, p[4]);
-          r(18 + a, i, 2, 1, p[1]);
-          if (i > 5) {
-            const d = Math.floor((i - 6) * 0.85),
-              e = Math.floor((i - 6) * 0.56);
-            r(16 - d, i, 2 * d + 1, 1, p[1]);
-            r(16 - d, i, 2, 1, p[4]);
-            r(16 + d, i, 2, 1, p[3]);
-            r(16 - e, i, 2 * e + 1, 1, ink);
-            r(16 - e, i, 1, 1, p[0]);
-          }
+        // Olive fly over a shorter ochre inner tent. The ridge recedes
+        // towards the back peg and the front hem sits on a tarred skirt.
+        shade(1, 7, 29, 19, 31);
+        line(19, -7, 31, 15, ink);
+        line(20, -7, 32, 15, salt[2]);
+        r(31, 13, 2, 5, ink);
+        r(31, 13, 2, 1, iron[3]);
+        for (let y = -8; y <= 25; y++) {
+          const left = Math.max(14, 11 - y),
+            right = Math.min(19 + Math.round((y + 8) * 0.41), 51 - y);
+          r(left, y, right - left + 1, 1, ink);
+          r(left + 1, y, right - left - 1, 1, moss[1]);
         }
-        r(1, 22, 31, 2, ink);
-        r(1, 22, 8, 1, p[3]);
-        r(23, 22, 8, 1, p[2]);
-        for (let i = 0; i < 2; i++) {
-          line(12 + i, 1, 0 + i, 23, [pine[4], oak[1]][i]);
-          line(20 + i, 1, 30 + i, 23, [pine[4], oak[1]][i]);
+        line(14, -3, 19, -8, ink);
+        line(14, -2, 19, -7, gold[4]);
+        line(15, -1, 19, -5, moss[3]);
+        line(18, -2, 26, 21, moss[2]);
+        line(20, 1, 26, 17, moss[3]);
+        line(22, 4, 28, 20, moss[0]);
+        line(24, 17, 27, 20, moss[2]);
+        line(26, 24, 29, 19, moss[3]);
+
+        // A recessed bedroll behind the rolled door flaps.
+        for (let y = 0; y <= 24; y++) {
+          const a = Math.round((y + 2) * 0.48);
+          r(14 - a, y, 2 * a + 1, 1, black);
         }
-        line(15, 7, 19, 3, pine[4]);
-        line(17, 7, 13, 3, pine[1]);
-        r(10, 20, 12, 2, pine[1]);
-        r(11, 19, 8, 2, wood[1]);
-        r(12, 19, 7, 1, wood[2]);
-        r(21, 18, 2, 3, iron[2]);
-        line(15, 6, 10, 0, wood[1]);
-        line(18, 6, 22, 0, wood[2]);
-        r(0, 21, 2, 4, wood[0]);
-        r(30, 21, 2, 4, wood[0]);
+        cut(1, 23, 25, 5, ink);
+        r(5, 22, 17, 4, oak[1]);
+        r(6, 22, 15, 2, pine[2]);
+        cut(8, 20, 12, 6, ink);
+        cut(9, 20, 10, 5, sea[1]);
+        r(10, 21, 8, 1, sea[3]);
+        r(9, 22, 9, 2, sea[2]);
+        r(11, 22, 1, 2, sea[3]);
+        r(16, 22, 1, 2, sea[1]);
+        r(4, 26, 20, 1, iron[1]);
+        if (v === 1 || v === 2) {
+          // Reuse Mae's south-facing sprite in both cached occupied frames.
+          c.save();
+          c.beginPath();
+          c.rect(7, 7, 14, 15);
+          c.clip();
+          Actors.player(c, 14, 38, 2, v === 2 ? 2.4 : 0, false, '');
+          c.restore();
+        }
+
+        // The fly curls away on each side, tying the door back at the waist.
+        for (let y = -2; y <= 25; y++) {
+          const a = Math.round((y + 2) * 0.48),
+            gap = Math.max(0, Math.min(8, a - 2));
+          const left = 14 - a,
+            right = 14 + a;
+          r(left - 1, y, a - gap + 1, 1, ink);
+          r(left, y, a - gap, 1, moss[3]);
+          r(left, y, 1, 1, moss[4]);
+          r(15 + gap, y, a - gap + 1, 1, moss[0]);
+          r(15 + gap, y, a - gap, 1, moss[2]);
+          r(right, y, 1, 1, moss[3]);
+          if (y < 2) r(left, y, a * 2 + 1, 1, moss[3]);
+          if (y < 1) continue;
+          const roll = y < 14 ? 2 : y < 18 ? 1 : 3;
+          r(14 - gap - roll, y, roll, 1, rust[2]);
+          r(14 - gap, y, 1, 1, gold[3]);
+          r(15 + gap, y, roll, 1, rust[1]);
+          r(15 + gap, y, 1, 1, rust[4]);
+        }
+        for (const x of [4, 20]) {
+          r(x, 15, 4, 2, oak[0]);
+          r(x, 15, 3, 1, salt[2]);
+          dot(x + 1, 15, paper);
+        }
+        line(5, 17, 3, 24, rust[3]);
+        line(7, 19, 7, 24, rust[1]);
+        line(23, 17, 25, 24, rust[2]);
+        r(3, 25, 5, 1, oak[1]);
+        r(23, 25, 4, 1, moss[0]);
+        dot(5, 25, iron[3]);
+        dot(24, 25, iron[2]);
+        line(11, 3, 0, 23, ink);
+        line(10, 3, -1, 23, salt[3]);
+        line(21, 10, 30, 27, ink);
+        line(22, 10, 31, 27, salt[2]);
+        for (const [x, y] of [
+          [-1, 22],
+          [30, 26],
+        ]) {
+          r(x, y, 2, 4, ink);
+          r(x, y, 2, 1, iron[4]);
+          dot(x, y + 1, iron[2]);
+        }
+        r(13, -4, 3, 4, ink);
+        r(13, -4, 2, 1, salt[4]);
+        r(13, -3, 1, 3, pine[2]);
         break;
       }
       case 'flag': {

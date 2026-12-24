@@ -4,6 +4,17 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Weather and travel · 24 December 2026
+
+These changes follow the [last simulation report](REPORT.md). Save these checks for the next requested run.
+
+- [ ] Run the expanded core, bonus, comfort, facilities, storage, clothing, wildlife and long campaigns. Check the new 42% oilskin, saved intact shells, seepage either side of 60%, repair with a canvas strip and gradual walking wear. Compare ordinary and waterproof bags inside pockets, hands, waders and dry mass in rain, storms and shallows.
+- [ ] Compare wet, cold and dry journeys outside, under a gap, at a fire, in tents and in a sealed room. Check energy and health previews, freeze and recovery. Verify a long sleep and minute steps across a passing storm, a torn fly, heater depletion, sunrise and a clothing change.
+- [ ] Pitch both tent recipes from Rest and Items with mouse and touch. Test water, doorways, hazards, furniture, ownership, threats and full hands. Check bonuses under standing and felled pines, repaired and leaking roofs, moving off the tile, saving, finding it on the map and repacking. Test blocked destinations, nested bags, preserved serials, condition, bonuses and no duplicate or lost tent after collapse.
+- [ ] Verify the on-screen transitions for cooling, warming, shivering, getting wet, leaking, drying and relief. Try alternating quickly between rain and cover and opening menus. Check the news stays readable alongside radio, status and movement controls on narrow screens.
+- [ ] Listen outdoors, beside a pine, inside a tent and under both sound and broken roofs. Compare rain, snow, fog and storms, mute, effects volume, background/resume, portable file and web audio in Chromium, Firefox and a physical touchscreen browser.
+- [ ] Inspect each seasonal sunrise and sunset through dusk and blue hour at different zoom levels. Check directional tree shadows, water reflections, fog, lamps, fires, long work and sleep, canvas resize and reduced motion. Confirm weather masks, occupied tent sprites, walk animations, roof leak marks and the 15% zoom profile.
+
 The remaining scenarios combine hands-on checks and wider variations of tested cases. Leave a box open until the full scenario has been verified.
 
 ### Material qualities and choosing components

@@ -149,6 +149,8 @@ const Almanac = (() => {
     forecast,
     season,
     seasons,
+    sunrise,
+    sunset,
     names,
     dayPhase,
     estimate,

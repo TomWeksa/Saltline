@@ -6,6 +6,8 @@ const TileInspector = (() => {
     '<span>' + label + '</span><b class="' + tone + '">' + escapedText(value) + '</b>';
 
   function contents(p, f) {
+    if (f.k === 'tent' && f.roll) return datum('Canvas', pct(f.roll.d) + ' · ' + Stock.wetLabel(f.roll.w));
+    if (f.k === 'tree' && (!f.last || S.t - f.last >= 5760)) return datum('Camp nearby', 'Windbreak', 'good');
     if (f.cargo) return datum('Furniture', 'Recover ' + G.fixtureName(f.cargo.object), 'find');
     const grid = G.powerInfo(f.k, p, f);
     if (grid) {
@@ -140,14 +142,21 @@ const TileInspector = (() => {
     }
 
     if (raw !== 'h') {
-      if (leak) {
+      if (c.camp) {
+        facts += datum('Shelter', fieldStatus(c), 'good');
+        hint = p === S.p ? 'Rest to sleep or pack up' : 'Step inside for cover';
+      } else if (leak) {
         facts += datum('Shelter', leak, 'warn');
         if (!lot.owner) hint = G.lotAt() === lot ? 'L · Seal the roof' : 'Step inside to repair';
         warning = true;
-      } else if (c.sheltered) facts += datum('Shelter', 'Under cover', 'good');
+      } else if (c.sheltered) facts += datum('Shelter', fieldStatus(c), 'good');
       else if (!c.shallows && !needsBoat) facts += datum('Exposure', caps(c.weather) + ' · ' + c.temp + '°C');
       if (c.rain)
-        facts += datum('Rain protection', waterproofLabel(c.rainproof), c.rainproof ? 'good' : 'warn');
+        facts += datum(
+          'Rain protection',
+          c.leaky ? 'Leaky seams' : waterproofLabel(c.rainproof),
+          c.rainproof ? 'good' : 'warn'
+        );
       if (c.shallows)
         facts += datum('Wading protection', waterproofLabel(c.waders), c.waders ? 'good' : 'warn');
       if (!needsBoat)

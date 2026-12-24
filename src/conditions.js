@@ -21,6 +21,8 @@ function roofExposure(c, p = S.p) {
   return c.weather === 'snow' ? 'Snow coming in' : c.rain ? 'Roof leaking here' : 'Roof gap overhead';
 }
 function fieldStatus(c) {
+  if (c.camp) return c.camp.roof ? 'Tent · indoors' : c.camp.pine ? 'Tent · pine cover' : 'In tent';
+  if (c.sealedRoom) return 'Sealed room';
   return c.sheltered ? 'Under cover' : 'No cover';
 }
 // The HUD uses the same heat rate and individual item effects as the clock
@@ -31,6 +33,7 @@ function fieldChanges(c, counts) {
   add(fieldStatus(c), c.sheltered ? 'safe' : 'outside');
   const gap = roofExposure(c);
   if (gap) add(gap, 'damp');
+  if (c.shivering) add('Shivering · energy loss', 'wear');
   if (c.shallows) add('Wading', 'damp');
   const feel = G.comfort(c);
   add(feel.moisture, feel.moisture === 'Dry' ? 'safe' : 'damp');
@@ -48,12 +51,100 @@ function fieldChanges(c, counts) {
   if (G.ground === 'j') add(Stock.hardSoles(G.equipped('feet')) ? 'Feet protected' : 'Cut hazard', 'outside');
   return tags.join(' ');
 }
+// Read only when the world HUD is refreshed. The first paint of a save
+// establishes a baseline, and a long rest reports the actual end state.
+let previousWeather;
+function announceWeather(c) {
+  const feel = G.comfort(c);
+  const prevailing = warmthTrend(c);
+  const next = {
+    game: G,
+    sky: c.weather,
+    wet: feel.moisture,
+    soaking: feel.wetting,
+    drying: feel.drying,
+    leaking: c.leaky && c.rain > 0,
+    shivering: c.shivering,
+    cold: S.heat < 40,
+    trend: prevailing,
+    cover: c.sheltered,
+    hot: c.hot,
+    wading: c.shallows,
+    time: S.t,
+  };
+  const was = previousWeather;
+  previousWeather = next;
+  if (!was || was.game !== G || was.time > S.t) return;
+  const cooling = prevailing === 'Cooling';
+  const warming = prevailing === 'Warming';
+  const turn = next.trend !== was.trend;
+  const advice = G.tool('tent') ? 'Pitch your tent' : 'Find shelter';
+  let alert = '';
+  let tone = 'cold';
+  if (next.shivering && !was.shivering) {
+    tone = 'danger';
+    alert = 'Shivering · losing energy. ' + advice + '.';
+  } else if (next.cold && !was.cold && cooling) {
+    tone = 'danger';
+    alert = 'Cold and falling · find heat.';
+  } else if (next.wet === 'Wet through' && next.wet !== was.wet) {
+    tone = 'danger';
+    alert = 'Wet through · change into dry clothes.';
+  } else if (next.leaking && !was.leaking) {
+    alert = 'Seams leaking' + (cooling ? ' · cooling' : '') + '. Repair with a canvas strip.';
+  } else if (next.shivering === false && was.shivering) {
+    tone = 'safe';
+    alert = 'Shivering stopped' + (warming ? ' · warming up.' : '.');
+  } else if (next.wading && !was.wading && !c.waders) {
+    alert = 'Wading · clothes and pockets getting wet.';
+  } else if (turn && cooling) {
+    alert =
+      (c.wind ? caps(c.weather) + ' · ' : '') +
+      'Cooling' +
+      (c.sheltered ? ' · find heat.' : '. ' + advice + '.');
+  } else if (turn && warming) {
+    tone = 'safe';
+    alert =
+      (c.hot ? 'Heat nearby' : next.cover ? fieldStatus(c) : 'Warming up') +
+      (c.hot || next.cover ? ' · warming' : '') +
+      (next.drying ? ' and drying.' : '.');
+  } else if (next.drying && !was.drying) {
+    tone = 'safe';
+    alert = c.sheltered ? 'Under cover · drying off.' : 'Drying off.';
+  } else if (next.wet === 'Dry' && was.wet !== 'Dry') {
+    tone = 'safe';
+    alert = 'Dry again · ' + feel.warmth.toLowerCase() + '.';
+  } else if (next.soaking && !was.soaking) {
+    alert = 'Getting wet · ' + advice.toLowerCase() + '.';
+  } else if (next.sky !== was.sky) {
+    tone = c.wind ? 'cold' : 'safe';
+    alert = {
+      clear: 'The sky is clearing.',
+      fog: 'Fog rolling in.',
+      rain: 'Rain setting in.',
+      storm: 'Storm moving in.',
+      snow: 'Snow falling.',
+    }[next.sky];
+  } else if (!was.cover && next.cover && Almanac.precipitation[c.weather]) {
+    tone = 'safe';
+    alert = 'Under cover · kit protected.';
+  }
+  if (!alert) return;
+  // A door crossing can immediately reverse a message. Retire stale
+  // weather text without displacing combat, injury or inventory feedback.
+  const notices = $('#notices');
+  notices.querySelector('.weather-turn')?.remove();
+  if (notices.children.length < 3 || tone === 'danger') note(alert, 'weather-turn ' + tone);
+}
 function weatherBar(time, { c, counts }) {
   const gap = roofExposure(c);
-  const protection = waterproofLabel(c.pockets);
+  const protection =
+    c.leaky && (!c.shallows || (c.rain && c.waders)) ? 'Leaky seams' : waterproofLabel(c.pockets);
   const env = $('#env');
   env.classList.toggle('exposed', !c.sheltered || c.heatRate < 0 || !!counts.wetting);
   env.classList.toggle('roof-gap', !!gap);
+  env.classList.toggle('shivering', c.shivering);
+  announceWeather(c);
   const reading =
     time.source === 'estimate' ? '≈ ' + time.phase : time.source === 'watch' ? clockTime(S.t) : time.phase;
   env.title =
@@ -130,7 +221,8 @@ function weatherConsequences(c) {
         : 'Nearby heat warms you and dries gear.'
     );
   const lot = G.lotAt();
-  if (G.isOpenRoof(lot)) {
+  if (c.camp) notes.push(campDescription(c.camp));
+  else if (G.isOpenRoof(lot)) {
     notes.push(
       c.sheltered
         ? 'This tile is covered. Most of this roof is missing.'
@@ -225,7 +317,7 @@ function weatherPanel() {
             tag(
               Stock.wetLabel(o.w) +
                 ' · ' +
-                waterproofLabel(Stock.waterproof(o)) +
+                (Stock.leaky(o) ? 'Leaky seams' : waterproofLabel(Stock.waterproof(o))) +
                 (effective(o, 'warm') ? ' · ' + effective(o, 'warm') + ' insulation' : '')
             ) +
             '</span>' +
@@ -259,7 +351,22 @@ function weatherPanel() {
               : 'You’re drying off. Heat speeds it up.'
           )
         : '') +
-    line('Rain gear', waterproofLabel(c.rainproof)) +
+    line('Rain gear', c.leaky ? 'Leaky seams' : waterproofLabel(c.rainproof)) +
+    (c.leaky
+      ? text(
+          'Below 60% condition, rain seeps through the seams into clothes and pockets. A storm pushes more through.'
+        ) + btn('gear:' + S.kit.body, 'Inspect seams · Repair with a canvas strip', 'small')
+      : '') +
+    (c.shivering
+      ? text(
+          'Shivering costs extra energy. Get under cover or beside heat to stop it. Exposed sleep cannot heal you while you shiver.'
+        )
+      : '') +
+    (c.sealedRoom ? text('Out of the draught. Clothes and gear dry faster here.') : '') +
+    row(
+      btn('rest', c.camp ? 'Rest or pack tent' : G.tool('tent') ? 'Pitch tent…' : 'Rest & shelter'),
+      btn('findhome', 'Show home on map')
+    ) +
     line('Wading gear', waterproofLabel(c.waders)) +
     roofAlert(lot, true) +
     text(weatherConsequences(c)) +
@@ -344,8 +451,9 @@ function itemProtection(o, f) {
     if (d.slot) details.push('Wears faster while wet');
     if (effective(o, 'damage') < effective({ ...o, w: 0 }, 'damage')) details.push('Weaker strike');
   }
+  if (Stock.leaky(o)) details.push('Repair seams with a canvas strip. Waterproof from 60% condition.');
   if (a.sealed) details.push('Seal expires on day ' + day(o.seal) + ' · ' + when(o.seal));
-  else if (!f && d.slot && !Stock.waterproof(o)) {
+  else if (!f && d.slot && !Stock.waterproof(o) && !Stock.rainShell(o)) {
     details.push(
       (G.isBag(o) ? 'Seal the outside with ' : 'Seal with ') +
         defs[G.treatment(o)].name.toLowerCase() +
@@ -370,14 +478,79 @@ function medicalOptions() {
     return text('No treatment on hand. Look in surgeries or craft a field dressing from a canvas strip.');
   return aids.map(treatmentButton).join('');
 }
+function campDescription(site) {
+  if (site.roof) return 'Under a roof. The canvas stays dry and traps extra warmth.';
+  if (site.pine) return 'A standing pine breaks the wind. Extra warmth and less rain on the canvas.';
+  return 'Rain stays outside. Pitch beside a standing pine or under a roof for extra warmth.';
+}
+function tentControls(roll) {
+  const f = G.campAt();
+  const site = G.campSite();
+  const nearest = [...G.camps]
+    .filter((p) => p !== S.p)
+    .sort((a, b) => Coast.dist(a, S.p) - Coast.dist(b, S.p))[0];
+  const locate =
+    nearest == null
+      ? ''
+      : btn('showtent:' + nearest, 'Show tent · ' + Coast.dist(nearest, S.p) + ' steps', 'small');
+  if (!f && !roll) return row(btn('ammo:tent', 'Craft trail tent'), locate, btn('findhome', 'Home bunk'));
+  const o = f ? f.roll : roll;
+  const title = f ? 'Pitched tent' : 'Trail tent';
+  const detail =
+    pct(o.d) + ' condition · ' + Stock.wetLabel(o.w) + (o.bonuses?.bedding ? ' · Insulated' : '');
+  const caution = !f
+    ? G.pitchError(roll)
+    : !o.d
+      ? 'Torn canvas. Pack it and repair it to restore cover.'
+      : '';
+  let controls;
+  if (f) {
+    const targets = G.containers().filter((b) => !G.moveError(o, b, [o]));
+    const options = targets
+      .map(
+        (b) =>
+          '<option value="' +
+          b.n +
+          '"' +
+          (b.n === f.parent ? ' selected' : '') +
+          '>' +
+          bagName(b) +
+          '</option>'
+      )
+      .join('');
+    controls = targets.length
+      ? '<div class="tent-pack"><select aria-label="Pack tent into" id="tentDestination">' +
+        options +
+        '</select>' +
+        btn('packtent:' + S.p, 'Pack up · 3 min', '', !!G.threat) +
+        '</div>'
+      : text(
+          G.fits(o, [o])
+            ? 'Make room in a bag before packing up.'
+            : 'Too heavy to pack. Leave some other gear here.'
+        );
+  } else controls = row(mainBtn('pitch:' + o.n, 'Pitch here · 6 min', !!caution), locate);
+  return (
+    '<section class="trail-camp"><div>' +
+    picture(f ? 'pitchedTent' : 'tent') +
+    '<span><strong>' +
+    title +
+    '</strong>' +
+    tag(detail) +
+    '</span></div>' +
+    (caution ? '<p class="warn">' + caution + '</p>' : text(campDescription(site))) +
+    controls +
+    '</section>'
+  );
+}
 function sleepAdvice() {
   const rest = G.restMode(),
     blocks = G.recovery();
   const intro = G.threat
     ? 'Animals are too close to rest.'
     : rest === 'sit'
-      ? 'Rest restores energy. Sleep beside a bunk or carry a bivvy to heal.'
-      : (rest === 'sleep' ? 'Bunk' : 'Bivvy') +
+      ? 'Rest restores energy. Sleep beside a bunk or in a pitched tent to heal.'
+      : (rest === 'sleep' ? 'Bunk' : 'Trail tent') +
         ' · Sleep restores up to ' +
         (rest === 'sleep' && G.boosted('bed', 1) ? 6 : 4) +
         ' health per hour.';
@@ -385,7 +558,7 @@ function sleepAdvice() {
     ? blocks.join(' · ') + ' before sleeping.'
     : 'Keep food and water above 10 and stop bleeding to heal.';
   const bed = rest === 'sleep' && G.near('bed', 1);
-  const shelter = bed && G.world.roofs[bed[0]] == null ? ' This bunk is exposed to rain and snow.' : '';
+  const shelter = bed && G.world.roofs[bed[0]] == null ? ' Exposed bunk. Shivering stops healing.' : '';
   return text(intro + shelter) + '<p class="' + (blocks.length ? 'warn' : 'fine') + '">' + help + '</p>';
 }
 function aidPanel(keep = false) {
@@ -418,7 +591,8 @@ function aidPanel(keep = false) {
 function sleepOption(hours) {
   const preview = G.previewRest(hours);
   const label = (hours === 1 && G.restMode() === 'sit' ? 'Rest ' : 'Sleep ') + hours + ' h';
-  if (!preview) return btn('sleep:' + hours, label + tag(G.threat ? 'Danger' : 'Need bunk'), 'sleep', true);
+  if (!preview)
+    return btn('sleep:' + hours, label + tag(G.threat ? 'Danger' : 'Bunk or tent'), 'sleep', true);
   const delta = round(preview.hp) - round(S.hp);
   const result = preview.falls ? '<b class="warn">Collapse</b>' : changeLabel(delta) + ' health';
   return btn(
@@ -429,7 +603,8 @@ function sleepOption(hours) {
       result +
       '</span>' +
       tag(pct(preview.energy) + ' energy') +
-      tag(pct(preview.heat) + ' warmth'),
+      tag(pct(preview.heat) + ' warmth') +
+      (preview.torn ? '<b class="warn">Tent will tear</b>' : ''),
     'sleep'
   );
 }

@@ -75,7 +75,9 @@ class Journey {
         'cloth',
         'cord',
       ]) {
-        const o = this.create(i, 'From home', 92, 97);
+        // The old oilskin still sheds some rain. The starting cloth is
+        // enough to mend it if the player chooses to spend it here.
+        const o = this.create(i, 'From home', 92, i === 'coat' ? 42 : 97);
         s.bag.push(o);
         const slot = Stock.defs[i].slot;
         if (slot && slot !== 'bag') s.kit[slot] = o.n;
@@ -95,6 +97,10 @@ class Journey {
     }
     s.worldVersion = worldVersion;
     for (const [p, f] of Object.entries(s.changes)) if (f?.items) this.storedAt.set(f, +p);
+    // The canvas is a single item wherever it is. The map index is rebuilt
+    // from the saved fixtures, so a tent never needs a second saved copy.
+    this.camps = new Set();
+    for (const [p, f] of Object.entries(s.changes)) if (f?.k === 'tent') this.camps.add(+p);
     this.initialiseBases();
     this.initSurvey();
     CoastLife.init(this);
@@ -270,8 +276,8 @@ class Journey {
   advanceDamp(c, minutes) {
     const target = Math.max(c.skinWater, c.wetLayer * 0.5);
     const current = this.s.damp;
-    const dryingTime = c.hot ? 8 : c.sheltered ? 26 : 48;
-    const wettingTime = c.shallows ? 5 : 18;
+    const dryingTime = c.hot ? 8 : c.sealedRoom ? 17 : c.sheltered ? 26 : 48;
+    const wettingTime = c.shallows && !c.waders ? 5 : 18;
     const time = target > current ? wettingTime : dryingTime;
     this.s.damp = Stock.clamp(target + (current - target) * Math.exp(-minutes / time));
   }
@@ -306,31 +312,44 @@ class Journey {
     const bed = activity === 'sleep' ? this.near('bed', 1) : null;
     const at = bed?.[0] ?? position;
     if (campfire === undefined) campfire = this.dryingFire(at);
-    const sheltered = this.world.roofs[at] != null || activity === 'bivvy';
+    const tent = this.campAt(at)?.roll;
+    const camp = tent?.d ? this.campSite(at) : null;
+    const roof = this.world.roofs[at] != null;
+    const sheltered = roof || !!camp;
+    const sealedRoom = roof && this.enclosed(this.lotAt(at));
     const hot = !!campfire || this.heated(at);
     const shallows = !sleep && this.groundAt(position) === 'm';
     const rain = sheltered ? 0 : Almanac.precipitation[weather] || 0;
     const water = Math.max(shallows ? 90 : 0, rain);
-    const rainproof = Stock.waterproof(this.equipped('body'));
+    const shell = this.equipped('body');
+    const rainproof = Stock.waterproof(shell);
+    const leaky = Stock.leaky(shell);
     const waders = Stock.waterproof(this.equipped('feet'));
     // Rain and wading are separate hazards. Clothing covers the wearer
     // and their pockets. Hands and bags deal with weather independently.
     const pockets = shallows ? waders && (!rain || rainproof) : rainproof;
-    const soak = pockets ? 0 : water;
+    const soak = Math.max(shallows && !waders ? 90 : 0, rain * Stock.rainIngress(shell, weather));
     const insulation = this.baseWarmth(at);
-    const tentWarmth = activity === 'bivvy' ? this.tool('tent')?.bonuses?.bedding || 0 : 0;
+    const tentWarmth = camp ? camp.insulation + (tent.bonuses?.bedding || 0) : 0;
     const warm = this.stat('warm') + insulation + tentWarmth;
     const wetLayer = this.wetClothing();
     const skinWater = Math.max(0, soak - (hot ? 42 : 0));
+    // Water on the body conducts heat away. In a draught the effect is
+    // stronger, even after rain stops. A roof and a sealed room differ.
+    const wet = Math.max(wetLayer, this.s.damp);
+    const wind = sheltered ? 0 : weather === 'storm' ? 0.084 : weather === 'snow' ? 0.055 : rain ? 0.025 : 0;
+    const chill = (wet / 100) * (sheltered ? 0.024 : 0.097);
     const cold =
-      Math.max(0, 8 - temp) * 0.005 +
-      (!sun ? 0.049 : 0) +
+      wind +
+      chill +
+      Math.max(0, 8 - temp) * (sealedRoom ? 0.002 : 0.005) +
+      (!sun ? (sealedRoom ? 0.012 : roof ? 0.029 : 0.049) : 0) +
       (rain ? (weather === 'storm' ? 0.063 : weather === 'snow' ? 0.025 : 0.04) : 0) +
       soak * 0.0011 +
-      Math.max(wetLayer, this.s.damp) * 0.00045 +
       (this.world.site(position) >> 2 === 6 ? 0.033 : 0);
     // A bunk offers bedding. Its actual roof, heat and weather still matter.
     const bedding = !sleep ? 0 : bed?.[1].up ? 0.08 : 0.035;
+    const shivering = !sheltered && !hot && (this.s.heat < 40 || wet >= 65);
     const heatRate =
       (hot ? 0.56 : 0.035 + warm * 0.0013 + bedding - cold) + HomeLife.warmth(this, at, climate);
     return {
@@ -338,11 +357,16 @@ class Journey {
       temp,
       sun,
       sheltered,
+      camp,
+      sealedRoom,
+      shivering,
+      wind,
       hot,
       shallows,
       rain,
       water,
       rainproof,
+      leaky,
       waders,
       pockets,
       soak,
@@ -356,14 +380,17 @@ class Journey {
   }
   // One intact waterproof container anywhere on the path is enough.
   // A temporary surface treatment never changes what the bag can protect.
-  waterBarrier(bag, items = this.s.bag, exposure) {
+  rainLayer(bag, items = this.s.bag) {
     if (!bag) return null;
     for (const layer of [bag, ...this.parents(bag, items)]) {
       if (Stock.waterproof(layer)) return layer;
-      if (layer.virtual && !layer.hand && items === this.s.bag)
-        return (exposure ?? this.conditions()).pockets ? layer : null;
+      if (layer.virtual && !layer.hand && items === this.s.bag) return layer;
     }
     return null;
+  }
+  waterBarrier(bag, items = this.s.bag, exposure) {
+    const layer = this.rainLayer(bag, items);
+    return layer?.virtual && !(exposure ?? this.conditions()).pockets ? null : layer;
   }
   bagShield(bag, items = this.s.bag, exposure) {
     return !!this.waterBarrier(bag, items, exposure);
@@ -387,22 +414,28 @@ class Journey {
         source: f.k === 'fridge' ? 'Cold storage' : 'Storage',
         quench: 'In storage',
       };
-    const covered =
-      Stock.waterproof(o) ||
-      (exposure.pockets && this.wornClothing(o)) ||
-      this.bagCover(o, this.s.bag, exposure);
+    // A pouch inside a pocket sees the same seepage as the lining.
+    // A slung bag or a hand still takes the full weather outside the coat.
+    const layer = o.bagId && this.rainLayer(this.item(o.bagId));
+    const underCoat = layer?.virtual || this.wornClothing(o);
+    const covered = Stock.waterproof(o) || (underCoat ? exposure.pockets : !!layer);
+    const wading = exposure.shallows && !(underCoat && exposure.waders);
     return {
-      wet: covered ? 0 : (exposure.water ?? 0),
+      covered,
+      wet: covered ? 0 : ((underCoat ? exposure.soak : exposure.water) ?? 0),
       heat: exposure.hot,
+      airflow: exposure.sealedRoom ? 1.7 : exposure.sheltered ? 1.2 : 1,
       source: covered
         ? 'Under cover'
-        : exposure.shallows
+        : wading
           ? 'Wading'
-          : exposure.rain
-            ? { rain: 'Rain', storm: 'Storm', snow: 'Snow' }[exposure.weather]
-            : exposure.sheltered
-              ? 'Under cover'
-              : 'Open air',
+          : underCoat && exposure.leaky && exposure.rain
+            ? 'Leaky seams'
+            : exposure.rain
+              ? { rain: 'Rain', storm: 'Storm', snow: 'Snow' }[exposure.weather]
+              : exposure.sheltered
+                ? 'Under cover'
+                : 'Open air',
       quench: this.quenchReason(exposure),
     };
   }
@@ -464,12 +497,11 @@ class Journey {
       environment.heat = true;
     const { next, effects } = ItemEffects.inspect(o, this.s.t, environment);
     const sealed = o.seal > this.s.t;
-    const items = container ? container.items || [] : this.s.bag;
     const shield =
       sealed ||
-      Stock.waterproof(o) ||
-      (!container && exposure.pockets && this.wornClothing(o)) ||
-      this.bagCover(o, items, exposure);
+      (container
+        ? Stock.waterproof(o) || this.bagCover(o, container.items || [], exposure)
+        : environment.covered);
     return {
       effects,
       sealed,
@@ -485,8 +517,83 @@ class Journey {
     const rate = f.k === 'fridge' ? 0.42 : f.up && f.action === 'store' ? 0.2 : 1;
     return rate * (1 - (f.bonuses?.preserve || 0) / 100);
   }
+  campAt(p = this.s.p) {
+    const f = this.get(p);
+    return f?.k === 'tent' && f.roll?.i === 'tent' ? f : null;
+  }
+  campSite(p = this.s.p) {
+    const roof = this.world.roofs[p] != null;
+    const pine =
+      !roof &&
+      !this.lotAt(p) &&
+      this.nearby(1, p).some(([, f]) => f.k === 'tree' && (!f.last || this.s.t - f.last >= 5760));
+    return { roof, pine, insulation: roof ? 38 : pine ? 26 : 10 };
+  }
+  pitchError(roll) {
+    const p = this.s.p;
+    if (!roll || roll.i !== 'tent' || !this.s.bag.includes(roll)) return 'Carry a trail tent first.';
+    if (!roll.d) return 'Repair the tent first.';
+    if (this.threat) return 'Get clear of the animals first.';
+    if (this.s.haul) return 'Put down the furniture first.';
+    if (!this.canAlter()) return 'This building is occupied.';
+    if (this.lotAt()?.gates.includes(p)) return 'Leave the doorway clear.';
+    if (!'asdgrcf'.includes(this.world.ground[p]) || 'wm'.includes(this.ground))
+      return 'Find firm ground away from the tide, scrap and mist.';
+    if (
+      this.get(p) ||
+      this.beast(p) ||
+      CoastLife.context(this, p) ||
+      this.s.coast?.parcels[p] ||
+      Restoration.occupies(this, p)
+    )
+      return 'Stand on a clear tile to pitch the tent.';
+    return '';
+  }
+  pitchTent(roll = this.tool('tent')) {
+    const error = this.pitchError(roll);
+    if (error) return this.fail(error);
+    const p = this.s.p;
+    const parent = roll.bagId;
+    this.remove(roll);
+    this.extinguish(this.burningTorch());
+    this.change(p, { k: 'tent', action: 'tent', roll, parent });
+    this.advance(6);
+    this.log('Trail tent pitched. Return to this tile to shelter.', 'pack');
+    return true;
+  }
+  packTent(p = this.s.p, bagId) {
+    const f = this.campAt(p);
+    if (!f || Coast.range(this.s.p, p) > 1 || !this.visible(p)) return this.fail('Move beside your tent.');
+    if (this.threat) return this.fail('Get clear of the animals first.');
+    const o = f.roll;
+    const to = bagId == null ? this.roomFor(o, [o], this.item(f.parent)) : this.item(bagId);
+    if (!to) return this.fail('Free enough weight and space to carry the tent.');
+    if (!this.moveItem(o, to, [o])) return false;
+    this.change(p, null);
+    this.wear(o);
+    this.advance(3);
+    this.log('Trail tent packed.', 'pack');
+    return true;
+  }
+  // A pitched fly gets wet outside while the occupant and pack stay dry.
+  // Rest previews age a private copy of the occupied tent only.
+  ageCamps(climate) {
+    for (const p of this.camps) {
+      const f = this.campAt(p);
+      if (!f) continue;
+      const { roof, pine } = this.campSite(p);
+      const sound = f.roll.d > 0;
+      ItemEffects.advance(f.roll, this.s.t, {
+        wet: roof ? 0 : (Almanac.precipitation[climate.weather] || 0) * (pine ? 0.65 : 1),
+        heat: this.heated(p) || this.dryingFire(p),
+        airflow: 1.4,
+      });
+      if (sound && !f.roll.d && p === this.s.p)
+        this.log('The tent has torn. Pack it up and repair it.', 'warn');
+    }
+  }
   restMode() {
-    return this.near('bed', 1) ? 'sleep' : this.tool('tent') ? 'bivvy' : 'sit';
+    return this.campAt()?.roll.d ? 'bivvy' : this.near('bed', 1) ? 'sleep' : 'sit';
   }
   recovery(s = this.s) {
     const blockers = [];
@@ -511,8 +618,14 @@ class Journey {
     };
     sim.world = { ...this.world, objects: Object.create(this.world.objects) };
     for (const p of s.stations) sim.world.objects[p] = { ...this.get(p) };
+    // The fly can wear out in a storm. Simulate that loss of cover too.
+    const tent = this.campAt();
+    sim.camps = new Set();
+    if (tent) {
+      sim.camps.add(s.p);
+      sim.world.objects[s.p] = { ...tent, roll: { ...tent.roll } };
+    }
     sim.emit = () => {};
-    if (activity === 'bivvy') sim.wear(sim.tool('tent'));
     sim.advance(hours * 60, activity, true);
     const result = sim.s;
     return {
@@ -523,6 +636,7 @@ class Journey {
       heat: result.heat,
       damp: result.damp,
       falls: result.hp <= 0,
+      torn: !!tent?.roll.d && !sim.campAt()?.roll.d,
     };
   }
   // Each location owns one flat list. A serial links an item to its immediate
@@ -719,6 +833,8 @@ class Journey {
   }
   change(p, f) {
     this.objectRevision++;
+    if (f?.k === 'tent') this.camps.add(p);
+    else this.camps.delete(p);
     this.storedAt.delete(this.get(p));
     if (f?.items) this.storedAt.set(f, p);
     if (f) this.world.objects[p] = f;
@@ -1016,7 +1132,13 @@ class Journey {
     return ['steel', 'iron', 'copper', 'electrical'].includes(Stock.defs[o.i].material) ? 'oil' : 'resin';
   }
   treat(o) {
-    if (!this.s.bag.includes(o) || !Stock.defs[o.i].slot || Stock.waterproof(o) || o.seal > this.s.t)
+    if (
+      !this.s.bag.includes(o) ||
+      !Stock.defs[o.i].slot ||
+      Stock.waterproof(o) ||
+      Stock.rainShell(o) ||
+      o.seal > this.s.t
+    )
       return false;
     const agent = this.treatment(o),
       supply = this.ingredients({ [agent]: 1 });
@@ -1044,6 +1166,7 @@ class Journey {
   }
   repair(o) {
     if (o.d >= 99) return this.fail('Already in working order.');
+    const mend = Stock.rainShell(o) && !Stock.waterproof(o);
     const need = this.ingredients(this.repairCost(o), o);
     if (!need) return this.fail('Missing repair material.');
     this.remove(need[0]);
@@ -1061,7 +1184,12 @@ class Journey {
     this.gain('craft');
     if (tool && tool !== o) this.wear(tool);
     this.advance(15);
-    this.log('Repaired ' + Stock.defs[o.i].name + '.', 'repair');
+    const result = !mend
+      ? ''
+      : Stock.waterproof(o)
+        ? ' The seams are watertight again.'
+        : ' The seams still leak. Use another canvas strip.';
+    this.log('Repaired ' + Stock.defs[o.i].name + '.' + result, 'repair');
     return true;
   }
   recycle(o) {
@@ -1421,16 +1549,15 @@ class Journey {
   }
   sleep(hours) {
     if (this.threat) return this.fail('Get away from the animals first.');
-    const bed = this.near('bed', 1),
-      tent = this.tool('tent');
-    if (hours > 1 && !bed && !tent) return this.fail('Stand next to a bunk or carry a bivvy.');
-    if (!bed && tent) this.wear(tent);
+    if (!Number.isFinite(hours) || hours <= 0) return this.fail('Choose a rest duration.');
+    const activity = this.restMode();
+    if (hours > 1 && activity === 'sit') return this.fail('Stand beside a bunk or pitch a tent.');
     const hp = this.s.hp,
       falls = this.s.falls;
-    this.advance(hours * 60, bed ? 'sleep' : tent ? 'bivvy' : 'sit');
+    this.advance(hours * 60, activity);
     const delta = Math.round(this.s.hp) - Math.round(hp);
     if (falls === this.s.falls && delta)
-      this.log((bed || tent ? 'Sleep' : 'Rest') + ' · ' + (delta > 0 ? '+' : '') + delta + ' health');
+      this.log((activity !== 'sit' ? 'Sleep' : 'Rest') + ' · ' + (delta > 0 ? '+' : '') + delta + ' health');
     this.emit('rest');
     return true;
   }
@@ -1443,7 +1570,7 @@ class Journey {
   pass(p, boat = !!this.tool('raft')) {
     if (p < 0 || p >= Coast.N || this.world.ground[p] === 'h' || this.needsBoat(p, boat)) return false;
     const f = this.get(p);
-    return !f || ['pile', 'corpse', 'bag'].includes(f.k);
+    return !f || ['pile', 'corpse', 'bag', 'tent'].includes(f.k);
   }
   // Flood from the current square to a clicked tile, or an accessible neighbour.
   path(to, near = false, surveyed = false) {
@@ -1765,8 +1892,10 @@ class Journey {
       const climate = this.climate();
       this.tickBase(dt, climate);
       if (!preview) this.dryStores(dt);
-      const exposure = this.conditions(activity, climate);
-      const scale = (sleep ? 0.52 : 1) * (s.rules?.slow ? 0.47 : 1);
+      const torn = activity === 'bivvy' && !this.campAt()?.roll.d;
+      const asleep = sleep && !torn;
+      const exposure = this.conditions(torn ? 'sit' : activity, climate);
+      const scale = (asleep ? 0.52 : 1) * (s.rules?.slow ? 0.47 : 1);
       const charge = (k, n) => {
         const v = s[k];
         s[k] = Stock.clamp(v + dt * n);
@@ -1783,9 +1912,18 @@ class Journey {
       };
       charge('water', -0.066 * scale - (walk ? 0.014 : 0) - s.sick * 0.00038);
       charge('hunger', -0.052 * scale - (walk ? 0.012 : 0));
+      // Being cold outside costs stamina. Bedding and shelter make longer
+      // stops useful, while severe exposure can interrupt recovery.
+      const { shivering } = exposure;
       charge(
         'energy',
-        sleep ? 0.208 * comfort : rest ? sitRate : -0.028 - (walk ? 0.085 * Math.max(0.35, ratio) : 0)
+        (asleep
+          ? 0.208 * comfort
+          : torn
+            ? 0.095
+            : rest
+              ? sitRate
+              : -0.028 - (walk ? 0.085 * Math.max(0.35, ratio) : 0)) - (shivering ? 0.065 : 0)
       );
       charge('heat', exposure.heatRate);
       this.advanceDamp(exposure, dt);
@@ -1796,17 +1934,27 @@ class Journey {
         (!s.heat ? 0.14 : 0) +
         s.bleed * 0.01 +
         Math.max(0, s.sick - 32) * 0.0016;
-      s.hp = Math.min(100, s.hp - dt * hurt + (sleep && !this.recovery(s).length ? dt * 0.067 * comfort : 0));
+      s.hp = Math.min(
+        100,
+        s.hp - dt * hurt + (asleep && !this.recovery(s).length && !shivering ? dt * 0.067 * comfort : 0)
+      );
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
       s.sick = Math.max(0, s.sick - dt * 0.014);
       s.t += dt;
       if (!preview) HomeLife.advance(this, s.t - dt, climate);
+      if (this.camps.size) this.ageCamps(climate);
       if (!preview && s.haul) this.ageHaul(exposure);
       if (climate.phase !== Almanac.season(s.t))
         this.log('First day of ' + this.climate().name + '.', 'discovery');
       for (const o of [...s.bag]) {
         this.ageInPack(o, s.t, exposure);
         if (!o.d) this.brokenGear(o, preview);
+      }
+      // Flexing a wet jacket on the trail slowly wears its seams. Taking
+      // shelter or keeping a spare packed prevents this extra abrasion.
+      if (walk && exposure.rain) {
+        const shell = this.equipped('body');
+        if (Stock.rainShell(shell)) this.wear(shell, 0.003 * dt);
       }
       if (!rest && !climate.sun && this.equipped('head')?.i === 'lamp')
         this.wear(this.equipped('head'), 0.038 * dt);

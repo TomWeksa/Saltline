@@ -152,7 +152,7 @@ Point at a fixture and press **G** or open **Move furniture** from **Build** or 
 4. Starting and finishing a move each take six game minutes. Each step takes one extra minute. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
 5. Your save keeps the piece, its contents, nickname, upgrades and charge. A home bunk moves the return point when placed. After a collapse with pack loss enabled, recover the furniture at the red marker after emptying the fallen pack.
 
-Salvaged cabinets become supply storage when placed. An icebox still slows spoilage. Build chairs, tables, sofas and cupboards from **B** or **L → Fittings**. For a short rest without a bunk or bivvy, stand beside a chair or sofa for three extra energy per hour. Stand beside both the seat and a table for six extra energy per hour.
+Salvaged cabinets become supply storage when placed. An icebox still slows spoilage. Build chairs, tables, sofas and cupboards from **B** or **L → Fittings**. For a short rest without a bunk or pitched tent, stand beside a chair or sofa for three extra energy per hour. Stand beside both the seat and a table for six extra energy per hour.
 
 ### Craft from storage
 
@@ -212,7 +212,16 @@ The preview accounts for quality, condition and wetness. Illness risks are rolle
 
 Click the health bars or open **R → First aid**. Use **Treat** beside a field dressing to stop most bleeding and recover health. You start with one. Make a replacement from a canvas strip or turn bed linen into three. A first aid kit restores more health and treats both bleeding and illness. Check surgeries for medicine. Hot porridge made at a fire restores health, warmth and energy.
 
-Stand next to the bunk west of your starting position, or carry a bivvy. **R** shows predicted health change, energy and warmth after each rest option. A bunk under a roof gap can let the rain in while you sleep. A bivvy provides its own cover. Stove fuel runs down overnight. Keep food and water above 10 throughout sleep and stop bleeding first. Sleep normally restores about four health points per hour, or six with an upgraded bunk. Illness can offset the gain. Sitting without a bunk or bivvy restores energy only.
+Stand next to the bunk west of your starting position or step into a pitched trail tent. **R** shows predicted health change, energy and warmth after each rest option. Keep food and water above 10 and stop bleeding first. Sleep usually restores about four health points per hour, or six with an upgraded bunk. Illness can offset the gain. Stove fuel runs down overnight. A bunk under a roof gap can let rain through, and shivering interrupts healing. Sitting without a bunk or tent restores energy only.
+
+## Camping away from home
+
+Craft a **Trail tent** from three canvas strips, rope and wood, or use the alternative recipe with two sheets, rope and foam. A warm or fluffy component can improve insulation. An old bivvy in your save works as a trail tent.
+
+1. Choose a clear tile on firm ground. Open **Rest** with **R**, or choose a specific tent in Items. The panel explains the spot before you spend six minutes pitching. Keep exits clear and stay off tidal flats, bridges, hazardous ground and other people’s property.
+2. Pitch beside a standing maritime pine for a windbreak. A roofed tile inside an unowned building gives more warmth and keeps the canvas dry. A tent can also protect you under a roof gap. It leaves the leak itself in place.
+3. Step onto the tent to stay dry while you work or sleep. The canvas takes the weather and wears over time. A tent offers no defence against animals. Secure a building for that.
+4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside, choose a bag or hand and select **Pack up** to take it with you. Packing takes three minutes. The same tent keeps its condition, qualities and moisture.
 
 ## Changing clothes and drying gear
 
@@ -233,7 +242,13 @@ Check the words below the minimap, press **Q** for weather and shelter or hold o
 - **No cover** means rain or snow can reach this square, even through a roof gap. **Under cover** means the roof keeps it off you.
 - **Kit · Drying** and **Kit · Getting wetter** refer to the gear you carry. Different items can change in opposite directions at once. Press **K** to check which ones. Each item’s state runs from **Dry** through **Damp** and **Wet** to **Soaked**.
 
-Wear an **Oilskin**, **Polar oilskin** or **Rain poncho** to keep yourself and your pockets dry in rain. In the shallows, wear **Chest waders** or **Marsh gaiters**. Your hands and ordinary bags stay exposed. Waterproof gear works until it breaks. Repair it to restore protection.
+New games start with a worn **Oilskin**. Its seams leak, especially in a storm. Water seeps into your clothing and pockets. In **Items**, select the oilskin and **Repair seams**. The starting canvas strip is enough to fix it in 15 minutes. That strip can also become a dressing, so check what else you have before using it.
+
+Oilskins and rain ponchos keep rain out at 60% condition or above. Below that, the more worn the seams, the more they leak. Wet travel wears them down slowly. Chest waders and marsh gaiters still protect against shallow water until broken. Hands and ordinary bags stay exposed. Wet gear adds no carrying weight.
+
+- **Shivering** costs extra energy when you are cold or wet through in the open. Get under cover or beside heat. If your outdoor bunk is exposed, you can lose part of the night’s healing.
+- **Sealed room** means the doors, windows, walls and roof keep out draughts. Carried gear dries faster, and the room loses less warmth overnight. Check **Q → Show home on map** when deciding whether to turn back.
+- Look for warm light from the east around sunrise and the west in late afternoon. As dusk deepens, the light turns blue before night. Timing follows the season. Cloud and rain soften the colours.
 
 Wet gear dries gradually under cover and faster near heat. You can seal individual pieces of equipment for three days with machine oil or pine pitch. Check the item for the right material. A temporary seal protects only the treated surface. Anything inside a sealed canvas satchel can still get wet.
 
@@ -285,7 +300,7 @@ Automatic selection uses ordinary stock first, then the pieces with the fewest s
 
 **Power a settlement.** Place a wind turbine within nine squares of a battery bank. Storms charge it faster. Add solar generation and use stored power for a mill, forge, distillery or heater. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
 
-**Take risks.** Your six skills improve through use. Establish a home beside a bunk or carry a bivvy on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
+**Take risks.** Your six skills improve through use. Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
 
 ## Shore mesh
 
@@ -318,7 +333,7 @@ This is an offline, single-player simulation inspired by Meshtastic. Messages st
 
 Settings include world scale, permanent interaction markers, reduced motion, mute and independent music and ambience levels. A desktop or laptop gives more space for the inventory and map. Touch controls are supported. On small screens, scroll the lists and detail panes to see all actions. Map and world navigation rely on the visual canvas.
 
-The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. Listen for the stove, shutters in a storm, the shore and individual station signatures. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
+Rain on canvas and wind in the reeds were made with OpenAI Sound. Their mix changes as you move between open ground, a tent and a building. The effects slider controls both. The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. Listen for the stove, shutters in a storm, the shore and individual station signatures. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
 
 ## Development and checks
 
@@ -332,7 +347,7 @@ The game uses browser JavaScript and Canvas. Source scripts run in the order lis
 python3 build.py
 ```
 
-The [test report](tests/REPORT.md) records the last full simulation and the [rolling checklist](tests/CHECKLIST.md) tracks new checks. Open **tests/logic.html** for the core browser simulation, or use Node.js for the extended 32-coast sample, furniture, power and campaign runs.
+The [test report](tests/REPORT.md) records the previous build’s last full simulation and the [rolling checklist](tests/CHECKLIST.md) tracks new checks. Open **tests/logic.html** for the core browser simulation, or use Node.js for the extended 32-coast sample, furniture, power and campaign runs.
 
 ```sh
 node tests/logic.js --coasts

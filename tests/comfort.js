@@ -25,6 +25,7 @@
 
   // Wet belongings and exposed tools do not soak the person carrying them.
   const g = quay('storm');
+  g.equipped('body').d = 97;
   const hood = wear(g, 'hood');
   const socks = wear(g, 'socks');
   const blade = g.equipped('hand');

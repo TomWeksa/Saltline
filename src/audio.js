@@ -168,8 +168,32 @@ const Sound = (() => {
     source.start(0, rand() * noise.duration);
     return { band, amp };
   }
+  // Keep the same two loops running across weather, roof and menu changes.
+  // One volume control for the whole effects bus, including mute and fades.
+  function fieldRecording(encoded) {
+    const amp = gain(0, fx.dry);
+    const band = filter('lowpass', 13500, 0.55, amp);
+    const bed = { amp, band, ready: false };
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+    ctx
+      .decodeAudioData(bytes.buffer)
+      .then((buffer) => {
+        const source = unit(ctx.createBufferSource(), band);
+        source.buffer = buffer;
+        source.loop = true;
+        source.start();
+        bed.ready = true;
+        weather();
+      })
+      .catch(() => {
+        // Older browsers retain the existing ambience if MP3 decoding fails.
+      });
+    return bed;
+  }
   function atmosphere() {
     weatherBeds = {
+      patter: fieldRecording(WeatherAudio.rain),
+      reeds: fieldRecording(WeatherAudio.gale),
       wind: bed(-0.23, 'bandpass', 300, 2.2, 0.69),
       wash: bed(0.33, 'bandpass', 570, 0.66, 0.85),
       rain: bed(-0.11, 'bandpass', 2350, 0.52, 1.21),
@@ -181,14 +205,38 @@ const Sound = (() => {
     const storm = weather === 'storm',
       rain = weather === 'rain' || storm;
     const fog = weather === 'fog',
-      inside = mode === 'camp';
+      inside = mode === 'camp',
+      underRoof = view.cover === 'roof' || view.cover === 'room' || view.cover === 'indoorTent',
+      enclosed = view.cover === 'room',
+      canvas = view.cover === 'tent' || view.cover === 'indoorTent',
+      outside = !canvas && !underRoof;
     const distance = inside ? 0.42 : mode === 'map' ? 0.6 : mode === 'credits' ? 0.46 : 1;
     const t = ctx.currentTime;
     const air = weatherBeds;
     const aim = (param, target, time) => param.setTargetAtTime(target, t, time);
-    aim(air.wind.amp.gain, distance * (storm ? 0.24 : fog ? 0.089 : night ? 0.112 : 0.117), 1.1);
+    const focus = mode === 'title' || mode === 'credits' ? 0 : mode === 'map' ? 0.5 : 1;
+    const downpour = rain ? (storm ? 0.92 : 0.62) : 0;
+    const breeze = storm ? 0.78 : weather === 'snow' ? 0.52 : rain ? 0.28 : fog ? 0.055 : 0.115;
+    const windCover = outside ? 1 : enclosed ? 0.1 : underRoof ? 0.25 : view.windbreak ? 0.28 : 0.53;
+    aim(
+      air.patter.amp.gain,
+      focus * downpour * (enclosed ? 0.32 : underRoof ? 0.57 : canvas ? 0.87 : 1),
+      0.52
+    );
+    aim(air.patter.band.frequency, enclosed ? 1050 : underRoof ? 2650 : canvas ? 4900 : 14300, 0.3);
+    aim(air.reeds.amp.gain, focus * breeze * windCover, 0.82);
+    aim(air.reeds.band.frequency, outside ? 9900 : underRoof ? 680 : 2300, 0.45);
+    aim(
+      air.wind.amp.gain,
+      distance * (storm ? 0.24 : fog ? 0.089 : night ? 0.112 : 0.117) * (air.reeds.ready ? 0.48 : 1),
+      1.1
+    );
     aim(air.wash.amp.gain, distance * (storm ? 0.075 : fog ? 0.032 : 0.052), 1.9);
-    aim(air.rain.amp.gain, (rain ? (storm ? 0.044 : 0.027) : 0) * (inside ? 0.62 : 1), 0.65);
+    aim(
+      air.rain.amp.gain,
+      (rain && !air.patter.ready ? (storm ? 0.044 : 0.027) : 0) * (inside ? 0.62 : 1),
+      0.65
+    );
     aim(air.rain.band.frequency, inside ? 1020 : 2450, 0.68);
     aim(air.ground.amp.gain, 0.072 + 0.04 * danger + (storm ? 0.06 : 0), 1);
     aim(score.dry.frequency, mode === 'map' ? 1500 : inside ? 3400 : night ? 4700 : 7800, 0.74);
@@ -202,7 +250,7 @@ const Sound = (() => {
     wind.band.frequency.setTargetAtTime(between(185, storm ? 740 : 430), t, between(1.6, 3.6));
     wash.band.frequency.setTargetAtTime(between(250, storm ? 1160 : 780), t, 1.24);
     if (!fxVolume) return;
-    if (rain) {
+    if (rain && !weatherBeds.patter.ready) {
       const pan = between(-0.75, 0.75);
       for (let i = 0; i < (storm ? 6 : 3); ++i) {
         const at = t + rand() * beat * 3.8;
@@ -694,6 +742,8 @@ const Sound = (() => {
     const changed =
       next.mode !== view.mode ||
       next.weather !== view.weather ||
+      next.cover !== view.cover ||
+      next.windbreak !== view.windbreak ||
       next.night !== view.night ||
       next.danger !== view.danger;
     view = next;

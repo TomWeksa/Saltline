@@ -174,7 +174,22 @@ function mix() {
   write('options', opts);
 }
 function scene() {
+  const roof = G?.inside;
+  const tent = G?.campAt()?.roll.d > 0;
+  const cover = !G
+    ? 'open'
+    : tent
+      ? roof
+        ? 'indoorTent'
+        : 'tent'
+      : roof
+        ? G.enclosed()
+          ? 'room'
+          : 'roof'
+        : 'open';
   Sound.scene({
+    cover,
+    windbreak: !!tent && G.campSite().pine,
     mode:
       mode === 'credits'
         ? 'credits'
@@ -182,12 +197,12 @@ function scene() {
           ? 'title'
           : mode === 'map'
             ? 'map'
-            : G.inside || G.near('fire', 3)
+            : tent || roof || G.near('fire', 3)
               ? 'camp'
               : 'field',
     zone: G?.zone || 0,
     night: !!G?.night,
-    weather: G?.weather === 'snow' ? 'fog' : G?.weather || 'clear',
+    weather: G?.weather || 'clear',
     window: G ? !!G.baseAt() : false,
     tideHigh: !!G?.tide,
     shoreline: G ? G.onWater() : false,
@@ -481,11 +496,11 @@ function guide() {
     ],
     [
       'Health and recovery',
-      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Sleep beside a bunk or with a bivvy. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
+      'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
     ],
     [
       'Weather and shelter',
-      'Check the words under the mini map to see whether you’re warming or cooling and how your gear is drying. Press Q for shelter and weather. An oilskin or rain poncho keeps you dry in the rain. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'Check the words under the mini map to see whether you’re warming or cooling and how your gear is drying. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
@@ -587,6 +602,7 @@ function actionTarget() {
     ),
     first = f.find(([, a]) => a.first && !a.items);
   return (
+    (G.campAt() ? S.p : null) ??
     first?.[0] ??
     f.find(([p]) => p === S.p + Coast.directions[S.dir])?.[0] ??
     f.find(([, a]) => !a.items || a.items.length)?.[0] ??
@@ -653,7 +669,7 @@ function paintHud() {
     ['book', 'log', 'J', 'Journal'],
     ['fieldbook', 'fieldbook', 'Y', 'Life'],
     ['radio', 'radio', 'V', 'Radio'],
-    ['rest', 'tent', 'R', 'Rest'],
+    ['rest', 'pitchedTent', 'R', 'Rest'],
     ['pause', null, 'Esc', 'Menu'],
   ];
   TouchWorld.extendToolbar(icons, workshop);
@@ -810,7 +826,7 @@ function strength(o) {
     q = 0.36 + 0.64 * quality(o);
   const list = [];
   if (['body', 'head', 'feet', 'face', 'bag'].includes(d.slot)) {
-    const cover = Stock.waterproof(o) ? 'Waterproof' : 'Not waterproof';
+    const cover = Stock.leaky(o) ? 'Leaky seams' : Stock.waterproof(o) ? 'Waterproof' : 'Not waterproof';
     list.push(line('Water protection', cover));
     if (d.waterproof && !o.d) list.push(tag('Repair to restore waterproofing'));
   }
@@ -1163,12 +1179,12 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
     if (j !== null && !retain) $('.left .sel')?.scrollIntoView({ block: 'nearest' });
   }
 }
-function bedMenu(p = -1) {
+function bedMenu(p = -1, roll = G.tool('tent')) {
   const bed = G.near('bed', 1),
     water = G.onWater();
   show(
     'rest',
-    heading('Rest & recovery', 'Day ' + G.day + ' · ' + when(S.t), 'tent') +
+    heading('Rest & recovery', 'Day ' + G.day + ' · ' + when(S.t), 'pitchedTent') +
       '<div class="scroll">' +
       '<div class="numbers">' +
       line('Health', pct(S.hp)) +
@@ -1177,6 +1193,7 @@ function bedMenu(p = -1) {
       line('Food', pct(S.hunger)) +
       '</div>' +
       (p >= 0 ? HomeLife.link(p) : '') +
+      tentControls(roll) +
       sleepAdvice() +
       (G.restMode() === 'sit' && G.seating()
         ? line(
@@ -1475,6 +1492,18 @@ function interact(p, direct = false) {
     return;
   }
   if (range(S.p, p) > 1) return note('Move closer.');
+  if (G.campAt(p)) {
+    if (p === S.p) return bedMenu();
+    // Interactions can reach diagonally, but entering the tent always uses
+    // the ordinary walking rules, with a real step and its full time cost.
+    const path = G.path(p, false, true);
+    if (!path?.length) return note('No clear way into the tent.', 'warn');
+    route = path;
+    goal = () => {
+      if (S.p === p && G.campAt()) bedMenu();
+    };
+    return paintHud();
+  }
   if (f?.cargo) {
     if (G.recoverCart(p) && !finish()) play();
     return;
@@ -2012,6 +2041,20 @@ function respond(a) {
     case 'remove':
       G.dismantle(n);
       if (!finish()) play();
+      break;
+    case 'campmenu':
+      bedMenu(-1, o);
+      break;
+    case 'pitch':
+      if (G.pitchTent(o) && !finish()) play();
+      break;
+    case 'packtent': {
+      const target = $('#tentDestination');
+      if (target && G.packTent(n, Number(target.value)) && !finish()) play();
+      break;
+    }
+    case 'showtent':
+      if (G.campAt(n)) map(n);
       break;
     case 'rest':
       bedMenu();

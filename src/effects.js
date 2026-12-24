@@ -206,6 +206,11 @@ const ItemEffects = (() => {
   };
   const durability = {
     types: {
+      leaky: type(
+        'Leaky seams',
+        'water',
+        'Rain seeps through the lining into your pockets. Patch the jacket with a canvas strip or change into a sound one.'
+      ),
       broken: type(
         'Broken',
         'warn',
@@ -214,6 +219,8 @@ const ItemEffects = (() => {
       damaged: type('Badly worn', 'warn', 'This item is close to breaking. Inspect it for repair materials.'),
     },
     describe({ item, def }, add) {
+      if (Stock.leaky(item))
+        add('leaky', 'Repair with a canvas strip to at least ' + Stock.seamLimit + '% condition.');
       if (!def.slot || item.d >= 25) return;
       add(item.d ? 'damaged' : 'broken', Math.ceil(item.d) + '% condition');
     },

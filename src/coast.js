@@ -112,6 +112,7 @@ const Coast = (() => {
     sign: 'Field notes',
     buoy: 'Mooring',
     tree: 'Maritime pine',
+    tent: 'Trail tent',
     bush: 'Bramble',
     garden: 'Kitchen plot',
     cache: 'Supply chest',

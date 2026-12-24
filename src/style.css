@@ -5325,3 +5325,61 @@ body[data-mode='play']:has(.haul-action) #guide {
     display: none;
   }
 }
+
+/* Short-lived cues share the existing live region on small screens. */
+#notices .weather-turn {
+  border-left: 3px solid currentColor;
+  color: #abe0f2;
+}
+#notices .weather-turn.safe {
+  color: #b4dfaa;
+}
+#notices .weather-turn.danger,
+#env.shivering {
+  border-left-color: #ff946c;
+  background: #341f1af2;
+  color: #ffb18c;
+}
+.trail-camp {
+  background: #101f24;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--gold);
+  padding: 12px;
+  margin: 10px 0;
+}
+.trail-camp > div:first-child,
+.tent-pack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trail-camp > div:first-child img {
+  width: 38px;
+  height: 38px;
+}
+.trail-camp p {
+  font-size: 16px;
+  margin: 8px 0;
+}
+.trail-camp .row {
+  margin: 6px 0 0;
+}
+.tent-pack {
+  flex-wrap: wrap;
+}
+.tent-pack select {
+  flex: 1 1 124px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--gold) 50%) calc(100% - 15px) center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%) calc(100% - 10px) center / 5px 5px no-repeat,
+    #192e32;
+  color: var(--gold);
+  border: 1px solid var(--rule);
+  font: inherit;
+  font-size: 16px;
+  padding: 4px 28px 4px 8px;
+}

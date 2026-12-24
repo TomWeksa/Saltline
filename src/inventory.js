@@ -268,6 +268,7 @@ function itemActions(o, f) {
   if (['radio', 'laptop', 'phone'].includes(o.i)) actions += mainBtn('radio', 'Open radio');
   if (o.i === 'manual' && !o.studied) actions += mainBtn('study:' + o.n, 'Study · 90 min');
   if (o.i === 'rod') actions += mainBtn('shore', 'Fishing');
+  if (o.i === 'tent' && o.d) actions += mainBtn('campmenu:' + o.n, 'Pitch tent…');
   if (a.use) actions += supplyControl(o, true);
   if (a.stats?.ammo) actions += btn('ammo:' + a.stats.ammo, 'Craft ammo');
   if (a.burn)
@@ -289,12 +290,18 @@ function itemActions(o, f) {
     const need = G.repairCost(o);
     actions += btn(
       'repair:' + o.n,
-      'Repair · 1 ' + defs[Object.keys(need)[0]].name,
+      (Stock.leaky(o) ? 'Repair seams' : 'Repair') + ' · 1 ' + defs[Object.keys(need)[0]].name,
       '',
       !G.ingredients(need, o)
     );
   }
-  if (a.slot && !Stock.waterproof(o) && !(o.seal > S.t) && G.ingredients({ [G.treatment(o)]: 1 }))
+  if (
+    a.slot &&
+    !Stock.waterproof(o) &&
+    !Stock.rainShell(o) &&
+    !(o.seal > S.t) &&
+    G.ingredients({ [G.treatment(o)]: 1 })
+  )
     actions += btn('treat:' + o.n, 'Seal · 1 ' + defs[G.treatment(o)].name);
   if (a.recycle && !full && !G.reserved(o)) actions += btn('strip:' + o.n, 'Strip');
   if (!f) actions += btn('drop:' + o.n, full ? 'Drop bag' : 'Drop');
@@ -313,6 +320,7 @@ function bagProjection(dest, to, size, parents) {
 function packingCover(bag, items) {
   if (!bag.virtual && Stock.waterproof(bag)) return 'Waterproof';
   if (G.bagShield(bag, items)) return bag.virtual ? 'Covered' : 'Outer cover';
+  if (bag.virtual && !bag.hand && Stock.leaky(G.equipped('body'))) return 'Leaky seams';
   return bag.virtual ? 'Exposed' : 'Not waterproof';
 }
 
@@ -598,12 +606,14 @@ function slotDetail(bag) {
     bagName(bag) +
     '</h3></div></div>' +
     bagSummary(bag) +
-    line('Rain', !bag.hand && c.rainproof ? 'Covered' : 'Exposed') +
+    line('Rain', bag.hand ? 'Exposed' : c.rainproof ? 'Covered' : c.leaky ? 'Leaky seams' : 'Exposed') +
     line('Shallows', !bag.hand && c.waders ? 'Covered' : 'Exposed') +
     text(
       bag.hand
         ? 'Your active weapon uses space here. A free hand can carry bulky finds. Keep paper and electronics in a dry bag when it rains.'
-        : 'Wear a waterproof coat to keep this pocket dry in rain. Waders protect it in the shallows.'
+        : c.leaky
+          ? 'Rain seeps into this pocket. Patch your jacket with a canvas strip or put sensitive items in a dry bag.'
+          : 'Wear a waterproof coat to keep this pocket dry in rain. Waders protect it in the shallows.'
     ) +
     '</div><div class="foot">' +
     mainBtn('additems:' + bag.n, 'Add items') +

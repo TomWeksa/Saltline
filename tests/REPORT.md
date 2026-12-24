@@ -2,6 +2,8 @@
 
 23 December 2026 · Material qualities, clothing, settlements and long-term survival
 
+This run predates the weather, rainwear, trail tents and lighting changes. See the [pending checks](CHECKLIST.md#pending) for those changes.
+
 **All four campaigns finished without a collapse.** Both homesteads survived 85 nights into year two. Both workshops reached powered production using the starting kit and items found on their routes. The checks exposed two gameplay problems, with the power problem affecting two different systems.
 
 ## What changed

@@ -640,6 +640,18 @@ def conditions(browser):
     assert search.input_value() == "catapult"
     assert "Noise radius" in page.locator(".right").text_content()
     click("close")
+    # Fresh worlds start in a worn oilskin. Patch the actual copy before
+    # comparing a sound jacket with no rain gear below the broken roof.
+    jacket, strip = js("[S.kit.body,G.tool('cloth').n]")
+    assert js("G.conditions().leaky && !G.conditions().rainproof")
+    click("pack")
+    click(f"inspect:{jacket}")
+    assert "Leaky seams" in page.locator(".right .itemWeather").text_content()
+    assert "Canvas strip" in p.button(f"repair:{jacket}").text_content()
+    click(f"repair:{jacket}")
+    assert js("n=>!G.item(n) && G.conditions().rainproof && !G.conditions().leaky", strip)
+    click("close")
+    assert js("G.give(G.create('cloth','Drying fixture',100,100))")
     # The HUD reports this square's exposure separately from the building.
     js("""S.p=G.world.lots[9].tiles.find(q => G.roofGap(q) && G.pass(q)); G.reveal(); play()""")
     status = page.locator("#env")

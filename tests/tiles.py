@@ -66,15 +66,18 @@ def crossings(u):
     js("G.change(S.p+1,null); S.heat=60; play()")
 
     def step(minutes, *labels, penalty=0):
-        p, start, heat, rain, coat, shallows, waders = js("""(()=>{
+        p, start, heat, rain, coat, leaky, shallows, waders = js("""(()=>{
             const c=G.conditions('walk',G.climate(),undefined,S.p+1)
-            return [S.p+1,S.t,S.heat,c.rain,c.rainproof,c.shallows,c.waders]
+            return [S.p+1,S.t,S.heat,c.rain,c.rainproof,c.leaky,c.shallows,c.waders]
         })()""")
         facts = inspect_tile(u, p, f"{minutes} min / tile", *labels)
         for exposure, active, protected in (("Rain", rain, coat), ("Wading", shallows, waders)):
             label = exposure + " protection"
             if active:
-                assert label + ("Waterproof" if protected else "Not waterproof") in facts, facts
+                state = "Waterproof" if protected else "Not waterproof"
+                if exposure == "Rain" and leaky:
+                    state = "Leaky seams"
+                assert label + state in facts, facts
             else:
                 assert label not in facts, facts
         key("ArrowRight")
@@ -136,7 +139,7 @@ def survey(u):
     u.key("0")
     js("S.beasts=[]; S.t=6600; S.p=G.world.lots[9].tiles.find(p=>G.roofGap(p)&&G.pass(p)); G.reveal(); play()")
     hole = js("S.p")
-    inspect_tile(u, hole, "Roof leaking here", "Rain protection", "Waterproof")
+    inspect_tile(u, hole, "Roof leaking here", "Rain protection", "Leaky seams")
     inspect_tile(u, js("G.lotAt().tiles.find(p=>!G.roofGap(p)&&G.pass(p)&&G.visible(p))"), "Under cover")
     for job in ("claim", "roof", "stove", "stoke"):
         assert js("""job=>{

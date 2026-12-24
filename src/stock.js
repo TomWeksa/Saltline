@@ -276,12 +276,12 @@ const Stock = (() => {
   );
   tool(
     'tent',
-    'Bivvy',
+    'Trail tent',
     'cotton',
     1640,
     2500,
     { camp: 1 },
-    'Sleep anywhere. Take it with you in the morning.',
+    'Pitch from Rest for rain cover. A nearby tree blocks wind. Under a sound roof it holds more warmth.',
     ['cloth', 'rope']
   );
   tool('trap', 'Snare kit', 'steel', 580, 550, { set: 1 }, 'Place near woodland. Bait it after placing it.', [
@@ -380,7 +380,7 @@ const Stock = (() => {
     1230,
     'body',
     { warm: 25, waterproof: true, armour: 12 },
-    'Keeps you and your pockets dry in rain. Your pack needs its own cover.',
+    'A hooded rain jacket. Sound seams keep you and your pockets dry. Your pack needs its own cover.',
     ['cloth', 'rubber']
   );
   gear(
@@ -1296,7 +1296,19 @@ const Stock = (() => {
   // A full mug weighs more. Weather never changes the carrying limit or
   // the projected mass of a transfer.
   const mass = (o) => dryMass(o) + (o.waterMl || 0);
-  const waterproof = (o) => !!o && o.d > 0 && defs[o.i]?.waterproof === true;
+  // Only rain shells rely on a network of stitched seams. Bags and waders
+  // retain their full seal until they break, regardless of grade.
+  const seamLimit = 60;
+  const rainShell = (o) => !!o && defs[o.i]?.slot === 'body' && defs[o.i].waterproof === true;
+  const leaky = (o) => rainShell(o) && o.d > 0 && o.d < seamLimit;
+  const waterproof = (o) => !!o && o.d > 0 && defs[o.i]?.waterproof === true && !leaky(o);
+  function rainIngress(o, weather) {
+    if (!leaky(o)) return waterproof(o) ? 0 : 1;
+    // Water forced through worn stitching in wind-driven rain reaches the
+    // lining faster. At either endpoint this joins the intact or bare case.
+    const pressure = weather === 'storm' ? 4 : weather === 'snow' ? 1 : 2;
+    return 1 - (o.d / seamLimit) ** pressure;
+  }
   const hardSoles = (o) => !!o && o.d > 0 && defs[o.i]?.hardSoles === true;
   const wetLabel = (wet = 0) => (wet < 0.5 ? 'Dry' : wet < 35 ? 'Damp' : wet < 70 ? 'Wet' : 'Soaked');
   // Earlier saves recorded trace moisture even in dry cupboards.
@@ -1325,6 +1337,10 @@ const Stock = (() => {
     chargeCost,
     dryMass,
     waterproof,
+    rainShell,
+    seamLimit,
+    leaky,
+    rainIngress,
     hardSoles,
     wetLabel,
     storageDamp,
