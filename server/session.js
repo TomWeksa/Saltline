@@ -235,7 +235,7 @@ class Session {
           if (c.op === 'step' && who.stepAt > now) return false;
           if (c.op === 'step') who.stepAt = now + 65;
           const context =
-            c.op === 'radio' || c.op === 'restore'
+            c.op === 'radio' || c.op === 'restore' || c.op === 'service'
               ? {
                   sender: { id: who.id, name: who.name },
                   peers: this.roster(),

@@ -14,6 +14,7 @@ class Journey {
   static playerState(start) {
     return {
       p: start,
+      contacts: {},
       home: start,
       dir: 2,
       bag: [],
@@ -122,6 +123,7 @@ class Journey {
     this.camps = new Set();
     for (const [p, f] of Object.entries(s.changes)) if (f?.k === 'tent') this.camps.add(+p);
     this.initialiseBases();
+    Landmarks.init(this);
     this.initialiseFires();
     this.initSurvey();
     CoastLife.init(this);
@@ -345,6 +347,10 @@ class Journey {
   }
   tool(i) {
     if (i === 'raft' && Restoration.boat(this)) return Restoration.boat(this);
+    if (['saw', 'laptop', 'sextant'].includes(i)) {
+      const named = this.s.bag.find((o) => o.i === i && o.d > 0 && o.special);
+      if (named) return named;
+    }
     return this.s.bag.find((o) => o.i === i && o.d > 0);
   }
   stat(key) {
@@ -1533,6 +1539,10 @@ class Journey {
     for (let z = 0; z < project.n; z++) {
       const thing = this.create(r.i, 'Crafted at ' + this.location(), project.q, 100, 0, false);
       Traits.apply(thing, result);
+      if (thing.i === 'plank' || thing.i === 'handle') {
+        const source = items.find((o) => o.species);
+        if (source) Landmarks.timber(thing, source.species, source.finish);
+      }
       if (project.colour) {
         thing.colour = project.colour;
         thing.colourFrom = Stock.colourPiece(r, items).n;
@@ -1813,7 +1823,10 @@ class Journey {
       const saw = this.tool('saw') || this.tool('cleaver') || this.tool('axe') || this.tool('billhook');
       if (!saw) return this.fail('Carry a saw, axe, cleaver or billhook to fell timber.');
       this.wear(saw);
-      list = [...Array(Stock.defs[saw.i].stats.chop).fill('wood'), 'resin'];
+      list = [
+        ...Array(Stock.defs[saw.i].stats.chop + (saw.special === 'mill' ? 1 : 0)).fill('wood'),
+        'resin',
+      ];
       this.noise(7);
     } else if (type === 'bush') {
       list = ['berries', Coast.pools.nature[Math.floor(this.random() * Coast.pools.nature.length)]];
@@ -1825,6 +1838,10 @@ class Journey {
     this.advance(type === 'tree' ? 24 : type === 'pump' ? 3 : 9);
     f.last = s.t;
     f.items = list.map((i) => this.create(i, 'Gathered at ' + this.location(), 96, 100));
+    if (type === 'tree' && this.world.services) {
+      const typeOfWood = Landmarks.species(this, p);
+      for (const o of f.items) if (o.i === 'wood') Landmarks.timber(o, typeOfWood);
+    }
     f.wet = 28;
     this.change(p, f);
     this.gain('field');

@@ -329,6 +329,25 @@ Each new seed places all 21 destinations. They change neighbours and approaches.
 
 Once you survey a central junction, open **Map** and select its star or use the landmark list to return to it. You still need to step inside each building to survey the interior. A remote bunk, a dry room and a local water source can make a good base for the next journey.
 
+### Meet the people on the road
+
+Start a new coast to meet the six residents. Existing maps keep their buildings and claims. Read the road sign at Home Quay or open **Y → Road contacts**. The distances are estimates in a straight line. Once someone gives you a bearing, choose **Chart** to pin the approach. Walk inside to see the floor plan. Stand beside the counter and choose **Talk**, or walk into it.
+
+| Stop | What to bring | What you can do there |
+| --- | --- | --- |
+| The Last Turn | Tinned sprats, sea nettles or a log | Nell serves chowder and strong tea to go. Get warm by the stove, ask where to find the mill, or leave a note for the next traveller. |
+| Byte Back | A phone or laptop | Restore Ivo’s server and standby power. Save all six bearings, charge a radio and check for traffic from overseas. The café also extends mesh coverage by acting as a repeater. |
+| Rookery Timber | A log, plus charcoal or resin | Help Ruth get the machinery running. Cut two planks, kiln dry one for a higher grade, or treat one for wet weather. |
+| St Aldwyn’s Hospital | Canvas, nettles and clean water | Saira can stop bleeding even in a blackout. Repair the ward to treat illness and make sterile dressings. Dry off before taking a bed. |
+| Trent Power Station | Pipe, rubber, bearings, oil, spare parts, cable and a fuse | Help Len restore the pumps, turbine and switchyard. Streetlights come on, the market has mains power and battery banks in the district gain two units an hour. |
+| White Tor Rescue | A log, wire and spare parts | Cross the airstrip to Kit’s hut. Dry off, copy a route south or repair the mast for a nine-hour forecast. |
+
+**Take something with you.** Each counter accepts one delivery a day across the whole world. Look for **Wanted** in Road contacts before you set off. For example, take a treated plank to Kit for a long-burning flare. You can keep it for the walk down or deliver it to Len for insulated cable. Saira can use the cable in the ward. You can join in at any point.
+
+**Look after the crew.** Repairs stay fixed for everyone. Meals, ward supplies and flares are shared and replenish daily. The public board at The Last Turn also appears at Byte Back when its network is working. Visitors can read the last 20 notes. Trust is personal. Earn three points at a counter and return while the resident is on duty to collect their gift once. A full pack leaves the item at your feet or on a neighbouring tile.
+
+**Pick your timber.** Hold over a tree to identify the wood. Pine is light, oak is strong, ash makes springy handles and birch gives straight boards. Cedar loses condition half as fast in the wet. A treated board takes a fifth of normal wet wear. Protect a piece in your inventory to keep it out of other recipes.
+
 ## Reading a settlement
 
 **Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the original trade. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.

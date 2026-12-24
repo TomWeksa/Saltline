@@ -175,29 +175,10 @@ function meshScreen(net, radio, device) {
   );
 }
 
-function meshStations(net, radio, device, target) {
-  const stations = net
-    .slice(1)
-    .sort((a, b) => Number(!!b.hop) - Number(!!a.hop) || Coast.dist(S.p, a.p) - Coast.dist(S.p, b.p));
-  const chosen = stations.find((a) => a.p === target) || stations[0];
-  const items = stations
-    .map((a) =>
-      btn(
-        'node:' + a.p,
-        picture(a.relay ? 'dynamo' : 'radio') +
-          '<span>' +
-          a.name +
-          tag(
-            (a.relay ? 'Repeater' : Tales.districts[a.z]) +
-              ' · ' +
-              (a.hop ? a.hop + ' hop' + (a.hop > 1 ? 's' : '') : !a.r ? 'Offline' : 'Out of range')
-          ) +
-          '</span>' +
-          (a.hop ? svg('check') : ''),
-        'entry' + (chosen === a ? ' sel' : '')
-      )
-    )
-    .join('');
+function meshRequests(chosen, radio, device, ready) {
+  if (chosen.service) return '';
+  if (!device) return pairingHelp();
+  if (!ready) return text('Recharge your handset to transmit.');
   const queries = chosen.relay
     ? btn('send:farm:' + chosen.p, 'Check equipment', 'entry')
     : ['trade', 'report', 'weather', 'roads', ...(G.world.version >= 3 ? ['delivery'] : [])]
@@ -215,17 +196,40 @@ function meshStations(net, radio, device, target) {
           )
         )
         .join('');
+  return (
+    section('Quick requests', queries) +
+    text(
+      'Each transmission costs ' +
+        Stock.chargeCost(radio, 4) +
+        (CrewRadio.active() ? '% charge.' : '% charge and 2 minutes.')
+    )
+  );
+}
+
+function meshStations(net, radio, device, target) {
+  const stations = net
+    .slice(1)
+    .sort((a, b) => Number(!!b.hop) - Number(!!a.hop) || Coast.dist(S.p, a.p) - Coast.dist(S.p, b.p));
+  const chosen = stations.find((a) => a.p === target) || stations[0];
+  const items = stations
+    .map((a) =>
+      btn(
+        'node:' + a.p,
+        picture(a.service ? 'laptop' : a.relay ? 'dynamo' : 'radio') +
+          '<span>' +
+          a.name +
+          tag(
+            (a.service ? 'Public repeater' : a.relay ? 'Repeater' : Tales.districts[a.z]) +
+              ' · ' +
+              (a.hop ? a.hop + ' hop' + (a.hop > 1 ? 's' : '') : !a.r ? 'Offline' : 'Out of range')
+          ) +
+          '</span>' +
+          (a.hop ? svg('check') : ''),
+        'entry' + (chosen === a ? ' sel' : '')
+      )
+    )
+    .join('');
   const ready = radio.battery >= Stock.chargeCost(radio, 4);
-  const options = !device
-    ? pairingHelp()
-    : !ready
-      ? text('Recharge your handset to transmit.')
-      : section('Quick requests', queries) +
-        text(
-          'Each transmission costs ' +
-            Stock.chargeCost(radio, 4) +
-            (CrewRadio.active() ? '% charge.' : '% charge and 2 minutes.')
-        );
   const crew = CrewRadio.contacts(net);
   const contacts = crew
     .map((p) =>
@@ -254,12 +258,20 @@ function meshStations(net, radio, device, target) {
     (contacts ? section('Crew', contacts) + '<h3>Stations</h3>' : '') + items,
     '<div class="scroll">' +
       tag('Handset range · ' + net[0].r + ' tiles') +
+      (radio.special === 'power' ? line(Landmarks.itemName(radio), '+25 tiles') : '') +
+      (device?.special === 'net' ? line(Landmarks.itemName(device), '+20 tiles') : '') +
       '<h3>' +
       chosen.name +
       '</h3>' +
+      (chosen.service
+        ? line('Public repeater', chosen.r + ' tiles') +
+          text('Forwards messages automatically, even when the counter is closed.')
+        : '') +
       line('Direct distance', round(Math.hypot(x(S.p) - x(chosen.p), y(S.p) - y(chosen.p))) + ' tiles') +
       (chosen.hop
-        ? line('Last link margin', pct(chosen.strength)) + line('Relay hops', chosen.hop - 1) + options
+        ? line('Last link margin', pct(chosen.strength)) +
+          line('Relay hops', chosen.hop - 1) +
+          meshRequests(chosen, radio, device, ready)
         : text(
             'Move closer or build a repeater between you and the destination. Trees, masonry and storms weaken links.'
           )) +
@@ -377,7 +389,7 @@ function mesh(page = 'mail', target = null) {
       section(
         'Watch your base',
         text(
-          'Select a repeater and request a report on crops, traps, storage and equipment within twelve tiles of it.'
+          'Select a repeater you built and request a report on crops, traps, storage and equipment within twelve tiles of it.'
         )
       ) +
       section(

@@ -810,18 +810,31 @@ function paintHud() {
   const a = S.pin;
   const here = G.lotAt();
   const board = G.world.landmarks && !building && !route.length ? G.near('wayfinding', 1)?.[0] : null;
+  const counter = here?.service && !route.length ? G.near('service', 1)?.[0] : null;
   const signs =
-    board != null
-      ? btn('act:' + board, svg('pin') + '<span>Road sign</span>' + svg('next'), 'pin trace-button')
-      : here?.phase && S.entered[here.key]
-        ? btn(
-            'traces:' + here.key,
-            svg('book') + '<span>' + here.label + '</span>' + svg('next'),
-            'pin trace-button',
-            false,
-            'Read building history'
-          )
-        : '';
+    counter != null
+      ? btn(
+          'act:' + counter,
+          svg('pin') +
+            '<span>' +
+            (Landmarks.present(G, here.service)
+              ? 'Talk to ' + Landmarks.info(here.service).person
+              : 'Use counter') +
+            '</span>' +
+            svg('next'),
+          'pin trace-button'
+        )
+      : board != null
+        ? btn('act:' + board, svg('pin') + '<span>Road sign</span>' + svg('next'), 'pin trace-button')
+        : here?.phase && S.entered[here.key]
+          ? btn(
+              'traces:' + here.key,
+              svg('book') + '<span>' + here.label + '</span>' + svg('next'),
+              'pin trace-button',
+              false,
+              'Read building history'
+            )
+          : '';
   $('#hint').innerHTML =
     signs +
     (a == null
@@ -998,6 +1011,7 @@ function itemDesc(o, f = null) {
     line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
     line(G.isBag(o) ? 'Empty size' : 'Volume', Stock.volumeOf(o) + ' ml') +
     line('Material', m.name) +
+    (Landmarks.detail(o) ? line('Speciality', escapedText(Landmarks.detail(o))) : '') +
     (Stock.shade(o) ? line('Colour', colourTag(o)) : '') +
     (Number.isSafeInteger(o.colourFrom) && Stock.colourSource(o)
       ? line('Colour from', defs[Stock.colourSource(o)].name + ' #' + o.colourFrom)
@@ -1651,6 +1665,7 @@ function interact(p, direct = false) {
   if (f.action === 'bed' || ['chair', 'sofa', 'table'].includes(f.k)) return bedMenu(p);
   if (f.action === 'bench') return recipeList(false, null, 'All');
   if (f.action === 'trade') return trade(f.s >> 2);
+  if (f.action === 'service') return Venue.open(p);
   if (f.action === 'wayfinding') return showWayfinding(p);
   if (f.action === 'log') {
     if (Coop.active) return Coop.open(p, true);
@@ -1829,13 +1844,17 @@ function showIntro() {
     tag('Lampwick  /  Home Quay') +
       '<h2>The bank broke</h2>' +
       para(Tales.intro) +
-      (G.world.landmarks
+      (G.world.services
         ? text(
-            'The road sign by the quay points inland. Beyond the works lies ' +
-              G.world.landmarks[0].name +
-              '.'
+            'Follow the road sign by the quay to The Last Turn. Nell trades hot food for supplies. Open Life → Road contacts for bearings.'
           )
-        : '') +
+        : G.world.landmarks
+          ? text(
+              'The road sign by the quay points inland. Beyond the works lies ' +
+                G.world.landmarks[0].name +
+                '.'
+            )
+          : '') +
       text(
         'Live here for as many seasons as you like. ' +
           (S.rules?.live ? 'The live clock pauses in menus.' : 'Time moves when you do.')
@@ -1913,6 +1932,8 @@ function respond(a) {
   if (k === 'browserHost') return v === 'manage' ? PeerWorld.manage() : PeerWorld.open('', v);
   if (mode === 'peer' && PeerWorld.handle(k, v)) return;
   if (k === 'coop') return Lobby.open();
+  if (G && k.startsWith('venue')) return Venue.act(k, n, u);
+  if (G && k === 'contacts' && G.world.services) return roadContacts();
   if (Lobby.handle(k, v, u)) return;
   if (Coop.active && Coop.handle(k, v, u)) return;
   if (TouchWorld.handle(k, v, u)) return;
@@ -2417,6 +2438,8 @@ document.addEventListener('click', (e) => {
       'clothes',
       'base',
       'layout',
+      'venue',
+      'contacts',
     ].includes(mode)
   )
     close();

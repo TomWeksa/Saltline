@@ -32,7 +32,7 @@
   ];
   function dimensions(g, version) {
     const { world: w } = g;
-    const height = version === 4 ? 584 : 368;
+    const height = version >= 4 ? 584 : 368;
     assert.equal(g.s.worldVersion, version);
     assert.equal(w.version, version);
     assert.equal(w.height, height);
@@ -70,7 +70,8 @@
       [id(x(mid), Y), id(X, y(mid)), id(X + width - 1, y(mid)), id(x(mid), Y + height - 1)],
       where
     );
-    assert(g.pass(mid, false) && !g.projectBlock(lot, 'claim'), where);
+    assert(g.pass(mid, false), where);
+    assert.equal(!!g.projectBlock(lot, 'claim'), !!lot.service, where + ' claim status');
     const floor = new Set([mid]);
     for (const p of floor)
       for (const q of neighbours(p)) if (g.lotAt(q) === lot && g.pass(q, false)) floor.add(q);
@@ -96,7 +97,7 @@
       props.some((f) => f.pool && !f.lock && Stock.cabinets.includes(f.k)),
       where
     );
-    if (['hospital', 'power', 'lab', 'barracks', 'vault'].includes(plan))
+    if (['hospital', 'power', 'lab', 'barracks', 'rescue', 'vault'].includes(plan))
       assert(
         props.some((f) => f.k === 'locker' && f.lock && f.bonus),
         where
@@ -111,6 +112,9 @@
       hangar: 'bench',
       workshop: 'bench',
       glasshouse: 'bush',
+      diner: 'fire',
+      mill: 'bench',
+      rescue: 'bed',
     }[plan];
     if (service)
       assert(
@@ -119,8 +123,64 @@
       );
   }
 
+  function counters(g, roads) {
+    const w = g.world;
+    const labels = {
+      diner: 'The Last Turn',
+      net: 'Byte Back',
+      mill: 'Rookery Timber',
+      hospital: 'Outpatients',
+      power: 'Main turbine house',
+      rescue: 'White Tor Rescue',
+    };
+    const campuses = {
+      hospital: 'St Aldwyn’s Hospital',
+      power: 'Trent Power Station',
+      rescue: 'White Tor Airstrip',
+    };
+    assert.deepEqual(new Set(Object.keys(w.services)), new Set(Object.keys(labels)));
+    assert.equal(Object.values(w.objects).filter((f) => f.k === 'service').length, 6);
+    assert.equal(Object.values(w.lots).filter((lot) => lot.service).length, 6);
+    for (const [name, { p, key, anchor, column }] of Object.entries(w.services)) {
+      const where = name + ' on seed ' + g.s.seed;
+      const lot = w.lots[key],
+        counter = g.get(p);
+      assert.equal(g.lotAt(p), lot, where);
+      assert.equal(lot.service, name, where);
+      assert.equal(lot.plan, name, where);
+      assert.equal(lot.label, labels[name], where);
+      assert.equal(lot.emblem, name === 'hospital' ? 'cross' : name, where);
+      assert.equal(counter.k, 'service', where);
+      assert.equal(counter.action, 'service', where);
+      assert.equal(counter.place, name, where);
+      assert(!g.movable(counter) && !g.pass(p, false), where);
+      assert(roads.has(anchor), 'Missing approach to ' + where);
+      assert(
+        neighbours(p).some((q) => roads.has(q) && g.lotAt(q) === lot && 'fc'.includes(w.ground[q])),
+        'No reachable floor beside ' + where
+      );
+      if (campuses[name]) {
+        const a = w.landmarks[lot.landmark];
+        assert.equal(a.name, campuses[name], where);
+        assert.equal(anchor, a.p, where);
+        assert.equal(column, a.column, where);
+      } else {
+        const stop = w.remote[key - 200];
+        assert(!stop.island, where);
+        assert.equal(anchor, stop.p, where);
+        assert.equal(column, stop.s >> 2, where);
+        const box = lot.tiles.map((q) => g.get(q)).find((f) => f?.k === 'locker');
+        assert.equal(box.lock, stop.n % 3 !== 0, where);
+        assert(box.bonus.includes(Districts.outpost(stop.n).specialty), where);
+      }
+    }
+    assert(Object.keys(w.trim).some((p) => w.belts[p] === 5 && w.trim[p] === 'scree'));
+  }
+
   function geography(g) {
     const w = g.world;
+    assert.equal(w.home.length, 28);
+    assert.equal(w.remote.length, 84);
     assert.equal(w.landmarks.length, 21);
     assert.equal(new Set(w.landmarks.map((a) => a.name)).size, 21);
     assert.equal(w.belts.length, w.ground.length);
@@ -154,7 +214,16 @@
         buildings++;
       }
     }
-    assert.deepEqual(found, new Set(plans));
+    if (w.version === 4) {
+      assert.deepEqual(found, new Set(plans));
+      assert(w.landmarks.some((a) => a.name === 'Trent Relay Works'));
+      const strip = w.landmarks.find((a) => a.name === 'White Tor Airstrip');
+      assert.equal(strip.buildings[2], 'barracks:Search and rescue');
+      assert(!w.services && !Object.values(w.trim).includes('scree'));
+    } else {
+      assert.deepEqual(found, new Set([...plans, 'rescue']));
+      counters(g, roads);
+    }
     assert.equal(Object.keys(w.lots).length, 112 + 84 + buildings);
     const lots = Object.values(w.lots).filter((l) => l.plan);
     assert(
@@ -213,7 +282,7 @@
     assert.equal(saved.s.skills.field, s.skills.field);
   }
 
-  assert.equal(Coast.generator, 4);
+  assert.equal(Coast.generator, 5);
   assert.equal(W, 728);
   assert.equal(Coast.H, 584);
   assert.equal(Coast.N, W * 584);
@@ -227,7 +296,7 @@
     if (version === 1) delete data.worldVersion;
     const saved = new Journey(g.s.seed, data);
     dimensions(saved, version);
-    assert(!saved.world.landmarks && !saved.world.belts);
+    assert(!saved.world.landmarks && !saved.world.belts && !saved.world.services);
     assert.deepEqual(saved.s.landmarks, []);
     assert.deepEqual(saved.seen, g.seen);
     assert.deepEqual(saved.world.ground, g.world.ground);
@@ -236,13 +305,30 @@
   }
   const layouts = new Set();
   for (const seed of [3, 47, 0xffffffff]) {
-    const g = new Journey(seed);
+    const g = new Journey(seed, null, undefined, 4);
     dimensions(g, 4);
     g.s.beasts = [];
     geography(g);
     layouts.add(g.world.landmarks.map((a) => a.name).join('|'));
     if (seed === 3) visit(g);
-    console.log('ok · northern roads, landmarks and rooms on seed ' + seed);
+    console.log('ok · v4 northern roads, landmarks and rooms on seed ' + seed);
   }
   assert.equal(layouts.size, 3);
+  const stops = new Set();
+  for (const seed of [3, 47, 0xffffffff]) {
+    const g = new Journey(seed);
+    dimensions(g, 5);
+    g.s.beasts = [];
+    geography(g);
+    stops.add(Object.values(g.world.services).map((a) => a.p).sort((a, b) => a - b).join('|'));
+    if (seed === 3) {
+      const saved = reload(g);
+      dimensions(saved, 5);
+      assert.deepEqual(saved.world.services, g.world.services);
+      assert.deepEqual(saved.world.trim, g.world.trim);
+      assert.deepEqual(saved.world.ground, g.world.ground);
+    }
+    console.log('ok · v5 northern roads, landmarks, rooms and six counters on seed ' + seed);
+  }
+  assert.equal(stops.size, 3);
 })();

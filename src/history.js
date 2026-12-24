@@ -452,7 +452,9 @@ const HistoryBook = (() => {
         : row(btn('piano:' + p, 'Play the chapel tune')))
     );
   }
+  const onMains = (g, z) => g.world.services?.power?.column === Number(z) && Landmarks.online(g, 'power');
   function gridState(g, z) {
+    if (onMains(g, z)) return true;
     const a = g.s.archive?.grid?.[z];
     return a?.reserve > 0 || !!(a?.stage >= 3 && g.climate().sun);
   }
@@ -461,12 +463,13 @@ const HistoryBook = (() => {
     for (const [z, a] of Object.entries(s.archive.grid)) {
       if (a.stage < 2) continue;
       const market = g.world.marks[Number(z) * 4 + 2];
+      const supplied = onMains(g, z);
       for (let t = previous; t < s.t; ) {
         const dt = Math.min(s.t - t, 60 - (t % 60));
         if (g.climate(t).sun) {
           if (a.stage === 3)
             a.reserve = Math.min(900, a.reserve + dt * 1.5 * (1 + (a.bonuses?.solarGain || 0) / 100));
-        } else {
+        } else if (!supplied) {
           // Long rests can use several banks. Recheck the fullest at each draw.
           const bank = a.reserve < dt ? g.bank(market) : null;
           if (bank?.charge >= 1) {
@@ -496,13 +499,15 @@ const HistoryBook = (() => {
       .map((district, j) => {
         const q = G.world.marks[j * 4 + 2],
           house = S.archive.grid[j];
-        const desc = house
-          ? house.stage === 1
-            ? 'Cable only'
-            : gridState(G, j)
-              ? 'Power on'
-              : 'No charge'
-          : 'Disconnected';
+        const desc = onMains(G, j)
+          ? 'Station power'
+          : !house
+            ? 'Disconnected'
+            : house.stage === 1
+              ? 'Cable only'
+              : gridState(G, j)
+                ? 'Power on'
+                : 'No charge';
         return G.known(q)
           ? btn('point:' + q, svg('pin') + Tales.sites[j * 4 + 2][0] + tag(desc), 'entry')
           : line(district, 'No survey');
@@ -513,7 +518,9 @@ const HistoryBook = (() => {
       heading('Quayside lighting', location, 'lamp') +
         '<div class="scroll">' +
         text(
-          'Bring power to the market. A live board lights the quay at night and extends the harbour radio by 40 tiles. One bank unit within nine tiles supplies four hours after dark. A solar roof adds an independent daylight supply.'
+          onMains(G, z)
+            ? 'Trent Power Station lights this quay and extends the harbour radio by 40 tiles. The quay lights draw no charge from your local reserve or battery bank.'
+            : 'Bring power to the market. A live board lights the quay at night and extends the harbour radio by 40 tiles. One bank unit within nine tiles supplies four hours after dark. A solar roof adds an independent daylight supply.'
         ) +
         line('Local board', stage + ' / 3 stages') +
         (a?.bonuses ? fittingBenefit(a) : '') +
@@ -879,6 +886,9 @@ const HistoryBook = (() => {
         '<div class="scroll">' +
         note +
         '<div class="life-pages">' +
+        (G.world.services
+          ? card('contacts', 'compass', 'Road contacts', 'Directions and opening hours')
+          : '') +
         card('coast', 'seashell', 'Walk the strand', 'Pools, drift and wildlife', 'O') +
         card('coast:tides', 'tidepost', 'Tide table', 'Crossings and gauges') +
         card('shore', 'rod', 'Fishing', 'Bait and casting', 'F') +

@@ -95,6 +95,8 @@ Object.assign(Journey.prototype, {
       !!this.seen[p] ||
       this.stationBearing(p) != null ||
       this.s.messages.some((m) => m.pin === p) ||
+      (this.world.services &&
+        Landmarks.ids.some((id) => this.world.services[id].anchor === p && Landmarks.posted(this, id))) ||
       p === this.s.home
     );
   },
@@ -112,6 +114,7 @@ Object.assign(Journey.prototype, {
     const lot = this.lotAt();
     if (lot && !s.entered[lot.key]) {
       s.entered[lot.key] = true;
+      Landmarks.visit(this, lot);
       if (lot.phase && s.steps)
         this.emit(
           'discovery',

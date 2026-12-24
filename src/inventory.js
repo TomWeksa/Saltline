@@ -104,7 +104,7 @@ function renameContainer(id, place = lootP, afterRename = null) {
   field.select();
 }
 function itemName(o, items = S.bag) {
-  const normal = G.isBag(o) ? bagName(o, items) : defs[o.i].name;
+  const normal = G.isBag(o) ? bagName(o, items) : Landmarks.itemName(o) || defs[o.i].name;
   return (o.protected ? '<span class="keepsake" title="Protected">★</span> ' : '') + normal;
 }
 function itemPlace(o, items) {

@@ -116,7 +116,11 @@ Object.assign(Journey.prototype, {
   radio() {
     const set = this.s.bag
       .filter((o) => o.i === 'radio' && o.d > 0)
-      .sort((a, b) => (b.battery ?? 100) - (a.battery ?? 100))[0];
+      .sort(
+        (a, b) =>
+          (b.battery ?? 100) - (a.battery ?? 100) ||
+          Number(b.special === 'power') - Number(a.special === 'power')
+      )[0];
     if (set) set.battery ??= 100;
     return set;
   },
@@ -131,7 +135,8 @@ Object.assign(Journey.prototype, {
     return true;
   },
   terminal() {
-    return this.tool('phone') || this.tool('laptop');
+    const laptop = this.tool('laptop');
+    return laptop?.special === 'net' ? laptop : this.tool('phone') || laptop;
   },
   // Older saves have the operator's name but no address.
   operator(m) {
@@ -232,7 +237,9 @@ Object.assign(Journey.prototype, {
   },
   handsetRange() {
     const set = this.radio();
-    return set?.battery > 0 ? Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3) : 0;
+    if (!(set?.battery > 0)) return 0;
+    const base = Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3);
+    return base + (set.special === 'power' ? 25 : 0) + (this.terminal()?.special === 'net' ? 20 : 0);
   },
   // A handset can finish a route but cannot relay it. Check the final hop
   // against both radios, using the same terrain losses and hop cap as links().
@@ -260,6 +267,16 @@ Object.assign(Journey.prototype, {
         r: this.radioOn(p) ? (this.get(p).up ? 150 : 101) + (this.get(p).bonuses?.relayRange || 0) : 0,
         name: 'Relay ' + Coast.x(p) + ' / ' + Coast.y(p),
         relay: true,
+      });
+    // The public repeater forwards packets even when the counter is closed.
+    // It has no player-owned battery or equipment reporting endpoint.
+    if (this.world.services?.net && Landmarks.online(this, 'net'))
+      nodes.push({
+        p: this.world.services.net.p,
+        r: 145,
+        name: Landmarks.info('net').name,
+        relay: true,
+        service: 'net',
       });
     for (let z = 0; z < 7; z++) {
       const gain = HistoryBook.gridState(this, z) ? 40 : 0;
@@ -305,7 +322,10 @@ Object.assign(Journey.prototype, {
     const cost = Stock.chargeCost(r, 4);
     if (r.battery < cost) return this.fail('Recharge your handset.');
     const net = this.links(),
-      n = channel === 'farm' ? net.find((a) => a.p === key && a.relay) : net.find((a) => a.z === key);
+      n =
+        channel === 'farm'
+          ? net.find((a) => a.p === key && a.relay && !a.service)
+          : net.find((a) => a.z === key);
     if (!n?.hop) return this.fail('Out of range. Try higher quality gear or install a relay.');
     let outgoing = {
       farm: 'Send the latest equipment readings.',
@@ -422,12 +442,13 @@ Object.assign(Journey.prototype, {
       const fresh = sites.filter((a) => !s.explored.includes(a.n) && !s.messages.some((m) => m.pin === a.p));
       const list = fresh.length ? fresh : sites;
       const a = list[Coast.hash(s.seed + this.day + key) % list.length];
+      const lot = this.world.lots[a.n + 200];
       pin = a.p;
       copy =
         this.outName(a.n) +
-        '. Look for ' +
-        this.world.lots[a.n + 200].label.toLowerCase() +
-        ' supplies. ' +
+        (lot.service
+          ? '. Ask for ' + Landmarks.info(lot.service).person + ' at the counter. '
+          : '. Look for ' + lot.label.toLowerCase() + ' supplies. ') +
         (a.island
           ? 'Bring a boat. '
           : a.n % 3 === 0

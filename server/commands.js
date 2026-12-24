@@ -1,5 +1,5 @@
 'use strict';
-const { Coast, Stock, Almanac, HomeLife } = require('./model');
+const { Coast, Stock, Almanac, HomeLife, Landmarks } = require('./model');
 const packing = require('./packing');
 const radio = require('./radio');
 const restore = require('./restore');
@@ -51,6 +51,8 @@ function execute(g, c, context) {
     s = g.s;
   if (s.line && op !== 'reel') return g.fail('Bring in the line first.');
   switch (op) {
+    case 'service':
+      return Landmarks.perform(g, c, context);
     case 'restore':
       return restore(g, c, context);
     case 'coast':
@@ -175,6 +177,7 @@ function execute(g, c, context) {
   }
 }
 execute.animated = (c) => {
+  if (c.op === 'service') return Landmarks.animated(c.key);
   if (c.op === 'restore')
     return ['rstFix', 'rstGlass', 'rstWire', 'rstStrip', 'rstHull', 'rstFill', 'swInstall'].includes(
       c.action

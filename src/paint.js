@@ -296,6 +296,8 @@ const Paint = (() => {
     'wirepost',
     'conduit',
     'crossing',
+    'scree',
+    'checkers',
   ]);
   function yard(c, kind, X, Y, a, small) {
     const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
@@ -326,6 +328,32 @@ const Paint = (() => {
             rail('#2d3030', u - 2, i, 2, 2);
             rail('#2d3030', u + 4, i, 2, 2);
           }
+      }
+    } else if (kind === 'checkers') {
+      // Worn black and cream lino. Expose some of the original floor at the seams.
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 4; i++) {
+          const u = i * 8,
+            v = j * 8,
+            pale = (i + j) % 2;
+          box(pale ? '#d6c99fda' : '#394749db', u, v, 8, 8);
+          if (!small) {
+            box('#fdf1b837', u, v, 7, 1);
+            box('#182a3035', u + 7, v, 1, 8);
+            if ((a >> (4 * j + i)) & 1) box('#796f5e75', u + 4, v + 6, 3, 1);
+          }
+        }
+    } else if (kind === 'scree') {
+      const random = rand(a);
+      box('#4a4f5b53', 0, 0, 32, 32);
+      for (let i = 0; i < (small ? 6 : 14); i++) {
+        const u = Math.floor(random() * 25),
+          v = Math.floor(random() * 27),
+          w = 3 + (i % 5);
+        box('#2228368a', u + 1, v + 2, w - 1, 3);
+        box('#545c64', u, v + 1, w, 3);
+        box('#8c9092', u + 1, v, w - 2, 3);
+        box(i % 3 ? '#b5b5ac' : '#d6d7c9', u + 1, v, w - 2, 1);
       }
     } else if (kind === 'furrow') {
       for (let i = 0; i < 32; i += 8) {
@@ -457,6 +485,30 @@ const Paint = (() => {
   // Enamel, flashing, roof profile and stencil. The same sign faces the
   // street and the back yard, so both approaches have a visible landmark.
   const emblems = {
+    diner: [
+      '#973936',
+      '#66e0cd',
+      'awning',
+      '..+.+.... .+.+..... ..+.+.... ......... ########. ######..# ########. .####.... +++++++++',
+    ],
+    net: [
+      '#27395a',
+      '#78efaf',
+      'aerial',
+      '.#######. #.......# #..+++..# #.+...+.# #.......# #...+...# .#######. ....#.... ..#####..',
+    ],
+    mill: [
+      '#613921',
+      '#ffbd5b',
+      'saw',
+      '......+++ .....++.+ ....+++++ ...###+++ ..####... .####.... ####..... ###...... #.#......',
+    ],
+    rescue: [
+      '#235367',
+      '#ff8952',
+      'ridge',
+      '.+....... +++...#.. .+...###. ....##### ..#.#..+# .###..++# ###.#.++# ##...#++# #.....###',
+    ],
     cross: [
       '#ac3337',
       '#ff8c72',
@@ -592,7 +644,28 @@ const Paint = (() => {
       // Each section fits one surveyed wall tile. Keep all of the stepped
       // roof behind the existing windows, boards and refuge pennants.
       if (part === 'corner') {
-        if (profile === 'stack' || profile === 'tank') {
+        if (profile === 'aerial') {
+          box(dark, 13, 2, 5, 32);
+          box(steel, 14, 3, 2, 28);
+          for (const v of [7, 15, 23]) {
+            box(dark, 3, v, 26, 4);
+            box(cream, 4, v + 1, 23, 1);
+            for (const u of [3, 25]) {
+              box(dark, u, v - 3, 4, 10);
+              box(flash, u + 1, v - 2, 2, 7);
+            }
+          }
+          box(flash, 14, 1, 3, 4);
+        } else if (profile === 'ridge') {
+          box(dark, 6, 1, 4, 30);
+          box(cream, 7, 2, 1, 26);
+          for (let i = 0; i < 6; i++) {
+            box(dark, 10 + 3 * i, 2 + i, 3, 13 - 2 * i);
+            box(flash, 10 + 3 * i, 3 + i, 3, 11 - 2 * i);
+          }
+          box(cream, 12, 8, 5, 1);
+          box(cream, 14, 6, 1, 5);
+        } else if (profile === 'stack' || profile === 'tank') {
           const tank = profile === 'tank',
             left = tank ? 5 : 9;
           const width = 32 - left * 2,
@@ -655,7 +728,7 @@ const Paint = (() => {
           box(dark, 6, 20, 20, 4);
         }
       }
-      if (profile === 'gable') {
+      if (profile === 'gable' || profile === 'ridge') {
         for (let i = 0; i < 8; i++) {
           box(dark, i * 2, 30 - i * 2, 32 - 4 * i, 5);
           box(flash, i * 2, 30 - i * 2, 3, 2);
@@ -663,6 +736,18 @@ const Paint = (() => {
         }
         box(dark, 10, 24, 12, 11);
         for (let v = 25; v < 33; v += 3) box(steel, 11, v, 10, 1);
+      } else if (profile === 'saw') {
+        // Sawtooth roof lights over the cutting floor.
+        for (let i = 0; i < 8; i++) {
+          const v = 28 - 2 * i;
+          box(dark, i * 4, v, 4, 34 - v);
+          box(paint, i * 4, v + 2, 3, 32 - v);
+          box(flash, i * 4, v, 4, 1);
+        }
+        for (const u of [17, 24]) {
+          box(dark, u - 1, 25, 7, 8);
+          box('#aec7b8', u, 26, 5, 5);
+        }
       } else if (profile === 'vent' || profile === 'stack') {
         for (let i = 0; i < 8; i++) {
           box(dark, i * 4, 32 - i * 2, 4, 6 + i * 2);
@@ -1252,11 +1337,16 @@ const Paint = (() => {
     return part;
   }
   const interactive = (f) => f && (!f.decor || !!Stock.fittings[f.k]);
+  function serviceLabel(g, id) {
+    const { name, person, role } = Landmarks.info(id);
+    return name + ' · ' + (Landmarks.present(g, id) ? person + ' · ' + role : 'Unattended counter');
+  }
   function here(g, p) {
     const object = objectLabel(g, p);
     if (object) return object;
     const lot = g.lotAt(p);
     if (!lot) return Coast.labels[g.groundAt(p)] || 'Open sea';
+    if (lot.service && g.s.entered[lot.key]) return serviceLabel(g, lot.service);
     if (g.baseAt(p)?.stove && lot.flue === p) return 'Flue stove';
     const status = lot.owner || (g.protectedAt(p) ? 'Secure base' : g.baseAt(p) ? 'Your base' : 'Vacant');
     return lot.label + ' · ' + status + (g.roofGap(p) ? ' · Exposed' : '');
@@ -1266,6 +1356,7 @@ const Paint = (() => {
       b = g.beast(p);
     if (b) return b.type === 'dog' ? 'Feral hound' : b.type === 'hare' ? 'Hare' : 'Wild boar';
     if (a?.relief) return 'Neighbourhood chest';
+    if (a?.k === 'service') return serviceLabel(g, a.place);
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
     if (a?.k === 'tent') return Stock.defs.tent.name;
     if (a?.built && !a.up) return Stock.structures[a.k][0];
@@ -1601,6 +1692,7 @@ const Paint = (() => {
         y1 = v1 + 2;
       const chunks = [],
         surfaces = [],
+        kerbs = [],
         props = [],
         trees = [],
         // Reuse the rain mask for cast shadows at close range. The overview
@@ -1641,6 +1733,15 @@ const Paint = (() => {
           if (!visible[q]) continue;
           const raw = world.ground[q],
             lot = world.buildings[q] != null;
+          // Choose kerb lights during the survey pass. Only the power state
+          // changes between frames and the lamps never become obstacles.
+          if (
+            raw === 'r' &&
+            !lot &&
+            s.places?.power &&
+            ((i % 5 === 0 && world.ground[q - W] !== 'r') || (j % 5 === 0 && world.ground[q - 1] !== 'r'))
+          )
+            kerbs.push(q);
           const fine = stride === 1 || range(s.p, q) <= 12;
           // Sample tiny ripples and splashes at low zoom. All actual objects
           // (including shore gear and animals) remain visible at every scale.
@@ -1667,6 +1768,7 @@ const Paint = (() => {
         y1,
         chunks,
         surfaces,
+        kerbs,
         props,
         trees,
         sky,
@@ -1744,7 +1846,15 @@ const Paint = (() => {
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
-        { sky, chunks, surfaces, props, trees } = this.viewport(u0, v0, u1, v1, sight, season, weather);
+        { sky, chunks, surfaces, props, trees, kerbs } = this.viewport(
+          u0,
+          v0,
+          u1,
+          v1,
+          sight,
+          season,
+          weather
+        );
       const lights = [],
         marks = [],
         leaks = [],
@@ -1824,6 +1934,18 @@ const Paint = (() => {
         )
           wetSurface(c, k, u, v, a, time, sea, storm);
       }
+      for (const q of kerbs) {
+        if (!Landmarks.lit(g, q)) continue;
+        const north = x(q) % 5 === 0 && g.world.ground[q - W] !== 'r',
+          u = U(q) - (north ? 0 : 12),
+          v = V(q) - (north ? 11 : 0);
+        rect(c, '#172831', u - 4, v - 6, 8, 10);
+        rect(c, '#81928b', u - 3, v - 5, 6, 8);
+        rect(c, '#393d3c', u - 3, v - 2, 6, 3);
+        rect(c, dark ? '#ffce66' : '#d8b06b', u - 3, v - 5, 6, 4);
+        rect(c, '#fff8ce', u - 2, v - 5, 4, 2);
+        if (dark) lights.push([u, v - 4, false]);
+      }
       if (gold && trees.length) {
         c.save();
         c.translate(-L, -T);
@@ -1898,6 +2020,10 @@ const Paint = (() => {
           c.translate(u, v);
           if (i === lot.X || i === lot.X + lot.width - 1) c.rotate(Math.PI / 2);
           c.drawImage(landmark(lot.emblem, 'gate'), -16, -16);
+          if (lot.service && Landmarks.online(g, lot.service)) {
+            for (const dx of [-15, 11]) rect(c, '#ffefb0', dx, -10, 4, 4);
+            if (dark) lights.push([u, v, false]);
+          }
           c.restore();
         }
         if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
@@ -1908,7 +2034,15 @@ const Paint = (() => {
         }
         if (f && !(job?.assemble && job.p === q)) {
           if (f.k === 'trader') Props.draw(c, 'trader', u, v, f.s >> 2);
-          else if (['tree', 'bush', 'rock'].includes(f.k)) {
+          else if (f.k === 'service') {
+            const present = Landmarks.present(g, f.place),
+              online = Landmarks.online(g, f.place);
+            Locals.draw(c, f.place, u, v, present, online, time);
+            if (online && dark) lights.push([u, v - 6, false]);
+          } else if (f.k === 'terminal' || f.k === 'logs') {
+            const powered = f.k === 'terminal' && lot?.service && Landmarks.online(g, lot.service);
+            Locals.fitting(c, f.k, u, v, powered);
+          } else if (['tree', 'bush', 'rock'].includes(f.k)) {
             if (f.k !== 'tree' || !f.last || s.t - f.last >= 5760)
               c.drawImage(
                 natural(
@@ -1961,13 +2095,16 @@ const Paint = (() => {
                 f.action === 'log' ||
                 f.action === 'wayfinding' ||
                 f.action === 'trade' ||
+                f.action === 'service' ||
                 f.k === 'bag') &&
               (!['tree', 'rock'].includes(f.k) || hints || q === inspected)
             ) {
               const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
               marks.push([
-                u + 10,
-                v - (f.k === 'tree' ? 29 : 17) + Math.floor(Math.sin(time * 3 + (a % 8))),
+                u + (f.k === 'service' ? 13 : 10),
+                v -
+                  (f.k === 'tree' ? 29 : f.k === 'service' ? 25 : 17) +
+                  Math.floor(Math.sin(time * 3 + (a % 8))),
                 col,
                 big ? 4 : 3,
                 f.lock ? 'key' : big ? 'cross' : f.action ? 'dot' : '',

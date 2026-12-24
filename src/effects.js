@@ -132,7 +132,10 @@ const ItemEffects = (() => {
       ),
     },
     advance({ item, material, wetMinutes }) {
-      const loss = Math.min(item.d, (material.wetWear * Stock.wearRate(item) * wetMinutes) / (100 * 1440));
+      const loss = Math.min(
+        item.d,
+        (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * wetMinutes) / (100 * 1440)
+      );
       if (loss > 0) {
         item.d -= loss;
         // A repair restores condition but keeps the copy's exposure history.
@@ -141,7 +144,7 @@ const ItemEffects = (() => {
     },
     describe({ item, material, now }, add) {
       if (!item.d || Stock.waterproof(item) || item.seal > now || item.w < 0.5 || !material.wetWear) return;
-      const daily = (material.wetWear * Stock.wearRate(item) * item.w) / 100;
+      const daily = (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * item.w) / 100;
       add(material.damage, rate(daily) + '% condition lost per day at this wetness');
     },
   };

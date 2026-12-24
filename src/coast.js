@@ -4,7 +4,7 @@ const Coast = (() => {
   const SX = 104,
     SY = 92,
     W = SX * 7,
-    generator = 4,
+    generator = 5,
     heightFor = (version) => SY * 4 + (version >= 4 ? 216 : 0),
     H = heightFor(generator),
     N = W * H;
@@ -109,6 +109,9 @@ const Coast = (() => {
     bed: 'Bunk',
     pump: 'Rain barrel',
     trader: 'Trade stall',
+    service: 'Service counter',
+    terminal: 'Computer desk',
+    logs: 'Stacked logs',
     relay: 'Mesh repeater',
     fire: 'Fire pit',
     sign: 'Field notes',
@@ -433,7 +436,7 @@ const Coast = (() => {
     const plan = version === 1 ? null : survey(seed, modern, H);
     const region = modern ? Districts.survey(seed, plan) : null;
     const coastline = Districts.profile(plan ? plan.towns : Array.from({ length: 28 }, (_, s) => mid(s)));
-    const north = version >= 4 ? North.survey(seed, plan, coastline) : null;
+    const north = version >= 4 ? North.survey(seed, plan, coastline, version) : null;
     const tierAt = (p) => Districts.danger({ coastline, belts: north?.belts }, p);
     const trim = {};
     const center = plan ? (s) => plan.towns[s] : mid;
@@ -490,7 +493,9 @@ const Coast = (() => {
         if (north) North.landscape(north, surface, p, i, j, f, u, trim);
         const { k, vegetation, grove } = surface;
         ground[p] = k;
-        if (!wet(k) && rnd() < vegetation)
+        if (surface.rock) {
+          if (rnd() < vegetation) put(p, 'rock');
+        } else if (!wet(k) && rnd() < vegetation)
           put(
             p,
             k === 'a'
@@ -846,7 +851,8 @@ const Coast = (() => {
               ? 1
               : 2;
       }
-      if (north) North.refitOutpost(lot, n);
+      if (north) North.refitOutpost(lot, n, north.shops);
+      if (lot.service) remote[n].code = lot.kind;
       const kind = modern
         ? lot.phase === 'abandoned' && ['boat', 'works', 'shed'].includes(code) && hash(seed + n) % 4 === 1
         : ty === 3 || ty === 4 || ty === 0;
@@ -863,14 +869,20 @@ const Coast = (() => {
               if (!rim && edge < 6.3) pave(q, edge < 4.5 ? 's' : edge < 5.5 ? 'u' : 'm');
               else if (island) pave(q, 'w');
             } else if (island) pave(q, 'w');
-            else if (Math.abs(i) <= w + 2 && Math.abs(j) <= h + 2) lane(q, row === 3 ? 's' : 'a');
+            else if (lot.service && Math.abs(i) <= w + 1 && Math.abs(j) <= h + 1) {
+              lane(q, 'd');
+              // A continuous walk around each shop joins the road whichever
+              // door it reaches. Paint only the short apron by the entrances.
+              if (Math.abs(j) === h + 1 && Math.abs(i) <= 2 && ground[q] === 'd')
+                trim[q] = { diner: 'bayline', net: 'crossing', mill: 'hazard' }[lot.service];
+            } else if (Math.abs(i) <= w + 2 && Math.abs(j) <= h + 2) lane(q, row === 3 ? 's' : 'a');
             continue;
           }
           const side = Math.abs(i) === w || Math.abs(j) === h,
             opening = i === 0 || j === 0;
           const broken = kind && rnd() < 0.7;
           const terrain = modern
-            ? ['works', 'lab', 'clinic', 'shed'].includes(code)
+            ? ['works', 'lab', 'clinic', 'shed'].includes(remote[n].code)
               ? 'c'
               : 'f'
             : kind
@@ -910,7 +922,7 @@ const Coast = (() => {
             put(q, k, f);
             if (f?.pool && Stock.cabinets.includes(k)) stocked ??= objects[q];
           }
-          Blueprints.furnish({ lot, key: 200 + n, put: fit, ground, trim, seed });
+          North.furnish(north, { lot, key: 200 + n, put: fit, ground, trim, seed }, p, district);
           // Keep existing fittings. In the smallest bays an original
           // strongbox position may already contain a machine or a pipe.
           const candidates = [1 - W, -1 - W, 1 + W, -1 + W, 2 - W, -2 - W, 2 + W, -2 + W];
@@ -1073,6 +1085,7 @@ const Coast = (() => {
       roadLines,
       borders: plan && plan.borders,
     };
+    if (north?.services) world.services = north.services;
     if (modern) Districts.settle(world, seed, put);
     return world;
   }

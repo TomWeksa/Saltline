@@ -14,6 +14,7 @@ Object.assign(Journey.prototype, {
     );
   },
   fixtureName(f) {
+    if (f.action === 'service') return Landmarks.info(f.place).name + ' counter';
     if (f.action === 'wayfinding') return 'Road sign';
     if (f.up) return Stock.improvements[f.k][0];
     if (f.built) return Stock.structures[f.k][0];
@@ -194,7 +195,11 @@ Object.assign(Journey.prototype, {
       const district = key >> 4;
       const market = key < 112 && (key >> 2) % 4 === 2;
       const tenant = district === 0 ? 2 : Coast.hash(s.seed + 41 * district) % 4;
-      lot.owner = world.version >= 2 && market && key % 4 === tenant ? this.merchant(district) : '';
+      lot.owner = lot.service
+        ? Landmarks.info(lot.service).person
+        : world.version >= 2 && market && key % 4 === tenant
+          ? this.merchant(district)
+          : '';
       lot.tiles = [];
       lot.gates = [];
       lot.holes = 0;

@@ -1,4 +1,4 @@
-// V4 geography. Town and packet-radio IDs still follow the seven historic
+// Inland geography. Town and packet-radio IDs still follow the seven historic
 // coastal districts. Northern destinations have a separate discovery index.
 const North = (() => {
   const { W, SX, x, y, id, hash, rand } = Coast;
@@ -247,9 +247,106 @@ const North = (() => {
     ],
   ];
 
+  // Reuse road stops with dry foundations. The timber yard favours a high
+  // site, the computer shop a short walk from a residential high street.
+  function businesses(plan) {
+    const choose = (eligible, score) => {
+      let best = Infinity,
+        choice;
+      plan.camps.forEach((p, n) => {
+        const s = Math.floor(n / 3);
+        if (!eligible(s) || Districts.outpost(n).code === 'boat') return;
+        // Keep every premises with a second, specialised locked cabinet.
+        if (['lab', 'power'].includes(premises[n]?.[0])) return;
+        const cost = score(p, plan.towns[s]);
+        if (cost < best) {
+          best = cost;
+          choice = n;
+        }
+      });
+      return choice;
+    };
+    const diner = choose((s) => s === 1 || s === 2, (p) => Coast.dist(plan.towns[2], p));
+    const net = choose((s) => s > 1 && s % 4 === 1, Coast.dist);
+    const mill = choose((s) => s % 4 === 0, y);
+    const shops = {
+      [diner]: ['diner', 'diner', 'The Last Turn'],
+      [net]: ['net', 'net', 'Byte Back'],
+      [mill]: ['mill', 'mill', 'Rookery Timber'],
+    };
+    return { shops, wood: plan.camps[mill] };
+  }
+
+  // Each ridge has its own line of strike and a sequence of low saddles.
+  // Sample once per column, then break up the edges with the local heath
+  // noise. The first slopes are wooded and the tops are almost bare.
+  function ridges(seed) {
+    const rnd = rand(hash(seed ^ 0x6f7265));
+    return [15, 69, 137, 201, 241].map((base) => {
+      const phase = rnd() * 24,
+        interval = 21 + 14 * rnd();
+      return Array.from({ length: W }, (_, i) => {
+        const crest = base + 10 * Math.sin(i / 39 + phase) + 4 * Math.sin(i / 11 - phase);
+        const saddle = Math.abs(Math.sin(i / interval + phase));
+        return { crest, saddle };
+      });
+    });
+  }
+  function uplands(north, surface, p, i, j, f, u, trim) {
+    // Leave dry foundations and established field boundaries intact.
+    if (!surface.vegetation || trim[p]) return;
+    if (Coast.dist(p, north.wood) < 24 + 14 * u) {
+      surface.k = 'g';
+      surface.grove = true;
+      surface.vegetation = 0.18 + 0.28 * f;
+      return;
+    }
+    if (j >= 268) return;
+    const rise = (268 - j) / 268;
+    for (const ridge of north.ridges) {
+      const { crest, saddle } = ridge[i];
+      const slope = j - crest + (f - 0.5) * 7 + (u - 0.5) * 13;
+      const width = (6 + 11 * rise) * saddle;
+      if (Math.abs(slope) >= width) continue;
+      // A narrow rock face above a broader fan of loose stone. Boulders
+      // use the brush mask, so tracks can still cut through every ridge.
+      if (Math.abs(slope) < width * rise * 0.22) {
+        surface.k = 'a';
+        surface.rock = true;
+        surface.vegetation = 0.3 + 0.56 * rise;
+        trim[p] = 'scree';
+      } else if (slope > 0 && slope < width * rise) {
+        surface.k = 'a';
+        surface.rock = true;
+        surface.vegetation = 0.08 + 0.12 * rise;
+        if (hash(north.seed ^ p) % 13 > slope) trim[p] = 'scree';
+      } else {
+        surface.grove = u > 0.27 + 0.44 * rise;
+        surface.k = surface.grove ? 'g' : 'a';
+        surface.vegetation = surface.grove ? 0.22 + f * 0.13 : 0.07;
+      }
+      return;
+    }
+  }
+
+  function specialise(a) {
+    if (a.name === 'St Aldwyn’s Hospital') {
+      a.service = 'hospital';
+      a.description = 'Follow the waiting room chairs to the outpatient desk. The dispensary case is locked.';
+    } else if (a.name === 'Trent Relay Works') {
+      a.name = 'Trent Power Station';
+      a.service = 'power';
+      a.description = 'Cable trenches lead to the main turbine house. The control desk faces the central aisle.';
+    } else if (a.name === 'White Tor Airstrip') {
+      a.service = 'rescue';
+      a.buildings[2] = 'rescue:White Tor Rescue';
+      a.description = 'The rescue team keeps watch across the runway from the hangar. Flight stores are locked.';
+    }
+  }
+
   // Shuffle within the appropriate climate. Keep every destination in each
   // seed, with different neighbours and road approaches on successive runs.
-  function survey(seed, plan, coastline) {
+  function survey(seed, plan, coastline, version) {
     const rnd = rand(hash(seed ^ 0x2a941));
     const landmarks = [];
     for (let row = 0; row < 3; row++) {
@@ -304,7 +401,12 @@ const North = (() => {
         belts.fill(a.band + 3, p - 28, p + 29);
       }
     }
-    return { landmarks, belts, fields, seed };
+    const north = { landmarks, belts, fields, seed };
+    if (version >= 5) {
+      landmarks.forEach(specialise);
+      Object.assign(north, businesses(plan), { services: {}, ridges: ridges(seed) });
+    }
+    return north;
   }
   function landscape(north, surface, p, i, j, f, u, trim) {
     const belt = north.belts[p];
@@ -334,9 +436,14 @@ const North = (() => {
       surface.vegetation = surface.grove ? 0.41 : 0.07;
       if (!surface.grove) surface.k = f < 0.28 ? 'd' : 'a';
     }
+    if (north.ridges) uplands(north, surface, p, i, j, f, u, trim);
   }
 
   const uses = {
+    diner: 'inn',
+    net: 'store',
+    mill: 'shed',
+    rescue: 'house',
     supermarket: 'store',
     hospital: 'clinic',
     rail: 'shed',
@@ -453,12 +560,19 @@ const North = (() => {
     74: ['garage', 'fuel', 'Fire engine shed'],
     77: ['power', 'power', 'Battery house'],
   };
-  function refitOutpost(lot, n) {
-    if (!premises[n]) return;
-    const [plan, emblem, label] = premises[n],
+  function refitOutpost(lot, n, shops) {
+    const shop = shops?.[n];
+    if (!shop && !premises[n]) return;
+    const [plan, emblem, label] = shop || premises[n],
       kind = uses[plan];
+    if (shop) lot.service = plan;
     Object.assign(lot, { plan, emblem, label, kind, colour: colours[kind] });
     delete lot.phase;
+  }
+  function furnish(north, args, anchor, column) {
+    const p = Blueprints.furnish(args);
+    const { lot, key } = args;
+    if (lot.service) north.services[lot.service] = { p, key, anchor, column };
   }
   // Corner relative to the public square, width, depth. The four approaches
   // meet at the centre of each lot. Changing its handedness also moves its
@@ -533,6 +647,10 @@ const North = (() => {
         const kind = uses[plan];
         const colour = colours[kind];
         const lot = { X, Y, width, height, kind, label, colour, plan, emblem: a.emblem, landmark: a.n };
+        if (a.service === plan && (b === 0 || plan === 'rescue')) {
+          lot.service = plan;
+          if (plan === 'rescue') lot.emblem = 'rescue';
+        }
         lots[key] = lot;
         for (let j = 0; j < height; j++)
           for (let i = 0; i < width; i++) {
@@ -546,11 +664,11 @@ const North = (() => {
         // The original manifest names one real cabinet in the principal
         // building. Search still consumes time and respects locks normally.
         const cabinets = [];
-        const furnish = (p, k, f) => {
+        const fit = (p, k, f) => {
           if (b === 0 && f?.pool && Stock.cabinets.includes(k)) cabinets.push({ p, k, f });
           put(p, k, f);
         };
-        Blueprints.furnish({ lot, key, put: furnish, ground, trim, seed });
+        furnish(north, { lot, key, put: fit, ground, trim, seed }, a.p, a.column);
         if (b === 0 && cabinets.length) {
           const locker = cabinets.find((o) => o.f.lock) || cabinets[hash(seed ^ a.p) % cabinets.length];
           a.store = label;
@@ -609,6 +727,11 @@ const North = (() => {
         case 'runway':
           line(0, -22, 22, 'runway');
           for (const j of [-21, -19, 19, 21]) span(j, -2, 2, 'bayline');
+          if (a.service === 'rescue') {
+            mark(-4, -10, 'helipad');
+            line(-5, -14, -6, 'conduit');
+            mark(-5, -14, 'wirepost');
+          }
           for (let j = 5; j <= 17; j += 3) stock(7, j, j % 2 ? 'drum' : 'tyre', j === 11 ? 'works' : null);
           break;
         case 'sluice':
@@ -698,6 +821,7 @@ const North = (() => {
     landscape,
     refit,
     refitOutpost,
+    furnish,
     build,
     finish,
     place,

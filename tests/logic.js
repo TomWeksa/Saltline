@@ -69,7 +69,7 @@
     const j = new Journey(3),
       s = j.s;
     const first = j.world.start - W - 1;
-    assert(s.worldVersion === 4 && j.world.version === 4, 'Fresh game uses the wrong generator');
+    assert(s.worldVersion === 5 && j.world.version === 5, 'Fresh game uses the wrong generator');
     assert(j.world.ground.length === N && N === W * H, 'Fresh world dimensions');
     verifyCarry(j);
     assert(j.pass(s.p) && !j.beast(s.p), 'Spawn obstructed');
@@ -295,6 +295,16 @@
         const open = lot.tiles.some((p) => reached[p] && !lot.gates.includes(p));
         assert(open === !island, 'Unexpected land access to building ' + lot.key + where);
       }
+      if (version === 5) {
+        assert(Object.keys(world.services).length === 6, 'Missing service stop' + where);
+        for (const [name, { anchor, p, key }] of Object.entries(world.services)) {
+          assert(reached[anchor], 'Unreachable road stop for ' + name + where);
+          assert(
+            neighbours(p).some((q) => reached[q] && j.lotAt(q)?.key === key),
+            'Cannot walk from Home Quay to the ' + name + ' counter' + where
+          );
+        }
+      } else assert(!world.services, 'New counters on an old map' + where);
       assert(
         world.remote.length === 84 && new Set(world.remote.map((a) => a.p)).size === 84,
         'Missing or duplicate outpost' + where
@@ -312,7 +322,7 @@
       }
     }
   }
-  for (const version of [3, 4])
+  for (const version of [3, 4, 5])
     test(
       seeds.length + ' v' + version + ' coasts connect settlements, journals, traders and mainland outposts on foot',
       () => connections(version)

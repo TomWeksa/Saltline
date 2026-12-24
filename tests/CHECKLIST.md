@@ -4,6 +4,15 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Six staffed stops and deliveries
+
+- [ ] Run `node tests/landmarks.js`, `node tests/north.js` and the v3 through v5 generation and route sweep in `tests/logic.js`. Open one save from each previous version. Check all six signs, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
+- [ ] Walk from Home Quay using only the sign. Compare desktop keys and single-finger input at small and wide sizes. Try the intro, Life, Road contacts, counter portraits, staff coming on and off duty, ingredient lists and scrolling. Copy bearings from Nell and the café. Verify reported chart labels, no revealed terrain before approach and no visible interior before entry.
+- [ ] Compare emergency and restored ward care, the stove and hut when soaked, weather mast output at three-hour intervals against actual conditions and every special item against a standard one. Watch every work animation. Try with a full pack, protected materials and a hostile nearby.
+- [ ] Bring each of five species plus driftwood to the saw. Compare cutting, kiln drying, treatment, wet wear, weight, quality, colour and ash handles after save and reload. Check that the displayed species is the only log spent.
+- [ ] Complete the daily trades along the whole route, including the return to Nell. Check duplicate deliveries, day rollover, spoiled and protected cargo, substitutes that lack the required trait, depleted and restocked shelves, one gift per traveller, and no duplicates after reconnect.
+- [ ] On solo, browser host and dedicated server, check streetlights, market reserves and bank charging inside and outside Trent’s district. Compare mesh hops, radio drain, Ivo’s laptop, Len’s radio and the public repeater. Try posting punctuation and empty notes, the 20-message cap, sender attribution, simultaneous repairs and a changed inventory during a displayed offer. Verify world saves retain repairs and supplies while contacts and rewards stay personal.
+
 ### The road north
 
 - [ ] Run `node tests/north.js`, the v3/v4 connection sweep in `tests/logic.js`, legacy district and wildlife checks and the save round trips. Confirm travel on foot from the seven works into all three bands, working gates, reachable supplies, road furniture, title slot location and survey lengths.

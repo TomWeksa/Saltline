@@ -7,7 +7,11 @@ const TileInspector = (() => {
 
   function contents(p, f) {
     if (f.k === 'tent' && f.roll) return datum('Canvas', pct(f.roll.d) + ' · ' + Stock.wetLabel(f.roll.w));
-    if (f.k === 'tree' && (!f.last || S.t - f.last >= 5760)) return datum('Camp nearby', 'Windbreak', 'good');
+    if (f.k === 'tree' && (!f.last || S.t - f.last >= 5760))
+      return (
+        datum('Camp nearby', 'Windbreak', 'good') +
+        (G.world.services ? datum('Timber', Landmarks.woodName({ species: Landmarks.species(G, p) })) : '')
+      );
     if (f.cargo) return datum('Furniture', 'Recover ' + G.fixtureName(f.cargo.object), 'find');
     const grid = G.powerInfo(f.k, p, f);
     if (grid) {
@@ -42,6 +46,10 @@ const TileInspector = (() => {
         : datum('Next delivery', 'In ' + Math.ceil(G.deliveryWait(f) / 60) + ' h');
     }
     if (f.action === 'trade') return datum('Standing', S.standing[f.s >> 2]);
+    if (f.action === 'service') {
+      const local = Landmarks.info(f.place);
+      return datum(local.role, local.person) + datum('Counter', Landmarks.hours(f.place));
+    }
     if (f.action === 'wayfinding') return datum('Road sign', 'Read nearby for bearings');
     if (f.action === 'log') return datum('Notebook', S.notes.includes(f.s) ? 'Copied' : 'Unread');
     if (f.items?.length || f.action === 'store' || f.pool) {

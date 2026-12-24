@@ -1296,7 +1296,8 @@ const Stock = (() => {
   function chargeCost(o, base) {
     return Math.round(base * (100 - (o?.bonuses?.efficiency || 0))) / 100;
   }
-  const dryMass = (o) => o.catchGrams ?? defs[o.i].m;
+  const dryMass = (o) =>
+    o.catchGrams ?? (o.species ? Math.round(defs[o.i].m * Landmarks.massFactor(o)) : defs[o.i].m);
   const volumeOf = (o) => o.catchMl ?? defs[o.i].v;
   // A full mug weighs more. Weather never changes the carrying limit or
   // the projected mass of a transfer.

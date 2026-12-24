@@ -7,6 +7,30 @@ const Blueprints = (() => {
   // A stocked fixture names its search pool and, optionally, a guaranteed
   // find. Slashes separate alternatives. Lockers keep the district reserve.
   const plans = {
+    diner: [
+      rows('c', 'fridge:food:milk stove . cupboard:food:tea', 'table service table'),
+      rows('c', 'shelf:food:oats barrel . stove', 'table table table'),
+      rows('f', 'sofa table chair', 'chair table chair', 'chair table chair'),
+      rows('f', 'chair table sofa', 'chair table chair', 'chair table chair'),
+    ],
+    net: [
+      columns('c', 'terminal . terminal', 'chair . chair', 'terminal . terminal'),
+      columns('c', 'terminal . terminal', 'chair . chair', 'terminal . terminal'),
+      rows('f', 'lamp desk:lab:cell . shelf:house', 'table service terminal'),
+      rows('c', 'toolbox:lab:wire/cable . lamp', 'terminal chair terminal chair'),
+    ],
+    mill: [
+      rows('c', 'logs logs . logs logs', 'post plank plank post', 'logs logs logs'),
+      rows('c', 'bench . toolbox:works:saw/file', 'wheel plank plank wheel'),
+      columns('c', 'crates:timber:plank pallet', 'logs . logs', 'pallet . pallet'),
+      rows('f', 'desk:house . shelf:timber:nails', 'table service table'),
+    ],
+    rescue: [
+      rows('f', 'bed rug bed', 'medkit:clinic:bandage table bed'),
+      rows('f', 'locker:works:flare . lamp', 'desk:house service terminal'),
+      rows('c', 'bath toilet . bench', 'post plank plank post'),
+      rows('f', 'chest:food:biscuit/tins . stove', 'chair table chair'),
+    ],
     supermarket: [
       columns('c', 'fridge:food shelf', 'shelf shelf:food:beans', 'shelf shelf shelf'),
       columns('c', 'fridge:food:milk/oats shelf', 'shelf shelf:house', 'shelf shelf shelf'),
@@ -141,6 +165,12 @@ const Blueprints = (() => {
     ],
   };
 
+  // Only the principal buildings at St Aldwyn's and Trent have staff.
+  // Retain the original wall of locked cabinets behind each counter.
+  const reception = {
+    hospital: { front: 'desk service table', middle: 'chair chair . chair chair' },
+    power: { front: 'terminal service terminal', middle: 'chair desk chair' },
+  };
   const actions = { bed: 'bed', stove: 'fire', bench: 'bench', pump: 'pump', bush: 'bush' };
   function furnish({ lot, key, put, ground, trim, seed }) {
     const { X, Y, width, height, plan } = lot;
@@ -148,9 +178,13 @@ const Blueprints = (() => {
     const flip = rnd() < 0.5;
     const w = (width - 3) / 2,
       h = (height - 3) / 2;
+    let counter;
 
     function place(p, spec) {
-      if (spec === 'j' || spec === 't') ground[p] = spec;
+      if (spec === 'service') {
+        counter = p;
+        put(p, 'service', { action: 'service', place: lot.service });
+      } else if (spec === 'j' || spec === 't') ground[p] = spec;
       else if (spec === 'rug' || spec === 'plank' || spec === 'skid')
         trim[p] = spec === 'skid' ? 'pallet' : spec;
       else {
@@ -170,10 +204,16 @@ const Blueprints = (() => {
     }
 
     plans[plan].forEach(({ floor, vertical, wall, front, middle }, bay) => {
+      if (bay === 3 && reception[lot.service]) ({ front, middle } = reception[lot.service]);
       const left = (bay % 2 === 0) !== flip,
         top = bay < 2;
       const at = (i, j) => Coast.id(X + (left ? 1 + i : width - 2 - i), Y + (top ? 1 + j : height - 2 - j));
-      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) ground[at(i, j)] = floor;
+      for (let i = 0; i < w; i++)
+        for (let j = 0; j < h; j++) {
+          const p = at(i, j);
+          ground[p] = floor;
+          if (plan === 'diner' && !top) trim[p] = 'checkers';
+        }
 
       // Each run has a clear parallel lane opening onto the cross. Even
       // in an 11 by 9 building the bays are four tiles wide by three deep.
@@ -195,6 +235,7 @@ const Blueprints = (() => {
       run(front, depth - 1);
       if (middle && depth >= 5) run(middle, Math.floor((depth - 1) / 2));
     });
+    return counter;
   }
   return { furnish };
 })();

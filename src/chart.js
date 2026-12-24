@@ -18,8 +18,12 @@ function chartDestination(p) {
   if (!G.visible(p)) {
     const gate = G.entrance(p);
     const station = G.stationBearing(p);
-    const title =
-      station != null
+    const stop =
+      G.world.services &&
+      Landmarks.ids.find((id) => G.world.services[id].anchor === p && Landmarks.posted(G, id));
+    const title = stop
+      ? Landmarks.info(stop).name + ' · Reported'
+      : station != null
         ? Tales.sites[station][0] + ' · ' + G.merchant(station >> 2)
         : gate != null
           ? 'Unvisited building'

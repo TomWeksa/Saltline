@@ -23,8 +23,8 @@ const Almanac = (() => {
   function windOutput(weather) {
     return { clear: 1.25, fog: 0.55, rain: 2, storm: 4, snow: 1.6 }[weather];
   }
-  function bankOutput(turbines, solar, climate) {
-    return turbines * windOutput(climate.weather) + (solar && climate.sun ? 2 : 0);
+  function bankOutput(turbines, solar, climate, district = false) {
+    return turbines * windOutput(climate.weather) + (solar && climate.sun ? 2 : 0) + (district ? 2 : 0);
   }
   function bankCapacity(f) {
     return (f?.up ? 120 : 60) + (f?.bonuses?.bankSpace || 0);
@@ -158,6 +158,8 @@ const Almanac = (() => {
 })();
 Object.assign(Journey.prototype, {
   outName(n) {
+    const id = this.world.lots[200 + Number(n)]?.service;
+    if (id) return Landmarks.info(id).name;
     return Tales.outposts[Math.floor(n / 3)][n % 3];
   },
   vicinity() {
@@ -289,11 +291,15 @@ Object.assign(Journey.prototype, {
         else if (type !== 'heater' && !machineDraw[type]) continue;
         links.push(q);
       }
-      const output = Almanac.bankOutput(generation, f?.up, this.climate());
+      const district = Landmarks.lit(this, p);
+      const output = Almanac.bankOutput(generation, f?.up, this.climate(), district);
       const charge = f?.charge ?? 0;
       const loads = links.length - turbines - generators;
       const input = output
-        ? 'Generation supplies ' + units(output) + ' units per hour.'
+        ? 'Generation supplies ' +
+          units(output) +
+          ' units per hour' +
+          (district ? ', including 2 from ' + Landmarks.info('power').name + '.' : '.')
         : f?.up
           ? 'Solar generation resumes at dawn.'
           : generators
@@ -512,7 +518,8 @@ Object.assign(Journey.prototype, {
         (sum, q) => sum + Almanac.turbineFactor(this.get(q)),
         0
       );
-      return { f, output: Almanac.bankOutput(turbines, f.up, climate), cap: Almanac.bankCapacity(f) };
+      const output = Almanac.bankOutput(turbines, f.up, climate, Landmarks.lit(this, p));
+      return { f, output, cap: Almanac.bankCapacity(f) };
     });
     const heaters = [];
     for (const p of this.structures('heater')) {
@@ -568,10 +575,7 @@ Object.assign(Journey.prototype, {
         f.growth = Stock.clamp(f.growth + (growing * 100 * speed) / (spec[0] * 1440));
         f.moist = Stock.clamp(f.moist - (growing * spec[3]) / 60);
         if (f.growth >= 100)
-          this.log(
-            Stock.defs[f.crop].name + ' ready at ' + this.location(p) + '.',
-            'discovery'
-          );
+          this.log(Stock.defs[f.crop].name + ' ready at ' + this.location(p) + '.', 'discovery');
       }
     }
   },
@@ -710,8 +714,7 @@ Object.assign(Journey.prototype, {
     const soil = ['a', 'g', 'd', 'u', 's'].includes(this.ground);
     if (!soil) return this.fail('Dig in soft soil or sand.');
     const n = ['rain', 'storm'].includes(this.weather) ? 4 : 2;
-    for (let k = 0; k < n; k++)
-      this.give(this.create('bait', 'Dug at ' + this.location(), 95, 100));
+    for (let k = 0; k < n; k++) this.give(this.create('bait', 'Dug at ' + this.location(), 95, 100));
     this.advance(20);
     this.gain('field');
     this.emit('loot');

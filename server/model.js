@@ -29,6 +29,7 @@ for (const name of [
   'wardrobe',
   'fittings',
   'traits',
+  'landmarks',
 ]) {
   const filename = join(__dirname, '..', 'src', name + '.js');
   runInContext(readFileSync(filename, 'utf8'), model, { filename });
@@ -36,7 +37,7 @@ for (const name of [
 
 module.exports = runInContext(
   `({ Journey, Coast, North, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
-      HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves,
+      HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves, Landmarks,
       Tales, ShoreStories, Districts, Interiors, ignitionBlock })`,
   model
 );

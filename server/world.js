@@ -17,6 +17,7 @@ const sharedKeys = [
   'stations',
   'piles',
   'bases',
+  'places',
   'beasts',
 ];
 
@@ -96,6 +97,7 @@ class World {
     // Derive lost-pack ownership from the authenticated survivor, never
     // from the command or a display name that could change on reconnect.
     s.survivorId = id;
+    s.contacts ??= {};
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};
