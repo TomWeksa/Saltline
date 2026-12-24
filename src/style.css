@@ -804,6 +804,36 @@ header img {
   min-width: 24px;
   text-align: right;
 }
+/* Keep the fill length and low-energy warning intact. The moving hatch
+   shows extra effort without suggesting the amount left has changed. */
+.bar.fever i {
+  background: #37283f;
+}
+.bar.fever u {
+  background-image: repeating-linear-gradient(120deg, transparent 0 4px, #572c64ba 4px 7px);
+  background-size: 16px 100%;
+  animation: fever-stripes 2.4s linear var(--pulse-delay) infinite;
+}
+.bar.fever svg {
+  fill: #d4a8df;
+  animation: fever-pulse 2.4s ease-in-out var(--pulse-delay) infinite;
+}
+.bar.ill-health i::after {
+  content: '';
+  position: absolute;
+  left: var(--ill-floor);
+  inset-block: -2px;
+  width: 2px;
+  background: #fff4e2;
+  box-shadow: 0 0 0 1px #311c2fa8;
+}
+@keyframes fever-stripes {
+  to { background-position: -16px 0; }
+}
+@keyframes fever-pulse {
+  0%, 38%, 100% { fill-opacity: 0.2; }
+  15% { fill-opacity: 1; }
+}
 .alerts {
   display: flex;
   gap: 4px;

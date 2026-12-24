@@ -669,6 +669,30 @@ class Journey {
   restMode() {
     return this.campAt()?.roll.d ? 'bivvy' : this.near('bed', 1) ? 'sleep' : 'sit';
   }
+  // Illness makes exertion more expensive. Its own health loss has a
+  // lower limit. Wounds and empty needs are always charged independently.
+  illness() {
+    const severity = Stock.clamp(this.s.sick || 0);
+    const extra = severity > 0 ? Math.round(20 + severity / 2) : 0;
+    return {
+      extra,
+      multiplier: 1 + extra / 100,
+      healthPerHour: severity > 0 ? 6 + 0.12 * severity : 0,
+      floor: 40,
+    };
+  }
+  attackEnergy(cost = this.stat('cost') || 3) {
+    return cost * this.illness().multiplier;
+  }
+  // Energy per game minute before resting gains. Cold adds a separate
+  // cost, so being ill never multiplies the penalty for shivering in bed.
+  energyDrain(activity, exposure, feel, ratio, illness) {
+    const cold = exposure.shivering ? 0.065 : 0;
+    if (activity === 'sit' || activity === 'sleep' || activity === 'bivvy') return cold;
+    const effort =
+      activity === 'walk' ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
+    return effort * illness.multiplier + cold;
+  }
   recovery(s = this.s) {
     const blockers = [];
     if (s.bleed >= 1) blockers.push('Stop bleeding');
@@ -1789,7 +1813,7 @@ class Journey {
     if (ammoType && !ammo && r > 1)
       return this.fail('Out of ammunition. Craft ' + Stock.defs[ammoType].name.toLowerCase() + '.');
     if (ammo) this.remove(ammo);
-    const cost = this.stat('cost') || 3,
+    const cost = this.attackEnergy(),
       power = ammoType && !ammo ? 7 : this.stat('damage') || 7;
     const d =
       Math.round(power * (0.9 + this.random() * 0.27) * (s.energy < 7 ? 0.7 : 1)) +
@@ -2043,7 +2067,10 @@ class Journey {
     if (rest) this.extinguish(this.burningTorch());
     while (minutes > 0) {
       // A long action must switch exposure at the same weather boundary as live ticks.
-      const dt = this.timeSlice(minutes);
+      // Don't charge a whole work order for the last minute of illness.
+      // A sleeping survivor can recover up to 12.6 points per hour.
+      const untilWell = s.sick > 0 ? Math.ceil(s.sick / (sleep ? 12.6 / 60 : 0.014)) : Infinity;
+      const dt = Math.min(this.timeSlice(minutes), untilWell);
       minutes -= dt;
       const climate = this.climate();
       if (!personalTick) {
@@ -2074,19 +2101,12 @@ class Journey {
       // stops useful, while severe exposure can interrupt recovery.
       const { shivering } = exposure;
       const feel = this.comfort(exposure);
+      const illness = this.illness();
       const recovery = asleep && !this.recovery(s).length && !shivering;
+      const treatment = recovery ? feel.illnessRecovery / 60 : 0;
       const sleepRate = comfort * (1 + feel.sleepBonus / 100);
-      const effort = walk ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
-      charge(
-        'energy',
-        (asleep
-          ? 0.208 * sleepRate
-          : torn
-            ? 0.095
-            : rest
-              ? sitRate
-              : -effort) - (shivering ? 0.065 : 0)
-      );
+      const gain = asleep ? 0.208 * sleepRate : torn ? 0.095 : sitRate;
+      charge('energy', gain - this.energyDrain(activity, exposure, feel, ratio, illness));
       charge('heat', exposure.heatRate);
       this.advanceDamp(exposure, dt);
       const hurt =
@@ -2094,16 +2114,17 @@ class Journey {
         (!s.water ? 0.15 : 0) +
         (!s.energy ? 0.05 : 0) +
         (!s.heat ? 0.14 : 0) +
-        s.bleed * 0.01 +
-        Math.max(0, s.sick - 32) * 0.0016;
-      s.hp = Math.min(
-        100,
-        s.hp - dt * hurt + (recovery ? dt * 0.067 * sleepRate : 0)
-      );
+        s.bleed * 0.01;
+      // Warm, dry, restorative sleep suspends illness damage and allows
+      // healing immediately. Otherwise a sick sleeper still regains energy.
+      const illnessLoss = treatment
+        ? 0
+        : Math.min(Math.max(0, s.hp - illness.floor), (dt * illness.healthPerHour) / 60);
+      const healing = recovery && (!s.sick || treatment) ? dt * 0.067 * sleepRate : 0;
+      s.hp = Math.min(100, s.hp - illnessLoss - dt * hurt + healing);
       s.bleed = Math.max(0, s.bleed - dt * 0.014);
       // Recheck each time slice. A coat can dry mid-sleep or a fire can burn out.
       if (s.sick > 0) {
-        const treatment = recovery ? feel.illnessRecovery / 60 : 0;
         const rate = treatment || (feel.dry && !shivering ? 0.014 : 0);
         s.sick = Math.max(0, s.sick - dt * rate);
         if (s.sick < 1e-8) {

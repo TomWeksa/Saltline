@@ -513,6 +513,14 @@ function guide() {
       'Select a supply to see its effects. The solid bar shows your current level. Stripes show the expected change. Orange stripes warn of a loss or worsening illness. Check the numbers before eating salty food or drinking ditch water. Use food and aid directly in an open container, or use the batch you just made from the crafting window. Your inventory stays open after use.',
     ],
     [
+      'Energy on the trail',
+      'Tap the bars to check your walking, work and attack costs. A heavy pack uses more energy. Shallows, hauling and moving quietly take longer, so budget for the way back. Shivering adds another drain. Sit on a chair or sofa for a quick boost, or sleep in a bunk or tent. Below 7 energy your strikes weaken. At zero you lose health.',
+    ],
+    [
+      'Illness',
+      'A striped energy bar means illness is making walking, work and fighting more tiring. The white mark on health shows where illness damage stops at 40%. Injuries and empty survival bars can still take you lower. Eat, drink, stop bleeding, then sleep warm and dry to stop the loss and get well.',
+    ],
+    [
       'Health and recovery',
       'Select your health bars or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Warm, dry sleep can cure it. A snug night adds 25% to sleep recovery. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
     ],
@@ -596,14 +604,30 @@ const bars = [
 ];
 function bar(k, ic, title, colour) {
   const n = round(sat(S[k]));
+  const illness = G.illness();
+  const tired = k === 'energy' && illness.extra > 0;
+  const limit = k === 'hp' && illness.extra > 0;
+  // Movement rebuilds the HUD. Use the same animation phase across redraws.
+  const phase = tired ? ';--pulse-delay:-' + Math.floor(performance.now() % 2400) + 'ms' : '';
+  const detail = tired
+    ? ' · Illness adds ' + illness.extra + '% effort'
+    : limit
+      ? ' · Illness alone stops at ' + illness.floor + '%'
+      : '';
   return (
-    '<div class="bar" style="--meter:' +
+    '<div class="bar' +
+    (tired ? ' fever' : limit ? ' ill-health' : '') +
+    '" style="--meter:' +
     (n > 20 ? colour : '#ff5943') +
+    phase +
+    (limit ? ';--ill-floor:' + illness.floor + '%' : '') +
     '" title="' +
     title +
     ' ' +
     n +
-    ' / 100">' +
+    ' / 100' +
+    detail +
+    '">' +
     svg(ic) +
     '<i><u style="width:' +
     n +
@@ -655,7 +679,10 @@ function paintHud() {
         (S.hp < 99.5 || S.bleed || S.sick > 0 ? '<span class="triage">+ First aid</span>' : ''),
       'bars',
       false,
-      'Health and first aid'
+      'Health and first aid' +
+        (S.sick > 0
+          ? ' · Energy ' + round(S.energy) + ' · Illness adds ' + G.illness().extra + '% effort'
+          : '')
     ) +
     '<div class="alerts">' +
     stains.map((a) => tag(a)).join('') +
@@ -853,14 +880,21 @@ function strength(o) {
   if (d.stats)
     for (const k of new Set([...Object.keys(d.stats), ...Object.keys(o.bonuses || {})])) {
       if (!statNames[k]) continue;
-      const v = effective(o, k),
+      const effort = k === 'cost' && S.sick > 0;
+      const amount = (item) => (effort ? fmt(G.attackEnergy(effective(item, k))) : effective(item, k));
+      const v = amount(o),
         eq = d.slot !== 'tool' ? G.equipped(d.slot) : null,
-        delta = eq ? v - effective(eq, k) : 0;
+        delta = eq ? fmt(v - amount(eq)) : 0;
       const better = ['cost', 'noise'].includes(k) ? delta < 0 : delta > 0;
       const change = delta
         ? ' <small class="' + (better ? 'good' : 'warn') + '">' + (delta > 0 ? '+' : '') + delta + '</small>'
         : '';
-      list.push(line(statNames[k], v + (['armour', 'filter'].includes(k) ? '%' : '') + change));
+      list.push(
+        line(
+          effort ? 'Energy cost while ill' : statNames[k],
+          v + (['armour', 'filter'].includes(k) ? '%' : '') + change
+        )
+      );
     }
   if (d.stats?.ammo) {
     const count = S.bag.filter((a) => a.i === d.stats.ammo && a.d > 0).length;
@@ -1223,7 +1257,9 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       tentControls(roll) +
       sleepAdvice() +
       (Coop.active
-        ? text('Your estimates assume uninterrupted rest. Everyone online must agree. Anyone can wake the crew.')
+        ? text(
+            'Your estimates assume uninterrupted rest. Everyone online must agree. Anyone can wake the crew.'
+          )
         : '') +
       (G.restMode() === 'sit' && G.seating()
         ? line(
@@ -1418,7 +1454,8 @@ function journal(where = 'status', z = G.zone) {
         'Condition',
         bars.map((a) => bar(...a)).join('') +
           line('Bleeding', S.bleed > 0 ? 'Bind wound' : 'None') +
-          line('Illness', pct(S.sick)) +
+          line('Illness', ceil(S.sick) + '%') +
+          section('Energy on the trail', energyReadout()) +
           row(btn('aid', 'First aid'), btn('rest', 'Rest'))
       ) +
         section(
@@ -1650,7 +1687,15 @@ function move(t) {
     note('An animal is blocking the path.', 'warn');
     return;
   }
-  const prev = { hp: S.hp, energy: S.energy, water: S.water, hunger: S.hunger };
+  const prev = {
+    hp: S.hp,
+    energy: S.energy,
+    water: S.water,
+    hunger: S.hunger,
+    sick: S.sick,
+    bleed: S.bleed,
+    hurt: cam.hurt,
+  };
   if (!walking && G.visible(q) && !G.pass(q) && Paint.interactive(G.get(q))) {
     stop();
     interact(q);
@@ -1662,9 +1707,24 @@ function move(t) {
 function afterStep(moved, walking, prev) {
   if (!moved) stop();
   if (!Coop.active && finish()) return;
+  // Ongoing illness may take a fraction of a point every step. Still
+  // stop on fresh exposure, injury, a depleted need or a nearby threat.
+  const illnessOnly =
+    prev.sick > 0 &&
+    !prev.bleed &&
+    !S.bleed &&
+    prev.hurt === cam.hurt &&
+    S.hp >= G.illness().floor &&
+    S.heat > 0 &&
+    S.energy > 0 &&
+    S.hunger > 0 &&
+    S.water > 0;
   if (
     walking &&
-    (G.threat || prev.hp > S.hp || ['energy', 'water', 'hunger'].some((k) => prev[k] > 15 && S[k] <= 15))
+    (G.threat ||
+      S.sick > prev.sick ||
+      (prev.hp > S.hp && !illnessOnly) ||
+      ['energy', 'water', 'hunger'].some((k) => prev[k] > 15 && S[k] <= 15))
   ) {
     stop();
     note('Walk interrupted. Check your surroundings.', 'warn');
@@ -2138,7 +2198,7 @@ function respond(a) {
     }
     case 'bodyView':
       opts.miniMap = !opts.miniMap;
-      write('options',opts);
+      write('options', opts);
       BodyReading.hud(G.conditions());
       break;
     case 'map':

@@ -214,6 +214,21 @@ Eat, drink or treat yourself from an open container within reach, including a ba
 
 The preview accounts for quality, condition and wetness. Illness risks are rolled when you consume the item. The final bars include what actually happened over those two game minutes.
 
+## Planning a trip around energy
+
+Tap the survival bars or open **Journal → Overview** to see what walking and working cost per game hour at your current load and temperature. Each strike costs extra. Leave energy for the trip home with a heavier pack.
+
+- Your first 35% of carrying capacity costs the same to walk with as empty pockets. Above that, every extra kilo increases the cost. Being warm and dry cuts the walking cost by 15%. Shivering adds 3.9 energy per hour, even during a rest.
+- In solo play a normal step takes one game minute. Moving quietly or hauling furniture adds a minute each. Wading without waders takes three minutes before those additions. In co-op everyone spends energy on the shared clock.
+- With a half-full weight allowance, warm and dry, 100 ordinary solo steps cost about 6 energy. At the weight limit the same walk costs about 9.6. At 36% illness those figures rise to about 8.3 and 13.3.
+- At 20 energy you get a warning. Below 7, the base damage of your attacks drops by 30%. At zero, exhaustion costs 3 health per hour. Food and tea can help on the move. Use **R** to rest. A seat and table improve a short break. Sleeping in a bunk or tent gives better recovery.
+
+### When you’re ill
+
+A striped energy bar and pulsing bolt show that walking, work and attacks cost 20–70% more. The penalty eases as you recover. At 36% illness, a three-energy strike costs 4.14. The white mark on the health bar shows where illness stops taking health.
+
+Untreated illness drains 6–18 health per game hour down to **40 health**. If your health is already lower, illness leaves it there. A bite, bleeding, hunger, thirst, freezing or exhaustion can still make you collapse. Warm, dry sleep with food and water above 10 and bleeding controlled stops illness damage immediately and lets you heal. A seated rest restores energy but leaves the illness drain in place.
+
 ## Recovering health
 
 Click the health bars or open **R → First aid**. Use **Treat** beside a field dressing to stop most bleeding and recover health. You start with one. Make a replacement from a canvas strip or turn bed linen into three. A first aid kit restores more health and treats both bleeding and illness. Check surgeries for medicine. Hot porridge made at a fire restores health, warmth and energy.

@@ -128,6 +128,7 @@
   Object.assign(recovery.s, { sick: 36, heat: 96, damp: 80, hp: 45, energy: 10, water: 100, hunger: 100 });
   const dampNight = recovery.previewRest(1);
   assert(dampNight.sick === 36 && dampNight.damp < 80);
+  assert.equal(dampNight.hp, 40, 'Wet sleep must neither cure illness nor protect against it');
   assert.equal(recovery.s.damp, 80);
   recovery.s.damp = 0;
   const beforeNap = state(recovery);
@@ -148,5 +149,37 @@
     return 80 - traveller.s.energy;
   };
   assert(Math.abs(walkCost(0) / walkCost(55) - 0.85) < 1e-6);
+  // Keep all other needs full. A normal food illness must matter, even
+  // when its severity falls below the old 32-point threshold.
+  const ill = quay();
+  const cost = (sick, activity) => {
+    Object.assign(ill.s, { sick, energy: 90, hp: 100, heat: 92, damp: 0 });
+    ill.advance(1, activity);
+    return 90 - ill.s.energy;
+  };
+  for (const activity of ['walk', 'work']) {
+    const healthy = cost(0, activity);
+    assert(Math.abs(cost(36, activity) / healthy - 1.38) < 1e-7);
+    assert(Math.abs(cost(100, activity) / healthy - 1.7) < 1e-7);
+  }
+  assert.equal(cost(0, 'sit'), cost(36, 'sit'));
+  ill.s.sick = 36;
+  assert(Math.abs(ill.attackEnergy(3) - 4.14) < 1e-7);
+  ill.advance(60);
+  assert(ill.s.hp < 90 && ill.s.hp > 89);
+  Object.assign(ill.s, { sick: 18, hp: 41 });
+  ill.advance(30);
+  assert.equal(ill.s.hp, 40);
+  ill.advance(5);
+  assert.equal(ill.s.hp, 40);
+  ill.s.hp = 26;
+  ill.advance(5);
+  assert.equal(ill.s.hp, 26, 'The illness floor must never heal an injury');
+  Object.assign(ill.s, { hp: 40, bleed: 5 });
+  ill.advance(1);
+  assert(ill.s.hp < 40, 'Bleeding must still hurt at the illness floor');
+  Object.assign(ill.s, { hp: 40, bleed: 0, energy: 0 });
+  ill.advance(1);
+  assert(ill.s.hp < 40, 'Exhaustion must still hurt at the illness floor');
   console.log('Personal dampness, walking, clothing, fire, sleep, illness, migration and recovery checked');
 })();

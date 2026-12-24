@@ -565,6 +565,23 @@ function sleepHeat() {
   const bed = G.restMode() === 'sleep' && G.near('bed', 1);
   return G.fireMinutes(bed ? bed[0] : S.p);
 }
+function energyReadout() {
+  const illness = G.illness(),
+    load = G.load();
+  const perHour = (activity) => {
+    const c = G.conditions(activity);
+    return fmt(60 * G.energyDrain(activity, c, G.comfort(c), load.ratio, illness));
+  };
+  return (
+    (illness.extra ? line('Extra effort while ill', '+' + illness.extra + '%') : '') +
+    line('Walking · ' + round(load.ratio * 100) + '% load', '−' + perHour('walk') + ' / h') +
+    line('Work', '−' + perHour('work') + ' / h') +
+    line('Per attack', '−' + fmt(G.attackEnergy())) +
+    text(
+      'Rates include load, comfort, shivering and illness. The attack cost is extra. Strikes weaken below 7 energy. At zero you lose health.'
+    )
+  );
+}
 function sleepAdvice() {
   if (G.threat) return '<p class="warn">Animals are too close to rest.</p>';
   const rest = G.restMode(),
@@ -586,13 +603,15 @@ function sleepAdvice() {
         : !feel.dry
           ? 'Dry off to recover from illness. Change wet layers or sleep near a fire.'
           : !feel.comfortable
-            ? 'Warm up for deeper sleep and faster illness recovery.'
+            ? S.sick > 0
+              ? 'Warm up to stop illness damage and heal.'
+              : 'Warm up for deeper sleep.'
             : '+' +
               feel.sleepBonus +
               '% sleep recovery while ' +
               (feel.snug ? 'snug' : 'warm and dry') +
               '.' +
-              (S.sick > 0 ? ' Illness clears faster during healthy sleep.' : '');
+              (S.sick > 0 && !blocks.length ? ' Sleep stops illness damage and helps you recover.' : '');
   return (
     '<div class="rest-state">' +
     line(at, feel.warmth + ' · ' + feel.moisture) +
@@ -611,8 +630,17 @@ function aidPanel(keep = false) {
   const reasons = [];
   if (S.bleed >= 1)
     reasons.push('Bleeding costs ' + fmt(S.bleed * 0.6) + ' health per hour at this rate. Use a dressing.');
-  if (S.sick > 32) reasons.push('Illness is draining health. Blue tablets or salve can help.');
-  if (S.sick > 0) reasons.push('Warm, dry sleep can cure illness. Eat and drink first.');
+  if (S.sick > 0) {
+    const { healthPerHour, floor } = G.illness();
+    reasons.push(
+      S.hp > floor
+        ? 'Illness costs about ' + round(healthPerHour) + ' health per hour until ' + floor + '%.'
+        : 'Illness stops costing health at ' + floor + '%.'
+    );
+    reasons.push(
+      'Other harm can take you lower. Take blue tablets or salve, or sleep warm and dry after eating, drinking and stopping any bleeding.'
+    );
+  }
   if (!S.water || !S.hunger || !S.energy || !S.heat)
     reasons.push('Empty survival meters cost health. Restore them first.');
   show(
@@ -620,6 +648,7 @@ function aidPanel(keep = false) {
     heading('First aid', 'Mae · ' + round(S.hp) + ' / 100 health', 'firstaid') +
       '<div class="scroll">' +
       bar(...bars[0]) +
+      bar(...bars[3]) +
       '<div class="numbers">' +
       line('Bleeding', S.bleed > 0 ? fmt(S.bleed) : 'None') +
       line('Illness', ceil(S.sick) + '%') +
@@ -628,6 +657,7 @@ function aidPanel(keep = false) {
       '</div>' +
       (reasons.length ? '<p class="warn">' + reasons.join(' ') + '</p>' : '') +
       section('Treatment', medicalOptions()) +
+      section('Energy on the trail', energyReadout()) +
       section('Recovery', sleepAdvice() + text('Hot porridge, stew and smoked fish also restore health.')) +
       '</div>' +
       row(mainBtn('rest', 'Rest'), btn('crafttab:Aid', 'Craft aid'), btn('food', 'Eat or drink')),

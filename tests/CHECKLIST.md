@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Energy and illness
+
+- [ ] Run the new cases in `tests/comfort.js` and compare illness at 0, 1, 18, 36 and 100 in solo and co-op. Check effort, treatment, warm and wet sleep, the 40 health limit, simultaneous wounds and empty meters. Compare rest estimates and outcomes.
+- [ ] Check the striped energy bar when walking and stationary at full, low and zero energy. Check reduced motion, the 40 mark, mouse and touch, tablets, the journal, First aid, weapon comparisons and save reload. Compare actual per-hit costs with the selected weapon.
+- [ ] Follow a multi-step route while already ill. Verify a new hazard, attack or low meter still interrupts the route. Check that treatment clears both markers and the cost increase, including for a guest after reconnecting.
+
 ### Dripping clothes and sneezing
 
 - [ ] Hang a wet coat beside soaked socks, a dry jumper and damp boots. Check the beads form at different hems, the soaked item drips faster, and the drops stop as each piece dries. Move the rack while loaded.
