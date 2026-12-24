@@ -340,12 +340,15 @@ class Journey {
     const time = target > current ? wettingTime : dryingTime;
     this.s.damp = Stock.clamp(target + (current - target) * Math.exp(-minutes / time));
   }
+  moisture(wet = Math.max(this.s.damp, this.wetClothing())) {
+    return wet < 4 ? 'Dry' : wet < 35 ? 'Damp' : wet < 65 ? 'Wet' : 'Wet through';
+  }
   comfort(c = this.conditions()) {
     const { heat } = this.s;
     const wet = Math.max(this.s.damp, c.wetLayer);
-    const moisture = wet < 4 ? 'Dry' : wet < 35 ? 'Damp' : wet < 65 ? 'Wet' : 'Wet through';
+    const moisture = this.moisture(wet);
     // Contact with wet clothing matters, even when the rain has stopped.
-    const dry = wet < 4 && !c.soak;
+    const dry = moisture === 'Dry' && !c.soak;
     const comfortable = dry && heat >= 60;
     const snug = comfortable && heat >= 80 && (c.sheltered || c.hot);
     const warmth =

@@ -986,7 +986,36 @@ const Actors = (() => {
     ctx.drawImage(sprite, Math.round(x) - 32 + (dir === 3 ? 1 : 0), Math.round(y) - 39);
   }
 
-  function playerPose(b, dir, pose, hand, dragging) {
+  // Bend into the free sleeve. Keep the other hand on its tool, and let
+  // the legs finish the current stride without restarting the walk cycle.
+  function sneezePose(b, dir, pose, hand, stage, y) {
+    const side = dir === 1 || dir === 3;
+    const dip = y + [0, -1, 2, 1][stage];
+    const lean = [0, -1, 4, 2][stage];
+    if (side) {
+      sleeve(b, dir, pose, false, dip, hand);
+      sideBody(b, dip, lean, pose, 1, stage !== 1);
+    } else {
+      hood(b, dir, dip, pose);
+      face(b, dir, dip + (stage === 2 ? 2 : 0), stage !== 1, 1);
+      sleeve(b, dir, pose, dir === 2, dip, hand);
+    }
+    const hx = side ? 23 + lean : 17;
+    const hy = dip + (stage === 2 ? 16 : stage === 1 ? 17 : 15);
+    workArm(b, side ? 16 : dir === 2 ? 23 : 9, dip + 17, hx, hy, true);
+    glove(b, hx, hy);
+    if (dir === 0) kit(b, false, dip, 1);
+    // A little breath escapes past the sleeve at the peak, even on mute.
+    if (stage === 2) {
+      const x = side ? 30 : 27;
+      const y = dip + (dir === 0 ? 9 : 15);
+      b.rect(x, y, 3, 1, '#e8f6fbbb');
+      b.rect(x + 2, y - 2, 2, 1, '#d6e8f581');
+      b.rect(x + 4, y + 2, 1, 1, '#e8f6fb89');
+    }
+  }
+
+  function playerPose(b, dir, pose, hand, dragging, sneeze) {
     const side = dir === 1 || dir === 3,
       walking = pose < 8;
     const y = walking ? [0, 1, 0, -1, 0, 1, 0, -1][pose] : pose === 9 ? -1 : 0;
@@ -994,6 +1023,7 @@ const Actors = (() => {
     shadow(b, 5, 38, 23);
     boots(b, dir, pose, false, y);
     boots(b, dir, pose, true, y);
+    if (sneeze && !dragging) return sneezePose(b, dir, pose, hand, sneeze, y);
     if (dragging) {
       // Keep the towing grip fixed relative to the strap. The free hand
       // carries the torch and Mae braces against the pull with each step.
@@ -1040,17 +1070,25 @@ const Actors = (() => {
     flash = false,
     dragging = false,
     body = 'coat',
-    socks = false
+    socks = false,
+    sneeze = 0
   ) {
     const phase = (t + 1.02) % 3.4;
     const pose = moving ? Math.floor(t * 13) % 8 : phase < 0.11 ? 10 : phase > 1.15 && phase < 2.63 ? 9 : 8;
     const shown = dragging && hand !== 'torch' ? '' : hand;
-    const key = (dragging ? 'drag:' : 'person:') + dir + ':' + pose + ':' + (shown || '');
+    const key =
+      (dragging ? 'drag:' : 'person:') +
+      dir +
+      ':' +
+      pose +
+      ':' +
+      (shown || '') +
+      (sneeze ? ':s' + sneeze : '');
     const sprite = frame(
       key,
       dir === 3,
       flash,
-      (b) => playerPose(b, dir, pose, shown, dragging),
+      (b) => playerPose(b, dir, pose, shown, dragging, sneeze),
       body,
       socks
     );

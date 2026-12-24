@@ -4,6 +4,7 @@
 const Sound = (() => {
   'use strict';
   let ctx, master, score, fx, felt, reed, bell, noise, weatherBeds;
+  let sneeze;
   let disabled = false;
   let musicVolume = 0.7,
     fxVolume = 0.8;
@@ -168,15 +169,17 @@ const Sound = (() => {
     source.start(0, rand() * noise.duration);
     return { band, amp };
   }
+  function recording(encoded) {
+    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
+    return ctx.decodeAudioData(bytes.buffer);
+  }
   // Keep the same two loops running across weather, roof and menu changes.
   // One volume control for the whole effects bus, including mute and fades.
   function fieldRecording(encoded) {
     const amp = gain(0, fx.dry);
     const band = filter('lowpass', 13500, 0.55, amp);
     const bed = { amp, band, ready: false };
-    const bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0));
-    ctx
-      .decodeAudioData(bytes.buffer)
+    recording(encoded)
       .then((buffer) => {
         const source = unit(ctx.createBufferSource(), band);
         source.buffer = buffer;
@@ -556,6 +559,13 @@ const Sound = (() => {
   }
   function effect(name, t) {
     switch (name) {
+      case 'sneeze':
+        if (sneeze && ctx.state === 'running') {
+          const source = unit(ctx.createBufferSource(), gain(0.48, fx.dry));
+          source.buffer = sneeze;
+          source.start(t);
+        }
+        break;
       case 'select':
         detent(t, true, 1.22);
         break;
@@ -784,6 +794,11 @@ const Sound = (() => {
     const mono = noise.getChannelData(0);
     for (let i = 0; i < mono.length; ++i) mono[i] = rand() * 2 - 1;
     atmosphere();
+    recording(WeatherAudio.sneeze)
+      .then((buffer) => {
+        sneeze = buffer;
+      })
+      .catch(() => {});
     weather();
     levels();
     document.addEventListener('visibilitychange', visibility);

@@ -2658,7 +2658,10 @@ const Props = (() => {
           if (pixel !== '.') r(x, y + j, 1, 1, shades[pixel]);
         }
     };
+    // The drip must start at the actual outline, including the longer sock.
     const boots = ['boots', 'waders', 'snowboots'].includes(k);
+    const spout = boots || k === 'socks' ? 5 : 3;
+    let hem = boots ? 28 : k === 'lamp' || k === 'mask' ? 13 : 17;
     if (boots) {
       // Each pair sits toe-out, resting on the front slat.
       const y = k === 'boots' ? 19 : 15;
@@ -2728,7 +2731,7 @@ const Props = (() => {
         else for (const x of [0, 5]) r(x, 9, 2, 3, sea[3]);
       } else {
         const knit = k === 'jumper' || k === 'cardigan';
-        const hem = knit ? 18 : k === 'vest' ? 16 : 22;
+        hem = knit ? 18 : k === 'vest' ? 16 : 22;
         stamp(4, ['.04130.', '0451240', '0431320', '0313120']);
         r(0, 8, 7, hem - 11, ink);
         r(1, 8, 5, hem - 7, ink);
@@ -2759,19 +2762,36 @@ const Props = (() => {
       c.globalCompositeOperation = 'source-atop';
       r(0, 8, 7, 22, wet === 'Damp' ? '#163c542b' : wet === 'Wet' ? '#163c545e' : '#163c548c');
       c.globalCompositeOperation = 'source-over';
-      if (wet !== 'Damp') {
-        const y = boots ? 24 : 23;
-        r(3, y, 1, 3, zinc[3]);
-        r(3, y + 1, 1, 1, '#b6f1ff');
-        r(1, 29, 4, 1, sea[3]);
-        r(2, 29, 2, 1, zinc[4]);
-      }
     }
-    cache.set(key, sprite);
-    return sprite;
+    const piece = { sprite, spout, hem, dripping: wet === 'Wet' || wet === 'Soaked' };
+    cache.set(key, piece);
+    return piece;
   }
 
-  function draw(ctx, key, x, y, seed = 0, opened = false, items) {
+  // A bead collects, stretches, falls under gravity and splits on impact.
+  // Logical pixels only. No per-frame canvases or persistent particle lists.
+  function drip(c, x, top, floor, age) {
+    if (age < 0 || age >= 0.55) return;
+    if (age < 0.39) {
+      const t = Math.max(0, (age - 0.16) / 0.23);
+      const y = top + Math.round((floor - top) * t * t);
+      c.fillStyle = '#325b72';
+      c.fillRect(x - 1, y, 2, 2);
+      c.fillStyle = '#68bdd7';
+      c.fillRect(x, y - (age > 0.09 ? 1 : 0), 1, 2);
+      c.fillStyle = '#c4f6ff';
+      c.fillRect(x, y, 1, 1);
+    } else {
+      const t = (age - 0.39) / 0.16;
+      const dx = 1 + Math.round(t * 2);
+      c.fillStyle = t < 0.6 ? '#8ed5eda8' : '#8ed5ed55';
+      c.fillRect(x - 1, floor + 1, 3, 1);
+      c.fillRect(x - dx, floor - Math.round(6 * t * (1 - t)), 1, 1);
+      c.fillRect(x + dx, floor - Math.round(9 * t * (1 - t)), 1, 1);
+    }
+  }
+
+  function draw(ctx, key, x, y, seed = 0, opened = false, items, dripTime = null) {
     if (!key) return;
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
@@ -2782,9 +2802,19 @@ const Props = (() => {
     const canvas = cache.get(index);
     if (canvas) ctx.drawImage(canvas, Math.round(x) - 32, Math.round(y) - 64);
     if (key === 'clothesRack' && items) {
-      for (let i = 0; i < pegs.length && i < items.length; i++)
-        ctx.drawImage(hanging(items[i]), Math.round(x) - 19 + pegs[i], Math.round(y) - 27);
+      for (let i = 0; i < pegs.length && i < items.length; i++) {
+        const item = items[i],
+          piece = hanging(item);
+        const left = Math.round(x) - 19 + pegs[i],
+          top = Math.round(y) - 27;
+        ctx.drawImage(piece.sprite, left, top);
+        if (!piece.dripping) continue;
+        const phase = Coast.hash(item.n ?? seed + i) / 4294967296;
+        const period = (item.w >= 70 ? 1.32 : 2.9) + phase * 0.74;
+        const age = dripTime == null ? 0 : (dripTime + phase * 5) % period;
+        drip(ctx, left + piece.spout, top + piece.hem, top + 33, age);
+      }
     }
   }
-  return { draw };
+  return { draw, drip };
 })();

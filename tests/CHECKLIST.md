@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Dripping clothes and sneezing
+
+- [ ] Hang a wet coat beside soaked socks, a dry jumper and damp boots. Check the beads form at different hems, the soaked item drips faster, and the drops stop as each piece dries. Move the rack while loaded.
+- [ ] Walk in and out of cover at Wet and Wet through. Check falling drops stay behind on the floor and disappear by Damp. Carry soaked spares while dry. Check all four directions, zoom levels, dark flooring and reduced motion.
+- [ ] Get ill, walk with a tool and a torch and watch for the sleeve gesture in sync with one quiet sneeze. Check mute, effects level, menus, tab switches, recovery, reduced motion and the delay between sneezes. Verify no change to movement or enemy awareness.
+- [ ] Compare visible crew in a browser-hosted and dedicated world. Check that nearby wet or ill survivors animate, only your own sneeze is heard, and there are no cues through fog, while resting or while paused.
+
 ### Comfort, fire, using supplies and crafting
 
 - [ ] Run `node tests/comfort.js`, the inventory and co-op cases in `tests/coop-model.js`, and the browser checks in `tests/supplies.py` and `tests/choices.py`. Test both the source and the single HTML. Confirm an overweight player can eat or treat a wound straight from a bag inside a chest. Check two survivors racing for one serving.

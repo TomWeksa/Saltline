@@ -337,8 +337,11 @@ const Coop = (() => {
     get players() {
       return live?.players || [];
     },
+    get resting() {
+      return !!(live?.paused || live?.vote?.yes.includes(live.auth.id));
+    },
     get walking() {
-      return !!(live?.paused || live?.walking || live?.vote?.yes.includes(live.auth.id));
+      return this.resting || !!live?.walking;
     },
     info,
     join,

@@ -919,6 +919,8 @@ class Session {
         hand: g.equipped('hand')?.i,
         body: g.equipped('body')?.i,
         head: g.equipped('head')?.i,
+        moisture: g.moisture(),
+        ill: g.s.sick > 0,
         state: c.rest ? 'Resting' : c.busy > this.now() ? 'Working' : 'Online',
       }))
     );

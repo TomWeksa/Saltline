@@ -892,9 +892,55 @@ const Paint = (() => {
     }
     if (shape === 'dot') rect(c, '#203135', x - 1, y - 1, 3, 3);
   }
+  // Only the camera keeps these timers. Rendering must not advance the
+  // simulation, consume any of its random numbers or change a saved survivor.
+  function sneeze(r, t, ill, local, reduced) {
+    if (!ill) {
+      r.nextSneeze = r.sneezeStart = null;
+      return 0;
+    }
+    if (document.body.dataset.mode !== 'play' || document.hidden || Coop.resting || !document.hasFocus())
+      return 0;
+    if (r.nextSneeze == null || t > r.nextSneeze + 1)
+      r.nextSneeze = t + 5 + (hash(r.p + Math.floor(t * 1000)) % 4500) / 1000;
+    if (t >= r.nextSneeze) {
+      r.sneezeStart = t;
+      r.nextSneeze = t + 36 + (hash(r.p + Math.floor(t * 1000)) % 29);
+      if (local) Sound.play('sneeze');
+    }
+    if (reduced || r.sneezeStart == null) return 0;
+    // The recorded sneeze breaks a quarter second after the first intake.
+    const age = t - r.sneezeStart;
+    return age < 0.25 ? 1 : age < 0.41 ? 2 : age < 0.65 ? 3 : 0;
+  }
+
+  function coatDrip(c, r, moisture, dir, X, Y, L, T, time) {
+    if (moisture !== 'Wet' && moisture !== 'Wet through') {
+      r.drop = null;
+      return;
+    }
+    const d = (r.drop ??= { start: time + (hash(r.p) % 750) / 1000 });
+    const age = time - d.start;
+    if (age < 0) return;
+    if (age >= 0.55) {
+      d.start =
+        time + (moisture === 'Wet through' ? 0.27 : 1.5) + (hash(r.p + Math.floor(time * 1000)) % 700) / 1000;
+      d.x = null;
+      return;
+    }
+    // The bead follows the cuff until it falls. Remember that world pixel
+    // so a moving survivor leaves the splash behind on the ground.
+    if (age < 0.16 || d.x == null) {
+      const edge = dir === 1 ? -8 : dir === 3 ? 8 : hash(Math.floor(d.start * 1000)) & 1 ? 9 : -9;
+      d.x = L + X + edge;
+      d.y = T + Y;
+    }
+    Props.drip(c, d.x - L, d.y - T - 4, d.y - T + 8, age);
+  }
+
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
-  function fixture(c, f, u, v, seed, time, minute, occupied = false) {
+  function fixture(c, f, u, v, seed, time, minute, occupied = false, animate = false) {
     if (f.k === 'tent') {
       const blink = (time + 1.02) % 3.4 < 0.11;
       return Props.draw(c, 'tent', u, v, occupied ? (blink ? 2 : 1) : 0);
@@ -908,13 +954,13 @@ const Paint = (() => {
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
     const empty = f.action === 'fire' ? !(f.fireUntil > minute) : !!f.items && !f.items.length;
-    Props.draw(c, f.k, u, v, frame, empty, f.items);
+    Props.draw(c, f.k, u, v, frame, empty, f.items, animate ? time : null);
     HomeLife.surface(c, f, u, v, time, minute);
   }
 
   // The load follows the last walked tile, including the inside of turns.
   // A separate interpolator keeps the furniture on Mae's actual path.
-  function tow(c, load, x, y, dir, time, minute, moving) {
+  function tow(c, load, x, y, dir, time, minute, moving, reduced) {
     const { f, u, v } = load;
     const dx = u - x,
       dy = v - y;
@@ -933,7 +979,7 @@ const Paint = (() => {
     }
     c.save();
     if (front && f.k === 'windmill') c.globalAlpha = 0.67;
-    fixture(c, f, u, v - 1, hash(load.source), f.k === 'windmill' ? 0 : time, minute);
+    fixture(c, f, u, v - 1, hash(load.source), f.k === 'windmill' ? 0 : time, minute, false, !reduced);
     c.restore();
     if (f.items?.length && f.k !== 'clothesRack') {
       rect(c, '#18282a', u - 5, v, 10, 6);
@@ -1416,7 +1462,7 @@ const Paint = (() => {
             else Props.draw(c, 'post', u, v, a);
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0]?.i, u - 16, v - 20);
-          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered);
+          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered, !reduced);
           const lit = f.action === 'fire' && f.fireUntil > s.t;
           if (lit && f.k === 'fire' && !reduced)
             for (let n = 0; n < 6; n++) {
@@ -1497,7 +1543,22 @@ const Paint = (() => {
           const X = Math.round(r.u * tile + 16) - L + (q === p ? 10 : 0),
             Y = Math.round(r.v * tile + 16) - T;
           if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
-          Actors.player(c, X, Y, a.dir, time, r.moving, a.hand, false, false, a.body || 'shirt');
+          const gesture = sneeze(r, t, a.ill && a.state === 'Online', false, reduced);
+          Actors.player(
+            c,
+            X,
+            Y,
+            a.dir,
+            time,
+            r.moving,
+            a.hand,
+            false,
+            false,
+            a.body || 'shirt',
+            false,
+            gesture
+          );
+          if (!reduced) coatDrip(c, r, a.moisture, a.dir, X, Y, L, T, time);
           c.save();
           c.font = 'bold 10px sans-serif';
           c.textAlign = 'center';
@@ -1528,9 +1589,10 @@ const Paint = (() => {
               u: Math.round(this.dragged.u * tile + 16) - L,
               v: Math.round(this.dragged.v * tile + 16) - T,
             };
-            if (load.v <= Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+            if (load.v <= Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving, reduced);
           } else this.dragged = null;
           const hand = g.equipped('hand')?.i;
+          const gesture = sneeze(hero, t, s.sick > 0 && !load, true, reduced);
           const tip = Actors.player(
             c,
             X,
@@ -1542,15 +1604,17 @@ const Paint = (() => {
             t - this.hurt < 0.18,
             !!load,
             g.equipped('body')?.i || 'shirt',
-            g.equipped('feet')?.i === 'socks'
+            g.equipped('feet')?.i === 'socks',
+            gesture
           );
-          if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving);
+          if (!reduced) coatDrip(c, hero, g.moisture(), s.dir, X, Y, L, T, time);
+          if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving, reduced);
           if (tip && g.burningTorch()) {
             torch = tip;
             pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
           }
           if (k === 'm') rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
-          if (!reduced && temp <= 3 && !g.inside && s.dir !== 0) {
+          if (!reduced && !gesture && temp <= 3 && !g.inside && s.dir !== 0) {
             const phase = (time % 3) / 1.35;
             if (phase < 1) {
               const dx = s.dir === 1 ? 1 : -1,
