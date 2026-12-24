@@ -569,7 +569,7 @@ Object.assign(Journey.prototype, {
         f.moist = Stock.clamp(f.moist - (growing * spec[3]) / 60);
         if (f.growth >= 100)
           this.log(
-            Stock.defs[f.crop].name + ' ready at ' + Tales.sites[this.world.site(p)][0] + '.',
+            Stock.defs[f.crop].name + ' ready at ' + this.location(p) + '.',
             'discovery'
           );
       }
@@ -610,7 +610,7 @@ Object.assign(Journey.prototype, {
       const q = Math.min(125, Math.round(f.grade * 0.6 + f.fertile * 0.32 + 22 + this.tier('farmer') * 2));
       const n = Almanac.crops[f.crop][1] + (f.up ? 1 : 0) + Math.floor(this.tier('farmer') / 3);
       f.items = [...Array(n).fill(f.crop), 'seeds', ...(f.fertile >= 75 ? ['seeds'] : [])].map((i) =>
-        this.create(i, 'Home grown at ' + Tales.sites[this.site][0], q, 100)
+        this.create(i, 'Home grown at ' + this.location(), q, 100)
       );
       f.fertile = Stock.clamp(f.fertile - 28);
       f.crop = null;
@@ -711,7 +711,7 @@ Object.assign(Journey.prototype, {
     if (!soil) return this.fail('Dig in soft soil or sand.');
     const n = ['rain', 'storm'].includes(this.weather) ? 4 : 2;
     for (let k = 0; k < n; k++)
-      this.give(this.create('bait', 'Dug at ' + Tales.sites[this.site][0], 95, 100));
+      this.give(this.create('bait', 'Dug at ' + this.location(), 95, 100));
     this.advance(20);
     this.gain('field');
     this.emit('loot');
@@ -817,7 +817,7 @@ Object.assign(Journey.prototype, {
     if (f.dist <= 0) {
       const o = this.create(
         f.target,
-        'Caught at ' + Tales.sites[this.site][0],
+        'Caught at ' + this.location(),
         83 + Math.floor(this.random() * 30) + this.tier('angler'),
         100
       );

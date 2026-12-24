@@ -198,7 +198,8 @@
   const bands = new Set();
   const arrangements = new Set();
   for (const seed of [3, 47, 0xffffffff]) {
-    const g = new Journey(seed);
+    // Keep the original district composition, relief bays and reserve rolls.
+    const g = new Journey(seed, null, undefined, 3);
     geography(g);
     for (const lot of Object.values(g.world.lots)) room(g, lot);
     const rooms = layouts(g);

@@ -25,7 +25,8 @@
   let g = new Journey(3);
   g.s.beasts = [];
   g.s.rules = { peace: true };
-  const p = (g.s.p = id(30, 12));
+  // Leave the yard between the two northern rows of buildings.
+  const p = (g.s.p = id(30, 69));
   for (let y = -2; y <= 2; y++)
     for (let x = -2; x <= 2; x++) {
       const q = p + x + y * W;

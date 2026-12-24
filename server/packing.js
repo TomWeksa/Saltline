@@ -3,8 +3,8 @@
 const { Coast, Stock, Wardrobe, HomeLife } = require('./model');
 
 const serial = (n) => Number.isSafeInteger(n) && n > 0;
-const onMap = (p) => Number.isInteger(p) && p >= 0 && p < Coast.N;
-const reachable = (g, p) => onMap(p) && Coast.range(g.s.p, p) <= 1 && g.visible(p);
+const onMap = (g, p) => Number.isInteger(p) && p >= 0 && p < g.world.ground.length;
+const reachable = (g, p) => onMap(g, p) && Coast.range(g.s.p, p) <= 1 && g.visible(p);
 const clean = (value, limit) =>
   typeof value === 'string' &&
   value.length <= limit &&
@@ -38,7 +38,7 @@ function rename(g, { n, p, value }) {
   if (!Number.isSafeInteger(n) || !clean(value, 24)) return false;
   let f;
   if (p !== -1) {
-    if (!onMap(p)) return false;
+    if (!onMap(g, p)) return false;
     // A rack in the player's claimed building has wardrobe-wide reach.
     f = n === 0 && g.get(p)?.k === 'clothesRack' ? new Wardrobe(g).stores.get(p) : g.openStorage(p);
     if (!f) return g.fail('The container is no longer in reach.');
@@ -100,7 +100,7 @@ module.exports = function packing(g, c) {
     case 'rename':
       return rename(g, c);
     case 'rack':
-      if (!serial(n) || !onMap(p) || typeof c.hang !== 'boolean') return false;
+      if (!serial(n) || !onMap(g, p) || typeof c.hang !== 'boolean') return false;
       return new Wardrobe(g).transfer(n, p, c.hang);
     case 'wear':
       return wear(g, c);

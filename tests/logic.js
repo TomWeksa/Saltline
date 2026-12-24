@@ -19,8 +19,8 @@
     return new Journey(save.seed, save);
   }
   // Isolate equipment, trips and time costs from animals occupying the next tile.
-  function quiet(seed = 83) {
-    const j = new Journey(seed);
+  function quiet(seed = 83, version) {
+    const j = new Journey(seed, null, undefined, version);
     j.s.beasts = [];
     return j;
   }
@@ -69,6 +69,8 @@
     const j = new Journey(3),
       s = j.s;
     const first = j.world.start - W - 1;
+    assert(s.worldVersion === 4 && j.world.version === 4, 'Fresh game uses the wrong generator');
+    assert(j.world.ground.length === N && N === W * H, 'Fresh world dimensions');
     verifyCarry(j);
     assert(j.pass(s.p) && !j.beast(s.p), 'Spawn obstructed');
     assert(
@@ -189,15 +191,16 @@
     for (const i of Object.keys(defs)) assert(available.has(i), 'No way to make or find ' + i);
   });
 
-  test('New coasts move the quay, settlements, water, roads and industrial sites reproducibly', () => {
-    const j = quiet(3);
+  test('Version 3 moves the quay, settlements, water, roads and industrial sites reproducibly', () => {
+    const j = quiet(3, 3);
     const a = j.world;
-    const b = quiet(13).world;
+    const b = quiet(13, 3).world;
     const c = restore(j).world;
-    assert(j.s.worldVersion === 3 && a.version === 3, 'Fresh game uses the legacy generator');
+    assert(j.s.worldVersion === 3 && a.version === 3 && c.version === 3, 'Version 3 was replaced');
+    assert(a.height === 368 && a.ground.length === W * 368, 'Version 3 dimensions changed');
     assert(a.home[2] === a.start && b.home[2] === b.start && a.start !== b.start, 'Fixed starting quay');
     const changed = (filter) => a.ground.filter((k, p) => filter(k) !== filter(b.ground[p])).length;
-    assert(changed((k) => 'wmu'.includes(k)) > N * 0.05, 'Waterways stay in place');
+    assert(changed((k) => 'wmu'.includes(k)) > a.ground.length * 0.05, 'Waterways stay in place');
     assert(changed((k) => k === 'r' || k === 'b') > 2000, 'Road and bridge network stays in place');
     assert(a.home.filter((p, i) => p !== b.home[i]).length >= 24, 'Most settlements stayed in place');
     const works = (w) =>
@@ -216,7 +219,7 @@
   });
 
   test('Unversioned worlds keep their original terrain, position, structures and seed after two reloads', () => {
-    const old = JSON.parse(JSON.stringify(quiet(13).snapshot()));
+    const old = JSON.parse(JSON.stringify(quiet(13, 3).snapshot()));
     delete old.worldVersion;
     delete old.seen;
     old.p = old.home = Coast.start;
@@ -244,7 +247,7 @@
     seeds.push(1, 13, 47, 20261223, ...Array.from({ length: 25 }, (_, n) => Coast.hash(n + 100)));
     assert(new Set(seeds).size === 32, 'Map sample contains a duplicate');
   }
-  test(seeds.length + ' coasts connect settlements, journals, traders and mainland outposts on foot', () => {
+  function connections(version) {
     assert(Tales.sites.length === 28 && Tales.districts.length === 7, 'Missing district or site');
     assert(
       Tales.outposts.length === 28 && Tales.outposts.every((a) => a.length === 3),
@@ -252,16 +255,17 @@
     );
     assert(new Set(Tales.outposts.flat()).size === 84, 'Duplicate outpost name');
     for (const seed of seeds) {
-      const j = new Journey(seed),
+      const j = new Journey(seed, null, undefined, version),
         world = j.world;
-      const where = ' (seed ' + seed + ')';
-      assert(world.ground.length === N && N === W * H, 'Ground dimensions' + where);
+      const where = ' (v' + version + ', seed ' + seed + ')';
+      const size = W * (version === 3 ? 368 : 584);
+      assert(world.ground.length === size && world.height * W === size, 'Ground dimensions' + where);
       assert(new Set(world.marks).size === 28, 'Missing or duplicate marker' + where);
       assert(new Set(j.s.beasts.map((b) => b.p)).size === j.s.beasts.length, 'Animals share a tile' + where);
       for (const b of j.s.beasts) assert(j.pass(b.p, false), 'Blocked animal spawn' + where);
       // Independent 4-way flood ignores mobile wildlife but no static obstacles.
       // Verify row boundaries separately to catch an accidental map wrap.
-      const reached = new Uint8Array(N),
+      const reached = new Uint8Array(size),
         queue = [j.world.start];
       reached[j.world.start] = 1;
       for (let i = 0; i < queue.length; i++) {
@@ -307,7 +311,12 @@
         );
       }
     }
-  });
+  }
+  for (const version of [3, 4])
+    test(
+      seeds.length + ' v' + version + ' coasts connect settlements, journals, traders and mainland outposts on foot',
+      () => connections(version)
+    );
 
   test('Unopened loot is stable and looted chests stay empty after a reload', () => {
     const a = quiet(),
@@ -1110,7 +1119,7 @@
   });
 
   test('Walking between outlying sites keeps discoveries and explored terrain across saves', () => {
-    const j = quiet(13462);
+    const j = quiet(13462, 3);
     const [a, b] = j.world.remote.filter((r) => r.s === j.site && !r.island);
     assert(a && b && !j.s.explored.includes(a.n), 'Expected two undiscovered outposts near home');
     walk(j, a.p);
@@ -1131,7 +1140,7 @@
   });
 
   test('Every vacant building can be claimed, while occupied lots and open ground cannot', () => {
-    const j = quiet();
+    const j = quiet(83, 3);
     const lots = Object.values(j.world.lots);
     assert(lots.length === 112 + 84, 'Missing building footprints');
     assert(lots.some((lot) => lot.owner) && lots.some((lot) => !lot.owner), 'No ownership distinction');
@@ -1154,7 +1163,7 @@
   });
 
   test('A leaking cottage becomes a secure, warm and dry base, including its stored supplies', () => {
-    const j = quiet(3);
+    const j = quiet(3, 3);
     const cottage = j.world.lots[9];
     const interior = (p) => j.lotAt(p) === cottage && !cottage.gates.includes(p) && j.pass(p);
     const leak = cottage.tiles.find(

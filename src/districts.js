@@ -75,6 +75,13 @@ const Districts = (() => {
   function danger(world, p) {
     const i = x(p),
       port = world.coastline[i];
+    if (world.belts) {
+      const inland = Math.max(0, port - y(p));
+      // The eastern shore is exposed but still offers a way into the world.
+      // The severe band is reached from every approach to the high moor.
+      const belt = world.belts[p];
+      return Math.min(6, Math.max(belt, Math.floor(inland / 61 + (i / W) * 1.65), belt === 5 ? 6 : 0));
+    }
     const rise = Math.max(0, (port - y(p)) / Math.max(1, port - 22));
     const east = Math.max(0, (i - 85) / (W - 85));
     return Math.min(6, Math.floor(rise * 6 + east * 2.8));
@@ -93,6 +100,9 @@ const Districts = (() => {
   ];
   const districtTypes = ['Industrial', 'Residential', 'Quayside', 'Salt marsh'];
   function district(world, p) {
+    if (world.landmarks) {
+      if (North.place(world, p)) return 'Built-up area';
+    }
     const site = world.site(p);
     if (world.landUse?.[p]) return districtTypes[world.landUse[p] - 1];
     if (world.ground[p] === 'a') return 'Scrub';
@@ -103,6 +113,8 @@ const Districts = (() => {
   // Dry foundations fade into fields, scrub and breaks of pine. Preserve
   // the sea-facing edge of each harbour and a channel around island sites.
   function survey(seed, plan) {
+    const H = plan.height,
+      N = W * H;
     const grade = new Uint8Array(N),
       landUse = new Uint8Array(N);
     function raise(c, w, h, kind) {
@@ -363,7 +375,10 @@ const Districts = (() => {
       }
   }
   function settle(w, seed, put) {
+    const H = w.height;
     for (const [id, lot] of Object.entries(w.lots)) {
+      // Authored campuses already have their own service roads and yards.
+      if (lot.landmark != null) continue;
       const key = +id;
       const district = key < 112 ? key >> 2 : Math.floor((key - 200) / 3);
       const centre = Coast.id(lot.X + Math.floor(lot.width / 2), lot.Y + Math.floor(lot.height / 2));
@@ -412,6 +427,7 @@ const Districts = (() => {
           break;
         }
     }
+    for (const a of w.landmarks || []) pack(a.p, a.n < 7 ? 4 : 5, 29);
     w.home.forEach((p, s) => pack(p, s === 2 ? 2 : 3 + danger(w, p), 23));
     for (const a of w.remote)
       pack(a.p, a.island ? 2 : 1 + Math.floor(danger(w, a.p) / 2), a.island ? 5 : 15, a.island);

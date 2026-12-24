@@ -644,11 +644,11 @@ const HistoryBook = (() => {
     G.remove(film);
     G.wear(camera, 1);
     G.advance(4);
-    const negative = G.create('negative', 'Exposed at ' + Tales.sites[G.site][0], camera.q, 100);
+    const negative = G.create('negative', 'Exposed at ' + G.location(), camera.q, 100);
     Object.assign(negative, {
       shot,
       plate,
-      marking: Tales.sites[G.site][0] + ' · Day ' + (Math.floor(shot.time / 1440) + 1),
+      marking: G.location() + ' · Day ' + (Math.floor(shot.time / 1440) + 1),
     });
     G.give(negative);
     G.log('The shutter clicked. Develop the film indoors after dark.', 'craft');
@@ -846,7 +846,7 @@ const HistoryBook = (() => {
       .join('');
     show(
       'notes',
-      heading('Field notes', 'Day ' + G.day + ' · ' + Tales.sites[G.site][0], 'fieldbook') +
+      heading('Field notes', 'Day ' + G.day + ' · ' + G.location(), 'fieldbook') +
         '<div class="scroll"><textarea id="scribble" aria-label="Field note" maxlength="420" rows="4" placeholder="What did you notice here?"></textarea>' +
         row(mainBtn('writeHere', 'Note this place'), btn('fieldbook', 'Fieldbook')) +
         old +
@@ -855,7 +855,7 @@ const HistoryBook = (() => {
     );
   }
   function fieldbook() {
-    const loc = Tales.sites[G.site][0],
+    const loc = G.location(),
       time = when(S.t);
     const card = (action, i, heading, copy, hot = '') =>
       btn(
@@ -928,7 +928,7 @@ const HistoryBook = (() => {
       S = G.s;
     switch (task) {
       case 'writeHere':
-        S.archive.notes.unshift({ copy: text.trim(), t: S.t, p: S.p, place: Tales.sites[G.site][0] });
+        S.archive.notes.unshift({ copy: text.trim(), t: S.t, p: S.p, place: G.location() });
         return true;
       case 'forget':
         if (!S.archive.notes[n] || S.archive.notes[n].t !== c.time || S.archive.notes[n].copy !== text)
@@ -937,7 +937,8 @@ const HistoryBook = (() => {
         return true;
       case 'studycopy': {
         const p = c.store;
-        const near = Number.isInteger(p) && p >= 0 && p < Coast.N && range(p, S.p) <= 1 && G.visible(p);
+        const near =
+          Number.isInteger(p) && p >= 0 && p < G.world.ground.length && range(p, S.p) <= 1 && G.visible(p);
         const f = near && G.get(p);
         const o = G.item(n) || (f && !f.lock && f.items?.find((a) => a.n === n));
         if (!o || o.virtual || !(o.copy || o.resident != null)) return false;
@@ -1105,7 +1106,7 @@ const HistoryBook = (() => {
         const copy = $('#scribble').value.trim();
         if (copy) {
           if (command) return CrewCoast.send({ ...command, text: copy }, notebook);
-          S.archive.notes.unshift({ copy, t: S.t, p: S.p, place: Tales.sites[G.site][0] });
+          S.archive.notes.unshift({ copy, t: S.t, p: S.p, place: G.location() });
           queueSave();
           notebook();
         }

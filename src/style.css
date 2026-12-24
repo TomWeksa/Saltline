@@ -3684,6 +3684,20 @@ body[data-mode='weather'] .roof-alert {
 .chart .legend {
   margin: 8px 0;
   gap: 6px 17px;
+  align-items: center;
+}
+.chart #landmarks {
+  width: min(100%, 198px);
+  padding: 0 6px;
+  min-height: 34px;
+  background: #18272a;
+  border: 1px solid #e0b8ff70;
+  color: #e0b8ff;
+  font: 16px Barlow, sans-serif;
+  text-overflow: ellipsis;
+}
+.touch-play .chart #landmarks {
+  min-height: 44px;
 }
 .chart .legend .base-key {
   color: #7adebe;

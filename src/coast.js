@@ -4,7 +4,9 @@ const Coast = (() => {
   const SX = 104,
     SY = 92,
     W = SX * 7,
-    H = SY * 4,
+    generator = 4,
+    heightFor = (version) => SY * 4 + (version >= 4 ? 216 : 0),
+    H = heightFor(generator),
     N = W * H;
   const id = (x, y) => y * W + x,
     x = (p) => p % W,
@@ -141,7 +143,8 @@ const Coast = (() => {
   // Districts follow the shore from west to east, preserving the history and
   // trade of each place. Their boundaries meander with the landscape. Industrial
   // yards and residential centres can trade places on the inland side of port.
-  function survey(seed, modern) {
+  function survey(seed, modern, H) {
+    const offset = H - heightFor(3);
     const rnd = rand(hash(seed ^ 0x46cf252d));
     const between = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     const borders = Array.from({ length: 6 }, (_, z) => {
@@ -164,15 +167,15 @@ const Coast = (() => {
       const flats = between(port + 48, Math.min(port + 98, 286));
       // Keep the quay RNG stream independent of the new industrial siting.
       const inland = rnd() < 0.4 && !modern ? [low, high] : [high, low];
-      for (const j of [...inland, port, flats]) towns.push(point(z, j, 27));
-      camps[z * 12 + 11] = point(z, between(Math.max(316, flats + 37), H - 15), 17);
+      for (const j of [...inland, port, flats]) towns.push(point(z, j + offset, 27));
+      camps[z * 12 + 11] = point(z, between(Math.max(316, flats + 37) + offset, H - 15), 17);
     }
     // Fit an irregular scattering of smaller settlements into the spaces
     // between the towns. Reserve enough room for walls, streets and dunes.
     const space = (p, q, w, h) => Math.abs(x(p) - x(q)) > w || Math.abs(y(p) - y(q)) > h;
     for (let z = 0; z < 7; z++) {
       const candidates = [];
-      for (let j = 12; j <= 310; j += 4) {
+      for (let j = 12 + offset; j <= 310 + offset; j += 4) {
         const [a, b] = span(z, j);
         for (let i = a + 13; i < b - 16; i += 4) {
           const p = id(i + between(0, 3), j + between(0, 3));
@@ -193,7 +196,7 @@ const Coast = (() => {
           }
         }
         // Rarely a narrow valley runs out of space. Resurvey before building any terrain.
-        if (!camps[n]) return survey(seed + 1, modern);
+        if (!camps[n]) return survey(seed + 1, modern, H);
         for (let i = candidates.length - 1; i >= 0; i--) {
           if (!space(candidates[i].p, camps[n], 22, 17)) {
             candidates[i] = candidates[candidates.length - 1];
@@ -241,9 +244,9 @@ const Coast = (() => {
       }
       return owner;
     }
-    return { towns, camps, borders, locate };
+    return { towns, camps, borders, locate, height: H };
   }
-  function relief(seed, towns) {
+  function relief(seed, towns, N) {
     const rnd = rand(hash(seed ^ 0x5af42dbb));
     // Sweep a rough shoreline through the fishing ports. Land around the
     // southern hamlets rises again as spits and bars in otherwise deep water.
@@ -313,7 +316,9 @@ const Coast = (() => {
   const brush = 1,
     solid = 2,
     cover = 3;
-  function buildRoads(seed, towns, remote, ground, mask, lines, lane) {
+  function buildRoads(seed, towns, remote, ground, mask, lines, lane, landmarks) {
+    const N = ground.length,
+      H = N / W;
     const rnd = rand(hash(seed ^ 0x55342c12));
     const cost = new Uint8Array(N),
       visited = new Uint16Array(N),
@@ -404,6 +409,15 @@ const Coast = (() => {
       join(towns[i], towns[j], true);
       if (a !== b) group = group.map((g) => (g === a ? b : g));
     }
+    // Keep a guaranteed route from every old works to the next three
+    // districts. Cross-links follow the railway and the contour of the fells.
+    if (landmarks) {
+      for (const a of landmarks) {
+        const south = a.n < 7 ? towns[a.column * 4] : landmarks[a.n - 7].p;
+        join(south, a.p, a.n < 14);
+        if (a.column && (a.n < 7 || a.crossLink)) join(landmarks[a.n - 1].p, a.p, a.n < 7);
+      }
+    }
     const linked = towns.slice();
     for (const { p, island } of remote) {
       if (island) continue;
@@ -412,16 +426,19 @@ const Coast = (() => {
       linked.push(p);
     }
   }
-  function make(seed, version = 3) {
+  function make(seed, version = generator) {
+    const H = heightFor(version),
+      N = H * W;
     const modern = version >= 3;
-    const plan = version === 1 ? null : survey(seed, modern);
+    const plan = version === 1 ? null : survey(seed, modern, H);
     const region = modern ? Districts.survey(seed, plan) : null;
     const coastline = Districts.profile(plan ? plan.towns : Array.from({ length: 28 }, (_, s) => mid(s)));
-    const tierAt = (p) => Districts.danger({ coastline }, p);
+    const north = version >= 4 ? North.survey(seed, plan, coastline) : null;
+    const tierAt = (p) => Districts.danger({ coastline, belts: north?.belts }, p);
     const trim = {};
     const center = plan ? (s) => plan.towns[s] : mid;
     const spawn = center(2);
-    const seaLevel = plan && relief(seed, plan.towns);
+    const seaLevel = plan && relief(seed, plan.towns, N);
     const roadLines = plan && new Uint8Array(N);
     const rnd = rand(seed),
       int = (n) => Math.floor(rnd() * n),
@@ -469,7 +486,9 @@ const Coast = (() => {
       if (j > H - 12) sea += (j - H + 12) * 0.13;
       if (!inside(p)) sea = 1;
       if (modern) {
-        const { k, vegetation, grove } = region.surface(p, sea, u, f, n);
+        const surface = region.surface(p, sea, u, f, n);
+        if (north) North.landscape(north, surface, p, i, j, f, u, trim);
+        const { k, vegetation, grove } = surface;
         ground[p] = k;
         if (!wet(k) && rnd() < vegetation)
           put(
@@ -505,6 +524,7 @@ const Coast = (() => {
       }
     }
     function pave(p, k) {
+      if (north) delete trim[p];
       delete objects[p];
       mask[p] = 0;
       ground[p] = k;
@@ -529,6 +549,7 @@ const Coast = (() => {
         row = s % 4,
         c = center(s);
       const block = modern && Districts.town(s, c, seed);
+      if (north) North.refit(block, s, c, seed);
       const preset = modern
         ? block.map((lot) => lot.kind)
         : [
@@ -587,7 +608,9 @@ const Coast = (() => {
               continue;
             }
             const border = j === Y || i === X || j === Y + height - 1 || i === X + width - 1;
-            const doorway = (i === ax && j === entryY) || (j === ay && i === (dx < 0 ? X + width - 1 : X));
+            const doorway = block?.[b]?.plan
+              ? i === ax || j === ay
+              : (i === ax && j === entryY) || (j === ay && i === (dx < 0 ? X + width - 1 : X));
             pave(p, border && !doorway ? 'h' : mat);
             style[p] = colour;
             roof(p, key);
@@ -596,6 +619,10 @@ const Coast = (() => {
         for (let i = ax; i !== x(c); i -= dx) lane(id(i, ay), 'd');
         if (modern) {
           const lot = lots[key];
+          if (lot.plan) {
+            Blueprints.furnish({ lot, key, put, ground, trim, seed });
+            continue;
+          }
           const marker = Interiors.furnish({
             lot,
             key,
@@ -689,6 +716,9 @@ const Coast = (() => {
             ground[p] = j === 3 || j === 6 ? 'u' : j === 4 ? 'm' : 'w';
           }
         put(c + 3 + 3 * W, 'dinghy', { pool: 'boat', bonus: 'sheet kelp' });
+      }
+      if (north && (row === 0 || row === 2)) {
+        put(c + 1 + W, 'sign', { action: 'wayfinding', column: z, band: row === 2 ? -2 : -1 });
       }
       if (modern) {
         home.push(c);
@@ -816,6 +846,7 @@ const Coast = (() => {
               ? 1
               : 2;
       }
+      if (north) North.refitOutpost(lot, n);
       const kind = modern
         ? lot.phase === 'abandoned' && ['boat', 'works', 'shed'].includes(code) && hash(seed + n) % 4 === 1
         : ty === 3 || ty === 4 || ty === 0;
@@ -873,7 +904,23 @@ const Coast = (() => {
           specialty +
           ' ' +
           (island ? 'panel accumulator dynamo' : pick(['wire', 'manual', 'glass', 'leather']));
-        Interiors.furnish({ lot, key: 200 + n, put, ground, trim, seed, tier: tierAt(p), bonus, island });
+        if (lot.plan) {
+          let stocked;
+          function fit(q, k, f) {
+            put(q, k, f);
+            if (f?.pool && Stock.cabinets.includes(k)) stocked ??= objects[q];
+          }
+          Blueprints.furnish({ lot, key: 200 + n, put: fit, ground, trim, seed });
+          // Keep existing fittings. In the smallest bays an original
+          // strongbox position may already contain a machine or a pipe.
+          const candidates = [1 - W, -1 - W, 1 + W, -1 + W, 2 - W, -2 - W, 2 + W, -2 + W];
+          const shelf = candidates
+            .map((d) => p + d)
+            .find((q) => !objects[q] && !trim[q] && 'fc'.includes(ground[q]));
+          if (shelf != null) put(shelf, 'locker', { pool, bonus, lock: n % 3 !== 0 });
+          else if (stocked) stocked.bonus = [stocked.bonus, bonus].filter(Boolean).join(' ');
+        } else
+          Interiors.furnish({ lot, key: 200 + n, put, ground, trim, seed, tier: tierAt(p), bonus, island });
         continue;
       }
       put(p + 1 - W, 'locker', {
@@ -911,7 +958,9 @@ const Coast = (() => {
     }
 
     if (plan) {
-      buildRoads(seed, home, remote, ground, mask, roadLines, lane);
+      if (north) North.build(north, { seed, ground, trim, lots, style, roof, put, pave });
+      buildRoads(seed, home, remote, ground, mask, roadLines, lane, north?.landmarks);
+      if (north) North.finish(north, { seed, ground, trim, objects, roofs, roadLines, put });
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) ground[spawn + i + j * W] = 'd';
       for (let j = -2; j <= 6; j++)
         for (let i = -10; i <= 10; i++) {
@@ -999,6 +1048,9 @@ const Coast = (() => {
       if (!objects[q] && roofs[q] == null) trim[q] = k;
     }
     const world = {
+      height: H,
+      belts: north?.belts,
+      landmarks: north?.landmarks,
       coastline,
       landUse: region?.landUse,
       ground,
@@ -1013,7 +1065,11 @@ const Coast = (() => {
       remote,
       version,
       start: spawn,
-      site: plan ? plan.locate : site,
+      site: north
+        ? (p) => (y(p) < 216 ? 4 * Math.floor(x(p) / SX) : plan.locate(p))
+        : plan
+          ? plan.locate
+          : site,
       roadLines,
       borders: plan && plan.borders,
     };
@@ -1026,6 +1082,8 @@ const Coast = (() => {
     N,
     SX,
     SY,
+    generator,
+    heightFor,
     id,
     x,
     y,

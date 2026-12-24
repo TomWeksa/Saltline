@@ -494,7 +494,7 @@ function propertyEntry(lot) {
   const base = S.bases[lot.key],
     p = base?.p ?? lot.gates.find((q) => G.seen[q]) ?? lot.tiles.find((q) => G.seen[q]);
   if (p == null) return '';
-  const label = lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[G.world.site(p)][0];
+  const label = lot.key >= 200 && lot.landmark == null ? G.outName(lot.key - 200) : G.location(p);
   return btn(
     'point:' + p,
     svg(base ? 'shield' : 'pin') +
@@ -785,9 +785,10 @@ function buildingList(lot, selected, filter) {
   }
   const survey = buildingSurvey(lot, base, choice);
   const action = choice ? projectAction(lot, base, choice) : '';
-  const materials = choice && Object.keys(choice.req).length && !['Complete', 'Installed'].includes(choice.block)
-    ? IngredientChoice.requirements(choice, G.stock())
-    : '';
+  const materials =
+    choice && Object.keys(choice.req).length && !['Complete', 'Installed'].includes(choice.block)
+      ? IngredientChoice.requirements(choice, G.stock())
+      : '';
   const detail =
     '<div class="scroll">' +
     materials +
@@ -803,7 +804,7 @@ function buildingList(lot, selected, filter) {
   const caption =
     (base ? 'Your base' : 'Vacant') +
     ' · ' +
-    (lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[G.world.site(lot.tiles[0])][0]) +
+    (lot.key >= 200 && lot.landmark == null ? G.outName(lot.key - 200) : G.location(lot.tiles[0])) +
     ' · ' +
     lot.width +
     ' × ' +

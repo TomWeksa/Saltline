@@ -207,7 +207,7 @@ const Restoration = (() => {
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           const X = x(anchor) + dx,
             Y = y(anchor) + dy;
-          if (X < 1 || Y < 1 || X >= Coast.W - 1 || Y >= Coast.H - 1) continue;
+          if (X < 1 || Y < 1 || X >= Coast.W - 1 || Y >= g.world.height - 1) continue;
           const p = id(X, Y),
             ch = g.world.ground[p];
           if (

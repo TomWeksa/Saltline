@@ -1,5 +1,5 @@
 const Paint = (() => {
-  const { W, H, id, x, y, hash, range, rand } = Coast;
+  const { W, id, x, y, hash, range, rand } = Coast;
   const tile = 32,
     sprites = new Map();
   const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -28,6 +28,53 @@ const Paint = (() => {
     t: '#869054',
     j: '#87735c',
   };
+  // Keep the coast, water depths, hazards and floorboards consistent. Inland,
+  // soil and verge plants change together, even on the small chart.
+  const belts = [
+    colours,
+    { ...colours, g: '#98934d', a: '#657337', d: '#ad8454', r: '#716d5e', blade: '#646135', tip: '#e1bd61' },
+    {
+      ...colours,
+      g: '#71935f',
+      a: '#456e4b',
+      d: '#ae8e69',
+      r: '#64696c',
+      c: '#929189',
+      blade: '#3d603e',
+      tip: '#acd578',
+    },
+    {
+      ...colours,
+      g: '#887751',
+      a: '#605e43',
+      d: '#986e52',
+      r: '#56575b',
+      c: '#777477',
+      blade: '#584732',
+      tip: '#c49659',
+    },
+    {
+      ...colours,
+      g: '#7c805f',
+      a: '#535e46',
+      d: '#998d72',
+      r: '#505a5c',
+      c: '#757f77',
+      blade: '#384d40',
+      tip: '#b7b988',
+    },
+    {
+      ...colours,
+      g: '#617e70',
+      a: '#405d54',
+      d: '#867469',
+      r: '#5b656f',
+      c: '#798489',
+      blade: '#2f5148',
+      tip: '#95b19b',
+    },
+  ];
+  const palette = (world, p) => belts[world.belts?.[p]] || colours;
   const wet = (k) => 'wm'.includes(k);
   const dirs = [
     [-1, 0],
@@ -37,11 +84,12 @@ const Paint = (() => {
   ];
   function ground(c, g, p, X, Y) {
     const k = g.world.ground[p],
+      turf = palette(g.world, p),
       a = hash(p + g.s.seed),
       rng = rand(a),
       r = (max) => Math.floor(rng() * max);
     const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
-    box(colours[k], 0, 0, 32, 32);
+    box(turf[k], 0, 0, 32, 32);
     const gr = 'gadtsuj'.includes(k);
     if (gr || wet(k) || k === 'r') {
       for (let j = 0; j < 12; j++) {
@@ -58,7 +106,8 @@ const Paint = (() => {
       }
       for (let n = 0; n < 4; n++) {
         const [dx, dy] = dirs[n],
-          other = g.world.ground[p + dx + dy * W];
+          q = p + dx + dy * W,
+          other = g.world.ground[q];
         if (!other || other === k) continue;
         if (wet(k) && !wet(other) && other !== 'u') {
           for (let i = 0; i < 32; i += 2) {
@@ -77,10 +126,11 @@ const Paint = (() => {
           }
         }
         if (gr && 'agdtjsu'.includes(other) && 'agdtjsu'.indexOf(k) > 'agdtjsu'.indexOf(other)) {
+          const edge = palette(g.world, q)[other];
           for (let i = 0; i < 32; i += 2) {
             const l = Math.floor(3 + 2 * Math.sin(i * 0.3) + r(5));
             box(
-              colours[other],
+              edge,
               dx < 0 ? 0 : dx > 0 ? 32 - l : i,
               dy < 0 ? 0 : dy > 0 ? 32 - l : i,
               dx ? l : 2,
@@ -98,7 +148,19 @@ const Paint = (() => {
               dy ? l : 32
             );
           z('#4d5349', 5, 0);
-          z('#afa37b', 2, 2);
+          z(turf === belts[2] ? '#bdb6a1' : turf === belts[4] ? '#d4bb72' : '#afa37b', 2, 2);
+          if (turf === belts[2]) {
+            // Joints in the kerb of the old residential streets.
+            for (let j = 0; j < 32; j += 8)
+              box(
+                '#444846',
+                dx < 0 ? 0 : dx > 0 ? 28 : j,
+                dy < 0 ? 0 : dy > 0 ? 28 : j,
+                dx ? 4 : 1,
+                dy ? 4 : 1
+              );
+          }
+          if (turf === belts[4]) z('#d4bb72', 2, 6);
         }
         if (!wet(k) && wet(other) && k !== 'u') {
           for (let i = 0; i < 32; i += 2) {
@@ -122,9 +184,39 @@ const Paint = (() => {
         box('#192c2930', u - 2, v, 6, 2);
         for (let j = 0; j < 4; j++) {
           const h = 2 + r(k === 'a' ? 7 : 4);
-          box(pale ? '#7c7247' : '#435f39', u + j, v - h, h > 3 ? 2 : 1, h);
-          box(pale ? '#d6bb73' : '#abc061', u + j, v - h, 1, 2);
-          if (j === 1 && a % 6 === 1) box(a % 2 ? '#f3c35f' : '#eee1ab', u + j - 1, v - h - 1, 3, 2);
+          box(pale ? '#7c7247' : turf.blade || '#435f39', u + j, v - h, h > 3 ? 2 : 1, h);
+          box(pale ? '#d6bb73' : turf.tip || '#abc061', u + j, v - h, 1, 2);
+          if (j === 1 && a % 6 === 1 && (pale || !turf.tip))
+            box(a % 2 ? '#f3c35f' : '#eee1ab', u + j - 1, v - h - 1, 3, 2);
+        }
+      }
+      if (turf.tip && 'ga'.includes(k) && a % 4 === 1) {
+        const u = 6 + r(14),
+          v = 13 + r(12);
+        for (let j = 0; j < 3; j++) {
+          const i = u + j * 4,
+            h = v + r(5);
+          if (turf === belts[1]) {
+            // Bent heads of barley above the verge.
+            box('#78552b', i, h - 8, 1, 9);
+            box('#e6a646', i, h - 9, 2, 5);
+            box('#ffe298', i + 1, h - 11, 2, 4);
+          } else if (turf === belts[2]) {
+            box('#345941', i, h - 3, 1, 5);
+            box('#ede6ce', i - 2, h - 4, 5, 2);
+            box('#efb138', i, h - 5, 2, 2);
+          } else if (turf === belts[3]) {
+            // Clinker in the grass.
+            box('#4c3833', i, h, 5, 3);
+            box('#b26442', i, h - 1, 4, 2);
+          } else if (turf === belts[4]) {
+            box('#50594f', i, h - 1, 4, 3);
+            box('#b5ae95', i - 1, h - 2, 4, 2);
+          } else {
+            box('#384947', i - 1, h - 4, 5, 6);
+            box('#875a83', i, h - 6, 4, 5);
+            box('#dc98bb', i, h - 7, 2, 3);
+          }
         }
       }
     }
@@ -149,6 +241,12 @@ const Paint = (() => {
         g.world.roadLines?.[p] ?? (x(p) % Coast.SX === 26 ? 2 : 0) | (y(p) % Coast.SY === 23 ? 1 : 0);
       if (markings & 2 && y(p) % 2 === 0) box('#c9af6b', 15, 3, 2, 15);
       if (markings & 1 && x(p) % 2 === 0) box('#c9af6b', 3, 15, 15, 2);
+      if (turf === belts[3] && a % 7 === 0) {
+        // Slotted access covers in the freight roads.
+        box('#2b3436', 4, 5, 10, 16);
+        box('#887569', 5, 6, 8, 14);
+        for (let j = 7; j < 20; j += 3) box('#3b3431', 6, j, 6, 2);
+      }
       if (a % 4 === 1) {
         let u = r(16) + 6;
         for (let i = 0; i < 18; i++) {
@@ -183,6 +281,102 @@ const Paint = (() => {
     if (g.world.roofs[p] != null && k !== 'h') {
       if (g.world.ground[p - W] === 'h') box('#201f224b', 0, 0, 32, 9);
       if (g.world.ground[p - 1] === 'h') box('#201f223a', 0, 0, 5, 32);
+    }
+  }
+  // Yard paint and track are part of the ground. Keep them in the terrain
+  // cache, under rain, route dots, loose items and feet.
+  const yardMarks = new Set([
+    'railEW',
+    'railNS',
+    'furrow',
+    'runway',
+    'bayline',
+    'hazard',
+    'helipad',
+    'wirepost',
+    'conduit',
+    'crossing',
+  ]);
+  function yard(c, kind, X, Y, a, small) {
+    const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
+    const chalk = '#e2dbba',
+      gold = '#e7b54c',
+      tar = '#333b3c';
+    if (kind === 'railEW' || kind === 'railNS' || kind === 'crossing') {
+      const rail = kind === 'railEW' ? (col, u, v, w, h) => box(col, v, u, h, w) : box;
+      rail('#36333473', 2, 0, 28, 32);
+      for (let i = 1; i < 32; i += 8) {
+        rail('#472f26', 2, i, 28, 6);
+        rail('#856148', 3, i, 26, 4);
+        if (!small) rail('#b58c5e', 4, i, 23, 1);
+      }
+      if (kind === 'crossing') {
+        rail('#555c59', 0, 0, 32, 32);
+        for (const u of [1, 28]) {
+          rail(chalk, u, 0, 3, 32);
+          for (let i = 0; i < 32; i += 8) rail('#b3422d', u, i, 3, 4);
+        }
+      }
+      for (const u of [7, 21]) {
+        rail('#222c30', u - 1, 0, 6, 32);
+        rail('#9b7560', u, 0, 4, 32);
+        rail('#ced1bc', u, 0, 2, 32);
+        if (!small)
+          for (let i = 2; i < 32; i += 8) {
+            rail('#2d3030', u - 2, i, 2, 2);
+            rail('#2d3030', u + 4, i, 2, 2);
+          }
+      }
+    } else if (kind === 'furrow') {
+      for (let i = 0; i < 32; i += 8) {
+        box('#60412fac', i, 0, 6, 32);
+        box('#dea567af', i + 6, 0, 2, 32);
+        if (!small)
+          for (let j = 1; j < 30; j += 8) {
+            const v = j + ((a >> (j + i)) & 3);
+            box('#594a2d', i + 1, v + 2, 5, 2);
+            box('#849142', i + 1, v, 4, 3);
+            box('#cad46a', i + 3, v - 1, 3, 2);
+          }
+      }
+    } else if (kind === 'runway') {
+      box('#2c363a80', 0, 0, 32, 32);
+      for (const u of [3, 26]) box('#2a303462', u, 0, 3, 32);
+      box(chalk, 13, 3, 6, 23);
+      box('#59605d', 13 + (a & 3), 5 + ((a >> 3) & 15), 2, 3);
+    } else if (kind === 'bayline') {
+      box('#454741', 0, 14, 32, 6);
+      box(gold, 0, 14, 32, 4);
+      box(gold, 1, 3, 3, 14);
+      box('#706758', a % 27, 16, 4, 1);
+    } else if (kind === 'hazard') {
+      box(tar, 0, 8, 32, 16);
+      for (let i = 0; i < 32; i += 16) for (let j = 0; j < 8; j++) box(gold, i + 7 - j, 8 + 2 * j, 8, 2);
+    } else if (kind === 'helipad') {
+      for (let v = 0; v < 32; v++) {
+        const w = Math.round(Math.sqrt(256 - (v - 15.5) ** 2));
+        box(gold, 16 - w, v, 2 * w, 1);
+        if (w > 3 && v >= 3 && v < 29) box('#455358', 19 - w, v, 2 * w - 6, 1);
+      }
+      for (const u of [8, 19]) box(chalk, u, 8, 5, 16);
+      box(chalk, 12, 14, 8, 4);
+    } else if (kind === 'wirepost') {
+      // Ground anchors with chipped black and yellow footplates.
+      box('#3e37346e', 8, 10, 19, 17);
+      box(tar, 7, 7, 18, 18);
+      box('#849391', 9, 9, 14, 14);
+      for (const i of [9, 20]) for (const j of [9, 20]) box(gold, i, j, 3, 3);
+      box('#353e42', 12, 12, 8, 8);
+      box('#abb5a4', 13, 13, 5, 4);
+    } else if (kind === 'conduit') {
+      box(tar, 9, 0, 14, 32);
+      for (const i of [10, 16]) {
+        box(i === 10 ? '#719295' : '#a26541', i, 0, 5, 32);
+        box(i === 10 ? '#c4d7cb' : '#efa15e', i + 1, 0, 2, 32);
+      }
+      box('#344247', 7, 13, 18, 7);
+      box('#90a19a', 8, 14, 16, 3);
+      for (const i of [9, 21]) box(tar, i, 15, 2, 2);
     }
   }
   function masonry(colour, top, base, windowpane) {
@@ -260,6 +454,236 @@ const Paint = (() => {
     sprites.set(key, image);
     return image;
   }
+  // Enamel, flashing, roof profile and stencil. The same sign faces the
+  // street and the back yard, so both approaches have a visible landmark.
+  const emblems = {
+    cross: [
+      '#ac3337',
+      '#ff8c72',
+      'beacon',
+      '...###... ...###... ...###... ######### ######### ######### ...###... ...###... ...###...',
+    ],
+    cart: [
+      '#286b50',
+      '#a9d769',
+      'awning',
+      '##....... .##...... .######## ..##.#.## ..####### ..######. ......... ..##..##. ..##..##.',
+    ],
+    rail: [
+      '#2c4059',
+      '#efaa52',
+      'vent',
+      '.#######. ##+++++## ##..#..## ##..#..## ######### #++###++# .#######. ..#...#.. ##.....##',
+    ],
+    pump: [
+      '#195873',
+      '#63d9df',
+      'tank',
+      '....#.... ...###... ...###... ..#####.. .#######. .##+####. .###+###. ..#####.. ...###...',
+    ],
+    grain: [
+      '#85502d',
+      '#ffcd60',
+      'tank',
+      '....#.... .#.###.#. .##.#.##. ..#####.. .##.#.##. ..#####.. ...###... ....#.... ....#....',
+    ],
+    power: [
+      '#3a3646',
+      '#ffc54c',
+      'mast',
+      '....++++. ...++++.. ..++++... .++++.... +++++++++ ....++++. ...++++.. ..+++.... .++......',
+    ],
+    dish: [
+      '#4e4277',
+      '#c9a0ef',
+      'dish',
+      '......+++ ....+...+ #....+..+ ##..#.... #####.... .#####... ..#####.. ...##.... ..#####..',
+    ],
+    shield: [
+      '#354d3e',
+      '#d5c36a',
+      'beacon',
+      '...###... ######### ##..+..## ##.+++.## ##..+..## .##...##. .#######. ..#####.. ....#....',
+    ],
+    plane: [
+      '#285071',
+      '#94cfee',
+      'sock',
+      '....#.... ...###... ...###... ..#####.. ######### ###.#.### ....#.... ...###... ..#####..',
+    ],
+    flask: [
+      '#225659',
+      '#7fe4bc',
+      'vent',
+      '..#####.. ...#.#... ...#.#... ..##.##.. ..#...#.. .#+++++#. ##+++#+## #+++++++# .#######.',
+    ],
+    kiln: [
+      '#8f382a',
+      '#ff9b45',
+      'stack',
+      '.....#... ...+.##.. ..##.##.. .###.##+# .######+# ####++### ###+..+## .##+..+#. ..#....#.',
+    ],
+    tree: [
+      '#204f43',
+      '#b4d879',
+      'gable',
+      '....#.... ...###... ..#####.. ...###... ..#####.. .#######. ..#####.. ######### ...+++...',
+    ],
+    anchor: [
+      '#215567',
+      '#79d7cc',
+      'gable',
+      '...###... ...#.#... ...###... .#######. ....#.... ##..#..## ###.#.### .#######. ...###...',
+    ],
+    works: [
+      '#5b382d',
+      '#ef8e46',
+      'stack',
+      '......#.. .....##.. ....###.# ....##### ...####.. ..###.... .###..... #+##..... ###......',
+    ],
+    fuel: [
+      '#8f3e35',
+      '#f5bb66',
+      'awning',
+      '.####.... ##++##.#. ##++##..# ######..# ##..##### ######..# ######.## ######... #######..',
+    ],
+    tent: [
+      '#5e522f',
+      '#e8af66',
+      'sock',
+      '...#.#... ....#.... ...###... ...###... ..##.##.. ..##.##.. .##...##. .##...##. ##.....##',
+    ],
+  };
+  function landmark(emblem, part) {
+    const key = 'front-' + emblem + part;
+    if (sprites.has(key)) return sprites.get(key);
+    const [paint, flash, profile, stencil] = emblems[emblem];
+    const image = makeCanvas(32, part === 'sign' || part === 'gate' ? 32 : 48),
+      ctx = image.getContext('2d');
+    const dark = '#18262c',
+      cream = '#fff3cc',
+      steel = '#5c7275';
+    const box = (col, u, v, w, h) => rect(ctx, col, u, v, w, h);
+    if (part === 'sign') {
+      box(dark, 2, 0, 28, 32);
+      box(dark, 0, 2, 32, 28);
+      box(flash, 2, 1, 28, 29);
+      box(flash, 1, 3, 30, 25);
+      box(paint, 2, 2, 28, 27);
+      const shape = stencil.split(' ');
+      for (let j = 0; j < 9; j++)
+        for (let i = 0; i < 9; i++) {
+          const pixel = shape[j][i];
+          if (pixel === '.') continue;
+          box('#1c222cc0', 3 + i * 3, 3 + j * 3, 3, 3);
+          box(pixel === '#' ? cream : flash, 2 + i * 3, 2 + j * 3, 3, 3);
+        }
+    } else if (part === 'gate') {
+      // Leave the opening and any fitted shutters readable.
+      box('#28303290', 0, 11, 32, 11);
+      for (const u of [0, 26]) {
+        box(dark, u, 5, 6, 20);
+        box(paint, u + 1, 6, 4, 17);
+        for (const v of [6, 18]) box(flash, u + 1, v, 4, 4);
+        box(cream, u + 1, 6, 3, 1);
+      }
+      for (const u of [9, 14, 19]) box(flash, u, 20, 3, 2);
+    } else {
+      // Each section fits one surveyed wall tile. Keep all of the stepped
+      // roof behind the existing windows, boards and refuge pennants.
+      if (part === 'corner') {
+        if (profile === 'stack' || profile === 'tank') {
+          const tank = profile === 'tank',
+            left = tank ? 5 : 9;
+          const width = 32 - left * 2,
+            top = tank ? 11 : 4;
+          box(dark, left, top, width, 34 - top);
+          box(paint, left + 1, top + 2, width - 3, 32 - top);
+          box(flash, left + 3, top + 2, 3, 32 - top);
+          box(dark, left - 2, top, width + 4, 5);
+          box(steel, left - 1, top, width + 2, 3);
+          box(cream, left, top, width - 3, 1);
+          if (tank) {
+            for (let i = 0; i < 4; i++) {
+              box(dark, 6 + i * 2, 9 - i * 2, 20 - i * 4, 2);
+              box(steel, 8 + i * 2, 10 - i * 2, 16 - i * 4, 2);
+            }
+            for (let u = 12; u <= 18; u += 6) box(dark, u, 16, 2, 18);
+            for (let v = 16; v < 34; v += 4) box(cream, 13, v, 6, 1);
+          } else {
+            for (const v of [13, 24]) box(cream, left + 1, v, width - 2, 4);
+          }
+        } else if (profile === 'dish') {
+          // A stepped steel bowl facing northeast, with a feed horn.
+          box(dark, 12, 18, 8, 15);
+          box(steel, 13, 18, 3, 14);
+          line(ctx, dark, 15, 17, 25, 7, 3);
+          line(ctx, cream, 15, 17, 25, 7);
+          box(dark, 23, 5, 6, 6);
+          box(flash, 24, 6, 4, 3);
+          for (let i = 0; i < 12; i++) {
+            const depth = Math.round(10 * Math.sin((i * Math.PI) / 11));
+            box(dark, 3 + 2 * i, 5 + 2 * i, 4, depth + 4);
+            box(steel, 4 + 2 * i, 6 + 2 * i, 2, depth + 2);
+            box(cream, 4 + 2 * i, 6 + 2 * i, 2, 2);
+          }
+        } else if (profile === 'mast' || profile === 'sock') {
+          box(dark, 8, 4, 4, 32);
+          box('#c2c2aa', 9, 5, 1, 29);
+          if (profile === 'mast') {
+            for (const v of [10, 19, 28]) {
+              box(dark, 2, v, 24, 4);
+              box('#92a7a2', 3, v, 22, 1);
+              for (const u of [3, 22]) box(flash, u, v - 4, 3, 4);
+            }
+            box('#f36440', 8, 1, 4, 5);
+            box(cream, 9, 1, 2, 2);
+          } else {
+            for (let i = 0; i < 5; i++) {
+              box(dark, 11 + 4 * i, 4 + i, 4, 12 - i);
+              box(i % 2 ? cream : '#e06336', 11 + 4 * i, 5 + i, 4, 9 - i);
+            }
+          }
+        } else if (profile === 'beacon') {
+          box(dark, 7, 13, 18, 21);
+          box(steel, 9, 15, 14, 18);
+          box(cream, 10, 10, 12, 10);
+          box(flash, 15, 10, 6, 10);
+          box(dark, 5, 8, 22, 4);
+          box(paint, 8, 5, 16, 4);
+          box(flash, 11, 3, 10, 3);
+          box(dark, 6, 20, 20, 4);
+        }
+      }
+      if (profile === 'gable') {
+        for (let i = 0; i < 8; i++) {
+          box(dark, i * 2, 30 - i * 2, 32 - 4 * i, 5);
+          box(flash, i * 2, 30 - i * 2, 3, 2);
+          box(paint, 29 - i * 2, 30 - i * 2, 3, 2);
+        }
+        box(dark, 10, 24, 12, 11);
+        for (let v = 25; v < 33; v += 3) box(steel, 11, v, 10, 1);
+      } else if (profile === 'vent' || profile === 'stack') {
+        for (let i = 0; i < 8; i++) {
+          box(dark, i * 4, 32 - i * 2, 4, 6 + i * 2);
+          box(steel, i * 4, 33 - i * 2, 3, 5 + i * 2);
+          box('#b2d9ce', i * 4, 33 - i * 2, 3, 2);
+        }
+      }
+      box(dark, 0, 32, 32, 16);
+      box(paint, 0, 33, 32, 12);
+      box(flash, 0, 33, 32, 2);
+      for (let i = 0; i < 32; i += 8) {
+        if (profile === 'awning' && i % 16 === 0) box(cream, i, 33, 8, 12);
+        box('#141d254f', i + 6, 35, 2, 10);
+        box('#fffbcb46', i, 35, 1, 8);
+      }
+      box(flash, 0, 43, 32, 2);
+      box(cream, 2, 43, 6, 1);
+    }
+    sprites.set(key, image);
+    return image;
+  }
   function wall(c, g, p, X, Y) {
     const lot = g.lotAt(p),
       top = y(p) === lot.Y,
@@ -285,6 +709,16 @@ const Paint = (() => {
       for (let j = 0; j < 3; j++) box('#3c4541', (a >> (j * 4)) & 15, 12 - height, 1 + j, 3);
     }
     const room = g.baseAt(p);
+    if (emblems[lot.emblem]) {
+      const [paint, flash] = emblems[lot.emblem];
+      if (top) {
+        const corner = wx === 0 || wx === lot.width - 1;
+        c.drawImage(landmark(lot.emblem, corner ? 'corner' : 'roof'), X, Y - 64);
+      } else {
+        box(paint, offset + 1, 8 - height, bw - 2, 7);
+        box(flash, offset + 1, 8 - height, bw - 2, 2);
+      }
+    }
     if (lot.phase && top) {
       if (wx === 1) c.drawImage(plaque(lot.kind), X + 4, Y - 9);
       // Volunteers have tied ochre cloth above the sleeping bays.
@@ -328,6 +762,11 @@ const Paint = (() => {
         box('#4c653f', j, 9 - height, 3, 3 + v);
         box('#829045', j, 9 - height + v, 2, 2);
       }
+    }
+    if (emblems[lot.emblem]) {
+      if (base && wx === 1) c.drawImage(landmark(lot.emblem, 'sign'), X, Y - 4);
+      if (top && lot.flue === p && !room?.stove && !room?.aerial)
+        c.drawImage(landmark(lot.emblem, 'sign'), X, Y - 49);
     }
   }
   // Timber catches spring back when Mae leaves an entrance. The copper
@@ -398,6 +837,12 @@ const Paint = (() => {
     for (let n = -7; n <= 7; n += 3) box('#141e21', n, 3, 2, 3);
     box('#f6c478', 8, -8, 3, 3);
   }
+  // The moor has a denser mix of blue spruce. Use identical silhouettes
+  // for the daylight shadow and the snow-covered branches.
+  function canopy(world, p, a) {
+    if (world.belts?.[p] === 5 && a % 4) return 9 + (a % 3) * 3;
+    return a % 6;
+  }
   function natural(k, variant, frost = false) {
     const key = k + variant + (frost ? 'winter' : '');
     if (sprites.has(key)) return sprites.get(key);
@@ -421,9 +866,11 @@ const Paint = (() => {
       box('#534130', -6, 0, 11, 4);
       const spruce = variant % 3 === 0;
       const tones =
-        variant % 5 === 1
-          ? ['#293b31', '#494f31', '#858032', '#c2a044', '#e8b747']
-          : ['#192f2c', '#224337', '#356044', '#57804a', '#91a94f'];
+        variant >= 9
+          ? ['#142b31', '#1f4140', '#325c56', '#50806d', '#84a694']
+          : variant % 5 === 1
+            ? ['#293b31', '#494f31', '#858032', '#c2a044', '#e8b747']
+            : ['#192f2c', '#224337', '#356044', '#57804a', '#91a94f'];
       if (spruce) {
         for (let j = 0; j < 5; j++) {
           const w = 24 - j * 3,
@@ -524,7 +971,7 @@ const Paint = (() => {
     rays.addColorStop(1, east ? '#50365821' : '#4024523a');
     return rays;
   }
-  // Shear each of the six existing canopy silhouettes into the plane of
+  // Shear each of the canopy silhouettes into the plane of
   // the ground once per direction. The trunk's foot stays on its tile.
   function treeShadow(variant, east) {
     const key = 'tree-shadow' + variant + east;
@@ -577,7 +1024,7 @@ const Paint = (() => {
       j0 = Math.floor(y0 / tile);
     const i1 = Math.floor(x1 / tile),
       j1 = Math.floor(y1 / tile);
-    if (i0 < 0 || j0 < 0 || i1 >= W || j1 >= H) return false;
+    if (i0 < 0 || j0 < 0 || i1 >= W || j1 >= world.height) return false;
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const q = id(i, j);
@@ -691,8 +1138,9 @@ const Paint = (() => {
   // features at that resolution instead of allocating full-size terrain.
   function overviewGround(c, g, q, X, Y) {
     const k = g.world.ground[q],
+      turf = palette(g.world, q),
       a = hash(q + g.s.seed);
-    rect(c, colours[k], X, Y, tile, tile);
+    rect(c, turf[k], X, Y, tile, tile);
     rect(c, a & 1 ? '#142a3220' : '#f8e1a417', X + (a & 12), Y + ((a >> 5) & 12), 16, 12);
     if (wet(k)) {
       for (const [dx, dy] of dirs) {
@@ -710,7 +1158,7 @@ const Paint = (() => {
       rect(c, '#414f4c', X, Y, 32, 2);
       rect(c, '#414f4c', X, Y, 2, 32);
     } else if (k === 'a' || k === 'g') {
-      rect(c, '#435f39', X + ((a >> 8) & 24), Y + ((a >> 16) & 24), 5, 6);
+      rect(c, turf.blade || '#435f39', X + ((a >> 8) & 24), Y + ((a >> 16) & 24), 5, 6);
     }
   }
   function seasons(c, season, k, exposed, a, u, v, small) {
@@ -763,7 +1211,7 @@ const Paint = (() => {
       cache.set(key, part);
       if (part.revision === sight.revision) return part;
     }
-    for (let j = 0; j < sz && by + j < H; j++)
+    for (let j = 0; j < sz && by + j < g.world.height; j++)
       for (let i = 0; i < sz && bx + i < W; i++) {
         const q = id(bx + i, by + j);
         if (!sight.mask[q] || part?.painted[i + j * sz]) continue;
@@ -786,6 +1234,8 @@ const Paint = (() => {
           Y = j * tile;
         if (stride > 1) overviewGround(part.ctx, g, q, X, Y);
         else ground(part.ctx, g, q, X, Y);
+        const trim = g.world.trim[q];
+        if (trim && yardMarks.has(trim)) yard(part.ctx, trim, X, Y, hash(q), stride > 1);
         seasons(
           part.ctx,
           season,
@@ -822,7 +1272,7 @@ const Paint = (() => {
     if (a?.up) return Stock.improvements[a.k][0];
     if (a?.cargo) return 'Recover ' + g.fixtureName(a.cargo.object);
     if (a?.decor && Stock.fittings[a.k]) return g.fixtureName(a);
-    if (a?.action === 'store') return g.fixtureName(a);
+    if (a?.action === 'store' || a?.action === 'wayfinding') return g.fixtureName(a);
     if (a) return (Coast.names[a.k] || a.k) + (a.lock ? ' · Locked' : '');
   }
   function leakFloor(c, u, v, rainy, snow, daylight) {
@@ -1104,7 +1554,7 @@ const Paint = (() => {
       const a = this.el.getBoundingClientRect();
       const u = Math.floor((((clientX - a.left) * this.width) / a.width + this.left) / 32),
         v = Math.floor((((clientY - a.top) * this.height) / a.height + this.top) / 32);
-      return u < 0 || v < 0 || u >= W || v >= H ? -1 : id(u, v);
+      return u < 0 || v < 0 || u >= W || v >= this.g.world.height ? -1 : id(u, v);
     }
     smooth(s, p, t, speed) {
       if (s.p !== p) {
@@ -1163,7 +1613,7 @@ const Paint = (() => {
       const imin = Math.max(0, x0),
         jmin = Math.max(0, y0),
         imax = Math.min(x1, W - 1),
-        jmax = Math.min(y1, H - 1);
+        jmax = Math.min(y1, world.height - 1);
       for (let j = Math.floor(jmin / sz) * sz; j <= jmax; j += sz)
         for (let i = Math.floor(imin / sz) * sz; i <= imax; i += sz) {
           const chunk = terrainChunk(this.fields, g, i, j, stride, season, sight);
@@ -1204,7 +1654,9 @@ const Paint = (() => {
             surfaces.push(q);
           if (castShadows && exposed && object?.k === 'tree' && (!object.last || s.t - object.last >= 5760))
             trees.push(q);
-          if (object || world.trim[q] || lot || actors.has(q) || g.harbourPositions.has(q)) props.push(q);
+          const trim = world.trim[q];
+          if (object || (trim && !yardMarks.has(trim)) || lot || actors.has(q) || g.harbourPositions.has(q))
+            props.push(q);
         }
         if (start >= 0) sky.rect(start * tile, j * tile, (imax + 1 - start) * tile, tile);
       }
@@ -1381,7 +1833,8 @@ const Paint = (() => {
           const strength = side ? east : west;
           if (!strength) continue;
           c.globalAlpha = strength;
-          for (const q of trees) c.drawImage(treeShadow(hash(q) % 6, side), U(q) - 90, V(q) - 4);
+          for (const q of trees)
+            c.drawImage(treeShadow(canopy(g.world, q, hash(q)), side), U(q) - 90, V(q) - 4);
         }
         c.restore();
       }
@@ -1431,7 +1884,7 @@ const Paint = (() => {
           fade = q !== p && i === x(p) && j > y(p) && j <= y(p) + 2;
         if (fade) c.globalAlpha = 0.46;
         const trim = g.world.trim[q];
-        if (trim && !f) {
+        if (trim && !f && !yardMarks.has(trim)) {
           if (trim !== 'rug' && trim !== 'reeds' && trim !== 'pallet' && trim !== 'plank' && range(p, q) <= 1)
             c.globalAlpha = 0.42;
           Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
@@ -1440,6 +1893,13 @@ const Paint = (() => {
         if (k === 'h') wall(c, g, q, u - 16, v - 16);
         const lot = g.lotAt(q),
           room = lot && s.bases[lot.key];
+        if (emblems[lot?.emblem] && lot.gates.includes(q)) {
+          c.save();
+          c.translate(u, v);
+          if (i === lot.X || i === lot.X + lot.width - 1) c.rotate(Math.PI / 2);
+          c.drawImage(landmark(lot.emblem, 'gate'), -16, -16);
+          c.restore();
+        }
         if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
         if (room?.stove && lot.flue === q) {
           const lit = room.heatUntil > s.t;
@@ -1453,7 +1913,7 @@ const Paint = (() => {
               c.drawImage(
                 natural(
                   f.k,
-                  f.last && s.t - f.last < 2160 ? 6 : a % 6,
+                  f.k === 'tree' ? canopy(g.world, q, a) : f.last && s.t - f.last < 2160 ? 6 : a % 6,
                   season === 1 && g.world.roofs[q] == null
                 ),
                 u - 48,
@@ -1499,6 +1959,7 @@ const Paint = (() => {
                 range(p, q) <= 1 ||
                 (f.first && !f.items) ||
                 f.action === 'log' ||
+                f.action === 'wayfinding' ||
                 f.action === 'trade' ||
                 f.k === 'bag') &&
               (!['tree', 'rock'].includes(f.k) || hints || q === inspected)
@@ -1779,6 +2240,7 @@ const Paint = (() => {
   }
   function atlas(cv, g, local = false, terrainOnly = false) {
     const c = cv.getContext('2d'),
+      H = g.world.height,
       s = g.s;
     const mask = g.sight().mask;
     const scale = local ? 3 : 2;
@@ -1805,7 +2267,7 @@ const Paint = (() => {
                   : '#dec791'
               : k === 'r' || k === 'b'
                 ? '#bba885'
-                : colours[k];
+                : palette(g.world, p)[k];
         rect(c, colour, (i - cx) * scale, (j - cy) * scale, scale, scale);
       }
     c.globalAlpha = 1;

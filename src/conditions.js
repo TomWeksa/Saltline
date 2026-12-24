@@ -426,7 +426,7 @@ function weatherPanel() {
     '</div>';
   show(
     'weather',
-    heading('Weather & shelter', Tales.sites[G.site][0] + ' · ' + when(S.t), 'coat') +
+    heading('Weather & shelter', G.location() + ' · ' + when(S.t), 'coat') +
       split(conditions, details),
     'wide'
   );

@@ -11,6 +11,8 @@ for (const script of [
   'tales',
   'interiors',
   'districts',
+  'blueprints',
+  'north',
   'journey',
   'survival',
   'mesh',

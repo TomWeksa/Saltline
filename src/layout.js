@@ -105,7 +105,7 @@ function layoutPanel(preferred) {
     'layout',
     heading(
       'Move furniture',
-      (lot?.label || Tales.sites[G.site][0]) + ' · ' + list.length + ' nearby',
+      (lot?.label || G.location()) + ' · ' + list.length + ' nearby',
       'toolkit'
     ) +
       banner +
@@ -234,7 +234,7 @@ function unload() {
   if (!cam.buildTiles.length) note('Pick a clear tile further away or cancel to keep dragging.', 'warn');
 }
 function placeFixture(p) {
-  if (!Number.isInteger(p) || p < 0 || p >= Coast.N) return;
+  if (!Number.isInteger(p) || p < 0 || p >= G.world.ground.length) return;
   if (!G.visible(p)) return note('Explore this ground before placing.', 'warn');
   if (building !== 'relocate') return Work.build(building, p, buildingLot, buildingParts);
   if (range(S.p, p) > 1) return carryTo(p);

@@ -70,7 +70,7 @@ class World {
     this.active = new Map();
     this.away = new Map(Object.entries(players));
     this.onEvent = () => {};
-    this.coast = new Journey(shared?.seed ?? seed, shared, undefined, 3, true);
+    this.coast = new Journey(shared?.seed ?? seed, shared, undefined, Coast.generator, true);
     this.coast.s.rules ??= { peace: false, slow: false, keep: false, live: false };
     this.coast.s.rules.coop = true;
     this.coast.emit = (kind, text) => {

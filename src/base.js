@@ -14,6 +14,7 @@ Object.assign(Journey.prototype, {
     );
   },
   fixtureName(f) {
+    if (f.action === 'wayfinding') return 'Road sign';
     if (f.up) return Stock.improvements[f.k][0];
     if (f.built) return Stock.structures[f.k][0];
     if (f.k === 'chest' && f.action === 'store') return 'Supply chest';
@@ -202,7 +203,7 @@ Object.assign(Journey.prototype, {
       for (let j = 0; j < height; j++)
         for (let i = 0; i < width; i++) {
           const p = Coast.id(X + i, Y + j);
-          if (X + i < 0 || X + i >= Coast.W || Y + j < 0 || Y + j >= Coast.H) continue;
+          if (X + i < 0 || X + i >= Coast.W || Y + j < 0 || Y + j >= world.height) continue;
           if (world.roofs[p] != null && world.roofs[p] !== key) continue;
           world.buildings[p] = key;
           lot.tiles.push(p);
@@ -439,7 +440,7 @@ Object.assign(Journey.prototype, {
       for (let r = 1; r <= 48 && exits.size < wildlife.length; r++) {
         for (let y = lot.Y - r; y < lot.Y + lot.height + r; y++) {
           for (let x = lot.X - r; x < lot.X + lot.width + r; x++) {
-            if (x < 0 || x >= Coast.W || y < 0 || y >= Coast.H) continue;
+            if (x < 0 || x >= Coast.W || y < 0 || y >= this.world.height) continue;
             if (
               x > lot.X - r &&
               x < lot.X + lot.width + r - 1 &&
@@ -485,7 +486,7 @@ Object.assign(Journey.prototype, {
       lot.label +
         ' · ' +
         {
-          claim: 'Claimed at ' + Tales.sites[this.site][0],
+          claim: 'Claimed at ' + this.location(),
           shutters: 'Doors secured',
           roof: 'Roof sealed',
           insulation: 'Walls lined',

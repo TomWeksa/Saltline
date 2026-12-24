@@ -822,7 +822,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     '<header>' +
     picture(f ? containerIcon(f) : 'pack') +
     '<div>' +
-    tag(loot ? Tales.sites[G.site][0] : 'Mae · Field kit') +
+    tag(loot ? G.location() : 'Mae · Field kit') +
     '<h2>' +
     title +
     '</h2></div>' +

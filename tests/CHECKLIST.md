@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### The road north
+
+- [ ] Run `node tests/north.js`, the v3/v4 connection sweep in `tests/logic.js`, legacy district and wildlife checks and the save round trips. Confirm travel on foot from the seven works into all three bands, working gates, reachable supplies, road furniture, title slot location and survey lengths.
+- [ ] Start fresh with three seeds. From Home Quay read the road sign with one finger, mouse and keyboard. Confirm the bearing matches the world, side roads and cross-country hints are distinct, and reading a board never reveals fog, pins or interiors. Walk to the junction and use the chart selector to return. Check at minimum zoom, on a phone, in rain and at night.
+- [ ] Visit all 21 sites. Compare crests, gates, trees, regional palettes, parking bays, basins, runway, wiring and tracks. Inspect locked and unlocked manifests. Search, re-open, move the store and reload. Check origins, quality and absence of duplicate stock. Inspect the 33 refitted outposts, their original strongboxes and the first cottage roof.
+- [ ] With a dedicated host and a browser host, compare terrain and signs for two clients. Share one shipment, keep individual discoveries separate, claim a northern home and reconnect. Export and import both a 368-row save and a 584-row save with a player and dropped items in the southernmost quarter. Measure generation, memory and frame times on mobile.
+
 ### Clothing and ingredient colours
 
 - [ ] Run `node --test tests/colours.js` and `python3 tests/choices.py` in the next simulation phase. Compare the source serial and colour of a mixed batch in the preview, finished item and inventory. Check Ordinary first, protection, cancelling and changing the available stock on a small touchscreen and with a keyboard.

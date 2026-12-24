@@ -1,5 +1,5 @@
 // Run with node tests/facilities.js. No browser, installed packages or real saves needed.
-// Seed 3 gives the cottage a chair and table, the loft two exits, and the inn an owner.
+// The route and test yard use absolute positions on the v3 coast of seed 3.
 (function facilities() {
   'use strict';
   if (typeof Journey === 'undefined') require('./model');
@@ -7,7 +7,7 @@
   const { W, id, neighbours, range } = Coast;
   let passed = 0;
   function test(name, run) {
-    const g = new Journey(3);
+    const g = new Journey(3, null, undefined, 3);
     g.s.beasts = [];
     g.s.rules = { peace: true };
     run(g);

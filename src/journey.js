@@ -20,6 +20,7 @@ class Journey {
       kit: {},
       notes: [],
       explored: [],
+      landmarks: [],
       barter: {},
       standing: [0, 0, 0, 0, 0, 0, 0],
       messages: [],
@@ -72,7 +73,8 @@ class Journey {
   }
   restoreSight() {
     const s = this.s;
-    this.seen = new Uint8Array(Coast.N);
+    this.seen = new Uint8Array(this.world.ground.length);
+    s.landmarks ??= [];
     if (s.seen) {
       for (let j = 0; j < s.seen.length; j++) {
         let a = s.seen.charCodeAt(j) - 40;
@@ -80,7 +82,7 @@ class Journey {
       }
     }
   }
-  constructor(seed, old, emit = () => {}, generator = 3, worldOnly = false) {
+  constructor(seed, old, emit = () => {}, generator = Coast.generator, worldOnly = false) {
     this.emit = emit;
     const worldVersion = old ? old.worldVersion || 1 : generator;
     this.world = Coast.make(seed, worldVersion);
@@ -267,8 +269,22 @@ class Journey {
     this.emit('warn', t);
     return false;
   }
+  location(p = this.s.p) {
+    const a = North.place(this.world, p);
+    if (a) return a.name;
+    if (this.world.landmarks && Coast.y(p) < 216) return North.region(this.world, p);
+    return Tales.sites[this.world.site(p)][0];
+  }
   reveal() {
     const mask = this.recordSurvey();
+    if (this.world.landmarks) {
+      for (const a of this.world.landmarks) {
+        if (!mask[a.p] || this.s.landmarks.includes(a.n)) continue;
+        this.s.landmarks.push(a.n);
+        this.log(a.name + ' · ' + a.description, 'discovery');
+        this.gain('field', 3);
+      }
+    }
     for (const a of this.world.remote) {
       if (mask[a.p] && !this.s.explored.includes(a.n)) {
         this.s.explored.push(a.n);
@@ -276,9 +292,10 @@ class Journey {
         this.gain('field', 2);
       }
     }
+    if (this.world.landmarks && Coast.y(this.s.p) < 216) return;
     if (!this.s.visited.includes(this.site)) {
       this.s.visited.push(this.site);
-      if (this.s.steps) this.log('Reached ' + Tales.sites[this.site][0] + '.', 'discovery');
+      if (this.s.steps) this.log('Reached ' + this.location() + '.', 'discovery');
     }
   }
   create(i, h, q = 88, d = 92, w = 0, found = true) {
@@ -1291,7 +1308,13 @@ class Journey {
   // Physical access is narrower than crafting access. Use only a searched
   // container in reach, even if the rest of this building shares materials.
   openStorage(p) {
-    if (!Number.isInteger(p) || p < 0 || p >= Coast.N || Coast.range(this.s.p, p) > 1 || !this.visible(p))
+    if (
+      !Number.isInteger(p) ||
+      p < 0 ||
+      p >= this.world.ground.length ||
+      Coast.range(this.s.p, p) > 1 ||
+      !this.visible(p)
+    )
       return;
     const f = this.get(p);
     if (!f || f.lock || f.cargo || f.k === 'clothesRack' || !Array.isArray(f.items)) return;
@@ -1508,7 +1531,7 @@ class Journey {
     // counter can move again before a guest's crafting animation finishes.
     const ids = [];
     for (let z = 0; z < project.n; z++) {
-      const thing = this.create(r.i, 'Crafted at ' + Tales.sites[this.site][0], project.q, 100, 0, false);
+      const thing = this.create(r.i, 'Crafted at ' + this.location(), project.q, 100, 0, false);
       Traits.apply(thing, result);
       if (project.colour) {
         thing.colour = project.colour;
@@ -1538,7 +1561,7 @@ class Journey {
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const p = this.s.p + dx + dy * Coast.W;
-        if (p >= 0 && p < Coast.N && this.canBuild(p, lot)) sites.push(p);
+        if (p >= 0 && p < this.world.ground.length && this.canBuild(p, lot)) sites.push(p);
       }
     }
     return sites;
@@ -1550,7 +1573,7 @@ class Journey {
     return (
       Number.isInteger(p) &&
       p >= 0 &&
-      p < Coast.N &&
+      p < this.world.ground.length &&
       (!lot || this.lotAt(p) === lot) &&
       this.canAlter(p) &&
       !this.otherSurvivorAt?.(p) &&
@@ -1623,7 +1646,7 @@ class Journey {
       this.give(
         this.create(
           i,
-          'Stripped ' + f.k + ' at ' + Tales.sites[this.site][0],
+          'Stripped ' + f.k + ' at ' + this.location(),
           Math.floor(72 + 24 * this.random()),
           60 + Math.floor(this.random() * 30)
         )
@@ -1738,7 +1761,7 @@ class Journey {
     }
     this.advance(lock ? 14 : 6);
     const origin =
-      (lot && lot.key >= 200 ? this.outName(lot.key - 200) : Tales.sites[this.world.site(p)][0]) +
+      (lot && lot.key >= 200 && lot.landmark == null ? this.outName(lot.key - 200) : this.location(p)) +
       ' · ' +
       (f.relief ? 'Neighbourhood supplies' : (lot && modern ? lot.label + ' · ' : '') + Coast.names[f.k]);
     f.wet = f.relief || this.world.roofs[p] != null ? 0 : 36;
@@ -1759,6 +1782,7 @@ class Journey {
       }
       return o;
     });
+    if (f.shipment && !f.opened) North.supplies(this, f, origin);
     HistoryBook.find(this, p, f);
     f.opened = s.t;
     this.change(p, f);
@@ -1800,7 +1824,7 @@ class Journey {
     if (type === 'bush' && this.random() < this.tier('field') * 0.13) list.push('herb');
     this.advance(type === 'tree' ? 24 : type === 'pump' ? 3 : 9);
     f.last = s.t;
-    f.items = list.map((i) => this.create(i, 'Gathered at ' + Tales.sites[this.site][0], 96, 100));
+    f.items = list.map((i) => this.create(i, 'Gathered at ' + this.location(), 96, 100));
     f.wet = 28;
     this.change(p, f);
     this.gain('field');
@@ -1810,7 +1834,7 @@ class Journey {
   fill() {
     if (!this.onWater()) return this.fail('Stand at the water’s edge.');
     this.advance(3);
-    this.give(this.create('brine', 'Channel at ' + Tales.sites[this.site][0], 96, 100));
+    this.give(this.create('brine', 'Channel at ' + this.location(), 96, 100));
     this.gain('field');
     this.log('Filled a bottle with ditch water.', 'loot');
     return true;
@@ -1836,13 +1860,15 @@ class Journey {
     return this.fail('Deep water. Carry a coracle or use a bridge.');
   }
   pass(p, boat = !!this.tool('raft')) {
-    if (p < 0 || p >= Coast.N || this.world.ground[p] === 'h' || this.needsBoat(p, boat)) return false;
+    if (p < 0 || p >= this.world.ground.length || this.world.ground[p] === 'h' || this.needsBoat(p, boat))
+      return false;
     const f = this.get(p);
     return !f || ['pile', 'corpse', 'bag', 'tent'].includes(f.k);
   }
   // Flood from the current square to a clicked tile, or an accessible neighbour.
   path(to, near = false, surveyed = false) {
-    const { range, N, neighbours } = Coast;
+    const { range, neighbours } = Coast,
+      N = this.world.ground.length;
     if (!Number.isInteger(to) || to < 0 || to >= N) return null;
     const start = this.s.p,
       boat = !!this.tool('raft'),
@@ -2288,8 +2314,8 @@ class Journey {
     const home = this.lotAt(s.home);
     s.p = clear(s.home) ? s.home : (home?.tiles || Coast.neighbours(s.home)).find(clear);
     if (s.p == null) {
-      for (let i = 0; i < Coast.N; i++) {
-        const q = (this.world.start + i) % Coast.N;
+      for (let i = 0; i < this.world.ground.length; i++) {
+        const q = (this.world.start + i) % this.world.ground.length;
         if (this.pass(q, false) && !this.beast(q)) {
           s.p = q;
           break;

@@ -100,7 +100,8 @@ def legacy(p):
     assert js("p=>G.get(p).items.length===0", luggage)
     p.key("Escape")
     desk = js("""Object.values(G.world.lots).flatMap(l=>l.tiles)
-        .find(q=>G.get(q)?.k==='desk' && !G.get(q).lock && Coast.hash(S.seed ^ q ^ 0x514d)%4===0)""")
+        .find(q=>G.get(q)?.k==='desk' && G.get(q).pool && !G.get(q).lock &&
+            Coast.hash(S.seed ^ q ^ 0x514d)%4===0)""")
     shift(p, desk)
     p.tile(desk)
     p.mode("loot")
@@ -211,7 +212,7 @@ def furniture(p):
     click("title")
     p.import_save(file, 2)
     # Take four real steps in an unobstructed square inside the loft.
-    js("S.p=Coast.id(64,200); G.reveal(); play()")
+    js("() => { const loft=G.world.lots[8]; S.p=Coast.id(loft.X+4,loft.Y+3); G.reveal(); play() }")
     for i, direction in enumerate(["w","d","s","a"]):
         key(direction)
         page.wait_for_function("!cam.hero.moving && cam.hero.p===S.p")
@@ -278,7 +279,7 @@ def grid(p):
     page, js, click = p.page, p.js, p.click
     # Use an isolated strip so only the bank distance and state change.
     src, bank, nine, ten = js("""() => {
-        S.beasts=[]; S.p=Coast.id(50,30);
+        S.beasts=[]; S.p=Coast.id(50,69);
         for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=11;dx++){
             const q=S.p+dy*Coast.W+dx;
             G.world.ground[q]='g'; G.change(q,null);
@@ -387,7 +388,7 @@ def generator(p):
 def dragging(p):
     page, js = p.page, p.js
     start, end, serials, before = js("""() => {
-        S.beasts=[]; S.p=Coast.id(50,30);
+        S.beasts=[]; S.p=Coast.id(50,69);
         for(let dx=-1;dx<=3;dx++){
             const q=S.p+dx;
             G.world.ground[q]='g'; G.change(q,null);

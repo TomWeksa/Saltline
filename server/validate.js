@@ -4,7 +4,7 @@
 // field separately against the JSON encoding of the returned object.
 const record = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const index = (n) => Number.isSafeInteger(n) && n >= 0;
-const tile = (n) => index(n) && n < 104 * 7 * 92 * 4;
+
 const token = (s) => typeof s === 'string' && /^[\w-]{16,64}$/.test(s);
 const digest = (s) => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
 const name = (s, max) =>
@@ -34,6 +34,8 @@ function validate(value) {
     'Invalid world details.'
   );
   const s = d.shared;
+  const height = 92 * 4 + (s?.worldVersion >= 4 ? 216 : 0);
+  const tile = (n) => index(n) && n < 104 * 7 * height;
   expect(
     record(s) &&
       s.seed === m.seed &&

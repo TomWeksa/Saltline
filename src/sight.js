@@ -21,7 +21,7 @@ Object.assign(Journey.prototype, {
     delete s.observedWalls;
     // Store only the entered lots and packed terrain bits. Rebuild the door
     // mask from each seed, including roofless buildings and breached walls.
-    this.hiddenIndoor = new Uint8Array(Coast.N);
+    this.hiddenIndoor = new Uint8Array(world.ground.length);
     for (const lot of Object.values(world.lots)) {
       const { X, Y, width, height } = lot;
       const interior = lot.tiles.filter(
@@ -99,7 +99,8 @@ Object.assign(Journey.prototype, {
     );
   },
   recordSurvey() {
-    const { x, y, W, H, id } = Coast,
+    const { x, y, W, id } = Coast,
+      H = this.world.height,
       { s, seen } = this;
     if (!s.stationDirectory && this.radio()?.battery > 0) s.stationDirectory = true;
     const p = s.p,

@@ -42,7 +42,7 @@ function radio(g, c, context) {
     if (c.p == null) {
       if (g.radio()?.battery >= 100) return g.fail('Your handset is fully charged.');
     } else {
-      if (!Number.isInteger(c.p) || c.p < 0 || c.p >= Coast.N || !g.visible(c.p)) return false;
+      if (!Number.isInteger(c.p) || c.p < 0 || c.p >= g.world.ground.length || !g.visible(c.p)) return false;
       if (g.get(c.p)?.powerUntil > g.s.t + 9 * 1440) return g.fail('That repeater is already charged.');
     }
     return g.recharge(c.p ?? null);

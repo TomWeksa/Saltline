@@ -1,5 +1,17 @@
 'use strict';
 
+// Surveying the edge of a settlement doesn't identify it. The same rule
+// applies to a held tile, a chart destination and a marker on the map.
+function chartedLandmark(p) {
+  const place = North.place(G.world, p);
+  return place && S.landmarks?.includes(place.n) ? place : null;
+}
+
+function chartBearing(p) {
+  const steps = Coast.dist(S.p, p);
+  return steps ? North.direction(S.p, p) + ' · ' + steps + (steps === 1 ? ' step' : ' steps') : 'Here';
+}
+
 // Keep the two detail lines and the navigation row even on unvisited
 // ground. Changing the layout would shift the chart under the pointer.
 function chartDestination(p) {
@@ -18,7 +30,7 @@ function chartDestination(p) {
       '<div class="sub"><div><strong>' +
       title +
       '</strong>' +
-      tag(x(p) + ' / ' + y(p)) +
+      tag(x(p) + ' / ' + y(p) + ' · ' + chartBearing(p)) +
       tag('Explore on foot or by boat') +
       '</div>' +
       row(btn('pin', 'Pin bearing'), gate != null ? mainBtn('go', 'Walk to door') : '') +
@@ -27,18 +39,20 @@ function chartDestination(p) {
     );
   }
   const n = G.world.site(p);
+  const region = North.region(G.world, p);
+  const place = chartedLandmark(p);
   const near = G.world.remote.find((u) => G.known(u.p) && range(u.p, p) <= 6);
-  const dest = near ? G.outName(near.n) : Tales.sites[n][0];
+  const dest = place?.name || (near ? G.outName(near.n) : region || Tales.sites[n][0]);
   return (
     '<div class="sub"><div><strong>' +
-    dest +
+    escapedText(dest) +
     (S.archive.notes.some((a) => a.p === p) ? ' · Field note' : '') +
     '</strong>' +
-    tag(Tales.districts[n >> 2] + ' · ' + Coast.dist(S.p, p) + ' steps direct') +
+    tag((place && region ? region : Tales.districts[n >> 2]) + ' · ' + chartBearing(p)) +
     tag(Districts.district(G.world, p) + ' · ' + Districts.risk(G.world, p) + ' risk') +
     '</div>' +
     row(
-      G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',
+      !place && G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',
       btn('pin', 'Pin'),
       mainBtn('go', 'Walk here', p === S.p)
     ) +
@@ -52,8 +66,64 @@ function chartDestination(p) {
   );
 }
 
+function landmarkIndex(places) {
+  if (!places.length) return '';
+  return (
+    '<select id="landmarks" aria-label="Centre chart on a discovered landmark">' +
+    '<option value="" disabled selected>✦ Landmarks (' +
+    places.length +
+    ')</option>' +
+    places
+      .map(
+        ({ p, name }) =>
+          '<option value="' + p + '">' + escapedText(name) + ' · ' + chartBearing(p) + '</option>'
+      )
+      .join('') +
+    '</select>'
+  );
+}
+
+// Put the ink beneath the player, pins and notes. At a small scale the
+// compass stars and the index are enough. Add names as the chart opens up.
+function chartLandmarks(ctx, places, X, Y, scale) {
+  if (!places.length) return;
+  ctx.save();
+  ctx.fillStyle = '#e0b8ff';
+  ctx.strokeStyle = '#101e20';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.textAlign = 'center';
+  ctx.font = '15px Barlow, sans-serif';
+  const r = min(10, 5 + scale);
+  const labels = [];
+  for (const { p, name } of places) {
+    const u = X(p),
+      v = Y(p);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4,
+        length = i % 2 ? r * 0.42 : r;
+      ctx.lineTo(u + Math.cos(a) * length, v + Math.sin(a) * length);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    if (scale < 2) continue;
+    const half = ctx.measureText(name).width / 2 + 5;
+    if (labels.some((l) => Math.abs(l.u - u) < l.half + half && Math.abs(l.v - v) < 21)) continue;
+    labels.push({ u, v, half });
+    ctx.strokeText(name, u, v - 22);
+    ctx.fillText(name, u, v - 22);
+  }
+  ctx.restore();
+}
+
 function map(p = S.pin ?? S.p) {
   mapSpot = p;
+  const H = G.world.height;
+  const places = (G.world.landmarks || [])
+    .filter((l) => S.landmarks?.includes(l.n) && G.visible(l.p))
+    .sort((a, b) => Coast.dist(S.p, a.p) - Coast.dist(S.p, b.p));
   let zoom = Number($('#atlas')?.dataset.zoom) || 1;
   show(
     'map',
@@ -80,8 +150,9 @@ function map(p = S.pin ?? S.p) {
       tag('■ Visited') +
       tag('✚ Lost pack') +
       (Object.keys(S.bases).length ? '<span class="tag base-key">◆ Base</span>' : '') +
-      '<span class="tag outpost-key">■ Outpost</span><span class="tag island-key">■ Island</span></div>' +
-      '<div id="destination">' +
+      '<span class="tag outpost-key">■ Outpost</span><span class="tag island-key">■ Island</span>' +
+      landmarkIndex(places) +
+      '</div><div id="destination" aria-live="polite">' +
       chartDestination(p) +
       '</div></div>',
     'chart'
@@ -95,6 +166,7 @@ function map(p = S.pin ?? S.p) {
   Paint.atlas(source, G, false, true);
   const [out, into, fit] = $$('.chart-zoom button');
   const readout = $('.chart-zoom output');
+  const index = $('#landmarks');
   const districts = $$('.district-names span');
   const maxZoom = 12;
   const centre = { x: x(p) + 0.5, y: y(p) + 0.5 };
@@ -132,6 +204,7 @@ function map(p = S.pin ?? S.p) {
     const X = (q) => left + (x(q) + 0.5) * scale,
       Y = (q) => top + (y(q) + 0.5) * scale;
     const symbol = clamp(scale / 2, 0.45, 1);
+    chartLandmarks(ctx, places, X, Y, scale);
     ctx.scale(symbol, symbol);
     Paint.atlasMarks(
       ctx,
@@ -207,6 +280,22 @@ function map(p = S.pin ?? S.p) {
   out.onclick = () => step(1 / 1.5);
   into.onclick = () => step(1.5);
   fit.onclick = () => step(0);
+  function select(q) {
+    follow = true;
+    mapSpot = q;
+    $('#destination').innerHTML = chartDestination(q);
+  }
+  if (index) {
+    index.onchange = () => {
+      select(Number(index.value));
+      step(max(1, 3 / scale));
+    };
+    index.onblur = () => (index.selectedIndex = 0);
+    // Let the native picker handle arrows and type-ahead, including M.
+    index.onkeydown = (e) => {
+      if (e.key !== 'Escape') e.stopPropagation();
+    };
+  }
   $('.chart').addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.startsWith('Arrow')) follow = false;
@@ -288,9 +377,11 @@ function map(p = S.pin ?? S.p) {
     if (moved || e.type !== 'pointerup') return;
     const at = worldPoint(point(e));
     if (at.x < 0 || at.y < 0 || at.x >= W || at.y >= H) return;
-    follow = true;
-    mapSpot = id(floor(at.x), floor(at.y));
-    $('#destination').innerHTML = chartDestination(mapSpot);
+    // On the overview a single screen pixel can span several tiles. Snap
+    // to the centre of a star there, keeping precise selection when zoomed.
+    const marker =
+      scale < 2 && places.find(({ p }) => Math.hypot(x(p) + 0.5 - at.x, y(p) + 0.5 - at.y) * scale < 5);
+    select(marker?.p ?? id(floor(at.x), floor(at.y)));
     render();
   }
   atlas.addEventListener('pointerup', release);

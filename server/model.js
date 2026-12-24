@@ -14,6 +14,8 @@ for (const name of [
   'tales',
   'interiors',
   'districts',
+  'blueprints',
+  'north',
   'journey',
   'survival',
   'mesh',
@@ -33,7 +35,7 @@ for (const name of [
 }
 
 module.exports = runInContext(
-  `({ Journey, Coast, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
+  `({ Journey, Coast, North, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
       HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves,
       Tales, ShoreStories, Districts, Interiors, ignitionBlock })`,
   model

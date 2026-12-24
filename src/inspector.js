@@ -42,8 +42,14 @@ const TileInspector = (() => {
         : datum('Next delivery', 'In ' + Math.ceil(G.deliveryWait(f) / 60) + ' h');
     }
     if (f.action === 'trade') return datum('Standing', S.standing[f.s >> 2]);
+    if (f.action === 'wayfinding') return datum('Road sign', 'Read nearby for bearings');
     if (f.action === 'log') return datum('Notebook', S.notes.includes(f.s) ? 'Copied' : 'Unread');
     if (f.items?.length || f.action === 'store' || f.pool) {
+      if (f.shipment && !f.opened)
+        return (
+          datum('Manifest', North.cargoLabel(f), 'find') +
+          datum('Access', f.lock ? 'Locked' : 'Unsearched', f.lock ? 'warn' : 'find')
+        );
       if (f.lock) return datum('Access', 'Locked', 'warn');
       if (G.canSearchAgain(f)) return datum('Search', 'New salvage', 'find');
       if (f.pool && !f.items) return datum('Search', 'Unsearched', 'find');
@@ -91,6 +97,8 @@ const TileInspector = (() => {
         '</div>'
       );
     }
+    const region = North.region(G.world, p);
+    const place = chartedLandmark(p);
     const raw = G.world.ground[p],
       ground = Coast.labels[raw] || 'Open sea';
     const k = G.groundAt(p),
@@ -103,7 +111,7 @@ const TileInspector = (() => {
     const c = G.conditions('walk', G.climate(), undefined, p);
     const leak = roofExposure(c, p),
       needsBoat = G.needsBoat(p);
-    let facts = '',
+    let facts = place ? datum('Landmark', place.name, 'find') : region ? datum('Region', region) : '',
       hint = '',
       warning = false;
     if (b) {

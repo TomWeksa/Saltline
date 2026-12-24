@@ -25,7 +25,7 @@ Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the
 
 Open **dist/Saltline.html** in a browser with mouse or touch input. If you have the source ZIP, extract it and open **Saltline/index.html**. Either version runs locally without a server, installation or network connection. Audio starts after your first interaction.
 
-Select **New world**. Leave **World seed** blank for a fresh map. To revisit the same terrain from day one, enter a seed from **Map** or **Pause**. The seed controls the coastline, rivers, road network, forests, town locations and outlying settlements. The seven districts retain their west-to-east order and names. Risk rises as you walk north from their quays. The overall map size stays the same. Home Quay moves, with a familiar cluster of supplies, nearby buildings and a fishing pier.
+Select **New world**. Leave **World seed** blank for a fresh map. To revisit the same terrain from day one, enter a seed from **Map** or **Pause**. The seed controls the coastline, rivers, road network, forests, town locations and outlying settlements. The seven districts retain their west-to-east order and names. Risk rises as you walk north from their quays. New maps extend 216 tiles farther north and cover 728 × 584 tiles. Home Quay moves, with a familiar cluster of supplies, nearby buildings and a fishing pier.
 
 Older saves use their original terrain so that explored areas, homes, placed structures and caches stay where you left them. Start a separate world to try the new geography.
 
@@ -319,6 +319,16 @@ Use **Craft** or **Build → Choose components** to compare actual pieces by gra
 
 Automatic selection uses ordinary stock first, then the pieces with the fewest special qualities. Within each group, it picks the best effective quality. If only your special pieces remain, it can use those too. Tap **Protect** on an item or bag to reserve it for later. The preview shows when a quality has no use in this recipe. Two matching properties that give the same benefit grant it once. Separate benefits can combine.
 
+## The road north
+
+Select **Worlds → New** in an empty slot. Read **Road sign** beside the Home Quay fire. The first board gives a compass bearing and a rough distance to the local works and the next major destination. It also lists a shipment worth looking for. Road signs leave unexplored terrain hidden.
+
+Beyond the quays, the Lowlands have hedgerows, pasture and furrows. The Midlands have high streets and old housing. Watch for railway goods sheds, field hospitals, mill yards and glasshouses as you travel through the Industrial Belt. Beyond the checkpoints of the Exclusion Zone, broad roads give way to tracks in the Far North. Cross-country travel is always possible. You can take a different route home.
+
+Each new seed places all 21 destinations. They change neighbours and approaches. At a central junction, read the sign for side roads, the way back and the **Freight manifest**. It names a building, a container and the material it originally held. Hold on the container to check the label. Pack lock picks, a service key or a wrecking bar for a locked store. Northern shipments can carry two useful qualities on one piece, such as a precise, clear lens. The supplies are physical objects. A friend may already have taken them.
+
+Once you survey a central junction, open **Map** and select its star or use the landmark list to return to it. You still need to step inside each building to survey the interior. A remote bunk, a dry room and a local water source can make a good base for the next journey.
+
 ## Reading a settlement
 
 **Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the original trade. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.
@@ -333,7 +343,7 @@ Automatic selection uses ordinary stock first, then the pieces with the fewest s
 
 ## Life on the coast
 
-**Scavenge and repair.** A world has 28 main locations and 84 smaller sites on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. The most dangerous ground and best salvage are inland, especially in the east. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
+**Scavenge and repair.** New maps have 28 established towns, 84 smaller sites and 21 northern destinations on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Danger rises inland and reaches its highest level across the Far North. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
 
 **Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet components deteriorate according to their material. Condition, grade and wetness can change how well clothing insulates and weapons perform. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
 

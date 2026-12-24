@@ -364,7 +364,7 @@ const CoastLife = (() => {
     return o;
   }
   function accessible(g, p) {
-    return Number.isInteger(p) && p >= 0 && p < Coast.N && range(g.s.p, p) <= 1 && g.visible(p);
+    return Number.isInteger(p) && p >= 0 && p < g.world.ground.length && range(g.s.p, p) <= 1 && g.visible(p);
   }
   function exposed(g, p) {
     return ['u', 's'].includes(terrain(g, p));

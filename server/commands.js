@@ -5,9 +5,9 @@ const radio = require('./radio');
 const restore = require('./restore');
 const tides = require('./tides');
 
-const tile = (p) => Number.isInteger(p) && p >= 0 && p < Coast.N;
+const tile = (g, p) => Number.isInteger(p) && p >= 0 && p < g.world.ground.length;
 const owns = (o, key) => typeof key === 'string' && Object.hasOwn(o, key);
-const nearby = (g, p) => tile(p) && Coast.range(g.s.p, p) <= 1 && g.visible(p);
+const nearby = (g, p) => tile(g, p) && Coast.range(g.s.p, p) <= 1 && g.visible(p);
 
 // Only accept intent and identifiers. The active Journey selects and charges
 // all ingredients, checks capacity, rolls outcomes, and owns the clock.
@@ -58,9 +58,9 @@ function execute(g, c, context) {
     case 'radio':
       return radio(g, c, context);
     case 'step':
-      return tile(p) && g.step(p);
+      return tile(g, p) && g.step(p);
     case 'attack':
-      return tile(p) && g.visible(p) && g.attack(g.beast(p));
+      return tile(g, p) && g.visible(p) && g.attack(g.beast(p));
     case 'work':
       return work(g, c);
     case 'home': {
@@ -84,7 +84,7 @@ function execute(g, c, context) {
       g.emit('info', s.stealth ? 'Moving quietly' : 'Walking normally');
       return true;
     case 'pin':
-      if (p !== null && !tile(p)) return false;
+      if (p !== null && !tile(g, p)) return false;
       s.pin = p;
       return true;
     case 'cast':

@@ -5,7 +5,8 @@
   if (typeof Journey === 'undefined') require('./model');
   const assert = require('node:assert/strict');
   const { id, W, range } = Coast;
-  const game = new Journey(423);
+  // The two encounter coordinates below straddle the v3 shoreline.
+  const game = new Journey(423, null, undefined, 3);
   const positions = (g) => g.s.beasts.map((b) => b.p);
   const reload = (g) => {
     const save = JSON.parse(JSON.stringify(g.snapshot()));

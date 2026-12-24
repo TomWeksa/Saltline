@@ -168,7 +168,13 @@ function save() {
   const good = write('save' + slot, G.snapshot());
   if (good) {
     write('last', slot);
-    write('info' + slot, { t: S.t, site: G.site, sites: S.visited.length + S.explored.length, seed: S.seed });
+    write('info' + slot, {
+      t: S.t,
+      site: G.site,
+      place: G.location(),
+      sites: S.visited.length + S.explored.length + S.landmarks.length,
+      seed: S.seed,
+    });
   } else if (canSave) note('Browser storage unavailable. Export a save from the pause menu.', 'warn');
   canSave = good;
 }
@@ -320,7 +326,7 @@ function title() {
         ? '<div class="caption">Day ' +
           day(slotInfo.t) +
           ' &nbsp; · &nbsp; ' +
-          Tales.sites[slotInfo.site][0] +
+          escapedText(slotInfo.place || Tales.sites[slotInfo.site][0]) +
           '</div>'
         : '') +
       '</div>' +
@@ -345,7 +351,7 @@ function slots() {
       '<div class="save">' +
       tag('0' + n) +
       '<div><strong>' +
-      (v ? Tales.sites[v.site][0] : 'Empty world') +
+      (v ? escapedText(v.place || Tales.sites[v.site][0]) : 'Empty world') +
       '</strong>' +
       tag(v ? 'Day ' + day(v.t) + ' · ' + v.sites + ' places' : 'Ready to explore') +
       '</div>' +
@@ -367,7 +373,7 @@ function setup(n = slotChoice, reset = false) {
     'setup',
     heading('New world', 'Slot 0' + n + '  /  Sandbox') +
       text(
-        'Start at Home Quay. Head north through the terraces to the works for better salvage and tougher wildlife. Leave the seed blank for a new coast.'
+        'Start at Home Quay. Read the road sign for a route north to the works, the Exclusion Zone and the Far North. Leave the seed blank to shuffle the destinations.'
       ) +
       line(
         '<label for="worldSeed">World seed</label>',
@@ -588,7 +594,11 @@ function guide() {
       'Search a generator at a substation or machine shop. Choose Move or repair. Repairs need a gear set, two wires and machine oil. Fit a battery bank within nine tiles and run the generator on charcoal. Place a machine within nine tiles of the bank. Dotted lines show possible connections before placement.',
     ],
     [
-      'Into the hills',
+      'Inland roads',
+      'In new worlds, read the road sign at any quay for the next works and an inland destination. At the works, follow the roads to the industrial belt. The Exclusion Zone and the Far North lie beyond. Reach the central junction to chart a place. You can then select it on the map. The signs give approximate distances. Bridges, detours and bad weather can add hours.',
+    ],
+    [
+      'Inland risks',
       'Follow the roads north from a quay. The risk beside your minimap reflects the country around you. Hounds follow roads and boar forage in scrub. Moving quietly helps you slip past. Inland, search machine shops for bearings and control rooms for electronics. Choose the book beside the minimap inside a building to read its history. Find it again under Journal → Coast.',
     ],
     [
@@ -708,9 +718,13 @@ function paintHud() {
     effectAlert(effects.counts) +
     '</div>';
   $('#place').innerHTML =
-    tag(Tales.districts[G.zone]) +
+    tag(North.region(G.world, S.p) || Tales.districts[G.zone]) +
     '<b>' +
-    (G.vicinity() ? G.outName(G.vicinity().n) : Tales.sites[d][0]) +
+    (G.vicinity()
+      ? G.outName(G.vicinity().n)
+      : G.world.landmarks && y(S.p) < 216
+        ? chartedLandmark(S.p)?.name || G.lotAt()?.label || Tales.districts[G.zone] + ' uplands'
+        : Tales.sites[d][0]) +
     '</b><small class="risk' +
     (Coast.danger(G.world, S.p) >= 4 ? ' elevated' : '') +
     '">' +
@@ -795,16 +809,19 @@ function paintHud() {
   }
   const a = S.pin;
   const here = G.lotAt();
+  const board = G.world.landmarks && !building && !route.length ? G.near('wayfinding', 1)?.[0] : null;
   const signs =
-    here?.phase && S.entered[here.key]
-      ? btn(
-          'traces:' + here.key,
-          svg('book') + '<span>' + here.label + '</span>' + svg('next'),
-          'pin trace-button',
-          false,
-          'Read building history'
-        )
-      : '';
+    board != null
+      ? btn('act:' + board, svg('pin') + '<span>Road sign</span>' + svg('next'), 'pin trace-button')
+      : here?.phase && S.entered[here.key]
+        ? btn(
+            'traces:' + here.key,
+            svg('book') + '<span>' + here.label + '</span>' + svg('next'),
+            'pin trace-button',
+            false,
+            'Read building history'
+          )
+        : '';
   $('#hint').innerHTML =
     signs +
     (a == null
@@ -813,7 +830,8 @@ function paintHud() {
           'unpin',
           svg('pin') +
             (G.seen[a]
-              ? Tales.sites[G.world.site(a)][0]
+              ? chartedLandmark(a)?.name ||
+                (G.world.landmarks && y(a) < 216 ? North.region(G.world, a) : Tales.sites[G.world.site(a)][0])
               : G.stationBearing(a) != null
                 ? Tales.sites[G.stationBearing(a)][0]
                 : 'Bearing') +
@@ -1332,6 +1350,7 @@ function story(n) {
 // Entry records are already persistent survey data. Keep the original
 // observation available even after the furniture is gone or the lot rebuilt.
 function tracePlace(lot) {
+  if (lot.landmark != null) return G.world.landmarks[lot.landmark].name;
   return lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[Math.floor(lot.key / 4)][0];
 }
 function traceStatus(lot) {
@@ -1491,7 +1510,14 @@ function journal(where = 'status', z = G.zone) {
         ) +
         section(
           'This world',
-          line('Places visited', S.visited.length + S.explored.length + ' / 112') +
+          line(
+            'Places visited',
+            S.visited.length +
+              S.explored.length +
+              S.landmarks.length +
+              ' / ' +
+              (112 + (G.world.landmarks?.length || 0))
+          ) +
             line('Steps', S.steps) +
             line('Searches', S.searches) +
             line('Items crafted', S.crafted) +
@@ -1540,7 +1566,7 @@ function journal(where = 'status', z = G.zone) {
             picture(structures[f.k][1]) +
               '<span>' +
               Paint.here(G, p) +
-              tag(Tales.sites[G.world.site(p)][0] + ' · ' + x(p) + ' / ' + y(p)) +
+              tag(G.location(p) + ' · ' + x(p) + ' / ' + y(p)) +
               '</span>' +
               tag(G.visible(p) ? G.status(p) : 'Unexplored') +
               svg('next'),
@@ -1625,6 +1651,7 @@ function interact(p, direct = false) {
   if (f.action === 'bed' || ['chair', 'sofa', 'table'].includes(f.k)) return bedMenu(p);
   if (f.action === 'bench') return recipeList(false, null, 'All');
   if (f.action === 'trade') return trade(f.s >> 2);
+  if (f.action === 'wayfinding') return showWayfinding(p);
   if (f.action === 'log') {
     if (Coop.active) return Coop.open(p, true);
     G.record(p);
@@ -1641,7 +1668,7 @@ function interact(p, direct = false) {
   if (!finish()) inventory(0, p);
 }
 function beginWalk(p) {
-  if (p < 0 || p >= Coast.N) return;
+  if (p < 0 || p >= G.world.ground.length) return;
   if (!G.visible(p)) {
     const gate = G.entrance(p);
     if (gate == null) return note('Uncharted ground. Move closer to survey it.', 'warn');
@@ -1656,7 +1683,7 @@ function beginWalk(p) {
   if (HistoryBook.focus(p)) return;
   if (range(S.p, p) <= 1 && CoastLife.context(G, p)) return CoastLife.menu();
   if (G.lotAt()?.flue === p && G.baseAt()?.stove) return basePanel('stoke');
-  if (p < 0 || p >= Coast.N) return;
+  if (p < 0 || p >= G.world.ground.length) return;
   const b = G.beast(p),
     act = b || Paint.interactive(G.get(p));
   if (act && range(S.p, p) <= (b ? max(1, G.stat('reach')) : 1)) {
@@ -1802,6 +1829,13 @@ function showIntro() {
     tag('Lampwick  /  Home Quay') +
       '<h2>The bank broke</h2>' +
       para(Tales.intro) +
+      (G.world.landmarks
+        ? text(
+            'The road sign by the quay points inland. Beyond the works lies ' +
+              G.world.landmarks[0].name +
+              '.'
+          )
+        : '') +
       text(
         'Live here for as many seasons as you like. ' +
           (S.rules?.live ? 'The live clock pauses in menus.' : 'Time moves when you do.')
@@ -1846,7 +1880,7 @@ function importSave() {
         !Number.isInteger(data.s.seed) ||
         !Number.isInteger(data.s.p) ||
         data.s.p < 0 ||
-        data.s.p >= Coast.N
+        data.s.p >= Coast.W * Coast.heightFor(data.s.worldVersion)
       )
         throw Error();
       const test = new Journey(data.s.seed, data.s);
@@ -1856,7 +1890,7 @@ function importSave() {
       other = data.s;
       show(
         'import',
-        heading('Import world', 'Day ' + test.day + ' · ' + Tales.sites[test.site][0]) +
+        heading('Import world', 'Day ' + test.day + ' · ' + test.location()) +
           text('Select a slot. Importing replaces its current save.') +
           row(
             ...[1, 2, 3].map((n) => btn('restore:' + n, 'Slot ' + n + (info(n) ? ' · Replace' : ' · Empty')))
