@@ -17,6 +17,12 @@ const TileInspector = (() => {
     const grid = G.powerInfo(f.k, p, f);
     if (grid) {
       let info = datum('Power', grid.label, grid.online ? 'good' : 'warn');
+      if (f.k === 'charger') {
+        for (const socket of [1, 2]) {
+          const o = f.items.find((a) => a.socket === socket);
+          info += datum('Slot ' + socket, o ? cellLevel(o) : 'Empty');
+        }
+      }
       if (f.k === 'heater' && f.on && f.active) {
         const lot = G.lotAt(p);
         info += datum('Heat reach', lot && G.enclosed(lot) ? 'Whole building' : 'Five tiles', 'good');

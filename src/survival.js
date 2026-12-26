@@ -77,6 +77,38 @@ const Almanac = (() => {
   function heaterReady(charge, minutes = 1, f) {
     return charge + 1e-10 >= (minutes * heaterDraw(f)) / 60;
   }
+  const cellUnits = 6;
+  function chargingCells(f) {
+    return (f?.items || []).filter(
+      (o) => o.i === 'cell' && (o.socket === 1 || o.socket === 2) && o.d > 0 && Stock.cellCharge(o) < 100
+    );
+  }
+  function socketDraw(f) {
+    return 1 + (f?.bonuses?.chargeSpeed || 0) / 100;
+  }
+  function chargerDraw(f) {
+    return chargingCells(f).length * socketDraw(f);
+  }
+  // Split a limited supply equally. Serving the fullest cell first lets
+  // the other socket use its leftover share without exceeding its own rate.
+  function chargeCells(f, cells, available, minutes, preview) {
+    const limit = (minutes * socketDraw(f)) / 60;
+    let used = 0;
+    for (let i = 0; i < cells.length; i++) {
+      const o = cells[i];
+      const before = Stock.cellCharge(o);
+      const room = ((100 - before) * cellUnits) / 100;
+      const share = Math.max(0, available - used) / (cells.length - i);
+      const units = Math.min(limit, room, share);
+      used += units;
+      if (preview) {
+        preview[o.socket] = (units * 100 * 60) / (cellUnits * minutes);
+      } else if (units > 0) {
+        o.cellCharge = room - units < 1e-10 ? 100 : before + (100 * units) / cellUnits;
+      }
+    }
+    return used;
+  }
   function unitLabel(amount) {
     const n = Number(amount.toFixed(2));
     return n ? n + (n === 1 ? ' unit' : ' units') : '<0.01 units';
@@ -176,6 +208,9 @@ const Almanac = (() => {
     storedCharge,
     heaterReady,
     heaterDraw,
+    chargingCells,
+    chargerDraw,
+    chargeCells,
     turbineFactor,
     heaterRange: 5,
     unitLabel,
@@ -335,7 +370,7 @@ Object.assign(Journey.prototype, {
   powerInfo(k, p, f = null) {
     const { machineDraw } = Almanac;
     const cost = machineDraw[k];
-    if (!cost && !['battery', 'solar', 'windmill', 'heater', 'machinery'].includes(k)) return null;
+    if (!cost && !['battery', 'solar', 'windmill', 'heater', 'charger', 'machinery'].includes(k)) return null;
     if (!f && this.get(p)?.k === k) f = this.get(p);
     if (k === 'machinery' && (f ? !f.built : !!this.get(p))) return null;
     const links = this.gridSites(p).filter((q) => {
@@ -343,7 +378,7 @@ Object.assign(Journey.prototype, {
       const station = this.get(q);
       if (!station) return false;
       if (k === 'machinery') return station.k === 'battery';
-      return machineDraw[station.k] || ['battery', 'windmill', 'solar', 'heater', 'relay'].includes(station.k)
+      return machineDraw[station.k] || ['battery', 'windmill', 'solar', 'heater', 'charger', 'relay'].includes(station.k)
         || (station.k === 'machinery' && station.built);
     });
     const result = (online, label, detail) => ({ online, label, links, detail });
@@ -395,6 +430,13 @@ Object.assign(Journey.prototype, {
       return { ...result(ready, label, banks + action), ...plan };
     }
     const supply = (live ? 'Live generation · ' + units(input) + ' units/h. ' : '') + battery;
+    if (k === 'charger') {
+      const { online, rates } = this.tickGrid(1, climate, { p, f, charger: true });
+      const count = f?.items?.length || 0;
+      const full = count && f.items.every((o) => Stock.cellCharge(o) >= 100);
+      const state = full ? 'Charged' : !online ? 'No power' : rates[1] || rates[2] ? 'Charging' : 'Ready';
+      return { ...result(online, state + ' · ' + count + '/2', supply), rates };
+    }
     if (k === 'heater') {
       const on = f?.on !== false;
       const draw = Almanac.heaterDraw(f);
@@ -538,9 +580,14 @@ Object.assign(Journey.prototype, {
       f.dryUntil = through;
     }
   },
-  // The inspector previews one minute in the same installation order as
-  // the world. Retain shared bank identities in the preview so the first
-  // heater can claim a finite charge without spending real energy.
+  chargerRates(p) {
+    const f = this.get(p);
+    if (f?.k !== 'charger') return { 1: 0, 2: 0 };
+    return this.tickGrid(1, this.climate(), { p, f, charger: true }).rates;
+  },
+  // The inspector previews one minute in the same order as the world.
+  // Retain shared bank identities in the preview. Only copies can lose
+  // charge, and portable cells report rates without changing state.
   tickGrid(dt, climate, preview = null) {
     const copies = preview && new Map();
     const banksAt = (p) => {
@@ -567,27 +614,50 @@ Object.assign(Journey.prototype, {
       }
       if (rate > 0) sources.push({ p, rate, banks: banksAt(p) });
     }
-    const heaters = [];
-    const sites = this.structures('heater');
-    // A proposed heater joins the end of the queue, just as it will when built.
-    if (preview && !sites.includes(preview.p)) sites.push(preview.p);
-    for (const p of sites) {
-      const f = !preview ? this.get(p) : p === preview.p ? { ...preview.f, on: true } : { ...this.get(p) };
-      f.active = false;
-      if (!f.on) continue;
-      const incoming = sources.filter((source) => this.gridLinked(p, source.p));
-      heaters.push({ p, f, incoming, banks: banksAt(p) });
+    // Heating takes priority. A proposed fixture joins the end of its
+    // own queue, as it will when built or set down after a move.
+    const loads = [];
+    for (const kind of ['heater', 'charger']) {
+      const charger = kind === 'charger';
+      if (charger && preview && !preview.charger) break;
+      const sites = this.structures(kind);
+      const inspecting = preview && !!preview.charger === charger;
+      if (inspecting && !sites.includes(preview.p)) sites.push(preview.p);
+      for (const p of sites) {
+        const target = inspecting && p === preview.p;
+        const f = target ? { ...preview.f, on: true } : this.get(p);
+        let cells;
+        if (charger) {
+          cells = Almanac.chargingCells(f);
+          if (!cells.length && !target) continue;
+          cells.sort((a, b) => Stock.cellCharge(b) - Stock.cellCharge(a));
+        } else {
+          if (!preview) f.active = false;
+          if (!f.on) continue;
+        }
+        const incoming = sources.filter((source) => this.gridLinked(p, source.p));
+        loads.push({ f, incoming, banks: banksAt(p), cells, target });
+      }
     }
-    for (let remaining = dt; remaining > 0 && (sources.length || heaters.length); ) {
-      const step = heaters.length ? Math.min(1, remaining) : remaining;
+    for (let remaining = dt; remaining > 0 && (sources.length || loads.length); ) {
+      const step = loads.length ? Math.min(1, remaining) : remaining;
       remaining -= step;
       for (const source of sources) source.left = (source.rate * step) / 60;
-      for (const { p, f, incoming, banks } of heaters) {
+      for (const { f, incoming, banks, cells, target } of loads) {
         const generation = incoming.reduce((sum, source) => sum + source.left, 0);
-        f.active = Almanac.heaterReady(generation + Almanac.reserve(banks), step, f);
-        if (preview && p === preview.p) return f.active;
-        if (!f.active) continue;
-        let need = (step * Almanac.heaterDraw(f)) / 60;
+        const available = generation + Almanac.reserve(banks);
+        let need;
+        if (cells) {
+          const rates = preview && { 1: 0, 2: 0 };
+          need = Almanac.chargeCells(f, cells, available, step, rates);
+          if (target) return { online: available > 1e-10, rates };
+        } else {
+          const active = Almanac.heaterReady(available, step, f);
+          if (target) return active;
+          if (!preview) f.active = active;
+          if (!active) continue;
+          need = (step * Almanac.heaterDraw(f)) / 60;
+        }
         for (const source of incoming) {
           const used = Math.min(source.left, need);
           source.left -= used;

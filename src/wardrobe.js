@@ -47,22 +47,27 @@ class Wardrobe {
   racks() {
     return [...this.stores].filter(([, f]) => f.k === 'clothesRack');
   }
-  // Hanging or packing a single item is independent of changing clothes.
-  // Use ordinary transfer rules, including nested capacity and carry mass.
-  transfer(n, rack, hang) {
-    const g = this.g,
-      fresh = new Wardrobe(g),
-      piece = fresh.pieces.get(n);
-    const f = fresh.stores.get(rack);
+  // Use the same size and weight checks for each button and its actual move.
+  transferError(n, rack, hang) {
+    const piece = this.pieces.get(n);
+    const f = this.stores.get(rack);
     if (!piece || f?.k !== 'clothesRack' || hang === (piece.p === rack))
-      return g.fail('These clothes are out of reach.');
-    const { o, p } = piece,
-      source = fresh.stores.get(p);
+      return 'These clothes are out of reach.';
+    if (hang && f.items.length >= Stock.rackCapacity) return 'The rack is full.';
+    const g = this.g;
+    const from = this.stores.get(piece.p)?.items ?? g.s.bag;
+    return g.moveError(piece.o, hang ? null : g.equipped('bag'), from, hang ? f.items : g.s.bag);
+  }
+  transfer(n, rack, hang) {
+    const g = this.g;
+    const fresh = new Wardrobe(g);
+    const error = fresh.transferError(n, rack, hang);
+    if (error) return g.fail(error);
+    const { o, p } = fresh.pieces.get(n);
+    const source = fresh.stores.get(p);
+    const f = fresh.stores.get(rack);
     const from = source ? source.items : g.s.bag;
-    if (hang && f.items.length >= Stock.rackCapacity) return g.fail('The rack is full.');
-    if (!hang && !g.fits(o, from)) return g.fail('Over the carry limit.');
-    const bag = hang ? null : g.roomFor(o, from);
-    if (!hang && !bag) return g.fail('No space in your equipped bag.');
+    const bag = hang ? null : g.equipped('bag');
     if (!g.moveItem(o, bag, from, hang ? f.items : g.s.bag)) return false;
     delete o.deposited;
     if (source) g.change(p, source);

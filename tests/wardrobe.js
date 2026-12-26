@@ -258,6 +258,7 @@
     assert.equal(f.items.length, 4);
     assert.equal(w.racks().find(([q]) => q === p)?.[1], f);
     const before = inventory(g, f);
+    assert.match(w.transferError(coat.n, p, true), /full/i);
     assert(!w.transfer(coat.n, p, true));
     const change = { ...w.current(), body: Wardrobe.ref(spare[0]) };
     const overflow = { ...change, feet: null };
@@ -347,6 +348,7 @@
     for (const o of [socks, wood]) assert(g.give(o));
     assert.equal(socks.bagId, pack.n);
     const w = new Wardrobe(g, p);
+    assert.equal(w.transferError(socks.n, p, true), '');
     assert(!w.transfer(wood.n, p, true));
     assert(!w.transfer(pack.n, p, true));
     assert(!g.stash(p, wood));
@@ -376,8 +378,34 @@
         g.s.bag.push({ ...item(g, 'fish'), bagId: b.n, catchGrams: 250, catchMl: capacity - used });
     }
     const full = inventory(g, f);
+    assert.match(new Wardrobe(g, p).transferError(knit.n, p, false), /more space/i);
     assert(!w.transfer(knit.n, p, false));
     assert.equal(inventory(g, f), full);
+    // The same peg can be worn without passing through a full bag.
+    assert(w.exchange(knit.n, p, 0));
+    assert.equal(g.equipped('body'), knit);
+    assert.equal(knit.w, 70);
+  });
+
+  test('A rack can still swap two matching garments when the bag is on the ground', () => {
+    const g = game();
+    const p = g.s.p + 1;
+    const f = rack(g, p);
+    const coat = g.equipped('body');
+    const knit = item(g, 'cardigan', 48);
+    assert(g.give(knit));
+    assert(new Wardrobe(g).transfer(knit.n, p, true));
+    assert(g.drop(g.equipped('bag')));
+    const w = new Wardrobe(g, p);
+    const before = inventory(g, f);
+    assert.match(w.transferError(knit.n, p, false), /equip a bag/i);
+    assert(!w.transfer(knit.n, p, false));
+    assert.equal(inventory(g, f), before);
+    assert(w.exchange(knit.n, p, coat.n));
+    assert.equal(g.equipped('body'), knit);
+    assert.equal(knit.w, 48);
+    assert.deepEqual(f.items, [coat]);
+    assert(!g.equipped('bag'));
   });
 
   test('Dragging a loaded rack through rain and reloading in transit keeps the same clothes', () => {

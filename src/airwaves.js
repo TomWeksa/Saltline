@@ -251,8 +251,7 @@ const Airwaves = (() => {
       g.drawPower(g.s.p, 1);
     } else {
       const cell = g.ingredients({ cell: 1 })?.[0];
-      if (!cell) return;
-      g.remove(cell);
+      if (!g.drainCell(cell)) return g.fail('Fit a fully charged dry cell.');
     }
     o.power = 100;
     g.advance(3);

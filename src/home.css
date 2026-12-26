@@ -195,3 +195,52 @@
   height: 28px;
   width: 28px;
 }
+
+/* The charger shares the tent's numbered attachment slots. */
+.charger-panel .home-slots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.charger-panel .cell-slot {
+  --level: #db9476;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 12px 5px 9px;
+}
+.cell-slot:not(.full) img {
+  opacity: 0.32;
+  filter: grayscale(1);
+}
+.cell-slot.charging {
+  --level: var(--gold);
+}
+.cell-slot.ready {
+  --level: var(--good);
+}
+.charger-panel .cell-slot.full {
+  border-bottom-color: var(--level);
+}
+.cell-slot.full strong {
+  color: var(--level);
+}
+.cell-slot strong {
+  font: 600 20px/1.1 'Barlow Condensed', sans-serif;
+}
+.cell-slot button {
+  margin-top: 5px;
+  min-height: 42px;
+  width: min(144px, 100%);
+  padding: 6px;
+}
+.cell-gauge {
+  height: 8px;
+  width: min(144px, 88%);
+  background: #081516;
+  outline: 1px solid #506967;
+  margin: 3px 0;
+}
+.cell-gauge i {
+  display: block;
+  background: var(--level);
+  height: 100%;
+}

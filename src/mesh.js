@@ -309,11 +309,11 @@ Object.assign(Journey.prototype, {
     const portable = p == null,
       set = portable ? this.radio() : this.get(p);
     if (!set || (!portable && (set.k !== 'relay' || Coast.range(p, this.s.p) > 1))) return false;
+    if (portable && set.battery >= 100) return this.fail('That handset is charged.');
     if (!portable && set.powerUntil > this.s.t + 9 * 1440) return this.fail('That repeater is charged.');
     if (!this.drawPower(p ?? this.s.p, 6)) {
       const cell = this.ingredients({ cell: 1 });
-      if (!cell) return this.fail('Use a dry cell, live power or six stored units.');
-      this.remove(cell[0]);
+      if (!this.drainCell(cell?.[0])) return this.fail('Use a full dry cell, live power or six stored units.');
     }
     if (portable) set.battery = 100;
     else set.powerUntil = this.s.t + 14400;
@@ -594,6 +594,13 @@ Object.assign(Journey.prototype, {
   status(p) {
     const f = this.get(p);
     if (!f) return '';
+    if (f.k === 'charger') {
+      const levels = [1, 2].map((n) => {
+        const o = f.items.find((a) => a.socket === n);
+        return o ? Math.floor(Stock.cellCharge(o)) + '%' : 'empty';
+      });
+      return this.powerInfo(f.k, p, f).label + ' · ' + levels.join(' / ');
+    }
     if (f.items?.length) return f.items.length + ' stored';
     if (f.k === 'garden')
       return f.crop

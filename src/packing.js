@@ -19,6 +19,7 @@ const CrewPacking = (() => {
       o.lit,
       o.displaySlot,
       o.studied,
+      o.cellCharge,
       o.waterMl,
       o.liquid,
     ];

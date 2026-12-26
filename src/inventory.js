@@ -245,6 +245,7 @@ function itemRow(o, items, count = 0) {
     info.push('Equipped · ' + caps(defs[o.i].slot));
   else if (allCarried) info.push(itemPlace(o, items));
   if (o.folded) info.push('Folded sample');
+  if (o.i === 'cell') info.push(cellLevel(o));
   if (itemSort === 'spoil' && defs[o.i].hours) {
     const left = spoilMinutes(o, items === S.bag ? null : G.get(lootP));
     info.push(!left ? 'Spoiled' : left < 60 ? left + ' min left' : Math.floor(left / 60) + ' h left');
@@ -305,6 +306,14 @@ function itemActions(o, f) {
     const label = error || (into ? verb + ' → ' + (escapedText(containerLabel(into)) || bagName(into)) : verb);
     const repack = o.bagId || f.items.some((a) => a !== o && G.isBag(a));
     return row(actions, takeButton('take:' + o.n, label, !!error), repack ? move : '');
+  }
+  if (o.i === 'cell' && o.d && Stock.cellCharge(o) < 100 && !G.reserved(o)) {
+    const station = G.nearby(1).find(([p, fixture]) => fixture.k === 'charger' && G.chargerAt(p) && fixture.items.length < 2);
+    if (station) {
+      const [p, fixture] = station;
+      const socket = fixture.items.some((a) => a.socket === 1) ? 2 : 1;
+      actions += mainBtn('insertCell:' + p + ':' + socket + '-' + o.n, 'Charge in slot ' + socket);
+    }
   }
   if (['radio', 'laptop', 'phone'].includes(o.i)) actions += mainBtn('radio', 'Open radio');
   if (o.i === 'rod') actions += mainBtn('shore', 'Fishing');
@@ -642,6 +651,7 @@ function inventory(
     f = loot ? G.get(p) : null;
   if (loot && (!f?.items || f.cargo)) return play();
   if (f?.k === 'clothesRack') return Clothes.open(p);
+  if (f?.k === 'charger') return chargerPanel(p);
   if (f) G.freshen(f);
   lootP = p;
   const bag = scope ? G.item(scope) || f?.items.find((a) => a.n === scope) : null;

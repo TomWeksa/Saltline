@@ -179,6 +179,7 @@ const Work = (() => {
         'phone',
         'circuit',
         'cell',
+        'charger',
         'battery',
         'solar',
         'relay',

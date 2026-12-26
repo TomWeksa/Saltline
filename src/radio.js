@@ -380,7 +380,7 @@ function mesh(page = 'mail', target = null) {
       'radio',
       header +
         text(
-          'The display is dark. Recharge with a dry cell, a live supply or six units of stored power. Your messages are saved.'
+          'The display is dark. Recharge with a full dry cell, a live supply or six stored units. Refill flat cells at a battery charger. Your messages are saved.'
         ) +
         row(mainBtn('charge', 'Recharge'), Restoration.radioButton()),
       'compact'

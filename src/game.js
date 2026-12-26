@@ -503,7 +503,7 @@ function guide() {
     ],
     [
       'Change clothes',
-      'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. Hang four pieces on a rack. Swap one for a worn garment on the same peg. The blue droplet fills as clothing gets wet. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
+      'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. A rack holds four pieces. Choose Hang beside a packed garment, Swap to exchange a worn layer on the same peg, or To bag to pack it. The blue droplet fills as clothing gets wet. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
     ],
     [
       'Material qualities',
@@ -587,7 +587,7 @@ function guide() {
     ],
     [
       'Enduring workshops',
-      'Mount solar arrays and wind turbines on outer walls. The whole building shares their power. Surplus charges indoor battery banks. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
+      'Mount solar arrays and wind turbines on outer walls. The whole building shares their power. Surplus charges indoor battery banks. A battery charger refills two portable cells. Each takes six hours on a steady supply. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
     ],
     [
       'Survive',
@@ -1062,6 +1062,7 @@ function itemDesc(o, f = null) {
       : '') +
     (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
     (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
+    (o.i === 'cell' ? line('Charge', cellLevel(o)) : '') +
     strength(o) +
     '</div>' +
     (a.slot
@@ -1771,7 +1772,8 @@ function interact(p, direct = p === Trail.arrived()) {
     return;
   }
   if (G.isHearth(f) && !(direct && f.items?.length)) return firePanel(p);
-  if (f?.k === 'clothesRack' && direct) return Clothes.open(p);
+  if (f?.k === 'clothesRack') return Clothes.open(p);
+  if (f?.k === 'charger') return chargerPanel(p);
   if (direct && f?.items?.length && HomeLife.capacity(f)) {
     if (Coop.active) return Coop.open(p);
     G.freshen(f);
@@ -2593,6 +2595,7 @@ document.addEventListener('click', (e) => {
       'loot',
       'rest',
       'structure',
+      'charger',
       'effects',
       'clothes',
       'base',

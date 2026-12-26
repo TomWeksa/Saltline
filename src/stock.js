@@ -104,7 +104,7 @@ const Stock = (() => {
     ['charcoal', 'Charcoal', 'wood', 180, 350, 'For purifying filters and cook fires.'],
     ['spring', 'Coil spring', 'steel', 150, 160, 'Strong enough to trip a trap.'],
     ['oil', 'Machine oil', 'liquid', 275, 300, 'Holds back rust on working parts.'],
-    ['cell', 'Dry cell', 'electrical', 185, 135, 'A little power left in the core.'],
+    ['cell', 'Dry cell', 'electrical', 185, 135, 'Powers portable equipment. Top up a flat or partly charged cell in a battery charger. Recipes need a full cell.'],
     ['parts', 'Gear set', 'steel', 490, 350, 'Teeth salvaged from a small gearbox.'],
     ['circuit', 'Control board', 'electrical', 190, 310, 'Sensitive to salt. Keep it dry.'],
     ['filter', 'Carbon filter', 'fibre', 210, 425, 'An insert for a respirator or a clean water supply.'],
@@ -1118,6 +1118,12 @@ const Stock = (() => {
       { accumulator: 1, cable: 1, scrap: 2 },
       'Place indoors. Stores up to 60 units for the whole building. Add more banks to increase total capacity.',
     ],
+    charger: [
+      'Battery charger',
+      'charger',
+      { circuit: 1, wire: 2, scrap: 1, rubber: 1 },
+      'Two slots for portable dry cells. Uses live generation and connected battery banks. Each flat cell needs six units and takes six hours at full power.',
+    ],
     kiln: [
       'Brick kiln',
       'brickwork',
@@ -1299,6 +1305,8 @@ const Stock = (() => {
       return Math.round(base * quality(o)) + bonus;
     return k === 'kg' ? base + bonus : base;
   }
+  // Cells in older saves were single-use and always carried a full charge.
+  const cellCharge = (o) => clamp(o.cellCharge ?? 100);
   const wearRate = (o) => Math.max(0, 1 - (o.bonuses?.durability || 0) / 100);
   const nutrition = (o, k, scale = 1) => (defs[o.i][k] || 0) * scale + (o.bonuses?.[k] || 0);
   const hours = (o) => (defs[o.i].hours || 0) * (1 + (o.bonuses?.fresh || 0) / 100);
@@ -1482,6 +1490,7 @@ const Stock = (() => {
     hours,
     burnMinutes,
     chargeCost,
+    cellCharge,
     dryMass,
     waterproof,
     rainShell,

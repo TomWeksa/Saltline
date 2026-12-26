@@ -1321,6 +1321,40 @@ const Icons = (() => {
         box(Iron[4], 10, 24, 3, 2);
       });
     },
+    charger() {
+      layer(() => {
+        line(Tar[2], 19, 7, 22, 2, 26, 2, 29, 5, 29, 14, 26, 17);
+        line(Iron[3], 22, 2, 26, 2, 28, 4);
+        box(Tar[1], 5, 25, 5, 4);
+        box(Tar[1], 21, 25, 5, 4);
+        box(Sea[0], 3, 5, 24, 22);
+        box(Sea[2], 3, 5, 23, 21);
+        box(Sea[3], 3, 5, 23, 2);
+        line(Sea[4], 3, 21, 3, 5, 21, 5);
+        for (const x of [9, 20]) {
+          box(ink, x - 4, 7, 9, 14);
+          box(Iron[0], x - 4, 7, 1, 13);
+          box(Sun[3], x - 2, 7, 5, 1);
+          box(ink, x - 4, 22, 9, 3);
+          box(x === 9 ? '#62ea97' : Tar[1], x - 3, 23, 7, 1);
+        }
+        // One loaded bay and one empty spring clip.
+        box(glint, 7, 23, 2, 1);
+        box(Iron[4], 8, 8, 3, 1);
+        box(Tar[1], 6, 9, 7, 11);
+        box(Iron[2], 7, 13, 1, 7);
+        box(Rust[2], 6, 9, 7, 4);
+        box(Rust[3], 6, 9, 6, 1);
+        box(Rust[4], 7, 9, 1, 4);
+        box(glint, 10, 10, 1, 3);
+        box(glint, 9, 11, 3, 1);
+        line(Sun[4], 10, 14, 8, 16, 11, 16, 9, 19);
+        box(Iron[3], 6, 20, 6, 1);
+        box(Iron[2], 20, 10, 1, 5);
+        box(Iron[2], 18, 12, 5, 1);
+        for (const y of [16, 18, 20]) line(Iron[3], 18, y, 22, y - 1);
+      });
+    },
     parts() {
       gear(18, 12, 8, Iron);
       gear(11, 19, 7, Wood);

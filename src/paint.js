@@ -1555,7 +1555,7 @@ const Paint = (() => {
     if (front && f.k === 'windmill') c.globalAlpha = 0.67;
     fixture(c, f, u, v - 1, hash(load.source), f.k === 'windmill' ? 0 : time, minute, false, !reduced);
     c.restore();
-    if (f.items?.length && f.k !== 'clothesRack') {
+    if (f.items?.length && f.k !== 'clothesRack' && f.k !== 'charger') {
       rect(c, '#18282a', u - 5, v, 10, 6);
       rect(c, '#edc47d', u - 4, v + 1, 8, 4);
       rect(c, '#855335', u - 1, v + 1, 2, 4);

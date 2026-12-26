@@ -1853,6 +1853,64 @@ const Props = (() => {
         vents(17, 22, 3, 1, iron);
         break;
       }
+      case 'charger': {
+        // A salvaged twin cradle. Each well has a brass contact at the
+        // top and a coil spring visible only when the cell is removed.
+        shade(2, 8, 28, 16, 20);
+        for (const j of [0, 1]) {
+          const col = j ? iron[2] : ink;
+          line(21, j, 24, -8 + j, col);
+          line(24, -8 + j, 28, -8 + j, col);
+          line(28, -8 + j, 31, -5 + j, col);
+          line(31 - j, -5 + j, 31 - j, 9 + j, col);
+          line(31, 9 + j, 28, 12 + j, col);
+        }
+        legs(3, 17, 26, 8, iron);
+        box(2, -5, 28, 28, 4, sea);
+        for (const x of [3, 27]) {
+          r(x, -1, 2, 21, sea[1]);
+          bolt(x, 0);
+          bolt(x, 18);
+        }
+        vents(12, -4, 8, 1, sea);
+        for (const x of [10, 22]) {
+          const status = x === 10 ? v & 3 : v >> 2;
+          cut(x - 5, 0, 10, 16, ink);
+          r(x - 4, 1, 7, 14, black);
+          r(x - 4, 2, 1, 12, iron[1]);
+          r(x - 2, 0, 4, 2, gold[2]);
+          r(x - 2, 1, 3, 1, gold[4]);
+          if (status) {
+            r(x - 1, 1, 2, 2, iron[4]);
+            r(x - 3, 3, 6, 12, iron[1]);
+            r(x - 3, 3, 4, 11, coal);
+            r(x - 2, 3, 1, 11, iron[2]);
+            r(x - 3, 3, 6, 4, rust[1]);
+            r(x - 3, 3, 5, 4, red[2]);
+            r(x - 2, 4, 1, 3, red[4]);
+            r(x - 3, 3, 5, 1, red[3]);
+            r(x, 4, 1, 3, paper);
+            r(x - 1, 5, 3, 1, paper);
+            line(x + 1, 8, x - 1, 10, amber);
+            line(x + 1, 10, x - 1, 12, gold[3]);
+            dot(x, 10, amber);
+            r(x - 3, 14, 5, 1, iron[3]);
+          } else {
+            r(x - 2, 5, 4, 1, iron[1]);
+            r(x - 1, 4, 1, 3, iron[1]);
+            for (const y of [10, 12, 14]) line(x - 2, y + 1, x + 1, y, iron[3]);
+          }
+          r(x - 4, 16, 8, 5, ink);
+          r(x - 3, 17, 6, 3, [coal, '#fa5747', '#ffb23e', '#62ea97'][status]);
+          if (status) {
+            r(x - 2, 17, 3, 1, paper);
+            halo(x, 18, 6, [null, '#ed492f66', '#ffa42466', '#62ea9759'][status]);
+          }
+        }
+        r(15, 17, 2, 3, sea[0]);
+        r(15, 17, 1, 3, salt[2]);
+        break;
+      }
       case 'battery': {
         shade(1, 8, 30, 16, 24);
         legs(1, 14, 30, 11, iron);
@@ -2791,12 +2849,29 @@ const Props = (() => {
     }
   }
 
+  // Two bits per socket keep all sixteen states reusable across tiles,
+  // previews and moving loads. A new percent never allocates a frame.
+  function chargerLights(items) {
+    let variant = 0;
+    for (const o of items || []) {
+      if (o.i !== 'cell' || (o.socket !== 1 && o.socket !== 2)) continue;
+      const charge = Stock.cellCharge(o);
+      const status = charge === 0 ? 1 : charge < 100 ? 2 : 3;
+      variant |= o.socket === 1 ? status : status << 2;
+    }
+    return variant;
+  }
+
   function draw(ctx, key, x, y, seed = 0, opened = false, items, dripTime = null, occupant = null) {
     if (!key) return;
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
     // Most props have four visual states. Trader seeds are district numbers.
-    const variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
+    let variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
+    if (key === 'charger') {
+      variant = chargerLights(items);
+      opened = false;
+    }
     const index = key + (variant + (opened ? 8 : 0));
     // Keep at most two occupied tent frames. A wardrobe change replaces
     // the old frames instead of growing the prop cache with every outfit.

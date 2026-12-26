@@ -349,7 +349,7 @@ const Restoration = (() => {
 
   // A cleared slot can be revisited indefinitely. Every action validates
   // again before removing real copies so recipe previews and costs agree.
-  function projectJob(g, a, name, icon, kind, minutes, req, apply) {
+  function projectJob(g, a, name, icon, kind, minutes, req, apply, refill = false) {
     return {
       job: { p: a.p, site: label(a), name, icon, kind },
       run() {
@@ -359,7 +359,9 @@ const Restoration = (() => {
         const grade = ingredients.length
           ? Math.round(ingredients.reduce((v, o) => v + 100 * Stock.quality(o), 0) / ingredients.length)
           : 100;
-        for (const o of ingredients) g.remove(o);
+        if (refill) {
+          if (!g.drainCell(ingredients[0])) return false;
+        } else for (const o of ingredients) g.remove(o);
         apply(ingredients, grade);
         g.log(name + ' · ' + designs[a.key].name, 'repair');
         g.advance(minutes);
@@ -795,7 +797,7 @@ const Restoration = (() => {
         if (a.key === 'light' && a.reserve <= 720 && ready(a))
           return projectJob(g, a, 'Connect battery', 'cell', 'turn', 5, { cell: 1 }, () => {
             a.reserve += 720;
-          });
+          }, true);
     }
   }
 

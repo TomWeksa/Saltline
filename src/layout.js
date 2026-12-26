@@ -181,6 +181,7 @@ function layoutDetail(p) {
     if (!block) controls += mainBtn('haul:' + p, 'Drag · 6 min');
     if (f.pool && (!f.items || G.canSearchAgain(f)))
       controls += mainBtn('accessfixture:' + p, f.lock ? 'Unlock and search' : 'Search');
+    else if (f.k === 'charger') controls += btn('accessfixture:' + p, 'Manage cells');
     else if (f.k === 'clothesRack') controls += btn('clothesRack:' + p, 'Manage clothes');
     else if (loaded) controls += btn((f.pool ? 'accessfixture:' : 'station:') + p, 'Open contents');
     else if (f.pool || f.crop || f.trap) controls += btn('accessfixture:' + p, 'Open');

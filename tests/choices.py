@@ -201,9 +201,10 @@ def clothing(p, stock, pos, knit):
     page, js, click = p.page, p.js, p.click
     empty = sprite(p, pos)
     p.tile(pos)
-    p.mode("structure")
-    click(f"clothesRack:{pos}")
     p.mode("clothes")
+    assert p.button(f"layout:{pos}").is_enabled()
+    assert p.button(f"dismantle:{pos}").is_enabled()
+    assert not page.locator(".choosing-clothes").count()
     click("dressRename")
     page.locator("#containerName").fill("In by the fire")
     press(p, page.locator(".nameplate .primary"))
@@ -212,11 +213,25 @@ def clothing(p, stock, pos, knit):
     others = js(
         "q=>G.get(q).items.filter(o=>['socks','hood','boots'].includes(o.i)).map(o=>o.n)", stock["store"]
     )
-    for n in [knit, *others]:
+    assert js("n=>G.item(n).bagId===G.equipped('bag').n", knit)
+    assert page.locator(".rack-bag .item-drop").count()
+    assert not p.button(f"dressHang:{stock['coat']}").count()
+    click(f"dressHang:{knit}")
+    p.mode("clothes")
+    assert not page.locator(".choosing-clothes").count()
+    assert p.button(f"dismantle:{pos}").is_disabled()
+    assert "Swap" in p.button(f"dressExchange:{knit}").inner_text()
+    assert js("q=>G.get(q).items.map(o=>o.n)", pos) == [knit]
+    click(f"dressPack:{knit}")
+    assert js("n=>G.item(n).bagId===G.equipped('bag').n", knit)
+    click(f"dressHang:{knit}")
+    for n in others:
         click("dressSlot:hang")
         click(f"dressPick:{n}")
     assert p.button("dressSlot:hang").is_disabled()
     assert page.locator(".hanging").count() == 4
+    assert "Wear" in p.button(f"dressExchange:{others[0]}").inner_text()
+    assert page.locator(".hanging").first.locator(".rack-piece .item-drop").count() == 2
     loaded = sprite(p, pos)
     assert loaded != empty
     if p.touch:
@@ -245,6 +260,7 @@ def clothing(p, stock, pos, knit):
     click("dressTab:rack")
     click(f"dressPack:{stock['coat']}")
     assert js("n=>!!G.item(n).bagId", stock["coat"])
+    assert p.button(f"dressHang:{stock['coat']}").is_enabled()
     click("close")
     p.mode("pack")
     click("close")

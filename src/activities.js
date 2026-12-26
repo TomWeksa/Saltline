@@ -11,10 +11,83 @@ function fittingBenefit(f) {
   const labels = (f.traits || []).map(Traits.label).join(' · ');
   return line(labels || 'Component quality', '<span class="good">' + benefits.join(' · ') + '</span>');
 }
+// Avoid rounding a nearly full cell to a usable 100% before the grid does.
+function cellPercent(charge) {
+  return charge >= 100 ? 100 : Math.min(99, Math.floor(charge + 1e-8));
+}
+function cellLevel(o) {
+  const charge = Stock.cellCharge(o);
+  return charge === 100 ? 'Full · 100%' : charge === 0 ? 'Flat · 0%' : cellPercent(charge) + '% charged';
+}
+
+// Keep the two numbered bays in place, including when only slot 2 is in use.
+// The buttons carry serials so a late tap cannot take a crewmate's replacement.
+function chargerPanel(p) {
+  const f = G.chargerAt(p);
+  if (!f) return play();
+  const grid = G.powerInfo('charger', p, f);
+  const candidate = f.items.length < 2 && G.chargerSource();
+  const slots = [1, 2].map((socket) => {
+    const o = f.items.find((a) => a.socket === socket);
+    const charge = o ? Stock.cellCharge(o) : 0;
+    const rate = grid.rates[socket];
+    const missing = o && G.moveError(o, G.equipped('bag'), f.items);
+    const active = o && rate > 0;
+    const time = active ? Math.max(1, ceil(((100 - charge) * 60) / rate - 1e-7)) : 0;
+    const status = !o ? 'Empty' : !o.d ? 'Damaged' : charge === 100 ? 'Ready' :
+      active ? 'Charging' : 'No power';
+    const detail = active ? 'About ' + heatDuration(time) :
+      o ? cellLevel(o) : candidate ? 'Cell available' : 'No cell available';
+    const action = (o ? 'removeCell:' : 'insertCell:') + p + ':' + socket + '-' + (o?.n ?? candidate?.o.n ?? 0);
+    const label = o ? 'To bag' : 'Insert cell';
+    return (
+      '<div class="home-space cell-slot' + (o ? ' full' : '') + (active ? ' charging' : '') +
+      (o && charge === 100 ? ' ready' : '') + '">' +
+      '<b>' + socket + '</b>' + picture(o || 'cell') +
+      '<strong>' + status + '</strong>' +
+      '<div class="cell-gauge"><i style="width:' + charge + '%"></i></div>' +
+      '<span>' + (active ? cellPercent(charge) + '% · ' : '') + detail + '</span>' +
+      btn(action, label, o && charge === 100 || !o && candidate ? 'primary' : '',
+        o ? !!missing : !candidate, label + ' · slot ' + socket) +
+      (missing ? '<small class="warn">' + missing + '</small>' : '') +
+      '</div>'
+    );
+  }).join('');
+  let next = '';
+  if (candidate) {
+    const where = candidate.p === -1 ? 'Bag' : namedContainer(G.fixtureName(G.get(candidate.p)), G.get(candidate.p));
+    next = line('Next cell', where + ' · ' + cellLevel(candidate.o));
+  } else if (f.items.length < 2) {
+    next = text('Bring a flat or partly charged dry cell in your bag or leave one in shared storage.');
+  }
+  show(
+    'charger',
+    heading('Battery charger', 'Portable cells', 'charger') +
+      '<div class="scroll" data-charger="' + p + '">' +
+      '<div class="home-slots">' + slots + '</div>' +
+      '<div class="home-bedding">' + next +
+      line('Power', grid.label) + text(grid.detail) + fittingBenefit(f) + '</div>' +
+      text('Each slot starts automatically. A full charge uses six units. Taking a cell out keeps its charge.') +
+      '</div>' +
+      row(layoutLink(p), btn('dismantle:' + p, 'Dismantle', '', !!f.items.length)),
+    'guide home-panel charger-panel',
+    mode === 'charger'
+  );
+}
+function refreshCharger() {
+  const panel = $('.charger-panel [data-charger]');
+  if (!panel || ui.inert || ui.querySelector('[aria-busy="true"], button:active')) return;
+  const focused = document.activeElement?.dataset.a;
+  chargerPanel(Number(panel.dataset.charger));
+  if (focused) ui.querySelector('[data-a="' + focused + '"]')?.focus({ preventScroll: true });
+}
+
 function passage(p) {
   const f = G.get(p);
   if (!f) return play();
   if (G.isHearth(f)) return firePanel(p);
+  if (f.k === 'charger') return chargerPanel(p);
+  if (f.k === 'clothesRack') return Clothes.open(p);
   const k = f.k,
     plan = structures[k],
     improve = Stock.improvements[k];
@@ -30,12 +103,6 @@ function passage(p) {
     details = line('Fuel per run', '1 charcoal') + knowHow('charcoal', 'Make charcoal');
   } else if (['bed', 'chair', 'sofa', 'table'].includes(k)) {
     op = mainBtn('rest', 'Rest');
-  } else if (k === 'clothesRack') {
-    op = switches('clothesRack', 'Manage clothes');
-    status = goods + ' / ' + Stock.rackCapacity + ' hanging';
-    const cover = G.roofGap(p) ? 'Roof gap' : G.world.roofs[p] == null ? 'Outdoors' : 'Under cover';
-    details = line('Shelter', cover);
-    for (const o of f.items) details += line(defs[o.i].name, ItemStatus.moisture(o));
   } else if (k === 'garden') {
     const seasons = Almanac.seasons;
     op = f.crop && f.growth >= 100 ? switches('reap', 'Harvest') : '';
@@ -162,7 +229,7 @@ function passage(p) {
     if (k === 'mantel' && !goods) op = arrange;
     else actions += row(arrange);
   }
-  if (goods && k !== 'clothesRack') {
+  if (goods) {
     const open = switches('station', 'Open storage');
     if (k === 'machinery') actions += row(open);
     else if (
@@ -920,6 +987,18 @@ function activities(k, v, u) {
   if (meshCommand(k, v, u)) return;
   const p = Number(v);
   switch (k) {
+    case 'insertCell':
+    case 'removeCell': {
+      const [socket, n] = u.split('-').map(Number);
+      const insert = k === 'insertCell';
+      if (Coop.active)
+        return CrewPacking.send({ op: 'chargeSocket', p, socket, n, insert }, () => chargerPanel(p));
+      if (G.chargeSocket(p, socket, n, insert)) {
+        queueSave();
+        chargerPanel(p);
+      }
+      break;
+    }
     case 'stoke':
       if (Coop.active) return Coop.send({ op: 'stoke', p, n: Number(u) }, refreshFirePanel);
       G.stokeFire(p, Number(u));

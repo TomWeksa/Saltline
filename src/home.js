@@ -456,8 +456,7 @@ const HomeLife = (() => {
       if (lanternTime(o, g.s.t) > 0) return g.fail('The battery still holds a charge.');
       if (!g.drawPower(p, 2)) {
         const cell = g.ingredients({ cell: 1 });
-        if (!cell) return g.fail('Use live power, a dry cell or two stored units.');
-        g.remove(cell[0]);
+        if (!g.drainCell(cell?.[0])) return g.fail('Use live power, a full dry cell or two stored units.');
       }
       o.remainingLight = Stock.burnMinutes(o);
     } else if (shining(o, g.s.t)) switchOff(g, o);

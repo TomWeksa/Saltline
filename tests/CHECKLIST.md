@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Portable cells and direct clothing transfers
+
+- [ ] Run `node --test tests/cell-charger.js`, then `tests/facilities.js`, `tests/fixturetraits.js` and `tests/catalogue.js`. Compare one and two slots on full, limited, absent and restored power. Check a six-unit full charge, improved parts, heater priority, bank pooling, completion during sleep, a partial cell while travelling and read-only rest previews.
+- [ ] Use cells in a mesh set, wall repeater, shortwave, storm lantern, head torch repair and the Last Light reserve. Check identity, colour, quality, charge, grouped storage and protection. Confirm that a cell installed by a recipe is spent, a flat cell cannot fund another action and a cell from an older save starts full.
+- [ ] Run `tests/workshop-save.js` and `tests/workshop_save.py`. Inspect the charger on the right of the locker and the rack on the left. Compare slot 2 alone, both slots, full cells, partially charged cells, power loss and a full bag. Inspect art on the map, placement, hauling and in the furniture panel. Try a stale co-op click while a second player removes the cell or moves the charger. Reopen on a phone and a desktop after saving and rejoining.
+- [ ] Run `tests/wardrobe.js`, `tests/choices.py` and `tests/one-bag.js`. On touch, mouse and keyboard, open a rack directly. Hang from the bag, swap wet and dry layers, wear into a bare slot and take back to the bag. Check swaps with every peg occupied and no bag space. Verify changing weather, weight and volume limits, a second player moving the rack, garment identity, rack controls and ordinary wardrobe access.
+
 ### A single bag, tent bundles, base power and North Run
 
 - [ ] Run `node --test tests/one-bag.js tests/lost-pack.js tests/wardrobe.js tests/shelter.js tests/fieldwork.js`. Try full, missing, protected and broken bags, a worn tool, a clothing exchange, a loaded swap and an old save at sea. Account for every serial after migration, travel, collapse and two reloads. Check the overflow pile coordinates.

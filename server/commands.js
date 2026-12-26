@@ -113,6 +113,8 @@ function execute(g, c, context) {
       return g.fill();
     case 'deal':
       return Number.isInteger(n) && n >= 0 && n < 7 && Number.isInteger(c.offer) && g.barter(n, c.offer);
+    case 'chargeSocket':
+      return g.chargeSocket(p, c.socket, n, c.insert);
     case 'open':
     case 'recover':
     case 'haul':
@@ -138,6 +140,7 @@ function execute(g, c, context) {
   if (!f) return g.fail('Someone has moved that.');
   switch (op) {
     case 'open':
+      if (f.k === 'charger') return false;
       if (f.action === 'store' || (f.items?.length && !f.lock)) {
         g.freshen(f);
         g.change(p, f);

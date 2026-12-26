@@ -7,6 +7,7 @@ const FittingQualities = (() => {
     boardTime: [60, (n) => '+' + n + ' minutes of light per bank unit'],
     solarGain: [20, (n) => '+' + n + '% daylight charging'],
     bankSpace: [10, (n) => '+' + n + ' units of usable power storage'],
+    chargeSpeed: [20, (n) => '+' + n + '% charging speed for both cells'],
     windGain: [15, (n) => '+' + n + '% wind generation'],
     extraPower: [1, (n) => '+' + n + ' unit per charcoal'],
     heaterSaving: [15, (n) => 'Uses ' + n + '% less power while heating'],
@@ -30,6 +31,7 @@ const FittingQualities = (() => {
     // Power and communications
     solar: ['solarGain', { panel: 'efficient conductive clear', circuit: 'efficient precise conductive', glass: 'clear' }],
     battery: ['bankSpace', { accumulator: 'efficient conductive' }],
+    charger: ['chargeSpeed', { wire: copper, circuit: 'efficient precise conductive' }],
     windmill: [
       'windGain',
       { rotor: 'balanced strong precise', dynamo: 'precise efficient conductive', cable: wiring },

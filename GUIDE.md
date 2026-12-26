@@ -8,6 +8,8 @@ Choose a life here. Try to feed the quay through winter, chart the offshore work
 
 Choose **Test save** on the title screen. Mae starts inside the Home Quay cottage. Her **Workshop** bag holds examples of every crafted product, including the different meals and drinks. The cold locker directly north, **Test supplies**, starts with 100 of each collectible item. Search the inventory by name or choose a category. Each transfer or use takes one piece.
 
+Beside the locker, try the clothes rack on the left and the two-slot battery charger on the right. A cardigan is hanging ready to swap with your coat. The Workshop bag holds two flat cells.
+
 Open **Craft** at the starting spot. The bench, fire and powered machinery are in reach. Crafting uses the same selection, ingredients, time, fuel and power as a regular world. To keep a particular sample, use **Protect** or **Choose components**. The dedicated carrier holds 500 L and the test character can carry 500 kg. The ordinary bags and gear keep their normal ratings.
 
 The button resumes your local test save. To start again with the current build’s stock, use **Manage saves → Test save → Reset → Reset and play**. This leaves all three ordinary slots and co-op worlds alone.
@@ -214,6 +216,10 @@ Every room and wall of a building shares one power supply. Running sources can p
 
 Stand within three tiles of a machine to craft. On batteries, a saw mill takes four units per batch, a forge six and a distillery two. Older combined solar banks retain their expanded capacity and charge. Their panels move to a free wall. Where there is no suitable wall, collect the array parts from the bank and install them yourself.
 
+Build a **Battery charger** with one control board, two copper wires, one plate scrap and one rubber. Select **Insert cell** in either numbered slot. The charger offers a used dry cell from your bag first, then from shared storage. Select **To bag** at any time. Both slots start automatically and keep their charge if the power fails. Your heater gets priority and both slots share the remaining supply. Each flat cell needs six units and six hours at full power. Suitable wire or a high-quality circuit can reduce this to five hours.
+
+A cell used to power a radio or lamp stays in its original bag or store, marked **Flat**. Fully charge it before using it again. Recipes that build a cell into a device still consume that component. A cell in the charger stays out of crafting until you remove it.
+
 Hold on a highlighted square during placement to inspect the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
 
 ### Heat and drying
@@ -302,7 +308,7 @@ The **Wear** tab in inventory lists **Wearing now** separately from the open bag
 
 Look for a **Harbour cardigan** and **Wool socks** in unsearched luggage in the cottage northeast of Home Quay on the latest maps. On any map, open **Craft → Wear**. A cardigan needs two spun yarn and a canvas strip. Socks need one spun yarn. Socks keep your feet warm but sharp scrap will cut through them.
 
-Build a **Clothes rack** with two driftwood, twine and a box of nails. Open the rack to check each of its four pegs. **Hang clothing** puts one piece on the rack. Choose **Wear** for an empty clothing slot or **Swap** to exchange one garment with the one already on your body. This works even if every peg is taken. **Pack** puts the garment away. The rest of your clothing stays put.
+Build a **Clothes rack** with two driftwood, twine and a box of nails. Open it to see the clothes on each peg beside the matching layer you are wearing. **Swap** exchanges those two garments, even on a full rack. **Wear** puts on a piece if that layer is bare. **To bag** packs a hanging item. Choose **Hang** beside a garment in your bag to put it on a free peg, or **Hang worn or stored clothing** to choose from elsewhere.
 
 The blue droplet fills as a piece gets wetter. A coloured word describes its condition. Tap the figure beside the weather readout to compare wear, wetness and warmth by clothing slot. Press **Q** for the same breakdown and the option to show the minimap.
 
@@ -475,6 +481,7 @@ The [workshop and survival report](tests/WORKSHOP-REPORT.md) covers the latest s
 
 ```sh
 node tests/logic.js --coasts
+node --test tests/cell-charger.js
 node tests/workshop-save.js
 node tests/catalogue.js
 node tests/facilities.js

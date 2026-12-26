@@ -60,6 +60,37 @@ def workshop(browser, touch):
         assert js(regular) == initial
         print('Opened test slot', flush=True)
 
+        # Direct fixture panels also work on a single touch point. Inserting
+        # into the second bay first must leave the first bay free.
+        charger = js("S.home-Coast.W+1")
+        a, b = js("S.bag.filter(o=>o.i==='cell' && !o.cellCharge).map(o=>o.n)")
+        p.tile(charger)
+        p.mode("charger")
+        assert page.locator(".cell-slot").count() == 2
+        click(f"insertCell:{charger}:2-{a}")
+        assert js("p=>G.get(p).items.map(o=>o.socket)", charger) == [2]
+        click(f"insertCell:{charger}:1-{b}")
+        assert page.locator(".cell-slot.charging").count() == 2
+        assert p.button(f"dismantle:{charger}").is_disabled()
+        click(f"removeCell:{charger}:2-{a}")
+        click(f"removeCell:{charger}:1-{b}")
+        assert js("ns=>ns.every(n=>G.item(n).bagId===S.kit.bag&&!G.item(n).socket)", [a,b])
+        click("close")
+        p.tile(js("S.home-Coast.W-1"))
+        p.mode("clothes")
+        hung = js("G.get(S.home-Coast.W-1).items[0].n")
+        worn = js("S.kit.body")
+        click(f"dressExchange:{hung}")
+        assert js("S.kit.body") == hung
+        click(f"dressExchange:{worn}")
+        click(f"dressPack:{hung}")
+        assert js("n=>G.item(n).bagId===S.kit.bag", hung)
+        click(f"dressHang:{hung}")
+        assert js("G.get(S.home-Coast.W-1).items[0].n") == hung
+        click("close")
+        assert js(counts) == fresh
+        p.mode("play")
+
         # A named variant can be found separately from other servings.
         click("pack")
         p.mode("pack")

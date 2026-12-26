@@ -59,6 +59,12 @@ const TestHome = {
       up: true,
     });
 
+    // Both two-way transfers can be tried beside the locker without spending
+    // the recipe samples or taking anything from a stack of test supplies.
+    const pegs = g.get(place(3, 3, 'clothesRack'));
+    pegs.items.push(g.create('cardigan', 'Workshop clothes rack', 100, 100, 0, false));
+    place(5, 3, 'charger');
+
     const walls = lot.tiles.filter((p) => g.wallMount(p) && !g.get(p));
     const mount = walls.find((p) =>
       Coast.neighbours(p).some((q) => g.lotAt(q) === lot && g.pass(q, false))
@@ -106,6 +112,12 @@ function equip(g) {
   }
   for (const [key, [, i]] of Object.entries(Landmarks.specials))
     if (Stock.defs[i].use) s.bag.push(Landmarks.prepare(g, key));
+
+  for (let i = 0; i < 2; i++) {
+    const cell = g.create('cell', 'Workshop charger test', 100, 100, 0, false);
+    cell.cellCharge = 0;
+    s.bag.push(cell);
+  }
 
   // The extra carrier leaves the ordinary expedition frame free to test.
   const frame = g.create('frame', 'Test storage', 100, 100, 0, false);

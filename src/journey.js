@@ -408,6 +408,7 @@ class Journey {
     HistoryBook.identify(this, item);
     if (found) Traits.discover(s.seed, item);
     if (i === 'radio') item.battery = 100;
+    if (i === 'cell') item.cellCharge = 100;
     const burn = Stock.defs[i].burn;
     if (burn) Object.assign(item, { fuel: burn.minutes, lit: false });
     return item;
@@ -913,7 +914,11 @@ class Journey {
       journal: [],
     };
     sim.world = { ...this.world, objects: Object.create(this.world.objects) };
-    for (const p of s.stations) sim.world.objects[p] = { ...this.get(p) };
+    for (const p of s.stations) {
+      const f = this.get(p);
+      sim.world.objects[p] = { ...f };
+      if (f?.k === 'charger') sim.world.objects[p].items = f.items.map((o) => ({ ...o }));
+    }
     // Keep preview moisture changes on a copy of the fly.
     const tent = this.campAt();
     sim.camps = new Set();
@@ -1199,11 +1204,74 @@ class Journey {
       ([q, f]) => f.action === action && (action !== 'fire' || this.fireReaches(q, p))
     );
   }
+  // A refill drains a physical cell in place. Components built into a new
+  // device are still spent by its recipe. Refills preserve serial and quality.
+  drainCell(o) {
+    if (o?.i !== 'cell' || !o.d || Stock.cellCharge(o) < 100) return false;
+    const carried = this.s.bag.includes(o);
+    const source = !carried && this.stores().find(([p, f]) => this.storeItems(p, f).includes(o));
+    if ((!carried && !source) || this.reserved(o, carried ? this.s.bag : source[1].items)) return false;
+    delete o.testSupply;
+    o.cellCharge = 0;
+    if (source) this.change(...source);
+    return true;
+  }
+  chargerAt(p) {
+    if (!Number.isInteger(p) || p < 0 || p >= this.world.ground.length ||
+        Coast.range(p, this.s.p) > 1 || !this.visible(p) || !this.canAlter(p)) return;
+    const f = this.get(p);
+    if (f?.built && f.k === 'charger' && !f.cargo && !f.lock) return f;
+  }
+  // Offer the closest-to-full cell in the bag first, then the nearest
+  // shared supply store. A click always identifies one particular cell.
+  chargerSource(n = null) {
+    const find = (items, p) => {
+      let o;
+      for (const a of items) {
+        if (a.i !== 'cell' || (n != null && a.n !== n) || a.d <= 0 ||
+            Stock.cellCharge(a) >= 100 || this.reserved(a, items)) continue;
+        if (!o || Stock.cellCharge(a) > Stock.cellCharge(o)) o = a;
+      }
+      if (o) return { o, p };
+    };
+    const carried = find(this.s.bag, -1);
+    if (carried) return carried;
+    for (const [p, f] of this.stores()) {
+      const source = find(this.storeItems(p, f), p);
+      if (source) return source;
+    }
+  }
+  chargeSocket(p, socket, n, insert) {
+    const f = this.chargerAt(p);
+    if (!f || (socket !== 1 && socket !== 2) || !Number.isSafeInteger(n) ||
+        n <= 0 || typeof insert !== 'boolean') return false;
+    const present = f.items.find((o) => o.socket === socket);
+    this.freshen(f);
+    if (insert) {
+      if (present || f.items.length >= 2) return this.fail('That slot is occupied.');
+      const source = this.chargerSource(n);
+      if (!source) return this.fail('That cell is no longer available.');
+      const { o, p: at } = source;
+      const store = at === -1 ? null : this.get(at);
+      if (store) this.freshen(store);
+      if (!this.moveItem(o, null, store ? store.items : this.s.bag, f.items)) return false;
+      delete o.deposited;
+      o.socket = socket;
+      if (store) this.change(at, store);
+    } else {
+      if (!present || present.i !== 'cell' || present.n !== n) return this.fail('That cell has moved.');
+      if (!this.moveItem(present, this.equipped('bag'), f.items)) return false;
+      delete present.socket;
+    }
+    this.change(p, f);
+    this.emit('pack');
+    return true;
+  }
   // A claimed building shares supplies throughout its footprint. Away from
   // home a searched cabinet contributes only items deliberately left there.
   // Ground piles, unsearched furniture and other people's stores stay separate.
   storeItems(p, f) {
-    if (!f?.items?.length || f.k === 'clothesRack' || f.lock || !this.canAlter(p)) return [];
+    if (!f?.items?.length || f.k === 'clothesRack' || f.k === 'charger' || f.lock || !this.canAlter(p)) return [];
     if (f.action === 'store') return f.items;
     if (!f.pool || !f.opened || !Stock.cabinets.includes(f.k)) return [];
     return this.baseAt(p) ? f.items : f.items.filter((o) => o.deposited);
@@ -1261,7 +1329,8 @@ class Journey {
     );
   }
   available(o, stock = this.s.bag) {
-    return o.d > 0 && !this.worn(o) && !this.reserved(o, stock);
+    return o.d > 0 && (o.i !== 'cell' || Stock.cellCharge(o) === 100) &&
+      !this.worn(o) && !this.reserved(o, stock);
   }
   materials(req, exclude = null, stock = this.stock()) {
     const result = [];
@@ -1363,7 +1432,7 @@ class Journey {
   }
   take(p, n, dest) {
     const f = this.get(p);
-    if (f?.k === 'clothesRack') return false;
+    if (f?.k === 'clothesRack' || f?.k === 'charger') return false;
     const o = f?.items?.find((item) => item.n === n);
     if (!o) return false;
     this.freshen(f);
@@ -1418,7 +1487,7 @@ class Journey {
   }
   stash(p, o, dest = null) {
     const f = this.get(p);
-    if (!f || f.k === 'clothesRack' || f.k === 'tent' || (!f.items && f.action !== 'store')) return false;
+    if (!f || f.k === 'clothesRack' || f.k === 'charger' || f.k === 'tent' || (!f.items && f.action !== 'store')) return false;
     this.freshen(f);
     if (!this.moveItem(o, dest, this.s.bag, f.items)) return false;
     if (f.pool && Stock.cabinets.includes(f.k)) {
@@ -1460,7 +1529,7 @@ class Journey {
     )
       return;
     const f = this.get(p);
-    if (!f || f.lock || f.cargo || f.k === 'clothesRack' || !Array.isArray(f.items)) return;
+    if (!f || f.lock || f.cargo || f.k === 'clothesRack' || f.k === 'charger' || !Array.isArray(f.items)) return;
     if (f.pool && !f.opened) return;
     if (
       f.action === 'store' ||
@@ -1602,7 +1671,9 @@ class Journey {
     const mend = Stock.rainShell(o) && !Stock.waterproof(o);
     const need = this.ingredients(this.repairCost(o), o);
     if (!need) return this.fail('Missing repair material.');
-    this.remove(need[0]);
+    if (o.i === 'lamp') {
+      if (!this.drainCell(need[0])) return false;
+    } else this.remove(need[0]);
     const tool = this.tool('toolkit');
     o.d = Math.min(100, o.d + 35 + Stock.quality(need[0]) * 22 + (tool || this.boosted('bench') ? 24 : 0));
     if (Stock.waterproof(o)) o.w = 0;
@@ -1849,7 +1920,7 @@ class Journey {
     const f = this.get(p),
       s = this.s,
       z = this.world.site(p) >> 2;
-    if (!f || f.k === 'clothesRack') return false;
+    if (!f || f.k === 'clothesRack' || f.k === 'charger') return false;
     if (f.items?.length || (!f.pool && f.items)) {
       this.freshen(f);
       return true;
@@ -2360,9 +2431,11 @@ class Journey {
     // still heat the room for part of a long action, just as in live play.
     if (dt > 1 && this.s.stations.length) {
       const heaters = this.structures('heater').filter((p) => this.get(p).on);
+      const draw = heaters.length && heaters.length +
+        this.structures('charger').reduce((n, p) => n + Almanac.chargerDraw(this.get(p)), 0);
       if (heaters.some((p) => {
         const banks = this.gridBanks(p);
-        return banks.length && Almanac.reserve(banks) < (dt * heaters.length) / 60;
+        return banks.length && Almanac.reserve(banks) < (dt * draw) / 60;
       })) return 1;
     }
     return dt;
