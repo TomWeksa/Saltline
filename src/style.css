@@ -933,6 +933,25 @@ header img {
   padding: 0 3px;
   background: #0f1b1f;
 }
+.tool .ammo-count {
+  position: absolute;
+  left: 1px;
+  top: 45%;
+  translate: 0 -50%;
+  min-width: 1.4em;
+  padding: 1px 3px;
+  border: 1px solid #ac925b;
+  border-radius: 3px;
+  color: var(--gold);
+  background: var(--deep);
+  font: bold clamp(10px, 1.1vw, 13px)/1.1 Mono, monospace;
+  pointer-events: none;
+}
+.tool .ammo-count.empty {
+  background: #692d23;
+  border-color: var(--warn);
+  color: var(--paper);
+}
 #action {
   left: 50%;
   bottom: calc(var(--edge) + clamp(95px, 7.8vw, 126px));

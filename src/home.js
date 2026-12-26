@@ -454,11 +454,12 @@ const HomeLife = (() => {
     if (o?.i !== 'handlamp' || !o.d) return g.fail('Take it down and repair the lantern.');
     if (charge) {
       if (lanternTime(o, g.s.t) > 0) return g.fail('The battery still holds a charge.');
-      if (!g.drawPower(p, 2)) {
-        const cell = g.ingredients({ cell: 1 });
-        if (!g.drainCell(cell?.[0])) return g.fail('Use live power, a full dry cell or two stored units.');
+      if (g.hasCell(o) && g.drawPower(p, 2)) o.remainingLight = Stock.burnMinutes(o);
+      else {
+        const cell = g.cellSupply(null, o);
+        if (!cell) return g.fail(g.hasCell(o) ? 'Use live power, a charged cell or two stored units.' : 'Fit a charged dry cell first.');
+        if (!g.changeCell(o, cell)) return false;
       }
-      o.remainingLight = Stock.burnMinutes(o);
     } else if (shining(o, g.s.t)) switchOff(g, o);
     else {
       const remaining = lanternTime(o, g.s.t);
@@ -630,7 +631,7 @@ const HomeLife = (() => {
             : 'Take the mug to a fire and boil the water before drinking.'
         );
     }
-    if (lamp) html += line(shining(o, S.t) ? 'Lantern on' : 'Battery', lanternTime(o, S.t) + ' min');
+    if (lamp) html += line(shining(o, S.t) ? 'Lantern on' : 'Battery', ceil(lanternTime(o, S.t)) + ' min');
     if (carried && displayable(G, o)) {
       const sites = openPlaces(G).filter(([, place]) => freeSlot(place, o));
       const use = sites.find(([, place]) =>
@@ -693,7 +694,7 @@ const HomeLife = (() => {
       if (lamp) {
         const left = lanternTime(lamp, S.t),
           lit = shining(lamp, S.t);
-        rows.push(line('Storm lantern', lit ? 'Lit · ' + heatDuration(left) : left ? 'Off' : 'Flat'));
+        rows.push(line('Storm lantern', lit ? 'Lit · ' + heatDuration(left) : left ? 'Off' : G.hasCell(lamp) ? 'Flat' : 'No cell'));
         buttons.push(
           btn(
             (left ? 'hmlight:' : 'hmcharge:') + p + ':' + lamp.n,
@@ -702,6 +703,7 @@ const HomeLife = (() => {
             !lamp.d
           )
         );
+        rows.push(deviceCellControls(lamp, p, 'tent'));
         buttons.push(btn('hmtake:' + p + ':' + lamp.n, 'Take lantern', 'small'));
       } else placeButton('handlamp', 'Hang lantern');
       if (lampBeside(G, p)) rows.push(line('Nearby light', 'Lighting the tent'));
@@ -932,7 +934,7 @@ const HomeLife = (() => {
         let action = '';
         if (o.i === 'handlamp') {
           const left = lanternTime(o, S.t);
-          info = left ? left + ' min left' : '2 units or 1 cell';
+          info = left ? Math.ceil(left) + ' min left' : G.hasCell(o) ? 'Flat' : 'No cell';
           action = btn(
             (left ? 'hmlight:' : 'hmcharge:') + p + ':' + o.n,
             left ? (shining(o, S.t) ? 'Off' : 'Light') : 'Charge',
@@ -941,7 +943,7 @@ const HomeLife = (() => {
           );
         } else if (o.i === 'mug') info = liquidName(o) + (o.waterMl ? ' · ' + o.waterMl + ' ml' : '');
         else if (o.i === 'wireless' && o.d > 0) {
-          info = round(o.power ?? 100) + '%';
+          info = devicePowerLabel(o);
           action = btn('swSelect:' + o.n, 'Tune', 'small');
         } else {
           const moisture = G.itemEffects(o, null, f).find(({ id }) => id === 'wetting' || id === 'drying');
@@ -957,7 +959,8 @@ const HomeLife = (() => {
           '</small>' +
           action +
           btn('hmtake:' + p + ':' + o.n, 'Take', 'small') +
-          '</div>'
+          '</div>' +
+          deviceCellControls(o, p, 'surface')
         );
       })
       .join('');
@@ -1454,6 +1457,8 @@ const HomeLife = (() => {
     blanketWarmth,
     windowLight,
     bedding,
+    canReach,
+    arrangement,
     extraSight,
     link,
     capacity,

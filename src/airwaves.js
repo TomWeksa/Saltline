@@ -113,11 +113,11 @@ const Airwaves = (() => {
       notes: [523, 523, 392, 523],
       open: (g) => {
         const a = g.s.restorations.sites.light;
-        return a.parts.length >= 5 && a.reserve > 0;
+        return a.parts.length >= 5 && Restoration.lightReserve(a) > 0;
       },
       copy: (g) =>
         'Two short, one long. East Pier identification confirmed. Lantern reserve ' +
-        Math.ceil(g.s.restorations.sites.light.reserve / 60) +
+        Math.ceil(Restoration.lightReserve(g.s.restorations.sites.light) / 60) +
         ' hours. ' +
         (g.night ? 'Light showing.' : 'Day watch.'),
     },
@@ -173,7 +173,7 @@ const Airwaves = (() => {
     return list.find((o) => o.n === id) || list[0];
   }
   function power(o) {
-    return o ? (o.power ?? 100) : 0;
+    return o && o.fittedCell !== null ? (o.power ?? 100) : 0;
   }
   function charge(g) {
     return !!g.baseAt()?.aerial && g.gridAvailable();
@@ -247,19 +247,21 @@ const Airwaves = (() => {
     const o = receiver(g);
     if (!o || power(o) >= 100) return;
     if (useBank) {
-      if (!charge(g)) return;
-      g.drawPower(g.s.p, 1);
+      if (!g.hasCell(o)) return g.fail('Fit a dry cell first.');
+      if (!charge(g) || !g.drawPower(g.s.p, 1)) return false;
+      o.power = 100;
     } else {
-      const cell = g.ingredients({ cell: 1 })?.[0];
-      if (!g.drainCell(cell)) return g.fail('Fit a fully charged dry cell.');
+      const cell = g.cellSupply(null, o);
+      if (!cell || Stock.cellCharge(cell) <= power(o)) return g.fail('Find a cell with more charge.');
+      if (!g.changeCell(o, cell)) return false;
     }
-    o.power = 100;
     g.advance(3);
     return true;
   }
   function tune(g, k) {
     const o = receiver(g);
     const air = g.s.restorations.air;
+    if (!power(o)) return g.fail('Fit a charged dry cell first.');
     if (k === 'seek') {
       const next = stations.filter((s) => grade(g, s, o) >= 30);
       if (!next.length) return g.fail('No stations in range. Try after dark.');
@@ -358,7 +360,7 @@ const Airwaves = (() => {
     display += line(audible ? s.title : strength ? 'Carrier too faint' : 'No carrier', strength + '%');
     if (o) {
       display +=
-        line('Set #' + o.n + ' · ' + ItemStatus.condition(o), power(o) + '% charge') +
+        line('Set #' + o.n + ' · ' + ItemStatus.condition(o), Stock.cellPercent({ cellCharge: power(o) }) + '% charge') +
         line(
           base?.aerial ? 'Long wire aerial' : 'Telescopic aerial',
           G.weather + ' · ' + Tales.districts[G.zone]
@@ -391,16 +393,15 @@ const Airwaves = (() => {
             '% and one blank cassette from your kit. ' +
             (blank(G) ? 'Next tape · #' + blank(G).n : 'No unprotected blanks.')
         ) +
+        deviceCellControls(o, -2, 'shortwave') +
         row(
-          btn('swCell', 'Fit dry cell', '', power(o) >= 100 || !G.ingredients({ cell: 1 })),
-          charge(G) ? btn('swBank', G.gridLive() ? 'Grid · direct' : 'Bank · 1 unit', '', power(o) >= 100) : '',
+          charge(G) && G.hasCell(o) ? btn('swBank', G.gridLive() ? 'Grid · direct' : 'Bank · 1 unit', '', power(o) >= 100) : '',
           btn('recipe:' + projectId('reelTape'), 'Cassette recipe')
-        ) +
-        (power(o) < 100 ? needs({ cell: 1 }) : '');
+        );
       if (kit.length > 1)
         display += row(
           ...kit.map((set) =>
-            btn('swSelect:' + set.n, '#' + set.n + ' · ' + power(set) + '%', 'small', set === o)
+            btn('swSelect:' + set.n, '#' + set.n + ' · ' + Stock.cellPercent({ cellCharge: power(set) }) + '%', 'small', set === o)
           )
         );
     } else
@@ -475,7 +476,7 @@ const Airwaves = (() => {
     if (!o) return '';
     if (o.i === 'wireless')
       return (
-        line('Receiver', power(o) + '% charge') +
+        line('Receiver', Stock.cellPercent({ cellCharge: power(o) }) + '% charge') +
         row(btn('swSelect:' + o.n, 'Shortwave', '', !o.d || !!(location && !receivers(G).includes(o))))
       );
     if (o.i === 'reelTape' && o.recording) {
@@ -511,5 +512,5 @@ const Airwaves = (() => {
     }
     return true;
   }
-  return { button, handle, item, perform, present, receiver, aerialJob, duration, refreshRecording };
+  return { button, handle, item, perform, present, panel, receiver, aerialJob, duration, refreshRecording };
 })();

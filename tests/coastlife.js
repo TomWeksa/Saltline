@@ -521,6 +521,41 @@
     assert.equal(Restoration.light(g), 0);
   });
 
+  test('East Pier backup cells retain their serial and remaining charge independently of the bank', () => {
+    clearPack();
+    const lamp = g.s.restorations.sites.light;
+    go(lamp.p);
+    hour(12);
+    lamp.reserve = 1440;
+    const first = gear('cell'),
+      other = gear('cell');
+    first.cellCharge = 50;
+    const change = (expected, n) =>
+      Restoration.perform(g, { action: 'rstFill', key: 'light', part: 6, expected, n });
+    assert.equal(lamp.fittedCell, null);
+    assert(change(0, first.n));
+    assert(!g.item(first.n));
+    assert.equal(lamp.reserve, 1440);
+    assert.equal(Restoration.lightReserve(lamp), 1800);
+    assert(!change(0, other.n));
+    assert(g.item(other.n));
+
+    hour(21);
+    lamp.reserve = 5;
+    g.get(lamp.p + 1).charge = 0;
+    g.advance(185);
+    assert.equal(lamp.reserve, 0);
+    assert.equal(Restoration.light(g), 4);
+    assert.equal(Math.round(Restoration.lightReserve(lamp)), 180);
+    reload();
+    assert(change(first.n, other.n));
+    assert.equal(Stock.cellPercent(g.item(first.n)), 25);
+    assert(!change(first.n, 0));
+    assert(change(other.n, 0));
+    assert(Stock.cellCharge(g.item(other.n)) < 100);
+    assert.equal(Restoration.light(g), 0);
+  });
+
   test('All service records persist, including cycle dynamo, parked dinghy and powered polisher', () => {
     clearPack();
     const { cycle, cutter, tumbler } = g.s.restorations.sites;
@@ -546,6 +581,10 @@
     assert(Number.isInteger(q));
     for (let n = 0; n < 10; n++) Restoration.move(g, n % 2 ? p : q);
     assert.equal(receiver.power, 21);
+    receiver.fittedCell = null;
+    receiver.power = 0;
+    for (let n = 0; n < 10; n++) Restoration.move(g, n % 2 ? p : q);
+    assert.equal(receiver.power, 0);
     const off = neighbours(p).find((v) => !road(v)) ?? neighbours(q).find((v) => !road(v));
     Restoration.move(g, off);
     assert(!Restoration.riding(g));

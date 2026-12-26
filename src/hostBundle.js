@@ -688,6 +688,8 @@ function execute(g, c, context) {
       return g.fill();
     case 'deal':
       return Number.isInteger(n) && n >= 0 && n < 7 && Number.isInteger(c.offer) && g.barter(n, c.offer);
+    case 'deviceCell':
+      return g.deviceCell(p, n, c.expected, c.replacement);
     case 'chargeSocket':
       return g.chargeSocket(p, c.socket, n, c.insert);
     case 'open':

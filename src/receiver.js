@@ -51,7 +51,7 @@ function radioHud(reading) {
     panel.removeAttribute('aria-label');
     return;
   }
-  const battery = sat(G.radio().battery);
+  const battery = Stock.cellPercent({ cellCharge: G.radio().battery });
   const inbox = G.unread(),
     latest = inbox[0];
   const count = inbox.length + ' unread';

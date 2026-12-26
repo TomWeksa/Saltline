@@ -263,3 +263,47 @@ body:not(.reduce) .cell-slot[data-light="full"]::after {
   background: var(--level);
   height: 100%;
 }
+
+.device-cell {
+  --level: #ff685c;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 7px 9px;
+  background: var(--deep);
+  border: 1px solid var(--rule);
+  font-size: 13px;
+}
+.device-cell > b {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.device-cell > b i {
+  display: inline-block;
+  width: 10px;
+  height: 6px;
+  margin-right: 7px;
+  vertical-align: 2px;
+  border-radius: 2px;
+  background: var(--level);
+  box-shadow: 0 0 5px var(--level);
+}
+.device-cell[data-light="empty"] {
+  --level: #647570;
+}
+.device-cell[data-light="amber"] {
+  --level: #ffb332;
+}
+.device-cell[data-light="green"],
+.device-cell[data-light="full"] {
+  --level: #54ed92;
+}
+.device-cell > button.small {
+  min-height: 34px;
+  padding: 5px 9px;
+}
+.touch-play .device-cell > button.small {
+  min-height: 42px;
+}

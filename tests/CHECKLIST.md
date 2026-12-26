@@ -4,12 +4,19 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Removable cells, Workshop reset and ammunition
+
+- [ ] Run `node --test tests/cell-charger.js`, `node tests/landmarks.js`, `node tests/coastlife.js` and the existing radio and crafting checks. Take a partially spent cell out of each type of gear, charge it in either slot, refit it and reload. Check original serial, colour, quality, mass and free volume. Repeat with a full bag, a protected spare, older saves, a broken device and a stack of Workshop supplies.
+- [ ] On touch and desktop, check tent and shelf lanterns switch off on removal, a torch only lights with charge, radio reception works without a terminal and a message uses both cells. Check the East Pier backup, tide staff, Byte Back, cold locker and wall repeater with and without backup power. Check no spare is created after removal followed by stripping or dismantling.
+- [ ] In co-op, swap a cell in storage and race two attempts on the same fixture. Check each player’s weight, charge, HUD and reconnect state. Confirm an out-of-reach or stale action leaves both copies alone.
+- [ ] Run `python3 tests/workshop_save.py` and `python3 tests/ammo.py`. Try Pause and Manage saves, including Cancel, keyboard, confirmation and reload. Check all normal slots survive and only the Workshop is restocked. Fire to a red zero, change ammunition type, switch to melee, transfer ammo in co-op and compare each player’s count.
+
 ### Portable cells and direct clothing transfers
 
 - [ ] Compare both world lights with the charger panel, inspection and mesh report at 0, 33, 34, 66, 67, 99 and 100%. Test one empty slot, slot 2 alone and one full beside a partial cell. Check flashing at full charge with the game clock stopped, under night lighting, at low zoom, during hauling and after a reload. Reduced motion and still previews should show the bright phase.
 
 - [ ] Run `node --test tests/cell-charger.js`, then `tests/facilities.js`, `tests/fixturetraits.js` and `tests/catalogue.js`. Compare one and two slots on full, limited, absent and restored power. Check a six-unit full charge, improved parts, heater priority, bank pooling, completion during sleep, a partial cell while travelling and read-only rest previews.
-- [ ] Use cells in a mesh set, wall repeater, shortwave, storm lantern, head torch repair and the Last Light reserve. Check identity, colour, quality, charge, grouped storage and protection. Confirm that a cell installed by a recipe is spent, a flat cell cannot fund another action and a cell from an older save starts full.
+- [ ] Check that device recipes fit the selected cell, a flat cell cannot fund another action, and head torch repairs use wire. Check old gear keeps its previous charge and old loose cells default to full.
 - [ ] Run `tests/workshop-save.js` and `tests/workshop_save.py`. Inspect the charger on the right of the locker and the rack on the left. Compare slot 2 alone, both slots, full cells, partially charged cells, power loss and a full bag. Inspect art on the map, placement, hauling and in the furniture panel. Try a stale co-op click while a second player removes the cell or moves the charger. Reopen on a phone and a desktop after saving and rejoining.
 - [ ] Run `tests/wardrobe.js`, `tests/choices.py` and `tests/one-bag.js`. On touch, mouse and keyboard, open a rack directly. Hang from the bag, swap wet and dry layers, wear into a bare slot and take back to the bag. Check swaps with every peg occupied and no bag space. Verify changing weather, weight and volume limits, a second player moving the rack, garment identity, rack controls and ordinary wardrobe access.
 

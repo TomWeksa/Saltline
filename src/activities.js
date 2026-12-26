@@ -16,6 +16,25 @@ function cellLevel(o) {
   return charge === 100 ? 'Full · 100%' : charge === 0 ? 'Flat · 0%' : Stock.cellPercent(o) + '% charged';
 }
 
+function devicePowerLabel(o) {
+  return G.hasCell(o) ? Stock.cellPercent({ cellCharge: G.deviceCharge(o) }) + '%' : 'No cell';
+}
+function deviceCellControls(o, p = -1, view = 'inventory') {
+  if (!Stock.cellDevice(o)) return '';
+  const id = G.cellId(o), next = G.cellSupply(null, o);
+  const action = 'deviceCell:' + p + ':' + (o.i ? o.n : 0) + '/' + id + '/';
+  const source = next && (G.item(next.n) ? 'bag' : 'storage');
+  const level = { cellCharge: G.deviceCharge(o) };
+  return '<div class="device-cell" data-light="' + (id ? Stock.cellLight(level) : 'empty') + '">' +
+    '<b><i></i>' + (id ? 'Cell · ' + devicePowerLabel(o) : 'No cell') + '</b>' +
+    (id ? btn(action + '0/' + view, 'Remove cell', 'small') : '') +
+    (next ? btn(action + next.n + '/' + view,
+      (id ? 'Swap cell' : 'Fit cell') + ' · ' + Stock.cellPercent(next) + '% · ' + source,
+      id ? 'small' : 'small primary', false, 'Dry cell #' + next.n + ' from ' + source)
+      : id ? '' : '<small>Bring a charged dry cell.</small>') +
+    '</div>';
+}
+
 // Keep the two numbered bays in place, including when only slot 2 is in use.
 // The buttons carry serials so a late tap cannot take a crewmate's replacement.
 function chargerPanel(p) {
@@ -184,13 +203,13 @@ function passage(p) {
   } else if (k === 'relay') {
     op = btn('radio', 'Open mesh', 'primary');
     const wall = G.wallMount(p);
-    actions = row(btn('charge:' + p, 'Recharge repeater', '', f.powerUntil > S.t + 9 * 1440));
+    actions = row(btn('charge:' + p, 'Recharge repeater', '', !G.hasCell(f) || f.powerUntil > S.t + 9 * 1440));
     status = G.status(p);
     details =
       line('Cell reserve', f.powerUntil > S.t ? heatDuration(f.powerUntil - S.t) : 'Empty') +
       text(
         wall
-          ? 'Opens the North Run with a paired handset. Without live power, an empty wall set automatically draws six stored units for ten days.'
+          ? 'Opens the North Run with a paired handset. Without live power, a flat cell automatically draws six stored units for ten days.'
           : 'Mount this repeater on the outside wall of a base to unlock the North Run.'
       );
   } else if (k === 'beehive') {
@@ -243,6 +262,7 @@ function passage(p) {
       gridReadout(grid) +
       text(f.up ? improve[2] : plan[3]) +
       fittingBenefit(f) +
+      deviceCellControls(f, p, 'structure') +
       (k === 'bed' || k === 'sofa' ? HomeLife.bedding(p) : '') +
       details +
       actions +
@@ -983,6 +1003,26 @@ function activities(k, v, u) {
   if (meshCommand(k, v, u)) return;
   const p = Number(v);
   switch (k) {
+    case 'deviceCell': {
+      const [serial, old, spare, view] = u.split('/');
+      const n = Number(serial), expected = Number(old), replacement = Number(spare);
+      const refresh = () => {
+        if (view === 'coast') return CoastLife.open(p);
+        if (view === 'tent') return bedMenu(p);
+        if (view === 'surface') return HomeLife.arrangement(p);
+        if (view === 'structure') return passage(p);
+        if (view === 'shortwave') return Airwaves.panel();
+        if (view === 'mesh') return mesh();
+        inventory(selected, lootP, currentTab, true);
+      };
+      if (Coop.active)
+        return CrewPacking.send({ op: 'deviceCell', p, n, expected, replacement }, refresh);
+      if (G.deviceCell(p, n, expected, replacement)) {
+        queueSave();
+        refresh();
+      }
+      break;
+    }
     case 'insertCell':
     case 'removeCell': {
       const [socket, n] = u.split('-').map(Number);

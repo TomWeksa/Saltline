@@ -246,6 +246,7 @@ function itemRow(o, items, count = 0) {
   else if (allCarried) info.push(itemPlace(o, items));
   if (o.folded) info.push('Folded sample');
   if (o.i === 'cell') info.push(cellLevel(o));
+  if (Stock.cellDevice(o)) info.push(G.hasCell(o) ? 'Cell ' + devicePowerLabel(o) : 'No cell');
   if (itemSort === 'spoil' && defs[o.i].hours) {
     const left = spoilMinutes(o, items === S.bag ? null : G.get(lootP));
     info.push(!left ? 'Spoiled' : left < 60 ? left + ' min left' : Math.floor(left / 60) + ' h left');
@@ -627,7 +628,7 @@ function inventoryDetail(o, f, picker) {
   if (picker) return packingOptions(o, location?.items || S.bag, f);
   return (
     '<div class="scroll">' +
-    itemDesc(o, location) +
+    itemDesc(o, location, deviceCellControls(o, location ? lootP : -1)) +
     HistoryBook.details(o, location) +
     CoastLife.itemInfo(o) +
     HomeLife.item(o, location) +
@@ -792,6 +793,7 @@ function inventory(
               : 'Nothing carried.'
       ));
   const rows =
+    (f && !bag ? deviceCellControls(f, p) : '') +
     (!loot && !query && filter === 'Aid'
       ? btn('aid', 'First aid · ' + round(S.hp) + ' health ' + svg('next'), 'entry')
       : '') +

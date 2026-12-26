@@ -12,7 +12,7 @@ Beside the locker, try the clothes rack on the left and the two-slot battery cha
 
 Open **Craft** at the starting spot. The bench, fire and powered machinery are in reach. Crafting uses the same selection, ingredients, time, fuel and power as a regular world. To keep a particular sample, use **Protect** or **Choose components**. The dedicated carrier holds 500 L and the test character can carry 500 kg. The ordinary bags and gear keep their normal ratings.
 
-The button resumes your local test save. To start again with the current build’s stock, use **Manage saves → Test save → Reset → Reset and play**. This leaves all three ordinary slots and co-op worlds alone.
+The button resumes your local test save. To start again with the current build’s stock, choose **Pause → Reset test save** in the Workshop or **Manage saves → Test save → Reset** from the title screen. Confirm with **Reset and play**. This leaves all three ordinary slots and co-op worlds alone.
 
 ## Playing together
 
@@ -220,7 +220,11 @@ Build a **Battery charger** with one control board, two copper wires, one plate 
 
 Read each slot’s light on the charger without opening it. Red means **0–33%**, amber **34–66%** and green **67–99%**. **Flashing green** means the cell is full. Empty slots stay dark. With reduced motion enabled, a full cell shows a steady bright green light with a pale centre.
 
-A cell used to power a radio or lamp stays in its original bag or store, marked **Flat**. Fully charge it before using it again. Recipes that build a cell into a device still consume that component. A cell in the charger stays out of crafting until you remove it.
+Select a transceiver, shortwave receiver, phone, laptop, head torch, storm lantern or tide gauge in inventory. **Remove cell** puts its dry cell in your bag with its remaining charge. If you’re beside a charger, select that cell and choose **Charge in slot**. **Fit cell** and **Swap cell** offer the fullest working spare in your bag or shared stores. The button shows the charge and source. A swap returns the old cell to your bag. Partial charges work immediately. Crafting uses only full, loose cells.
+
+A full head torch lasts twelve hours of use in darkness. Sending a mesh message uses 1% of the paired phone or laptop’s cell as well as the handset’s charge. You can still receive with just the powered handset. Removing a lit lantern’s cell switches it off.
+
+You can also change cells at a display, tent, tide staff, repeater, cold locker, Byte Back standby supply or East Pier light. At East Pier the permanent supply runs first. A full backup cell gives twelve more hours. The tide staff works manually without its gauge’s cell. Cold storage, the solar tide gauge and the Byte Back relay need a charged cell but have no passive drain. Cells used as raw materials in control boards, panels and accumulators become permanent parts.
 
 Hold on a highlighted square during placement to inspect the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
 
@@ -349,7 +353,7 @@ Fog slows exploration. Storms reduce radio range and increase wind turbine outpu
 
 In **Craft**, the selected recipe keeps its required materials in view. The building projects in **L** show them above the floor plan. Compare the number available on the left with the number needed on the right. **Just made** lets you eat, drink, treat an injury, equip or inspect the exact items you made, even if an older copy is in your pack.
 
-Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
+Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. The **Attack** icon shows the number of usable shots in your bag for an equipped ranged weapon. A red zero means you’re out. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
 
 Try using the supplies from the starter chest for a walking staff or nail bat. Search cottages for pans, bats, linen and porridge ingredients. Try workshops for pipe, files, handles, spanners and chain. Net lofts can yield plastic sheeting and dry bags. A spanner, bat or frying pan can be equipped immediately. The billhook also harvests wood. The catapult fires pellets and the crossbows use steel bolts. Solid obstacles stop shots.
 
@@ -450,7 +454,7 @@ Carry either a **mobile phone** or a **field laptop** with the radio. A working 
 ### Extend coverage
 
 - Build repeaters along your route before losing contact. Both ends need sufficient range. Trees, walls and storms weaken the link. Packets can travel up to seven hops. Check the coverage map for live routes.
-- A repeater charge lasts ten days. Recharge a handset or repeater with a dry cell, a live power supply or six stored units from the connected battery banks. The high-gain upgrade extends range and can keep a repeater running in direct sunshine. A wall unit without a live supply automatically draws six units from connected banks when its charge runs out.
+- A repeater charge lasts ten days. Recharge a handset or repeater with a dry cell, a live power supply or six stored units from the connected battery banks. The high-gain upgrade extends range and can keep a repeater running in direct sunshine. A wall unit without a live supply automatically draws six units from connected banks when its fitted cell runs flat.
 - Request a report on crops, traps, storage and power within twelve squares of a repeater. A wall repeater covers the whole building too. Market operators send current offers. Trading happens in person.
 
 ### North Run

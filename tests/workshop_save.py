@@ -29,6 +29,10 @@ def workshop(browser, touch):
     }"""
     try:
         assert p.button("testPlay").is_visible()
+        click("worlds")
+        assert p.button("testReset").is_enabled()
+        click("close")
+        p.mode("title")
         # Render uncoloured item art before any hand animation is cached.
         # The hand and tool grip brushes must not trample each other's pixels.
         missing = js("""() => {
@@ -47,6 +51,7 @@ def workshop(browser, touch):
         p.start()
         assert js("!S.testKit && G.maxKg===20")
         click("pause")
+        assert not p.button("testReset").count()
         click("title")
         p.mode("title")
         initial = js(regular)
@@ -151,6 +156,16 @@ def workshop(browser, touch):
         print('Drank two servings and crafted a hawser.', flush=True)
 
         click("pause")
+        for cancel in ["pause", "close", "Escape", "Enter"]:
+            click("testReset")
+            p.mode("replace")
+            if cancel in ["Escape", "Enter"]:
+                p.key(cancel)
+            else:
+                click(cancel)
+            p.mode("pause")
+            assert js(counts) == changed
+            assert js(regular) == initial
         with page.expect_download() as download:
             click("export")
         export = download.value
@@ -164,7 +179,9 @@ def workshop(browser, touch):
         assert js(counts) == changed
         click("pause")
         click("title")
+        js("localStorage.removeItem('saltline.1.infotest')")
         click("worlds")
+        assert p.button("testReset").is_enabled()
         click("testReset")
         click("worlds")
         p.mode("worlds")
@@ -188,6 +205,15 @@ def workshop(browser, touch):
         click("restoreTest")
         p.mode("play")
         assert js(counts) == changed
+        click("pause")
+        click("testReset")
+        click("testFresh")
+        p.mode("play")
+        assert js(counts) == fresh
+        page.reload()
+        p.mode("title")
+        click("testPlay")
+        assert js(counts) == fresh
         click("pause")
         click("title")
         assert js(regular) == initial

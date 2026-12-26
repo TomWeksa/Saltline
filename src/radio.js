@@ -8,7 +8,7 @@ function pairingHelp() {
     '<div class="pairing">' +
     '<strong>Receive only</strong>' +
     text(
-      'Carry a working phone or laptop to send and reply. Check cars and substations or use a work bench.'
+      'Carry a charged phone or laptop to send and reply. Check cars and substations or use a work bench.'
     ) +
     row(
       ...['phone', 'laptop'].map((i) =>
@@ -58,8 +58,7 @@ function meshScreen(net, radio, device) {
     when(S.t) +
     '</time>' +
     '<b>' +
-    radio.battery +
-    '%' +
+    devicePowerLabel(radio) +
     '</b></div>' +
     (msg
       ? '<div class="call">' +
@@ -356,7 +355,7 @@ function mesh(page = 'mail', target = null) {
   const header = heading(
     'Shore mesh',
     'Channel 08 · ' +
-      (radio ? 'Battery ' + radio.battery + '%' : 'No handset') +
+      (radio ? devicePowerLabel(radio) : 'No handset') +
       (radio?.battery > 0 && page !== 'mail' ? ' · ' + when(S.t) : ''),
     'radio'
   );
@@ -380,9 +379,10 @@ function mesh(page = 'mail', target = null) {
       'radio',
       header +
         text(
-          'The display is dark. Recharge with a full dry cell, a live supply or six stored units. Refill flat cells at a battery charger. Your messages are saved.'
+          'The display is dark. Fit a charged cell or use power to refill the one inside. Your messages are saved.'
         ) +
-        row(mainBtn('charge', 'Recharge'), Restoration.radioButton()),
+        deviceCellControls(radio, -1, 'mesh') +
+        row(G.hasCell(radio) ? mainBtn('charge', 'Recharge') : '', Restoration.radioButton()),
       'compact'
     );
   if (!S.stationDirectory && !CrewRadio.active()) {
@@ -401,6 +401,7 @@ function mesh(page = 'mail', target = null) {
   );
   const footer = row(
     btn('charge', 'Recharge', '', radio.battery >= 100),
+    btn('deviceCell:-1:' + radio.n + '/' + G.cellId(radio) + '/0/mesh', 'Remove cell'),
     btn('relay', 'Build relay'),
     btn('map', 'Coverage map'),
     Restoration.radioButton()

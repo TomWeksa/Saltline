@@ -36,7 +36,9 @@ function prepare(g, key) {
   const { req, have } = offer(g, key);
   for (const [i, count] of Object.entries(req)) for (let n = have[i] || 0; n < count; n++) give(g, i);
   const { parts, version } = offer(g, key);
-  assert.equal(version, g.s.places[menu(g).id].rev + '.' + g.day);
+  const revision = g.s.places[menu(g).id].rev + '.' + g.day;
+  const target = key === 'charge' ? '.' + (g.radio()?.n || 0) + '.' + g.cellId(g.radio()) : '';
+  assert.equal(version, revision + target);
   return { op: 'service', p: menu(g).p, key, parts, version };
 }
 function accept(g, key) {
@@ -209,6 +211,44 @@ function journey() {
   );
 }
 
+function standby() {
+  const g = new Journey(3);
+  g.s.beasts = [];
+  give(g, 'frame');
+  g.s.places.net.condition = 1;
+  Landmarks.init(g);
+  arrive(g, 'net');
+  const cell = give(g, 'cell');
+  accept(g, 'supply');
+  assert.equal(g.cellId(g.s.places.net), cell.n);
+  assert(menu(g).online);
+  const radio = give(g, 'radio');
+  radio.battery = 30;
+  const pending = prepare(g, 'charge');
+  assert(g.changeCell(radio, null));
+  reject(g, prepare(g, 'charge'));
+  assert.equal(g.deviceCharge(radio), 0);
+  assert(g.changeCell(radio, g.cellSupply()));
+  reject(g, pending);
+  accept(g, 'charge');
+  assert.equal(g.deviceCharge(radio), 100);
+  const swap = give(g, 'cell');
+  swap.cellCharge = 36;
+  const fit = prepare(g, 'fitStandby');
+  reject(g, { ...fit, parts: [cell.n] });
+  accept(g, 'fitStandby');
+  assert.equal(g.deviceCharge(g.s.places.net), 36);
+  assert.equal(g.item(cell.n), cell);
+  const remove = accept(g, 'removeStandby');
+  assert.equal(g.item(swap.n).cellCharge, 36);
+  const saved = new Journey(g.s.seed, copy(g.snapshot()));
+  assert(!menu(saved).online && !saved.links().some((n) => n.service === 'net'));
+  accept(saved, 'fitStandby');
+  reject(saved, remove);
+  assert(menu(saved).online && saved.links().some((n) => n.service === 'net'));
+  console.log('PASS · Removable standby supply, exact radio target and mesh service after reload');
+}
+
 function crew() {
   const world = new World({ seed: 47 });
   world.coast.s.beasts = [];
@@ -225,6 +265,10 @@ function crew() {
   accept(guest, 'soup');
   arrive(guest, 'net');
   repair(guest);
+  const removed = accept(guest, 'removeStandby');
+  assert(!Landmarks.online(host, 'net'));
+  accept(guest, 'fitStandby');
+  reject(guest, removed);
   accept(guest, 'delivery');
   assert.equal(host.s.places.net.delivery, host.day);
   assert(Landmarks.online(host, 'net') && !Landmarks.posted(host, 'net'));
@@ -273,4 +317,5 @@ function crew() {
 }
 
 journey();
+standby();
 crew();

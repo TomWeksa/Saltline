@@ -54,7 +54,7 @@ const CoastLife = (() => {
     'electrical',
     480,
     390,
-    'Clips to a tide staff. Its solar cell powers a coastal forecast and the local radio feed.',
+    'Clips to a tide staff. A solar panel and a removable dry cell power the forecast and local radio feed.',
     { panel: 1, circuit: 1, wire: 2, cell: 1 },
     38
   );
@@ -565,10 +565,14 @@ const CoastLife = (() => {
     g.emit('loot');
     return true;
   }
+  function gaugeOnline(g, staff) {
+    return !!staff.dial && g.deviceCharge(staff.dial) > 0;
+  }
   function hasGauge(g) {
     return Object.entries(g.s.coast?.posts || {}).some(
       ([p, f]) =>
-        f.dial && (range(g.s.p, +p) <= 2 || (g.radio()?.battery > 0 && g.world.site(+p) >> 2 === g.zone))
+        gaugeOnline(g, f) &&
+        (range(g.s.p, +p) <= 2 || (g.radio()?.battery > 0 && g.world.site(+p) >> 2 === g.zone))
     );
   }
 
@@ -1026,11 +1030,12 @@ const CoastLife = (() => {
       gearArt(c, 'tidepost', u, v, 0);
       if (k === 'm') rect(-7, 2, 13, 2, water);
       if (posts.dial) {
+        const online = gaugeOnline(g, posts);
         rect(-7, -24, 12, 9);
         rect(-6, -23, 10, 5, '#57685e');
-        rect(-4, -22, 6, 3, '#a2cdd2');
+        rect(-4, -22, 6, 3, online ? '#a2cdd2' : '#23312d');
         rect(3, -30, 1, 6);
-        rect(3, -30, 1, 2, sin(t * 6) > 0.5 ? '#ffd080' : orange);
+        if (online) rect(3, -30, 1, 2, sin(t * 6) > 0.5 ? '#ffd080' : orange);
       }
     }
     if (pot) gearArt(c, 'creel', u, v, k === 'm' || k === 'w' ? t : 0, pot.due <= g.s.t);
@@ -1131,8 +1136,14 @@ const CoastLife = (() => {
       );
     const d = prize(g, p),
       a = patch(g, p);
-    if (c.posts[p]) html += present('Tide staff', c.posts[p].dial ? 'Telemetry' : 'Manual', 'find');
-    else if (c.pots[p])
+    if (c.posts[p]) {
+      const staff = c.posts[p];
+      html += present(
+        'Tide staff',
+        gaugeOnline(g, staff) ? 'Telemetry' : staff.dial ? 'Gauge offline' : 'Manual',
+        'find'
+      );
+    } else if (c.pots[p])
       html += present(
         'Crab pot',
         c.pots[p].due <= g.s.t ? 'Crab inside' : 'Check ' + at(g, c.pots[p].due),
@@ -1152,7 +1163,7 @@ const CoastLife = (() => {
       );
     if ('wmu'.includes(raw)) {
       const depth = level(g) - m.top[p];
-      if (hasGauge(g) || c.posts[p])
+      if (hasGauge(g) || (c.posts[p] && accessible(g, p)))
         html += present('Bed / depth', m.top[p] + ' cm / ' + max(0, depth) + ' cm');
       else if (abs(depth) < 16) html += present('Waterline', rising(g) ? 'Rising' : 'Falling', 'warn');
     }
@@ -1318,6 +1329,10 @@ const CoastLife = (() => {
         line('Water level', level(G) + ' cm') +
         line('Movement', rising(G) ? 'Rising' : 'Falling') +
         text(forecast(G));
+      if (staff.dial) {
+        if (!gaugeOnline(G, staff)) detail += text('Manual readings only. Fit a charged cell for telemetry.');
+        detail += deviceCellControls(staff.dial, p, 'coast');
+      }
       choices =
         (!staff.dial
           ? usable(G, 'buoyreader')
@@ -1411,7 +1426,7 @@ const CoastLife = (() => {
     html += text(
       wired
         ? 'The local gauge sends water levels over a powered handset throughout the district.'
-        : 'The curve shows the next day of water. Read a tide staff up close. Fit a solar gauge for crossing windows and live depths across the district by radio.'
+        : 'The curve shows the next day of water. Read a tide staff up close. Fit a gauge with a charged cell for crossing windows and live depths across the district by radio.'
     );
     let t = nextLow(g),
       n = 0;
@@ -1454,7 +1469,7 @@ const CoastLife = (() => {
               'point:' + Number(p),
               '<span>' +
                 Stock.defs[f.gear.i].name +
-                (f.dial ? ' · gauge' : '') +
+                (f.dial ? (gaugeOnline(g, f) ? ' · gauge' : ' · gauge offline') : '') +
                 tag(pos(+p) + (f.due ? ' · Lift after ' + at(g, f.due) : '')) +
                 '</span>' +
                 svg('pin'),

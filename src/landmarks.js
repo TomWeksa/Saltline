@@ -194,6 +194,8 @@ const Landmarks = (() => {
       // The hall can be intact, short of a fuse, or wholly stripped.
       // A different repair is needed first on different journeys.
       if (state.condition == null) state.condition = roll % 3;
+      // A previously repaired or intact supply starts with its original cell.
+      if (id === 'net' && !wired(g)) state.fittedCell = null;
     }
   }
   const contact = (g, id) => g.s.contacts?.[id] || {};
@@ -250,9 +252,16 @@ const Landmarks = (() => {
     if (!list.length || id === 'power' || id === 'rescue' || !state.condition) return list;
     return [list[state.condition - 1]];
   }
+  function wired(g) {
+    return g.s.places.net.repairs.includes('supply') || !needed(g, 'net').some(([part]) => part === 'supply');
+  }
   function online(g, id) {
     const state = g.s.places?.[id];
-    return !!state && needed(g, id).every(([part]) => state.repairs.includes(part));
+    return (
+      !!state &&
+      needed(g, id).every(([part]) => state.repairs.includes(part)) &&
+      (id !== 'net' || g.deviceCharge(state) > 0)
+    );
   }
   function lit(g, p) {
     const station = g.world.services?.power;
@@ -360,6 +369,8 @@ const Landmarks = (() => {
     const repairs = needed(g, id)
       .filter(([key]) => !g.s.places[id].repairs.includes(key))
       .map(([, label, req]) => ({ label, req }));
+    if (id === 'net' && wired(g) && !g.deviceCharge(g.s.places.net))
+      repairs.push({ label: 'Fit a charged standby cell', req: { cell: 1 } });
     return {
       day: mine.met,
       personal: mine.personal || '',
@@ -426,7 +437,7 @@ const Landmarks = (() => {
       const can = g.ingredients(req, null, stock);
       const version = a.rev + '.' + g.day;
       const reason = block || (g.threat ? 'Get clear of danger first.' : !can ? 'Missing supplies.' : '');
-      actions.push({
+      const offer = {
         key,
         label,
         detail,
@@ -441,7 +452,9 @@ const Landmarks = (() => {
         run,
         items: can,
         credit,
-      });
+      };
+      actions.push(offer);
+      return offer;
     };
     const fact = (label, value, p) => facts.push({ label, value, p });
     const short = available ? '' : 'Today’s supply is gone. Bring stock or return tomorrow.';
@@ -527,6 +540,40 @@ const Landmarks = (() => {
       );
     }
     if (id === 'net') {
+      if (wired(g)) {
+        const installed = g.hasCell(a);
+        const level = Stock.cellPercent({ cellCharge: g.deviceCharge(a) });
+        const spare = g.cellSupply(null, a);
+        fact('Standby cell', installed ? level + '%' : 'Empty');
+        const fit = add(
+          'fitStandby',
+          installed ? 'Swap standby cell' : 'Fit standby cell',
+          spare ? 'Fit a dry cell at ' + Stock.cellPercent(spare) + '%.' : 'Power the local server and relay.',
+          {},
+          5,
+          'cell',
+          'turn',
+          () => 'Standby cell fitted.',
+          spare ? '' : 'Bring a charged dry cell.',
+          'Standby supply',
+          false
+        );
+        fit.items = spare ? [spare] : [];
+        if (installed)
+          add(
+            'removeStandby',
+            'Remove standby cell · ' + level + '%',
+            'The server and mesh relay will go offline for everyone.',
+            {},
+            5,
+            'cell',
+            'turn',
+            () => 'Standby cell removed. Byte Back is offline.',
+            '',
+            'Standby supply',
+            false
+          );
+      }
       if (active) {
         fact('Local network', 'Mesh relay · 145 tiles');
         fact('Road survey', mine.downloaded ? 'Saved to the chart' : 'Available at terminal 3');
@@ -548,7 +595,8 @@ const Landmarks = (() => {
         'Terminal',
         false
       );
-      add(
+      const radio = g.radio();
+      const charge = add(
         'charge',
         'Charge the mesh set',
         'Top up your working transceiver at the counter.',
@@ -557,14 +605,22 @@ const Landmarks = (() => {
         'radio',
         'turn',
         () => {
-          g.radio().battery = 100;
+          radio.battery = 100;
           return 'Radio fully charged.';
         },
         done ||
-          (!g.radio() ? 'Carry a working radio.' : g.radio().battery >= 100 ? 'Already fully charged.' : ''),
+          (!radio
+            ? 'Carry a working radio.'
+            : !g.hasCell(radio)
+              ? 'Fit a cell in the radio first.'
+              : g.deviceCharge(radio) >= 100
+                ? 'Already fully charged.'
+                : ''),
         'Services',
         false
       );
+      // Changing private gear does not bump the shared counter revision.
+      charge.version += '.' + (radio?.n || 0) + '.' + g.cellId(radio);
       add(
         'listen',
         'Check the failed uplink',
@@ -918,12 +974,14 @@ const Landmarks = (() => {
           hospital: 'Emergency room and ward open',
           rescue: 'Weather mast online · See local information',
         }[id]
-      : (id === 'hospital' ? 'Emergency care only' : 'Repairs needed') +
-        ' · ' +
-        a.repairs.length +
-        '/' +
-        needed(g, id).length +
-        ' complete';
+      : id === 'net' && wired(g) && !g.deviceCharge(a)
+        ? 'Offline · Fit a charged standby cell'
+        : (id === 'hospital' ? 'Emergency care only' : 'Repairs needed') +
+          ' · ' +
+          a.repairs.length +
+          '/' +
+          needed(g, id).length +
+          ' complete';
     const quote = onShift
       ? familiar >= 2
         ? person.familiar
@@ -970,6 +1028,13 @@ const Landmarks = (() => {
         a.items.some((o, i) => o.n !== c.parts[i]))
     )
       return g.fail('Supplies changed. Check the offer again.');
+    // The counter revision binds the installed cell. The parts check above
+    // binds its replacement. Leave both transfers to the device operation.
+    if (id === 'net' && ['supply', 'fitStandby', 'removeStandby'].includes(c.key)) {
+      const cell = a.items.find((o) => o.i === 'cell') || null;
+      if (!g.changeCell(g.s.places.net, cell)) return false;
+      a.items = a.items.filter((o) => o !== cell);
+    }
     const mine = (g.s.contacts[id] ??= {});
     if (present(g, id)) meet(g, id);
     for (const item of a.items) g.remove(item);

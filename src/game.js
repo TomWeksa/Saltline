@@ -361,13 +361,16 @@ function slots() {
       '</div>';
   }
   const test = info('test');
+  const workshop = Number.isFinite(test?.t) && typeof test.place === 'string'
+    ? 'Day ' + day(test.t) + ' · ' + escapedText(test.place)
+    : 'Home Quay · 100 of each item';
   html +=
     '<div class="save workshop-save">' +
     svg('tools') +
     '<div><strong>Test save</strong>' +
-    tag(test ? 'Day ' + day(test.t) + ' · ' + escapedText(test.place) : 'Home Quay · 100 of each item') +
+    tag(workshop) +
     '</div>' +
-    (test ? btn('testReset', 'Reset', 'plain') : '') +
+    btn('testReset', 'Reset', '', false, 'Reset test save') +
     btn('testPlay', test ? 'Resume' : 'Play', 'primary') +
     '</div>' +
     text('Worlds save automatically in this browser. You can also export a copy from the pause menu.') +
@@ -434,7 +437,7 @@ function pause() {
       text(
         canSave
           ? S.testKit
-            ? 'Test save updated. Reset it in Manage saves.'
+            ? 'Test save updated. Export a copy to keep your progress before resetting.'
             : 'Progress saved to slot 0' + slot + '.'
           : 'Local storage unavailable. Export your save before leaving.'
       ) +
@@ -443,6 +446,7 @@ function pause() {
       btn('guide', 'Field guide') +
       btn('settings', 'Settings') +
       btn('export', 'Export save') +
+      (S.testKit ? btn('testReset', 'Reset test save') : '') +
       btn('title', 'Main menu') +
       '</nav>',
     'compact'
@@ -587,7 +591,7 @@ function guide() {
     ],
     [
       'Enduring workshops',
-      'Mount solar arrays and wind turbines on outer walls. The whole building shares their power. Surplus charges indoor battery banks. A battery charger refills two portable cells. Each takes six hours on a steady supply. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
+      'Mount solar arrays and wind turbines on outer walls. The whole building shares their power. Surplus charges indoor battery banks. Select a device in inventory to remove or swap its cell. A battery charger refills two portable cells. Each takes six hours on a steady supply. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
     ],
     [
       'Survive',
@@ -704,6 +708,12 @@ function nearest() {
     .filter((a) => a.hp > 0 && G.visible(a.p) && range(S.p, a.p) <= max(1, G.stat('reach')))
     .sort((a, b) => (a.type === 'hare') - (b.type === 'hare') || range(S.p, a.p) - range(S.p, b.p))[0];
 }
+function ammoCount(type) {
+  // Attack uses Journey.tool, so only intact rounds in this player's pack count.
+  let count = 0;
+  for (const o of S.bag) if (o.i === type && o.d > 0) count++;
+  return count;
+}
 function paintHud() {
   if (mode !== 'play') return;
   Trail.observe();
@@ -762,8 +772,14 @@ function paintHud() {
   radioHud(time);
   BodyReading.hud(effects.c);
   const workshop = buildingInRange();
+  const hand = G.equipped('hand');
+  const ammo = hand && defs[hand.i].stats?.ammo;
+  const shots = ammo && ammoCount(ammo);
+  const badge = ammo
+    ? '<b class="ammo-count' + (shots ? '' : ' empty') + '" aria-hidden="true">' + shots + '</b>'
+    : '';
   const icons = [
-    ['attack', torch ? 'litTorch' : G.equipped('hand')?.i || 'club', 'Space', 'Attack'],
+    ['attack', torch ? 'litTorch' : hand?.i || 'club', 'Space', 'Attack'],
     ['pack', 'pack', 'I', 'Items'],
     ['craft', 'toolkit', 'C', 'Craft'],
     ['shore', 'rod', 'F', CoastLife.ready(G) ? 'Fish' : 'Fishing kit'],
@@ -781,13 +797,18 @@ function paintHud() {
       btn(
         a,
         (i ? picture(i) : svg(a === 'viewTools' ? 'view' : a === 'unload' ? 'shift' : 'pause')) +
+          (a === 'attack' ? badge : '') +
           '<span>' +
           t +
           '</span>' +
           (k ? key(k) : ''),
         a === 'base' ? 'tool base-tool' : 'tool',
         false,
-        a === 'base' ? workshop.label + ' · Building projects (L)' : k ? t + ' (' + k + ')' : 'World controls'
+        a === 'base'
+          ? workshop.label + ' · Building projects (L)'
+          : a === 'attack' && ammo
+            ? t + ' (' + k + ') · ' + defs[ammo].name + ' × ' + shots
+            : k ? t + ' (' + k + ')' : 'World controls'
       )
     )
     .join('');
@@ -982,7 +1003,7 @@ function strength(o) {
       );
     }
   if (d.stats?.ammo) {
-    const count = S.bag.filter((a) => a.i === d.stats.ammo && a.d > 0).length;
+    const count = ammoCount(d.stats.ammo);
     list.push(
       line(
         defs[d.stats.ammo].name,
@@ -1019,7 +1040,7 @@ function strength(o) {
   return list.join('');
 }
 const cond = (o) => ItemStatus.condition(o);
-function itemDesc(o, f = null) {
+function itemDesc(o, f = null, controls = '') {
   const a = defs[o.i],
     m = materials[a.material];
   const uses = [...new Set(plans.filter((r) => r.req[o.i]).map((r) => defs[r.i].name))];
@@ -1033,6 +1054,7 @@ function itemDesc(o, f = null) {
     '<h3>' +
     itemName(o, f?.items) +
     '</h3></div></div>' +
+    controls +
     qualitiesPanel(o) +
     HistoryBook.quick(o) +
     (G.isBag(o) ? bagSummary(o, f?.items) : '') +
@@ -1061,7 +1083,7 @@ function itemDesc(o, f = null) {
       ? line('Colour from', defs[Stock.colourSource(o)].name + ' #' + o.colourFrom)
       : '') +
     (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
-    (o.i === 'radio' ? line('Battery', pct(o.battery ?? 100)) : '') +
+    (!controls && Stock.cellDevice(o) ? line('Cell', devicePowerLabel(o)) : '') +
     (o.i === 'cell' ? line('Charge', cellLevel(o)) : '') +
     strength(o) +
     '</div>' +
@@ -1938,6 +1960,7 @@ function close() {
     if (from === 'intro') return showIntro();
     return pause();
   }
+  if (mode === 'replace' && S?.testKit) return pause();
   if (mode === 'replace' || mode === 'setup' || mode === 'import') return slots();
   if (!G) return title();
   if (mode === 'strip' || (['pack', 'loot'].includes(mode) && packingPanel))
@@ -2084,17 +2107,20 @@ function respond(a) {
       break;
     }
     case 'testReset':
+      if (mode !== 'worlds' && !(mode === 'pause' && S?.testKit)) return;
       show(
         'replace',
         heading('Reset test save?', 'Home Quay workshop') +
           text(
             'Replace your test progress with a fresh workshop, every crafted item and 100 of each supply. Your three regular worlds stay as they are.'
           ) +
-          row(btn('worlds', 'Cancel'), mainBtn('testFresh', 'Reset and play')),
+          row(btn(S?.testKit ? 'pause' : 'worlds', 'Cancel', 'primary'), btn('testFresh', 'Reset and play')),
         'compact'
       );
       break;
     case 'testFresh':
+      if (mode !== 'replace' || Coop.active) return;
+      clearTimeout(lazy);
       enter(slot, TestKit.fresh());
       break;
     case 'restoreTest':
@@ -2303,7 +2329,10 @@ function respond(a) {
         'strip',
         heading('Strip for parts?', defs[o.i].name, o.i) +
           text(
-            'This destroys the item. Recover ' + defs[o.i].recycle.map((i) => defs[i].name).join(', ') + '.'
+            'This destroys the item. Recover ' + defs[o.i].recycle
+              .filter((i) => i !== 'cell' || !Stock.cellDevice(o))
+              .map((i) => defs[i].name)
+              .concat(G.hasCell(o) ? ['Dry cell · ' + devicePowerLabel(o)] : []).join(', ') + '.'
           ) +
           row(btn('close', 'Cancel'), mainBtn('recycle:' + o.n, 'Strip item')),
         'compact'

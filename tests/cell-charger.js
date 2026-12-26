@@ -48,18 +48,19 @@ function workshop(g = new Journey(3)) {
   return { g, p, bank, wall, here };
 }
 
-test('A radio returns the same flat cell. Only a fully charged, removed cell can be used again', () => {
+test('Swapping a radio cell returns its flat factory cell. Only a full loose cell can fund crafting', () => {
   const { g, p, bank } = workshop();
   const dock = install(g, p, 'charger');
   const radio = pack(g, 'radio');
-  const o = pack(g, 'cell');
-  delete o.cellCharge; // Cells from an old save have no charge field.
-  assert.equal(Stock.cellCharge(o), 100);
-  assert(!g.chargeSocket(p, 1, o.n, true));
+  const next = pack(g, 'cell');
+  delete next.cellCharge; // Cells from an old save have no charge field.
+  assert.equal(Stock.cellCharge(next), 100);
+  assert(!g.chargeSocket(p, 1, next.n, true));
   radio.battery = 0;
-  assert(g.recharge() && g.item(o.n) === o);
+  assert(g.recharge() && !g.item(next.n) && radio.fittedCell === next);
+  const o = g.s.bag.find((a) => a.i === 'cell' && a.n !== next.n);
   assert.equal(Stock.cellCharge(o), 0);
-  assert(!g.ingredients({ cell: 1 }) && !g.drainCell(o));
+  assert(!g.ingredients({ cell: 1 }) && !g.cellSupply(o.n));
   assert(g.chargeSocket(p, 2, o.n, true));
   assert(!g.item(o.n) && dock.items[0] === o && !o.bagId);
   assert(!g.powerInfo('charger', p).online);
@@ -207,4 +208,116 @@ test('A shared charger rejects stale requests and charges once each world minute
   const restored = saved.active.get('Sam');
   close(restored.item(first.n).cellCharge, 100 / 360);
   assert.equal(restored.get(p).items[0].n, other.n);
+});
+
+test('Portable devices retain charge, serial and weight through fitting, ejection and save reload', () => {
+  const { g } = workshop();
+  for (const i of ['radio', 'lamp', 'handlamp', 'wireless', 'phone', 'laptop', 'buoyreader']) {
+    const gear = pack(g, i);
+    const before = g.grams(g.s.bag);
+    assert.equal(g.cellId(gear), -1);
+    assert(g.deviceCell(-1, gear.n, -1, 0));
+    assert.equal(g.deviceCharge(gear), 0);
+    assert(!g.deviceCell(-1, gear.n, -1, 0));
+    const old = g.s.bag.at(-1);
+    assert.equal(old.i, 'cell');
+    assert.equal(g.grams(g.s.bag), before);
+    assert.equal(Stock.dryMass(gear), Stock.defs[i].m - Stock.defs.cell.m);
+    old.cellCharge = 43.25;
+    old.protected = true;
+    assert(!g.deviceCell(-1, gear.n, 0, old.n));
+    delete old.protected;
+    assert(g.deviceCell(-1, gear.n, 0, old.n));
+    assert.equal(gear.fittedCell, old);
+    assert(!g.item(old.n));
+    close(g.deviceCharge(gear), 43.25);
+    assert.equal(g.grams(g.s.bag), before);
+  }
+  const loaded = new Journey(g.s.seed, JSON.parse(JSON.stringify(g.snapshot())));
+  const lantern = loaded.tool('handlamp'), n = loaded.cellId(lantern);
+  assert(loaded.deviceCell(-1, lantern.n, n, 0));
+  close(loaded.item(n).cellCharge, 43.25);
+});
+
+test('Crafted torches give back the exact ingredient. An empty torch cannot light or yield a second cell', () => {
+  const { g, p } = workshop();
+  install(g, p, 'bench');
+  const recipe = Stock.plans.findIndex((r) => r.i === 'lamp');
+  pack(g, 'glass');
+  pack(g, 'wire');
+  const part = pack(g, 'cell');
+  part.q = 103;
+  assert(g.craft(recipe));
+  const torch = g.item(g.s.lastCraft.ids[0]);
+  assert.equal(torch.fittedCell, part);
+  assert(g.equip(torch) && g.stat('light') > 0);
+  torch.battery = 31.5;
+  assert(g.deviceCell(-1, torch.n, part.n, 0));
+  assert.equal(g.item(part.n), part);
+  assert.equal(part.q, 103);
+  assert.equal(part.cellCharge, 31.5);
+  assert.equal(g.stat('light'), 0);
+  const count = () => g.s.bag.filter((o) => o.i === 'cell').length;
+  const before = count();
+  assert(g.recycle(torch));
+  assert.equal(count(), before);
+});
+
+test('A full bag can still exchange a loose spare. Empty devices cannot draw power', () => {
+  const { g, bank } = workshop();
+  const supply = install(g, bank, 'battery');
+  supply.charge = 30;
+  const radio = pack(g, 'radio'), spare = pack(g, 'cell', 68);
+  const bag = g.equipped('bag');
+  bag.bonuses = { litres: g.bagLoad(bag).used / 1000 - Stock.defs[bag.i].stats.litres };
+  radio.battery = 13;
+  const stored = install(g, g.s.p + 1, 'chest');
+  const full = item(g, 'cell');
+  stored.items.push(full);
+  assert.equal(g.cellSupply(), full);
+  assert.equal(g.cellSupply(null, radio), spare);
+  full.protected = true;
+  const serial = g.s.serial;
+  assert(!g.deviceCell(-1, radio.n, -1, 0));
+  assert.equal(g.s.serial, serial);
+  assert(g.item(spare.n) && radio.battery === 13);
+  assert(g.deviceCell(-1, radio.n, -1, spare.n));
+  assert.equal(radio.battery, 68);
+  const old = g.s.bag.at(-1);
+  assert.equal(old.cellCharge, 13);
+  delete bag.bonuses;
+  assert(g.deviceCell(-1, radio.n, spare.n, 0));
+  old.protected = spare.protected = true;
+  assert(!g.recharge());
+  assert.equal(supply.charge, 30);
+  assert.equal(radio.battery, 0);
+});
+
+test('Shared fixtures bind both serials and reject remote, repeated and invalid cell actions', () => {
+  const world = new World({ seed: 3 });
+  world.join('Mae');
+  world.join('Sam');
+  const { g, p, here } = workshop(world.active.get('Mae'));
+  const b = world.active.get('Sam');
+  const f = install(g, p, 'chest');
+  f.up = true;
+  const spare = pack(g, 'cell', 75);
+  const swap = { op: 'deviceCell', p, n: 0, expected: -1, replacement: spare.n };
+  const take = { ...swap, replacement: 0 };
+  assert(!execute(b, take));
+  b.s.p = here;
+  b.reveal();
+  assert(!execute(b, swap) && !execute(g, { ...swap, n: '0' }));
+  assert(execute(g, swap));
+  assert(!execute(b, take));
+  assert.equal(g.storageRate(f), 0.2);
+  assert(execute(b, { ...take, expected: spare.n }));
+  assert.equal(g.storageRate(f), 1);
+  assert.equal(b.item(spare.n).cellCharge, 75);
+  const relay = install(g, p, 'relay');
+  relay.powerUntil = g.s.t + 144 * 22;
+  assert(execute(g, take));
+  assert.equal(g.s.bag.at(-1).cellCharge, 22);
+  assert(!g.radioOn(p));
+  assert(!execute(g, take));
 });

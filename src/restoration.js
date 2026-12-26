@@ -249,6 +249,8 @@ const Restoration = (() => {
     boat.hull ??= { i: 'raft', d: 100, q: 110, w: 0, uses: 0 };
     boat.name ??= 'Redwing';
     world.sites.light.reserve ??= 0;
+    world.sites.light.fittedCell ??= null;
+    world.sites.light.battery ??= 0;
     world.air ??= { frequency: 6030, log: [] };
   }
   function label(a) {
@@ -270,7 +272,10 @@ const Restoration = (() => {
   }
   const boat = (g) => (g.s.restorations?.ride === 'cutter' ? g.s.restorations.sites.cutter.hull : null);
   const riding = (g) => g.s.restorations?.ride === 'cycle';
-  const light = (g) => (g.s.restorations?.sites.light.reserve > 0 && g.zone === 6 && g.night ? 4 : 0);
+  // The permanent accumulator and the removable backup have separate charge.
+  const cellMinutes = 12 * 60;
+  const lightReserve = (a) => (a?.reserve || 0) + (a?.fittedCell ? (a.battery * cellMinutes) / 100 : 0);
+  const light = (g) => (lightReserve(g.s.restorations?.sites.light) > 0 && g.zone === 6 && g.night ? 4 : 0);
   const park = (g) => {
     if (g.s.restorations) delete g.s.restorations.ride;
   };
@@ -296,7 +301,7 @@ const Restoration = (() => {
       s.energy = Math.min(100, s.energy + 0.045);
       if (a.parts.length >= 4 && a.distance % 10 === 0) {
         const radio = g.tool('wireless');
-        if (radio) radio.power = Math.min(100, (radio.power ?? 100) + 1);
+        if (radio && radio.fittedCell !== null) radio.power = Math.min(100, (radio.power ?? 100) + 1);
       }
     } else if (w.ride === 'cycle' || !beach(g, p)) {
       g.log(
@@ -327,6 +332,10 @@ const Restoration = (() => {
           if (lamp.reserve <= dt && g.drawPower(lamp.p, 1)) {
             lamp.reserve += 360;
           }
+          if (lamp.reserve < dt && lamp.fittedCell) {
+            const remaining = lamp.battery - ((dt - lamp.reserve) * 100) / cellMinutes;
+            lamp.battery = remaining > 1e-8 ? remaining : 0;
+          }
           lamp.reserve = Math.max(0, lamp.reserve - dt);
         }
         t += dt;
@@ -349,7 +358,7 @@ const Restoration = (() => {
 
   // A cleared slot can be revisited indefinitely. Every action validates
   // again before removing real copies so recipe previews and costs agree.
-  function projectJob(g, a, name, icon, kind, minutes, req, apply, refill = false) {
+  function projectJob(g, a, name, icon, kind, minutes, req, apply) {
     return {
       job: { p: a.p, site: label(a), name, icon, kind },
       run() {
@@ -359,10 +368,8 @@ const Restoration = (() => {
         const grade = ingredients.length
           ? Math.round(ingredients.reduce((v, o) => v + 100 * Stock.quality(o), 0) / ingredients.length)
           : 100;
-        if (refill) {
-          if (!g.drainCell(ingredients[0])) return false;
-        } else for (const o of ingredients) g.remove(o);
-        apply(ingredients, grade);
+        for (const o of ingredients) g.remove(o);
+        if (apply(ingredients, grade) === false) return false;
         g.log(name + ' · ' + designs[a.key].name, 'repair');
         g.advance(minutes);
         return true;
@@ -595,23 +602,29 @@ const Restoration = (() => {
       );
     }
     if (!ready(a)) return '';
-    if (a.key === 'light')
+    if (a.key === 'light') {
+      const cell = G.cellSupply(null, a),
+        action = 'rstFill:' + (a.fittedCell?.n || 0) + ':';
       return (
-        line('Night reserve', Math.ceil(a.reserve / 60) + ' h') +
+        line('Night reserve', Math.ceil(lightReserve(a) / 60) + ' h') +
+        line('Backup cell', a.fittedCell ? Stock.cellPercent({ cellCharge: a.battery }) + '%' : 'Empty') +
         text(
-          'Live power or one stored unit runs the lantern for six hours. One dry cell runs it for twelve.'
+          'The lantern uses its accumulator and live or stored power first. One stored unit lasts six hours. A full backup cell adds twelve.'
         ) +
         row(
           btn(
-            'rstFill',
-            'Add dry cell' + Airwaves.duration(5),
+            action + (cell?.n || 0),
+            (a.fittedCell ? 'Swap cell' : 'Fit cell') +
+              (cell ? ' · ' + Stock.cellPercent(cell) + '%' : '') + Airwaves.duration(5),
             '',
-            a.reserve > 720 || !G.ingredients({ cell: 1 })
+            !cell
           ),
+          a.fittedCell ? btn(action + '0', 'Remove cell' + Airwaves.duration(5)) : '',
           Airwaves.button()
         ) +
-        (a.reserve <= 720 ? needs({ cell: 1 }) : '')
+        (!cell ? text('Bring a charged dry cell or put one in a nearby supply store.') : '')
       );
+    }
     const active = S.restorations.ride;
     const rider =
       typeof Coop !== 'undefined' &&
@@ -775,7 +788,7 @@ const Restoration = (() => {
     menu(a.key);
     return true;
   }
-  function project(g, action, a) {
+  function project(g, action, a, cmd) {
     if (!a) return;
     switch (action) {
       case 'rstFix':
@@ -794,10 +807,17 @@ const Restoration = (() => {
           });
         break;
       case 'rstFill':
-        if (a.key === 'light' && a.reserve <= 720 && ready(a))
-          return projectJob(g, a, 'Connect battery', 'cell', 'turn', 5, { cell: 1 }, () => {
-            a.reserve += 720;
-          }, true);
+        if (a.key === 'light' && ready(a)) {
+          const { expected, n } = cmd;
+          const name = !n ? 'Remove cell' : expected ? 'Swap cell' : 'Fit cell';
+          return projectJob(g, a, name, 'cell', 'turn', 5, {}, () => {
+            if (expected !== (a.fittedCell?.n || 0) || !Number.isSafeInteger(n) || n < 0 || n === expected)
+              return g.fail('Check the backup cell again.');
+            const cell = n ? g.cellSupply(n) : null;
+            if (n && !cell) return g.fail('That cell is no longer available.');
+            return g.changeCell(a, cell);
+          });
+        }
     }
   }
 
@@ -836,7 +856,7 @@ const Restoration = (() => {
         return true;
       default:
         if (c.part !== a.parts.length) return g.fail('This project has changed. Check the next step.');
-        return project(g, action, a)?.run();
+        return project(g, action, a, c)?.run();
     }
   }
 
@@ -882,6 +902,10 @@ const Restoration = (() => {
       return true;
     }
     const cmd = { op: 'restore', action: k, key, part: a.parts.length };
+    if (k === 'rstFill') {
+      cmd.expected = Number(v);
+      cmd.n = Number(u);
+    }
     if (k === 'rstName') cmd.name = $('#rstName')?.value.trim().replace(/\s+/g, ' ').slice(0, 26);
     if (k === 'rstRide') cmd.park = S.restorations.ride === key;
     if (k === 'rstLoad' || k === 'rstTake') {
@@ -909,7 +933,7 @@ const Restoration = (() => {
           menu(key);
       }
     };
-    const task = project(G, k, a);
+    const task = project(G, k, a, cmd);
     if (task) {
       if (shared) Work.shared(task.job, cmd, back);
       else Work.custom(task.job, task.run, back);
@@ -1041,7 +1065,7 @@ const Restoration = (() => {
       box(-2, -2, 4, 8);
       box(-8, -16, 16, 2);
       box(-5, -25, 11, 9, ink);
-      const lit = n >= 4 && a.reserve > 0;
+      const lit = n >= 4 && lightReserve(a) > 0;
       box(-4, -24, 9, 7, lit ? gold : n >= 3 ? sea : shade);
       if (lit) {
         box(-2, -23, 5, 5, '#fffce5');
@@ -1060,7 +1084,7 @@ const Restoration = (() => {
     const a = at(g, p);
     if (a) {
       render(c, a, u, v, t);
-      if (a.key === 'light' && a.reserve > 0 && g.night) {
+      if (a.key === 'light' && lightReserve(a) > 0 && g.night) {
         const beam = c.createRadialGradient(u, v - 20, 2, u, v - 20, 25);
         beam.addColorStop(0, '#fff4b088');
         beam.addColorStop(1, '#fbe97c00');
@@ -1088,6 +1112,7 @@ const Restoration = (() => {
     riding,
     park,
     light,
+    lightReserve,
     cost,
     move,
     focus,

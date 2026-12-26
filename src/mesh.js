@@ -311,12 +311,15 @@ Object.assign(Journey.prototype, {
     if (!set || (!portable && (set.k !== 'relay' || Coast.range(p, this.s.p) > 1))) return false;
     if (portable && set.battery >= 100) return this.fail('That handset is charged.');
     if (!portable && set.powerUntil > this.s.t + 9 * 1440) return this.fail('That repeater is charged.');
-    if (!this.drawPower(p ?? this.s.p, 6)) {
-      const cell = this.ingredients({ cell: 1 });
-      if (!this.drainCell(cell?.[0])) return this.fail('Use a full dry cell, live power or six stored units.');
+    if (this.hasCell(set) && this.drawPower(p ?? this.s.p, 6)) {
+      if (portable) set.battery = 100;
+      else set.powerUntil = this.s.t + 14400;
+    } else {
+      const next = this.cellSupply(null, set);
+      if (!next || Stock.cellCharge(next) <= this.deviceCharge(set))
+        return this.fail(this.hasCell(set) ? 'Use a stronger cell, live power or six stored units.' : 'Fit a charged dry cell first.');
+      if (!this.changeCell(set, next)) return false;
     }
-    if (portable) set.battery = 100;
-    else set.powerUntil = this.s.t + 14400;
     this.advance(5);
     this.emit('repair');
     return true;
@@ -324,7 +327,7 @@ Object.assign(Journey.prototype, {
   // Wall units can refill once from the connected banks. Read-only route
   // previews and the chart never spend a cell or debit stored power.
   backupRelay(p, f, climate) {
-    if (!this.wallMount(p) || (f.up && Almanac.sunny(climate)) || this.gridLive(p)) return;
+    if (!this.hasCell(f) || !this.wallMount(p) || (f.up && Almanac.sunny(climate)) || this.gridLive(p)) return;
     if (Almanac.discharge(this.gridBanks(p), 6)) f.powerUntil = Math.max(this.s.t, f.powerUntil || 0) + 14400;
   },
   radioOn(p) {
@@ -414,6 +417,7 @@ Object.assign(Journey.prototype, {
     return nodes;
   },
   spendTransmission(r, terminal, cost) {
+    terminal.battery = Math.max(0, this.deviceCharge(terminal) - 1);
     this.wear(terminal, 0.09);
     r.battery = Math.round((r.battery - cost) * 100) / 100;
     this.wear(r, 0.13);
@@ -424,7 +428,7 @@ Object.assign(Journey.prototype, {
       s = this.s;
     if (!r) return this.fail('Find or build a radio first.');
     const terminal = this.terminal();
-    if (!terminal) return this.fail('Receive only. Carry a working phone or laptop to transmit.');
+    if (!terminal) return this.fail('Receive only. Carry a charged phone or laptop to transmit.');
     if (channel === 'delivery' && this.world.version < 3) return false;
     if (
       !['report', 'trade', 'weather', 'roads', 'delivery', 'farm', 'dispatch', 'message'].includes(channel) ||

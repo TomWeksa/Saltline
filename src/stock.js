@@ -1236,7 +1236,7 @@ const Stock = (() => {
     chest: [
       'Cold locker',
       { circuit: 1, cell: 1, rubber: 1, cable: 1 },
-      'Sealed insulation keeps stored food fresh five times longer.',
+      'With a charged cell, the locker keeps stored food fresh five times longer.',
     ],
     bench: [
       'Machine shop',
@@ -1298,6 +1298,7 @@ const Stock = (() => {
     const base = defs[o.i].stats?.[k] || 0;
     const bonus = o.bonuses?.[k] || 0;
     if (k === 'litres') return base + bonus;
+    if (k === 'light' && o.i === 'lamp' && (o.fittedCell === null || o.battery <= 0)) return 0;
     if (!o.d) return 0;
     if (k === 'cost' && o.bonuses?.handling) return Math.max(1, base - o.bonuses.handling);
     if (k === 'filter') return Math.min(100, Math.round(base * quality(o)) + bonus);
@@ -1306,6 +1307,8 @@ const Stock = (() => {
     return k === 'kg' ? base + bonus : base;
   }
   // Cells in older saves were single-use and always carried a full charge.
+  const portableDevices = new Set(['lamp', 'handlamp', 'radio', 'wireless', 'phone', 'laptop', 'buoyreader']);
+  const cellDevice = (o) => portableDevices.has(o?.i) || o?.k === 'relay' || (o?.k === 'chest' && !!o.up);
   const cellCharge = (o) => clamp(o.cellCharge ?? 100);
   // Use the same whole percent for the readout and the lamps. Compensate for
   // fractional grid ticks, but reserve the full signal for a usable cell.
@@ -1330,7 +1333,8 @@ const Stock = (() => {
     return Math.round(base * (100 - (o?.bonuses?.efficiency || 0))) / 100;
   }
   const dryMass = (o) =>
-    o.catchGrams ?? (o.species ? Math.round(defs[o.i].m * Landmarks.massFactor(o)) : defs[o.i].m);
+    (o.catchGrams ?? (o.species ? Math.round(defs[o.i].m * Landmarks.massFactor(o)) : defs[o.i].m)) -
+    (o.fittedCell === null && portableDevices.has(o.i) ? defs.cell.m : 0);
   const volumeOf = (o) => o.catchMl ?? defs[o.i].v;
   // A full mug weighs more. Weather never changes the carrying limit or
   // the projected mass of a transfer.
@@ -1500,6 +1504,7 @@ const Stock = (() => {
     hours,
     burnMinutes,
     chargeCost,
+    cellDevice,
     cellCharge,
     cellPercent,
     cellLight,
