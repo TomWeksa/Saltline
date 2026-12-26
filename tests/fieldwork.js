@@ -77,6 +77,59 @@ test('Legacy hands retain the equipped tool and repack each other serial exactly
   assert.equal(loaded.item(watch.n).w, 0);
 });
 
+test('Automatic walks take a surveyed detour and never fall back to crossing a hazard', () => {
+  const g = fresh(),
+    start = g.s.p,
+    shortcut = start + 1,
+    target = start + 2,
+    north = start - Coast.W,
+    detour = [north, north + 1, north + 2, target];
+  g.seen.fill(0);
+  for (const p of [start, shortcut, ...detour]) {
+    g.seen[p] = 1;
+    g.change(p, null);
+    g.world.ground[p] = 'g';
+  }
+  const route = (near = false) => g.path(target, near, true);
+  assert.deepEqual(route(), [shortcut, target]);
+  g.world.coastal.bars.delete(shortcut);
+  g.world.coastal.top[shortcut] = -200;
+  for (const k of ['t', 'j', 'm', 'w']) {
+    g.world.ground[shortcut] = k;
+    assert.equal(g.groundAt(shortcut), k);
+    assert.deepEqual(route(), detour);
+    g.seen[north + 1] = 0;
+    assert.equal(route(), null, 'No surveyed detour around ' + k);
+    g.seen[north + 1] = 1;
+  }
+  // The same patch of tidal flat opens at low water and floods again.
+  g.world.ground[shortcut] = 'u';
+  g.world.coastal.top[shortcut] = 0;
+  g.s.t = CoastLife.nextLow(g);
+  assert.deepEqual(route(), [shortcut, target]);
+  g.s.t += 372;
+  assert.equal(g.groundAt(shortcut), 'm');
+  assert.deepEqual(route(), detour);
+  g.change(target, { k: 'chest', action: 'store', items: [] });
+  assert.deepEqual(route(true), [north, north + 1]);
+  g.change(target, null);
+  g.world.ground[shortcut] = 'w';
+  g.seen[north + 1] = 0;
+  give(g, 'raft');
+  assert.deepEqual(route(), [shortcut, target]);
+});
+
+test('A deliberate step can cross scrap and an automatic walk can leave it', () => {
+  const g = fresh(),
+    start = g.s.p,
+    scrap = start + 1,
+    hp = g.s.hp;
+  g.world.ground[scrap] = 'j';
+  assert(g.step(scrap));
+  assert(g.s.hp < hp && g.s.bleed > 0);
+  assert.deepEqual(g.path(start, false, true), [start]);
+});
+
 test('Only completed hauling steps cost the extra point of energy', () => {
   const g = fresh(),
     p = g.s.p;

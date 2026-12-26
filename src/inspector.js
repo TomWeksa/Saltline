@@ -156,6 +156,7 @@ const TileInspector = (() => {
       } else if (G.pass(p)) {
         const travel = k === 'w' ? (G.tool('motor') ? 'Outboard' : 'Paddle') : k === 'm' ? 'Wade' : 'Walk';
         facts += datum(travel, G.stepMinutes(p) + ' min / tile');
+        if (G.travelHazard(p)) facts += datum('Auto travel', 'Stops short', 'warn');
         if (k === 'w' && G.tool('raft'))
           facts += datum(Restoration.boat(G) ? 'Dinghy' : 'Coracle', ItemStatus.condition(G.tool('raft')));
       } else if (!Paint.interactive(f)) facts += datum('Movement', 'Blocked', 'warn');

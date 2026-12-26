@@ -629,10 +629,12 @@ function execute(g, c, context) {
     case 'radio':
       return radio(g, c, context);
     case 'step':
-      // Wildlife may have moved since an automatic step was queued.
-      // A walk must never turn into an attack during a network delay.
+      // Recheck live terrain before any movement, wear or hauling costs.
+      // A direct pad step also guards against a stale hit or animal, but
+      // may deliberately cross dangerous ground just like a keyboard step.
       if (!tile(g, p)) return false;
-      if (c.automatic && (c.impact !== (s.impact || 0) || g.beast(p))) return false;
+      if ((c.automatic || c.impact != null) && (c.impact !== (s.impact || 0) || g.beast(p))) return false;
+      if (c.automatic && (!g.visible(p) || !g.autoPass(p))) return false;
       return g.step(p);
     case 'attack':
       return tile(g, p) && g.visible(p) && g.attack(g.beast(p));

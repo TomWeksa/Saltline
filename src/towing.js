@@ -94,7 +94,7 @@ function carryTo(p) {
   if (!S.haul || !cam.canPlace(p))
     return note('Choose clear explored ground. Keep doors and exits open.', 'warn');
   const path = G.path(p, true, true);
-  if (!path?.length) return note('No open route to that spot.', 'warn');
+  if (!path?.length) return note('No safe route to that spot.', 'warn');
   const load = S.haul;
   building = '';
   play();

@@ -124,7 +124,7 @@ const Trail = (() => {
   function repath() {
     if (changed()) return complete();
     const path = G.path(order.p, order.near, true);
-    if (!path) return pause(null, 'No open route. Try again when the way is clear.');
+    if (!path) return pause(null, 'No safe route. Resume when the way clears.');
     route = path;
     if (!route.length) return complete();
     paintHud();

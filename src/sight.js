@@ -79,7 +79,7 @@ Object.assign(Journey.prototype, {
       return null;
     let best = null;
     for (const gate of lot.gates) {
-      if (!this.visible(gate) || !this.pass(gate)) continue;
+      if (!this.visible(gate) || !this.autoPass(gate)) continue;
       if (best == null || Coast.dist(this.s.p, gate) < Coast.dist(this.s.p, best)) best = gate;
     }
     return best;

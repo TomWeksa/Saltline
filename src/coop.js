@@ -210,10 +210,14 @@ const Coop = (() => {
     poll(link);
     return true;
   }
-  function step(p, done, automatic = false) {
+  function step(p, done, order) {
     const link = live;
     link.walking = true;
-    const request = automatic ? { op: 'step', p, automatic: true, impact: S.impact || 0 } : { op: 'step', p };
+    const request = { op: 'step', p };
+    if (order) {
+      request.impact = S.impact || 0;
+      request.automatic = !order.single;
+    }
     send(request, (ok) => {
       link.walking = false;
       if (mode === 'play') done(ok && S.p === p);

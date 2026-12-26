@@ -588,7 +588,7 @@ function guide() {
     ],
     [
       'Go further',
-      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Inland works have broken scrap, fumes and better salvage.',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. Automatic travel avoids broken scrap, poison mist and flooded shallows. Use the movement keys or touch pad to cross deliberately. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Inland works have broken scrap, fumes and better salvage.',
     ],
     [
       'Move furniture',
@@ -1819,7 +1819,7 @@ function interact(p, direct = p === Trail.arrived()) {
     // Interactions can reach diagonally, but entering the tent always uses
     // the ordinary walking rules, with a real step and its full time cost.
     const path = G.path(p, false, true);
-    if (!path?.length) return note('No clear way into the tent.', 'warn');
+    if (!path?.length) return note('No safe way into the tent.', 'warn');
     Trail.start(p);
     route = path;
     goal = () => {
@@ -1887,7 +1887,7 @@ function beginWalk(p) {
     // Aim only at the known threshold. Interior obstacles and items are
     // deliberately never consulted for the approach.
     const path = G.path(gate, false, true);
-    if (!path?.length) return note('No charted route to the entrance.', 'warn');
+    if (!path?.length) return note('No safe route to the entrance.', 'warn');
     Trail.start(gate);
     route = path;
     return paintHud();
@@ -1903,24 +1903,28 @@ function beginWalk(p) {
     interact(p, true);
     return;
   }
-  // A bare water tile can be approached from shore. Fishing and rest
-  // remain explicit actions, including when travelling from the chart.
-  const shore = !act && G.needsBoat(p);
-  if (shore && range(S.p, p) <= 1) {
-    G.waterWarning();
-    paintHud();
-    return;
+  // A hazardous destination can be approached from an adjacent safe tile.
+  // A specific interaction still takes precedence over the ground underneath.
+  const crossing = !act && (G.needsBoat(p) || !!G.travelHazard(p));
+  const near = !!act || crossing;
+  function checkCrossing() {
+    if (G.needsBoat(p)) return G.waterWarning();
+    const hazard = G.travelHazard(p);
+    if (hazard) note(hazard + ' · Use movement keys or the touch pad to cross.', 'warn');
   }
-  const a = G.path(p, !!act || shore, true);
+  if (crossing && range(S.p, p) <= 1) {
+    checkCrossing();
+    return paintHud();
+  }
+  const a = G.path(p, near, true);
   if (!a) {
-    if (shore) G.waterWarning();
-    else note('No open route. Try the other side or find a boat.', 'warn');
-    paintHud();
-    return;
+    if (G.needsBoat(p)) G.waterWarning();
+    else note('No safe route on surveyed ground.', 'warn');
+    return paintHud();
   }
-  Trail.start(p, !!act || shore);
+  Trail.start(p, near);
   route = a;
-  goal = act ? p : shore ? () => G.waterWarning() : null;
+  goal = act ? p : crossing ? checkCrossing : null;
   paintHud();
 }
 function clickWorld(p) {
@@ -1941,11 +1945,9 @@ function move(t) {
     placeFixture(q);
     return;
   }
-  if (walking && (!G.visible(q) || !G.pass(q))) {
-    stop();
-    note('The route has changed. Check the next tile.', 'warn');
-    return paintHud();
-  }
+  // Touch-pad steps use the movement loop too, but are direct input.
+  const automatic = walking && !Trail.current()?.single;
+  if (automatic && (!G.visible(q) || !G.autoPass(q))) return Trail.repath();
   if (walking && G.beast(q)) return Trail.blocked(q);
   if (!walking) Trail.cancel();
   const prev = { impact: S.impact || 0, falls: S.falls, order: Trail.current(), q };
@@ -1954,7 +1956,7 @@ function move(t) {
     interact(q);
     return;
   }
-  if (Coop.active) return Coop.step(q, (ok) => afterStep(ok, walking, prev), walking);
+  if (Coop.active) return Coop.step(q, (ok) => afterStep(ok, walking, prev), prev.order);
   afterStep(G.step(q), walking, prev);
 }
 function afterStep(moved, walking, prev) {
@@ -1968,6 +1970,8 @@ function afterStep(moved, walking, prev) {
   }
   if (walking && Trail.interrupt((S.impact || 0) !== prev.impact)) return;
   if (!moved) {
+    // An incoming tide can close the route while the step is with the host.
+    if (walking && !prev.order?.single && !G.autoPass(prev.q)) return Trail.repath();
     if (walking && G.beast(prev.q)) return Trail.blocked(prev.q);
     stop();
     return paintHud();

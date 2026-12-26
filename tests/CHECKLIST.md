@@ -4,6 +4,11 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Safe automatic travel
+
+- [ ] Run `node tests/fieldwork.js` and `node tests/coop-model.js`. Check a detour around scrap, mist and live shallows, a blocked route, an exposed bank, a cleared floor, bridges and boats. Verify that protective clothing never authorises an automatic crossing and manual controls still work.
+- [ ] Approach a container, a hazardous tile and a doorway from the chart, mouse and touch. Check the tile hint, safe stopping point, correct interaction and unchanged fog. Interrupt a walk while hauling. Flood the next tile and try both a detour and **Resume walk** after low tide. Repeat during a delayed co-op step. Look for any unintended movement cost, stale attack or premature placement.
+
 ### Field kit, travel and the address book
 
 - [ ] Run `node tests/fieldwork.js`, `node tests/shelter.js`, `node tests/shore.js`, `node tests/wardrobe.js`, and the updated logic, traits, co-op, backup, facilities, storage, fishing and cooking tests at the next simulation phase. Recheck previous saves, hand overflow and a mixed host/guest world.
@@ -48,7 +53,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 - [ ] Run the new cases in `tests/comfort.js` and compare illness at 0, 1, 18, 36 and 100 in solo and co-op. Check effort, treatment, warm and wet sleep, the 40 health limit, simultaneous wounds and empty meters. Compare rest estimates and outcomes.
 - [ ] Check the striped energy bar when walking and stationary at full, low and zero energy. Check reduced motion, the 40 mark, mouse and touch, tablets, the journal, First aid, weapon comparisons and save reload. Compare actual per-hit costs with the selected weapon.
-- [ ] Follow a multi-step route while already ill. Verify a new hazard, attack or low meter still interrupts the route. Check that treatment clears both markers and the cost increase, including for a guest after reconnecting.
+- [ ] Follow a multi-step route while already ill. Verify a new threat or a hit pauses the route while a low meter warns without interrupting. Check that treatment clears both markers and the cost increase, including for a guest after reconnecting.
 
 ### Dripping clothes and sneezing
 

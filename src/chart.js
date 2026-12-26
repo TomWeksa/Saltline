@@ -58,7 +58,7 @@ function chartDestination(p) {
     row(
       !place && G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',
       btn('pin', 'Pin'),
-      mainBtn('go', 'Walk here', p === S.p)
+      mainBtn('go', G.travelHazard(p) ? 'Approach' : 'Walk here', p === S.p)
     ) +
     '</div>' +
     row(

@@ -261,3 +261,33 @@ console.log('PASS · Independent exploration, simultaneous animal attacks and lo
   assert(!use(a2, apple));
 }
 console.log('PASS · Direct use in shared nested storage, load limits, stale requests and pile cleanup');
+
+// A peer can plot an exposed flat just before the host sees it flood.
+{
+  const execute = require('../server/commands');
+  const g = new Journey(3);
+  const s = g.s;
+  s.beasts = [];
+  const p = s.p + 1;
+  g.change(p, null);
+  g.world.ground[p] = 'u';
+  g.world.coastal.top[p] = 200;
+  assert(g.visible(p) && g.autoPass(p));
+  const step = { op: 'step', p, automatic: true, impact: s.impact || 0 };
+  const status = () => [s.p, s.t, s.steps, s.hp, s.sick, s.energy, s.damp];
+  const before = status();
+  g.world.coastal.top[p] = -200;
+  assert.equal(g.groundAt(p), 'm');
+  for (const k of ['u', 'j', 't']) {
+    g.world.ground[p] = k;
+    assert(!execute(g, step));
+    assert.deepEqual(status(), before);
+  }
+  const pad = { ...step, automatic: false };
+  assert(!execute(g, { ...pad, impact: pad.impact + 1 }));
+  assert.deepEqual(status(), before);
+  assert(execute(g, pad) && s.p === p);
+  assert(execute(g, { ...step, impact: s.impact || 0, p: before[0] }));
+  assert.equal(s.p, before[0]);
+}
+console.log('PASS · Host rechecks automatic routes and accepts deliberate touch steps');

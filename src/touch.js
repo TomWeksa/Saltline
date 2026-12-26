@@ -103,7 +103,7 @@ const TouchWorld = (() => {
     const stove = G.lotAt()?.flue === p && G.baseAt()?.stove;
     const strand = CoastLife.focus(G, p);
     if (fixture || strand || stove || project) {
-      plan.onFoot = p !== S.p && G.pass(p);
+      plan.onFoot = p !== S.p && G.autoPass(p);
       if (dist > 1 && !stove) {
         plan.action = 'near';
         plan.label = 'Walk closer';
@@ -129,8 +129,13 @@ const TouchWorld = (() => {
       }
       if (dist <= 1 && !S.haul && G.movable(f) && G.canAlter(p)) plan.move = true;
     } else if (p !== S.p && G.pass(p)) {
-      plan.action = 'walk';
-      plan.label = 'Walk here';
+      if (G.travelHazard(p)) {
+        plan.action = 'edge';
+        plan.label = dist > 1 ? 'Walk to edge' : 'Check crossing';
+      } else {
+        plan.action = 'walk';
+        plan.label = 'Walk here';
+      }
     } else if (G.needsBoat(p)) {
       plan.action = 'shore';
       plan.label = dist > 1 ? 'Approach shore' : 'Check crossing';
@@ -179,7 +184,7 @@ const TouchWorld = (() => {
       // A deliberate walk can enter a passable pile or stand on a vehicle.
       // Approaches never auto-search, attack or use an object on arrival.
       const path = G.path(p, action === 'near', true);
-      if (!path?.length) return note('No open route on surveyed ground.', 'warn');
+      if (!path?.length) return note('No safe route on surveyed ground.', 'warn');
       Trail.start(p, action === 'near');
       route = path;
       return paintHud();

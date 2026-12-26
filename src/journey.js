@@ -1898,6 +1898,17 @@ class Journey {
     const f = this.get(p);
     return !f || ['pile', 'corpse', 'bag', 'tent'].includes(f.k);
   }
+  // Use live terrain so a flat is walkable when exposed, and a cleared
+  // floor is safe immediately. Protective kit can fail or leave gear wet.
+  // Walking onto these surfaces is always a manual decision.
+  travelHazard(p) {
+    const k = this.groundAt(p);
+    return k === 'j' || k === 't' || k === 'm' ? Coast.labels[k] : '';
+  }
+  autoPass(p, boat) {
+    return this.pass(p, boat) && !this.travelHazard(p);
+  }
+  // Only filter entries. A survivor already on hazardous ground can leave it.
   // Flood from the current square to a clicked tile, or an accessible neighbour.
   path(to, near = false, surveyed = false) {
     const { range, neighbours } = Coast,
@@ -1909,6 +1920,7 @@ class Journey {
       queue = new Int32Array(N);
     const mask = surveyed ? this.seen : null;
     if (surveyed && !mask[to]) return null;
+    if (!near && to !== start && this.travelHazard(to)) return null;
     const foes = new Set(this.s.beasts.filter((b) => b.hp > 0 && (!surveyed || mask[b.p])).map((b) => b.p));
     parents[start] = -1;
     queue[0] = start;
@@ -1924,7 +1936,7 @@ class Journey {
         return a.reverse();
       }
       for (const q of neighbours(p)) {
-        if (parents[q] || (surveyed && !mask[q]) || foes.has(q) || !this.pass(q, boat)) continue;
+        if (parents[q] || (surveyed && !mask[q]) || foes.has(q) || !this.autoPass(q, boat)) continue;
         parents[q] = p + 1;
         queue[n++] = q;
       }

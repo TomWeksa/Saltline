@@ -90,9 +90,13 @@ Hold the left mouse button to inspect a tile. Release to hide the details. Doubl
 | Escape | Stop walking, cancel placement, close a menu or pause |
 | P | Pause and save |
 
-Closing an active fight with a fish cuts the line. To interrupt a long walk before reaching the destination, press Escape. Travel also stops for nearby threats, damage or dangerously low supplies.
+Closing an active fight with a fish cuts the line. To interrupt a long walk before reaching the destination, press Escape. Travel also pauses for new threats or a hit.
 
 ## Zoom and navigation
+
+**Automatic travel avoids broken scrap, poison mist and flooded shallows**, even with protective clothing. Select a hazardous tile to approach its edge. Use the movement keys or touch pad to step onto it yourself. Exposed flats are open at low tide, and a working boat still permits deep-water crossings.
+
+If the tide cuts off a walk, Mae looks for another surveyed route. If none remains, she stops. Choose **Resume walk** when the way clears. The same rules apply while dragging furniture and in co-op.
 
 Select a surveyed container to walk up to that particular container. A threat that interrupts travel has red corner marks. **Resume walk** lets you pass that animal while it stays aggressive. Another threat or an actual hit may stop you again. Low needs stay beside the affected bar so you can reach shelter even as a meter runs down.
 
