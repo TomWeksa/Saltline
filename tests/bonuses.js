@@ -85,6 +85,7 @@
   assert.equal(salve.sick, 50 - 16 - 5);
   Object.assign(g.s, { hp: 100, bleed: 0, sick: 0, hunger: 95, energy: 90, water: 90 });
 
+  carry('frame');
   const rod = carry('rod');
   const lure = carry('lure');
   const line = carry('leger');
@@ -154,7 +155,7 @@
   g.s.beasts = [animal];
   g.random = () => 0;
   g.advance = () => {};
-  const strike = Math.round(g.stat('damage') * 0.9) + g.tier('fight') * 2;
+  const strike = Math.round(g.stat('damage') * 0.9);
   assert(g.attack(animal));
   assert.equal(animal.hp, 100 - strike - 3);
   assert(!g.item(shot.n));

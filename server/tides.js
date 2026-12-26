@@ -30,11 +30,12 @@ module.exports = function tides(g, c) {
     case 'coastFit':
       return (
         ['tidepost', 'creel', 'buoyreader'].includes(item) &&
-        !g.otherSurvivorAt(n) &&
-        CoastLife.install(g, n, item)
+        !g.otherSurvivorAt?.(n) &&
+        CoastLife.install(g, n, item, c.parts)
       );
+    case 'coastLift':
     case 'coastTake':
-      return CoastLife.haul(g, n);
+      return CoastLife.haul(g, n, task === 'coastLift', c.serial);
     case 'coastFeed':
     case 'coastObserve':
       return CoastLife.watch(g, n, task === 'coastFeed');

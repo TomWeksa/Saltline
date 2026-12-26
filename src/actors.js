@@ -127,7 +127,14 @@ const Actors = (() => {
       draw();
       c.restore();
     }
-    return { rect, dot, line, stamp, offset };
+    // The item sprite is painted between the sleeve and the closing
+    // fingers. It follows the same pixel grid and facing as the wrist.
+    function carry(o, x, y, sign) {
+      const ml = Stock.defs[o.i]?.v || 0;
+      const size = ml > 1200 ? 16 : ml > 300 ? 14 : 12;
+      Icons.draw(c, o, x + sign * 3 - size / 2, y - size + 4, size / 32);
+    }
+    return { rect, dot, line, stamp, offset, carry };
   }
 
   // The active area of the frame is 32×41. Leave 16px either side of
@@ -809,16 +816,26 @@ const Actors = (() => {
     const { line, rect: r, dot } = b.fabric;
     const side = dir === 1 || dir === 3;
     const holding = !!(side && hand);
+    const cargo = hand && typeof hand === 'object' && !hand.active;
+    const flex = pose === 9 && !!hand ? 1 : 0;
     const swing = (pose < 8 ? [-4, -3, 0, 2, 4, 3, 0, -2][pose] : 0) * (near ? 1 : -1);
     const sign = near ? -1 : 1;
     const shoulder = side ? (near ? 16 : 18) : 16 + sign * 7;
     const elbow = side ? shoulder - 1 + Math.round(swing * (holding ? 0.25 : 0.6)) : 16 + 9 * sign;
     const ex = elbow;
     const ey = dy + 21;
-    const hx = side ? (holding ? shoulder + 8 + Math.round(swing * 0.35) : shoulder + 2 + swing) : elbow;
+    // When seen in profile the far arm reaches forward and the near
+    // hand stays closer to the hip. Keep the two loads distinguishable.
+    const reach = near ? (cargo ? 4 : 7) : 10;
+    const hx = side
+      ? holding
+        ? shoulder + reach + Math.round(swing * 0.35) - flex
+        : shoulder + 2 + swing
+      : elbow + (hand ? sign * (1 + flex) : 0);
     const hy =
       dy +
-      (holding ? 23 : 25) +
+      (holding ? (near ? 24 : 21) : 25) -
+      flex +
       (side ? -Math.round(Math.abs(swing) * 0.3) : Math.round((dir === 2 ? swing : -swing) * 0.42)) -
       (hand ? 1 : 0);
     const light = near ? 'O' : 'o';
@@ -835,11 +852,27 @@ const Actors = (() => {
     r(stripeX - 2, dy + 19, 3, 2, near ? 'w' : 'C');
     r(ex - 2, ey + 1, 2, 1, 'Y');
     dot(ex + 1, ey + 1, 'R');
-    if (hand) tool(b, hand, hx, hy + 1, side || dir === 0 ? 1 : -1);
-    r(hx - 2, hy - 1, 4, 5, '#');
-    r(hx - 2, hy, 3, 3, 't');
-    r(hx - 2, hy, 2, 1, 'T');
-    dot(hx - 2, hy - 1, 'a');
+    if (hand) {
+      const outward = side ? 1 : sign;
+      if (cargo) b.carry(hand, hx, hy, outward);
+      else {
+        const kind = typeof hand === 'string' ? hand : hand.i;
+        tool(b, { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[kind] || kind, hx, hy + 1, outward);
+      }
+      // The thumb closes over the item and the palm turns on the
+      // breathing pose. A glove with no load hangs open below the cuff.
+      glove(b, hx, hy + 1);
+      b.rect(hx + (outward < 0 ? -2 : 1), hy - 1 + flex, 2, 2, 'c');
+      b.dot(hx + outward, hy - 1 + flex, 'C');
+    } else {
+      b.stamp(
+        hx - 2,
+        hy - 1,
+        pose === 9
+          ? ['.##..', '#ct#.', '#Ttt#', '#tk#.', '.##..']
+          : ['.##..', '#ct#.', '#Ttt#', '#tk.#', '#t#..', '.#...']
+      );
+    }
   }
 
   // Keep each glove attached to its grip. The elbow bends away from the
@@ -1114,7 +1147,7 @@ const Actors = (() => {
     }
   }
 
-  function playerPose(b, dir, pose, hand, dragging, sneeze) {
+  function playerPose(b, dir, pose, hand, dragging, sneeze, left, right) {
     const side = dir === 1 || dir === 3,
       walking = pose < 8;
     const y = walking ? [0, 1, 0, -1, 0, 1, 0, -1][pose] : pose === 9 ? -1 : 0;
@@ -1122,13 +1155,14 @@ const Actors = (() => {
     shadow(b, 5, 38, 23);
     boots(b, dir, pose, false, y);
     boots(b, dir, pose, true, y);
-    if (sneeze && !dragging) return sneezePose(b, dir, pose, hand, sneeze, y);
+    const working = left?.active ? left : right?.active ? right : hand || right || left;
+    if (sneeze && !dragging) return sneezePose(b, dir, pose, working, sneeze, y);
     if (dragging) {
       // Keep the towing grip fixed relative to the strap. The free hand
-      // carries the torch and Mae braces against the pull with each step.
-      const torch = hand === 'torch' ? hand : null;
+      // carries the active tool as Mae braces against the pull.
+      const freeHand = working;
       if (side) {
-        sleeve(b, dir, pose, false, y + 1, torch);
+        sleeve(b, dir, pose, false, y + 1, freeHand);
         sideBody(b, y + 1, walking ? 4 : 2, pose, wind, pose === 10);
         const hx = dir === 1 ? 6 : 5;
         workArm(b, 18, y + 18, hx, 25, true);
@@ -1140,7 +1174,7 @@ const Actors = (() => {
         if (!north) workArm(b, 22, y + 18, hx, hy, false, true);
         hood(b, dir, y + 1, pose);
         face(b, dir, y + 2, pose === 10, wind);
-        sleeve(b, dir, pose, !north, y + 1, torch);
+        sleeve(b, dir, pose, !north, y + 1, freeHand);
         if (north) {
           kit(b, false, y + 1, wind);
           workArm(b, 9, y + 18, hx, hy, true, true);
@@ -1149,38 +1183,50 @@ const Actors = (() => {
       }
       return;
     }
-    if (side) sleeve(b, dir, pose, false, y, null);
+    const rightIsNear = dir === 1 || dir === 2;
+    const near = rightIsNear ? right : left;
+    const far = rightIsNear ? left : right;
+    if (side) sleeve(b, dir, pose, false, y, far);
     hood(b, dir, y, pose);
     if (side) kit(b, true, y, wind);
     face(b, dir, y, pose === 10, wind);
-    if (!side) sleeve(b, dir, pose, false, y, dir === 0 ? hand : null);
-    sleeve(b, dir, pose, true, y, dir === 0 ? null : hand);
+    if (!side) sleeve(b, dir, pose, false, y, far);
+    sleeve(b, dir, pose, true, y, near);
     if (dir === 0) kit(b, false, y, wind);
   }
 
+  function gripKey(o) {
+    if (!o || typeof o === 'string') return o || '-';
+    return o.i + ':' + (o.colour || '') + (o.active ? ':raised' : '');
+  }
   function player(ctx, x, y, dir, t, moving, hand, flash = false, dragging = false, outfit = {}, sneeze = 0) {
     const phase = (t + 1.02) % 3.4;
     const pose = moving ? Math.floor(t * 13) % 8 : phase < 0.11 ? 10 : phase > 1.15 && phase < 2.63 ? 9 : 8;
-    const shown = dragging && hand !== 'torch' ? '' : hand;
+    // A workshop or tent deliberately passes an empty string. A player
+    // who only carries food has no active weapon but still holds the food.
+    const left = hand !== '' ? outfit.leftGrip : null;
+    const right = hand !== '' ? outfit.rightGrip || (!left && hand) : null;
     const key =
       (dragging ? 'drag:' : 'person:') +
       dir +
       ':' +
       pose +
       ':' +
-      (shown || '') +
+      gripKey(left) +
+      '|' +
+      gripKey(right) +
       (sneeze ? ':s' + sneeze : '');
     const sprite = frame(
       key,
       dir === 3,
       flash,
-      (b) => playerPose(b, dir, pose, shown, dragging, sneeze),
+      (b) => playerPose(b, dir, pose, hand, dragging, sneeze, left, right),
       outfit
     );
-    const left = Math.round(x) - 32,
+    const start = Math.round(x) - 32,
       top = Math.round(y) - 39;
-    ctx.drawImage(sprite, left, top);
-    if (sprite.torch) return { x: left + sprite.torch.x, y: top + sprite.torch.y };
+    ctx.drawImage(sprite, start, top);
+    if (sprite.torch) return { x: start + sprite.torch.x, y: top + sprite.torch.y };
   }
 
   // Diagonal pairs move together in a trot. The rear legs flex at the hock.

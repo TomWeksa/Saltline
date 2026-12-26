@@ -212,7 +212,7 @@ const Landmarks = (() => {
     g.log(
       people[id].name +
         ' · ' +
-        (present(g, id) ? people[id].person + ' is on duty.' : 'Check the hours at the counter.'),
+        (present(g, id) ? 'Introduce yourself at the counter.' : 'Check the hours at the counter.'),
       'discovery'
     );
   }
@@ -324,9 +324,66 @@ const Landmarks = (() => {
   function order(g, id) {
     return g.s.places[id].delivery === g.day ? 'Delivery received today' : 'Wanted · ' + deliveries[id][1];
   }
+  // A report gives a bearing only. The resident signs your book in person,
+  // once, without changing the shared stock revision or advancing the clock.
+  function meet(g, id) {
+    if (!present(g, id)) return false;
+    const mine = (g.s.contacts[id] ??= {});
+    if (!mine.met) {
+      mine.met = g.day;
+      mine.visited = true;
+      g.log(people[id].person + ' · Added to Journal → Address book.', 'discovery');
+    }
+    return true;
+  }
+  function annotate(g, id, value) {
+    if (
+      typeof id !== 'string' ||
+      !Object.hasOwn(people, id) ||
+      !g.world.services?.[id] ||
+      !contact(g, id).met
+    )
+      return false;
+    if (typeof value !== 'string' || value.length > 240 || /[\x00-\x08\x0b-\x1f\x7f]/.test(value))
+      return false;
+    const mine = contact(g, id);
+    if (value.trim()) mine.personal = value.trim();
+    else delete mine.personal;
+    return true;
+  }
+  function paymentFor(id) {
+    const payment = deliveries[id][4].map((i) => specials[i]?.[0] || Stock.defs[i].name);
+    return payment.length === 2 && payment[1] === payment[0] ? '2 × ' + payment[0] : payment.join(' + ');
+  }
+  function entry(g, id) {
+    const mine = contact(g, id);
+    if (!mine.met) return null;
+    const repairs = needed(g, id)
+      .filter(([key]) => !g.s.places[id].repairs.includes(key))
+      .map(([, label, req]) => ({ label, req }));
+    return {
+      day: mine.met,
+      personal: mine.personal || '',
+      order: order(g, id),
+      reward: paymentFor(id),
+      request: deliveries[id][2],
+      gift: specials[id][0],
+      received: !!mine.gift,
+      repairs,
+    };
+  }
   const staffOnly = 'Come back during opening hours.';
   const closed = 'Restore the equipment first.';
-  const messageOnly = new Set(['post', 'routes', 'report', 'gift', 'download', 'listen']);
+  const messageOnly = new Set([
+    'post',
+    'routes',
+    'report',
+    'gift',
+    'download',
+    'listen',
+    'meet',
+    'addressNote',
+  ]);
   function animated(key) {
     return !messageOnly.has(key);
   }
@@ -456,7 +513,7 @@ const Landmarks = (() => {
           null,
           () => {
             report(g, dest);
-            return 'Added ' + people[dest].name + ' to Life → Road contacts.';
+            return 'Added ' + people[dest].name + ' to the chart.';
           },
           resident,
           'Local knowledge',
@@ -482,7 +539,7 @@ const Landmarks = (() => {
     if (id === 'net') {
       if (active) {
         fact('Local network', 'Mesh relay · 145 tiles');
-        fact('Archive', mine.downloaded ? 'Saved to Road contacts' : 'Available at terminal 3');
+        fact('Archive', mine.downloaded ? 'Saved to the chart' : 'Available at terminal 3');
       }
       add(
         'download',
@@ -495,7 +552,7 @@ const Landmarks = (() => {
         () => {
           for (const key of ids) report(g, key);
           s.contacts.net.downloaded = true;
-          return 'Six service bearings saved in Life → Road contacts.';
+          return 'Six bearings saved on your chart. Look under Landmarks.';
         },
         done || (!g.terminal() ? 'Pair a phone or laptop.' : mine.downloaded ? 'Survey already copied.' : ''),
         'Archive',
@@ -722,7 +779,7 @@ const Landmarks = (() => {
           null,
           () => {
             report(g, 'rescue');
-            return 'White Tor added to Road contacts.';
+            return 'White Tor added to your chart.';
           },
           resident,
           'Local knowledge',
@@ -747,7 +804,7 @@ const Landmarks = (() => {
         () => {
           for (const dest of ['hospital', 'power']) report(g, dest);
           s.contacts.rescue.routes = true;
-          return 'Return bearings copied to Road contacts.';
+          return 'Return bearings copied to your chart.';
         },
         mine.routes ? 'Bearings already saved.' : '',
         'Local knowledge',
@@ -797,7 +854,6 @@ const Landmarks = (() => {
         kind,
         () => {
           a.repairs.push(part);
-          g.gain('craft', 3);
           return online(g, id) ? people[id].name + ' is back in service.' : label + ' · Repair complete.';
         },
         '',
@@ -806,11 +862,9 @@ const Landmarks = (() => {
     }
     const [item, description, request, accepts, rewards] = deliveries[id];
     const supplies = stock.filter((o) => o.i === item && accepts(o));
-    const payment = rewards.map((i) => specials[i]?.[0] || Stock.defs[i].name);
     // A normal cable is no substitute for an insulated one. Show exactly
     // how many qualifying pieces are accessible and bind the offer to one.
-    const offer =
-      payment.length === 2 && payment[1] === payment[0] ? '2 × ' + payment[0] : payment.join(' + ');
+    const offer = paymentFor(id);
     add(
       'delivery',
       'Deliver ' + description,
@@ -911,7 +965,7 @@ const Landmarks = (() => {
       id,
       p,
       name: person.name,
-      person: person.person,
+      person: onShift || mine.met ? person.person : 'Counter closed',
       role: person.role,
       online: active,
       present: onShift,
@@ -934,8 +988,10 @@ const Landmarks = (() => {
     return result;
   }
   function perform(g, c, context) {
+    if (c.key === 'addressNote') return annotate(g, c.id, c.value);
     const id = access(g, c.p);
     if (!id || g.s.line) return g.fail('Step up to the counter first.');
+    if (c.key === 'meet') return meet(g, id);
     const a = options(g, c.p, id).actions.find((o) => o.key === c.key);
     if (!a || a.version !== c.version) return g.fail('The offer has changed. Check the counter again.');
     if (a.block) return g.fail(a.block);
@@ -950,6 +1006,7 @@ const Landmarks = (() => {
     )
       return g.fail('Supplies changed. Check the offer again.');
     const mine = (g.s.contacts[id] ??= {});
+    if (present(g, id)) meet(g, id);
     for (const item of a.items) g.remove(item);
     const result = a.run(value, context?.sender?.name || 'Mae');
     const earned = a.credit && trust(g, id) < 3;
@@ -963,6 +1020,7 @@ const Landmarks = (() => {
   return {
     ids,
     order,
+    entry,
     info,
     init,
     present,

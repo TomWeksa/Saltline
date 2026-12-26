@@ -79,20 +79,19 @@ test('Respect the volume of every occupied hand and pocket', () => {
     p = g.s.p;
   g.s.bag = [];
   g.s.kit = {};
-  // Leave 250 ml in each slot, enough for the wire but not the cloth.
-  for (const slot of g.slots()) {
-    for (let i = 0; i < (slot.hand ? 3 : 1); i++) g.s.bag.push({ ...fixture(g, 'wood'), bagId: slot.n });
-  }
+  // Each pocket has 250 ml left. Both hands already hold one item.
+  for (const slot of g.slots()) g.s.bag.push({ ...fixture(g, 'wood'), bagId: slot.n });
   const cloth = fixture(g, 'cloth'),
     wire = fixture(g, 'wire');
   g.change(p, { k: 'bag', items: [cloth, wire] });
   g.s.piles.push(p);
   assert(recover(g, p));
-  assert(g.item(wire.n).bagId < 0);
+  assert([-1, -2].includes(g.item(wire.n).bagId));
   assert(!g.item(cloth.n) && g.get(p).items[0] === cloth);
   for (const bag of g.slots()) {
     const { used, capacity } = g.bagLoad(bag);
     assert(used <= capacity);
+    if (bag.hand) assert.equal(g.contents(bag).length, 1);
   }
 });
 

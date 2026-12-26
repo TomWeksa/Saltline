@@ -163,6 +163,11 @@ const Venue = (() => {
   function open(p, retain = false) {
     const v = Landmarks.view(G, p);
     if (!v) return play();
+    if (v.present && !S.contacts[v.id]?.met) {
+      const cmd = { op: 'service', key: 'meet', p };
+      if (Coop.active) Coop.send(cmd);
+      else if (Landmarks.perform(G, cmd)) queueSave();
+    }
     const same = retain && mode === 'venue' && $('.venue-panel')?.dataset.p === String(p);
     const draft = same ? $('#venue-message')?.value : '';
     const expanded =

@@ -13,10 +13,27 @@ Object.assign(Journey.prototype, {
         Stock.cabinets.includes(f.k))
     );
   },
+  // State belongs to the piece, wherever it was found. Keep provenance
+  // separate from upgrade eligibility and from the dismantling recipe.
+  fittingKind(f) {
+    if (!f || !this.movable(f)) return null;
+    const kind = f.k === 'stove' ? 'fire' : f.k;
+    return Object.hasOwn(Stock.structures, kind) ? kind : null;
+  },
+  upgradeBlock(p) {
+    const f = this.get(p);
+    if (!Stock.improvements[this.fittingKind(f)]) return 'No upgrade available';
+    if (f.up) return 'Installed';
+    if (!this.canAlter(p)) return 'This building is occupied';
+    if (Coast.range(p, this.s.p) > 1 || !this.visible(p) || this.lotAt(p) !== this.lotAt())
+      return 'Move closer';
+    if (f.lock || (f.pool && (!f.items || this.canSearchAgain(f)))) return 'Search first';
+    return '';
+  },
   fixtureName(f) {
     if (f.action === 'service') return Landmarks.info(f.place).name + ' counter';
     if (f.action === 'wayfinding') return 'Road sign';
-    if (f.up) return Stock.improvements[f.k][0];
+    if (f.up) return Stock.improvements[this.fittingKind(f)][0];
     if (f.built) return Stock.structures[f.k][0];
     if (f.k === 'chest' && f.action === 'store') return 'Supply chest';
     return Coast.names[f.k] || f.k.charAt(0).toUpperCase() + f.k.slice(1);
@@ -486,7 +503,6 @@ Object.assign(Journey.prototype, {
         this.change(p, f);
       }
     }
-    if (op !== 'claim' && op !== 'stoke') this.gain('craft', 3);
     this.log(
       lot.label +
         ' · ' +

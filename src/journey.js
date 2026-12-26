@@ -45,7 +45,7 @@ class Journey {
       visited: [],
       journal: [],
       pin: null,
-      skills: { craft: 0, field: 0, fight: 0, farmer: 0, angler: 0, radio: 0 },
+      meal: '',
       stealth: false,
     };
   }
@@ -117,6 +117,7 @@ class Journey {
     }
     this.restoreSight();
     s.worldVersion = worldVersion;
+    delete s.skills;
     for (const [p, f] of Object.entries(s.changes)) if (f?.items) this.storedAt.set(f, +p);
     // The canvas is a single item wherever it is. The map index is rebuilt
     // from the saved fixtures, so a tent never needs a second saved copy.
@@ -250,16 +251,20 @@ class Journey {
   get visibility() {
     return this.visualRange();
   }
+  dangerous(b) {
+    return (
+      b.hp > 0 &&
+      b.type !== 'hare' &&
+      (!this.s.rules?.peace || b.anger) &&
+      !b.scared &&
+      Coast.range(b.p, this.s.p) <= (b.anger ? 7 : 3)
+    );
+  }
   get threat() {
     if (this.protectedAt()) return 0;
-    return this.s.beasts.filter(
-      (b) =>
-        b.hp > 0 &&
-        b.type !== 'hare' &&
-        (!this.s.rules?.peace || b.anger) &&
-        !b.scared &&
-        Coast.range(b.p, this.s.p) <= (b.anger ? 7 : 3)
-    ).length;
+    let count = 0;
+    for (const b of this.s.beasts) if (this.dangerous(b)) count++;
+    return count;
   }
   log(text, kind = 'info') {
     // An entry made without a timepiece stays approximate after finding one.
@@ -284,14 +289,12 @@ class Journey {
         if (!mask[a.p] || this.s.landmarks.includes(a.n)) continue;
         this.s.landmarks.push(a.n);
         this.log(a.name + ' · ' + a.description, 'discovery');
-        this.gain('field', 3);
       }
     }
     for (const a of this.world.remote) {
       if (mask[a.p] && !this.s.explored.includes(a.n)) {
         this.s.explored.push(a.n);
         this.log('Discovered ' + this.outName(a.n) + '.', 'discovery');
-        this.gain('field', 2);
       }
     }
     if (this.world.landmarks && Coast.y(this.s.p) < 216) return;
@@ -337,6 +340,13 @@ class Journey {
     let capacity = -1;
     outfit.packColour = null;
     for (const o of this.s.bag) {
+      // Visible objects only. Other travellers see the grip, never the
+      // bag's contents, nickname, serial or condition.
+      if (o.bagId === -3 || o.bagId === -4) {
+        const side = o.bagId === -3 ? 'leftGrip' : 'rightGrip';
+        outfit[side] = { i: o.i, colour: o.colour, active: this.s.kit.hand === o.n };
+        continue;
+      }
       if (o.bagId || !this.isBag(o)) continue;
       const litres = Stock.effective(o, 'litres');
       if (litres <= capacity) continue;
@@ -452,7 +462,9 @@ class Journey {
     const soak = Math.max(shallows && !waders ? 90 : 0, rain * Stock.rainIngress(shell, weather));
     const insulation = this.baseWarmth(at);
     const tentWarmth = camp ? camp.insulation + (tent.bonuses?.bedding || 0) : 0;
-    const warm = this.stat('warm') + insulation + tentWarmth;
+    const blanket = HomeLife.blanketWarmth(this, activity, at);
+    const fireByTent = !!(camp && campfire && this.fireMinutes(at, 1, this.s.t, false));
+    const warm = this.stat('warm') + insulation + tentWarmth + blanket;
     const wetLayer = this.wetClothing();
     const skinWater = Math.max(0, soak - (hot ? 42 : 0));
     // Water on the body conducts heat away. In a draught the effect is
@@ -472,8 +484,12 @@ class Journey {
     const bedding = !sleep ? 0 : bed?.[1].up ? 0.08 : 0.035;
     const shivering = !sheltered && !hot && (this.s.heat < 40 || wet >= 65);
     const heatRate =
-      (hot ? 0.56 : 0.035 + warm * 0.0013 + bedding - cold) + HomeLife.warmth(this, at, climate);
+      (hot ? (fireByTent ? 0.65 : 0.56) : 0.035 + warm * 0.0013 + bedding - cold) +
+      HomeLife.warmth(this, at, climate) +
+      (Meals.active(this, 'warmth') && !hot && temp < 15 ? 0.045 : 0);
     return {
+      blanket,
+      fireByTent,
       weather,
       temp,
       sun,
@@ -663,7 +679,7 @@ class Journey {
     if (
       this.get(p) ||
       this.beast(p) ||
-      CoastLife.context(this, p) ||
+      CoastLife.occupied(this, p) ||
       this.s.coast?.parcels[p] ||
       Restoration.occupies(this, p)
     )
@@ -686,6 +702,7 @@ class Journey {
     const f = this.campAt(p);
     if (!f || Coast.range(this.s.p, p) > 1 || !this.visible(p)) return this.fail('Move beside your tent.');
     if (this.threat) return this.fail('Get clear of the animals first.');
+    if (f.items?.length) return this.fail('Take down the tent furnishings before packing.');
     const o = f.roll;
     const to = bagId == null ? this.roomFor(o, [o], this.item(f.parent)) : this.item(bagId);
     if (!to) return this.fail('Free enough weight and space to carry the tent.');
@@ -740,7 +757,9 @@ class Journey {
     if (activity === 'sit' || activity === 'sleep' || activity === 'bivvy') return cold;
     const effort =
       activity === 'walk' ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
-    return effort * illness.multiplier + cold;
+    return (
+      effort * illness.multiplier * (activity === 'walk' && Meals.active(this, 'energy') ? 0.75 : 1) + cold
+    );
   }
   sleepFactor(activity) {
     return activity === 'sleep' ? (this.boosted('bed', 1) ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
@@ -838,9 +857,15 @@ class Journey {
     const s = this.s;
     const equippedBag = this.item(s.kit.back);
     delete s.kit.back;
-    if (s.carryVersion === 2) return;
+    for (const o of s.bag) if (o.i === 'watch' && o.d) o.w = 0;
+    if (s.carryVersion === 3) return;
     const weapon = this.equipped('hand');
-    if (weapon) weapon.bagId = -4;
+    if (weapon && ![-3, -4].includes(weapon.bagId)) weapon.bagId = -4;
+    for (const hand of [-3, -4]) {
+      const held = s.bag.filter((o) => o.bagId === hand);
+      const keep = held.includes(weapon) ? weapon : held[0];
+      for (const o of held) if (o !== keep) delete o.bagId;
+    }
     const overflow = [];
     const loose = s.bag.filter((o) => !this.isBag(o) && !o.bagId && !this.worn(o));
     if (this.ground === 'w')
@@ -866,7 +891,7 @@ class Journey {
         'warn'
       );
     }
-    s.carryVersion = 2;
+    s.carryVersion = 3;
   }
   contents(bag, items = this.s.bag) {
     return items.filter((o) => o.bagId === bag.n);
@@ -920,6 +945,8 @@ class Journey {
     if (from !== to && from === this.s.bag && this.hull(o)) return 'Reach land before leaving the boat.';
     if (!dest) return to === this.s.bag && !this.isBag(o) ? 'Choose a bag, hand or pocket.' : '';
     if (!this.isBag(dest) || this.container(dest.n, to) !== dest) return 'Container unavailable.';
+    if (dest.hand && to.some((piece) => piece !== o && piece.bagId === dest.n))
+      return dest.name + ' already holds an item.';
     const size = this.packedVolume(o, from),
       old = this.parents(o, from);
     for (const bag of [dest, ...this.parents(dest, to)]) {
@@ -1096,28 +1123,6 @@ class Journey {
       }
     delete o.bagId;
   }
-  tier(skill) {
-    return Math.min(10, Math.floor(Math.sqrt(this.s.skills[skill] / 7)));
-  }
-  gain(k, amt = 1) {
-    const old = this.tier(k);
-    this.s.skills[k] += amt;
-    if (old < this.tier(k))
-      this.log(
-        {
-          field: 'Foraging',
-          craft: 'Fabrication',
-          fight: 'Combat',
-          farmer: 'Husbandry',
-          angler: 'Fishing',
-          radio: 'Radio',
-        }[k] +
-          ' improved to ' +
-          this.tier(k) +
-          '.',
-        'discovery'
-      );
-  }
   // Previews use the same individual copies as crafting, even for a partial
   // list. A recipe panel can reuse one stock snapshot across all its rows.
   reserved(o, stock = this.s.bag) {
@@ -1281,7 +1286,7 @@ class Journey {
   }
   stash(p, o, dest = null) {
     const f = this.get(p);
-    if (!f || f.k === 'clothesRack' || (!f.items && f.action !== 'store')) return false;
+    if (!f || f.k === 'clothesRack' || f.k === 'tent' || (!f.items && f.action !== 'store')) return false;
     this.freshen(f);
     if (!this.moveItem(o, dest, this.s.bag, f.items)) return false;
     if (f.pool && Stock.cabinets.includes(f.k)) {
@@ -1308,7 +1313,7 @@ class Journey {
         after[k] = k === 'bleed' || k === 'sick' ? Math.max(0, s[k] - delta) : Stock.clamp(s[k] + delta);
     }
     if (sickens) after.sick = Stock.clamp((after.sick ?? s.sick) + 36);
-    if (['tea', 'stew', 'porridge'].includes(o.i)) after.heat = Stock.clamp(s.heat + 25);
+    if (['tea', 'stew', 'porridge', 'supper'].includes(o.i)) after.heat = Stock.clamp(s.heat + 25);
     return after;
   }
   // Physical access is narrower than crafting access. Use only a searched
@@ -1349,11 +1354,12 @@ class Journey {
   study(n, p = -1) {
     const o = this.usableItem(n, p);
     if (o?.i !== 'manual' || o.studied) return this.fail('The manual has moved or already been studied.');
+    if (this.s.benchNotes) return this.fail('Use your current notes at the bench first.');
     o.studied = true;
     if (p !== -1) this.change(p, this.get(p));
-    this.gain('craft', 22);
     this.advance(90);
-    this.log('Studied the service notes. +22 fabrication.', 'discovery');
+    this.s.benchNotes = true;
+    this.log('Service notes · Next bench project gains 15 grade.', 'discovery');
     return true;
   }
   use(o, p = -1) {
@@ -1377,6 +1383,7 @@ class Journey {
     } else {
       const sickens = d.cat === 'Food' && (o.d <= 0 || this.random() * 100 < (d.risk || 0));
       Object.assign(s, this.consumedVitals(o, sickens));
+      if (!sickens) Meals.eat(this, o);
       if (sickens) this.log('Stomach cramps. Sleep warm and dry, or use tablets or resin salve.', 'hurt');
       this.emit(d.use === 'Drink' ? 'drink' : 'eat');
     }
@@ -1395,7 +1402,7 @@ class Journey {
       ]
         .filter(Boolean)
         .join(' · ');
-      if (note) this.log(d.name + ' · ' + note);
+      if (note) this.log((o.dish || d.name) + ' · ' + note);
     }
     return true;
   }
@@ -1451,17 +1458,9 @@ class Journey {
     if (!need) return this.fail('Missing repair material.');
     this.remove(need[0]);
     const tool = this.tool('toolkit');
-    o.d = Math.min(
-      100,
-      o.d +
-        35 +
-        Stock.quality(need[0]) * 22 +
-        (tool || this.boosted('bench') ? 24 : 0) +
-        this.tier('craft') * 3
-    );
+    o.d = Math.min(100, o.d + 35 + Stock.quality(need[0]) * 22 + (tool || this.boosted('bench') ? 24 : 0));
     if (Stock.waterproof(o)) o.w = 0;
     o.repairs++;
-    this.gain('craft');
     if (tool && tool !== o) this.wear(tool);
     this.advance(15);
     const result = !mend
@@ -1513,13 +1512,17 @@ class Journey {
       time: Math.ceil((bench ? (r.time * 2) / 3 : r.time) * (1 - speed / 100)),
       n: smoke ? r.n * 2 : r.n,
       colour: Stock.craftColour(r, items),
-      q: Math.round(Math.min(125, 55 + grade * 50 + 4 * this.tier('craft') + (bench ? 12 : 0))),
+      q: Math.round(
+        Math.min(125, 55 + grade * 50 + (r.at === 'Bench' && this.s.benchNotes ? 15 : 0) + (bench ? 12 : 0))
+      ),
     };
   }
   craft(j, serials = null) {
     const r = Stock.plans[j];
     if (!r) return false;
     if (!this.station(r.at)) return this.fail('Requires a nearby ' + r.at.toLowerCase() + '.');
+    if (Meals.needs(r) && !Meals.vessel(this))
+      return this.fail('Bring a usable frying pan or stoneware pot.');
     const bank = this.craftBank(r.at);
     if (!this.powered(r.at, bank)) return this.fail('Charge a bank within nine tiles of the machine.');
     const items = this.ingredients(r.req, null, this.stock(), serials);
@@ -1528,6 +1531,7 @@ class Journey {
     if (r.at === 'Fire' && this.fireMinutes(this.s.p, 3) < project.time)
       return this.fail('Add fuel to keep the fire lit for the whole recipe.');
     const result = Traits.preview(r, items);
+    if (r.at === 'Bench') delete this.s.benchNotes;
     if (bank) bank.charge -= Almanac.watts[r.at];
     for (const o of items) this.remove(o);
     if (r.at === 'Bench' && !this.near('bench')) this.wear(this.tool('toolkit'));
@@ -1539,6 +1543,7 @@ class Journey {
     for (let z = 0; z < project.n; z++) {
       const thing = this.create(r.i, 'Crafted at ' + this.location(), project.q, 100, 0, false);
       Traits.apply(thing, result);
+      Meals.finish(thing, r);
       if (thing.i === 'plank' || thing.i === 'handle') {
         const source = items.find((o) => o.species);
         if (source) Landmarks.timber(thing, source.species, source.finish);
@@ -1553,12 +1558,11 @@ class Journey {
     }
     this.s.lastCraft = { key: j, ids };
     this.s.crafted += project.n;
-    this.gain('craft', 2);
     const outcome = Traits.describe(result);
     const note = outcome.length ? outcome : result.traits.map(Traits.label);
     this.log(
       'Made ' +
-        d.name +
+        (Meals.recipe(r)?.[0] || d.name) +
         (project.n > 1 ? ' ×' + project.n : '') +
         (note.length ? ' · ' + note.join(' · ') : '.'),
       'craft'
@@ -1622,23 +1626,26 @@ class Journey {
     );
     this.service(p, this.get(p));
     this.s.built++;
-    this.gain('craft', 2);
     this.advance(24);
     this.log(plan[0] + ' built.', 'craft');
     return true;
   }
   improve(p) {
     const f = this.get(p),
-      r = f && Stock.improvements[f.k];
-    if (!f?.built || f.up || !r || Coast.range(p, this.s.p) > 1) return false;
+      r = Stock.improvements[this.fittingKind(f)];
+    const block = this.upgradeBlock(p);
+    if (block) return this.fail(block + '.');
     const input = this.ingredients(r[1]);
     if (!input) return this.fail('Missing upgrade components.');
     this.freshen(f);
     input.forEach((o) => this.remove(o));
+    if (f.k === 'bed' && f.decor) {
+      delete f.decor;
+      f.action = 'bed';
+    }
     f.up = true;
     this.change(p, f);
     this.advance(45);
-    this.gain('craft', 4);
     this.log(r[0] + ' complete.', 'goal');
     return true;
   }
@@ -1661,7 +1668,6 @@ class Journey {
           60 + Math.floor(this.random() * 30)
         )
       );
-    this.gain('field');
     this.advance(18);
     this.log('Stripped the ' + f.k + ' for parts.', 'repair');
     return true;
@@ -1689,7 +1695,6 @@ class Journey {
     if (!this.s.notes.includes(f.s)) {
       this.s.notes.push(f.s);
       this.advance(12);
-      this.gain(['craft', 'field', 'fight', 'angler'][f.s % 4], 5);
       this.log('Copied notes at ' + Tales.sites[f.s][0] + '.', 'discovery');
     }
   }
@@ -1755,6 +1760,12 @@ class Journey {
       const cottage = f.k === 'suitcase' && f.pool === 'house' && this.world.site(p) === 2;
       if (cottage || Coast.hash(s.seed ^ p ^ 0x514d) % 4 === 0) kinds.push('watch');
     }
+    // One was left behind at Home Quay. Occasionally another folded
+    // blanket turns up amongst luggage and the linen in other houses.
+    if (!f.opened && !f.renew && ['suitcase', 'cupboard'].includes(f.k)) {
+      const cottage = f.k === 'suitcase' && f.pool === 'house' && this.world.site(p) === 2;
+      if (cottage || (f.pool === 'house' && Coast.hash(s.seed ^ p ^ 0xc151) % 8 === 0)) kinds.push('blanket');
+    }
     // Roll a second, independent reserve only on the first visit. It
     // leaves the ordinary item sequence on a previously saved map intact.
     const reserve =
@@ -1794,9 +1805,16 @@ class Journey {
     });
     if (f.shipment && !f.opened) North.supplies(this, f, origin);
     HistoryBook.find(this, p, f);
+    // Roll after the existing manifest and personal finds. This bonus can
+    // add to a container, never change the objects it would have yielded.
+    if (!f.opened && !f.relief && Meals.active(this, 'supplies')) {
+      const roll = Coast.rand(Coast.hash(s.seed ^ p ^ 0x63616665));
+      const supplies = ['wire', 'cloth', 'bandage', 'cell', 'oil', 'parts'];
+      if (roll() < 0.3)
+        f.items.push(this.create(supplies[Math.floor(roll() * supplies.length)], origin, 103, 100));
+    }
     f.opened = s.t;
     this.change(p, f);
-    this.gain('field');
     s.searches++;
     this.emit('loot');
     return true;
@@ -1834,7 +1852,7 @@ class Journey {
     else list = ['water', 'water', 'water'];
     if (f.up && type === 'pump') list.push('water', 'water');
     if (type === 'pump' && f.bonuses?.bottles) list.push('water');
-    if (type === 'bush' && this.random() < this.tier('field') * 0.13) list.push('herb');
+    if (type === 'bush' && this.random() < 0.12) list.push('herb');
     this.advance(type === 'tree' ? 24 : type === 'pump' ? 3 : 9);
     f.last = s.t;
     f.items = list.map((i) => this.create(i, 'Gathered at ' + this.location(), 96, 100));
@@ -1844,7 +1862,6 @@ class Journey {
     }
     f.wet = 28;
     this.change(p, f);
-    this.gain('field');
     this.emit('loot');
     return true;
   }
@@ -1852,7 +1869,6 @@ class Journey {
     if (!this.onWater()) return this.fail('Stand at the water’s edge.');
     this.advance(3);
     this.give(this.create('brine', 'Channel at ' + this.location(), 96, 100));
-    this.gain('field');
     this.log('Filled a bottle with ditch water.', 'loot');
     return true;
   }
@@ -1930,6 +1946,7 @@ class Journey {
   hit(n, source, bleed = 0) {
     const s = this.s,
       damage = n * (1 - Math.min(80, this.stat('armour')) / 100);
+    s.impact = (s.impact || 0) + 1;
     s.hp -= damage;
     s.bleed = Stock.clamp(s.bleed + bleed);
     this.wear(this.equipped('body'), 0.65);
@@ -1960,14 +1977,13 @@ class Journey {
       power = ammoType && !ammo ? 7 : this.stat('damage') || 7;
     const d =
       Math.round(power * (0.9 + this.random() * 0.27) * (s.energy < 7 ? 0.7 : 1)) +
-      this.tier('fight') * 2 +
+      (Meals.active(this, 'combat') ? 4 : 0) +
       (ammo?.bonuses?.ammo || 0);
     s.energy = Math.max(0, s.energy - cost);
     this.noise(this.stat('noise') || 2);
     b.hp = Math.max(0, b.hp - d);
     b.anger = 15;
     this.wear(hand);
-    this.gain('fight');
     this.emit('hit', '−' + d + ' · ' + b.type);
     if (!b.hp) {
       s.kills++;
@@ -2142,7 +2158,10 @@ class Journey {
     const b = this.beast(q);
     if (b) return this.attack(b);
     if (!this.pass(q)) return this.needsBoat(q) ? this.waterWarning() : this.fail('Blocked.');
-    if (s.haul) s.haul.trail = s.p;
+    if (s.haul) {
+      s.haul.trail = s.p;
+      s.energy = Math.max(0, s.energy - 1);
+    }
     Restoration.move(this, q);
     s.p = q;
     s.steps++;
@@ -2206,6 +2225,7 @@ class Journey {
     const ratio = this.load().ratio,
       sitRate = activity === 'sit' ? 0.095 + this.seating() * 0.05 : 0,
       comfort = this.sleepFactor(activity);
+    if (sleep && minutes > 0) s.meal = '';
     if (rest) this.extinguish(this.burningTorch());
     while (minutes > 0) {
       // A long action must switch exposure at the same weather boundary as live ticks.
@@ -2302,6 +2322,7 @@ class Journey {
     const s = this.s;
     // Retrieving the fallen pack reveals the dragged furniture, even on
     // an island or on top of an older pile.
+    s.meal = '';
     if (s.haul) delete s.haul.trail;
     if (s.haul && !s.rules?.keep) {
       this.change(s.p, { k: 'bag', items: [], cargo: s.haul, under: this.get(s.p) || null });

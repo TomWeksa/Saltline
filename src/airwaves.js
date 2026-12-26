@@ -228,7 +228,6 @@ const Airwaves = (() => {
     air.last = entry;
     if (!tape) {
       air.log = [entry, ...air.log.filter((q) => q.khz !== entry.khz)];
-      g.gain('radio');
     }
     g.advance(record ? 5 : 2, 'radio');
     return true;
@@ -349,7 +348,7 @@ const Airwaves = (() => {
     display += line(audible ? s.title : strength ? 'Carrier too faint' : 'No carrier', strength + '%');
     if (o) {
       display +=
-        line('Set #' + o.n + ' · ' + pct(o.d) + ' condition', power(o) + '% charge') +
+        line('Set #' + o.n + ' · ' + ItemStatus.condition(o), power(o) + '% charge') +
         line(
           base?.aerial ? 'Long wire aerial' : 'Telescopic aerial',
           G.weather + ' · ' + Tales.districts[G.zone]

@@ -230,9 +230,11 @@ const Work = (() => {
       job = {
         p,
         site,
-        name: defs[i].name + (count > 1 ? ' × ' + count : ''),
+        name: (Meals.recipe(recipe)?.[0] || defs[i].name) + (count > 1 ? ' × ' + count : ''),
         icon: i,
         kind: technique(i, at),
+        vessel: Meals.needs(recipe) ? Meals.vessel(G)?.i : null,
+
         at,
         craft: true,
         field: station == null && surface == null,
@@ -288,10 +290,11 @@ const Work = (() => {
   }
   function improve(p, back) {
     const f = G.get(p);
-    const next = f && Stock.improvements[f.k];
+    const k = G.fittingKind(f);
+    const next = Stock.improvements[k];
     if (!next) return;
     run(
-      { p, site: 'Upgrade', name: next[0], icon: structures[f.k][1], kind: technique(f.k), upgrade: true },
+      { p, site: 'Upgrade', name: next[0], icon: structures[k][1], kind: technique(k), upgrade: true },
       () => G.improve(p),
       back,
       { op: 'work', task: 'improve', p }
@@ -444,15 +447,32 @@ const Work = (() => {
         const h = round(3 + 2 * sin(time * 13 + i * 8));
         px(i * 3 - 10, 7 - h, 3, h, i % 2 ? gold : '#e36f24');
       }
-      px(-10, -3, 18, 8);
-      px(-8, 4, 14, 2);
-      px(-13, -2, 24, 2, ink);
-      px(-9, -1, 16, 4, '#405257');
-      px(-9, -1, 3, 3, '#718183');
-      px(-10, -4, 18, 2, steel);
-      px(-8, -4, 14, 2, '#b9692e');
-      for (let i = 0; i < 5; i++)
-        px(i * 3 - 8, -4 - round(sin(time * 6 + i)), 2, 1, i % 2 ? '#ecac61' : '#9fbe77');
+      if (job.vessel === 'pan') {
+        // Iron skillet, long handle and brass ferrule above the coals.
+        px(7, -3, 13, 3, ink);
+        px(11, -4, 11, 3, '#753f2c');
+        px(11, -4, 9, 1, '#d79653');
+        px(10, -4, 2, 4, gold);
+        px(-11, -3, 22, 5, ink);
+        px(-9, 2, 18, 2, ink);
+        px(-10, -3, 20, 2, steel);
+        px(-9, -2, 18, 2, '#603c2d');
+        px(-8, 0, 16, 1, '#546162');
+        for (let i = 0; i < 4; i++) {
+          px(i * 4 - 8, -3 - round(sin(time * 5 + i)), 3, 2, i % 2 ? '#f4c279' : '#b46436');
+          px(i * 4 - 8, -7 - round(3 * sin(time * 4 + i)), 1, 1, '#ffeab1');
+        }
+      } else {
+        px(-10, -3, 18, 8);
+        px(-8, 4, 14, 2);
+        px(-13, -2, 24, 2, ink);
+        px(-9, -1, 16, 4, '#405257');
+        px(-9, -1, 3, 3, '#718183');
+        px(-10, -4, 18, 2, steel);
+        px(-8, -4, 14, 2, '#b9692e');
+        for (let i = 0; i < 5; i++)
+          px(i * 3 - 8, -4 - round(sin(time * 6 + i)), 2, 1, i % 2 ? '#ecac61' : '#9fbe77');
+      }
     } else if (job.craft && built < 1) {
       if (kind === 'saw') {
         const travel = round(12 * built);

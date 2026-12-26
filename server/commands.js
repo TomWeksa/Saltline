@@ -60,7 +60,11 @@ function execute(g, c, context) {
     case 'radio':
       return radio(g, c, context);
     case 'step':
-      return tile(g, p) && g.step(p);
+      // Wildlife may have moved since an automatic step was queued.
+      // A walk must never turn into an attack during a network delay.
+      if (!tile(g, p)) return false;
+      if (c.automatic && (c.impact !== (s.impact || 0) || g.beast(p))) return false;
+      return g.step(p);
     case 'attack':
       return tile(g, p) && g.visible(p) && g.attack(g.beast(p));
     case 'work':
@@ -169,7 +173,6 @@ function execute(g, c, context) {
       if (f.k !== 'beehive' || !(f.honey >= 100) || f.items.length) return false;
       f.honey = 0;
       f.items = ['honey', 'honey', 'wax', 'wax'].map((i) => g.create(i, 'Home apiary', 100, 100));
-      g.gain('farmer', 5);
       g.change(p, f);
       return true;
     default:

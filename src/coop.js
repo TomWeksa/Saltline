@@ -210,10 +210,11 @@ const Coop = (() => {
     poll(link);
     return true;
   }
-  function step(p, done) {
+  function step(p, done, automatic = false) {
     const link = live;
     link.walking = true;
-    send({ op: 'step', p }, (ok) => {
+    const request = automatic ? { op: 'step', p, automatic: true, impact: S.impact || 0 } : { op: 'step', p };
+    send(request, (ok) => {
       link.walking = false;
       if (mode === 'play') done(ok && S.p === p);
     });

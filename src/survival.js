@@ -570,8 +570,7 @@ Object.assign(Journey.prototype, {
           (favoured ? 1 : 0.57) *
           (f.up ? 1.35 : 1) *
           (f.moist < 20 ? 0.48 : 1) *
-          (f.fertile < 15 ? 0.56 : 1) *
-          (1 + (f.growerTier ?? this.tier('farmer')) * 0.04);
+          (f.fertile < 15 ? 0.56 : 1);
         f.growth = Stock.clamp(f.growth + (growing * 100 * speed) / (spec[0] * 1440));
         f.moist = Stock.clamp(f.moist - (growing * spec[3]) / 60);
         if (f.growth >= 100)
@@ -588,7 +587,7 @@ Object.assign(Journey.prototype, {
       if (!a) return this.fail('Make a packet from nettles and brambles.');
       f.crop = i;
       // A shared garden keeps the planter's skill when they log out.
-      if (this.deferTime) f.growerTier = this.tier('farmer');
+
       f.grade = a[0].q;
       f.seedGrowth = a[0].bonuses?.growth || 0;
       this.remove(a[0]);
@@ -611,8 +610,8 @@ Object.assign(Journey.prototype, {
       f.fertile = 100;
     } else if (op === 'reap') {
       if (!f.crop || f.growth < 100 || f.items.length) return false;
-      const q = Math.min(125, Math.round(f.grade * 0.6 + f.fertile * 0.32 + 22 + this.tier('farmer') * 2));
-      const n = Almanac.crops[f.crop][1] + (f.up ? 1 : 0) + Math.floor(this.tier('farmer') / 3);
+      const q = Math.min(125, Math.round(f.grade * 0.6 + f.fertile * 0.32 + 22));
+      const n = Almanac.crops[f.crop][1] + (f.up ? 1 : 0);
       f.items = [...Array(n).fill(f.crop), 'seeds', ...(f.fertile >= 75 ? ['seeds'] : [])].map((i) =>
         this.create(i, 'Home grown at ' + this.location(), q, 100)
       );
@@ -621,9 +620,7 @@ Object.assign(Journey.prototype, {
       delete f.seedGrowth;
       delete f.growerTier;
       f.growth = 0;
-      this.gain('farmer', 5);
     } else return false;
-    this.gain('farmer');
     this.advance(14);
     this.emit('craft');
     return true;
@@ -650,7 +647,6 @@ Object.assign(Journey.prototype, {
         (this.get(p).up ? 17 : 0) +
         (this.get(p).bonuses?.snareOdds || 0) +
         (this.night ? 9 : 0) +
-        this.tier('farmer') * 3 +
         (bait === 'carrot' || bait === 'meat' ? 13 : 0),
       10,
       96
@@ -673,7 +669,6 @@ Object.assign(Journey.prototype, {
     const odds = this.trapOdds(p, i);
     this.remove(agent[0]);
     f.trap = { ...odds, i, due: this.s.t + (f.up ? 360 : 720), roll: Math.floor(this.random() * 100) };
-    this.gain('farmer');
     this.advance(8);
     this.emit('craft');
     return true;
@@ -700,7 +695,6 @@ Object.assign(Journey.prototype, {
       o.b = o.t = t.due;
       return Stock.age(o, this.s.t, 28);
     });
-    this.gain('farmer', 4);
     this.emit('loot');
     return true;
   },
@@ -716,7 +710,6 @@ Object.assign(Journey.prototype, {
     const n = ['rain', 'storm'].includes(this.weather) ? 4 : 2;
     for (let k = 0; k < n; k++) this.give(this.create('bait', 'Dug at ' + this.location(), 95, 100));
     this.advance(20);
-    this.gain('field');
     this.emit('loot');
     return true;
   },
@@ -742,7 +735,7 @@ Object.assign(Journey.prototype, {
     const chance = Stock.clamp(
       51 +
         ecology +
-        this.tier('angler') * 3 +
+        (Meals.active(this, 'fishing') ? 15 : 0) +
         (feeding ? 18 : 0) +
         (i === 'lure' || i === 'bait' ? 15 : 0) +
         (this.tide && water ? 10 : 0) +
@@ -769,7 +762,6 @@ Object.assign(Journey.prototype, {
     this.wear(this.tool('rod'), 0.6);
     this.advance(18);
     if (this.s.falls !== falls) return false;
-    this.gain('angler');
     if (this.random() * 100 >= chance) {
       this.log('A ripple. No bite this time.', 'warn');
       return false;
@@ -792,7 +784,7 @@ Object.assign(Journey.prototype, {
       9 +
       (this.s.line?.rig === 'floatrig' ? 2 : 0) +
       (rod ? Stock.effective(rod, 'catch') : 0) +
-      Math.floor(this.tier('angler') / 2)
+      (Meals.active(this, 'fishing') ? 2 : 0)
     );
   },
   reel(action) {
@@ -821,11 +813,10 @@ Object.assign(Journey.prototype, {
       const o = this.create(
         f.target,
         'Caught at ' + this.location(),
-        83 + Math.floor(this.random() * 30) + this.tier('angler'),
+        83 + Math.floor(this.random() * 30),
         100
       );
       this.s.line = null;
-      this.gain('angler', 5);
       CoastLife.landed(this, f, o);
       this.log(
         'Landed ' + Stock.defs[f.target].name + ' · ' + o.length + ' cm · ' + o.catchGrams + ' g.',

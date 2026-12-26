@@ -61,7 +61,7 @@ function renameContainer(id, place = lootP, afterRename = null) {
   dialog.setAttribute('aria-labelledby', 'nameTitle');
   dialog.innerHTML =
     '<form method="dialog"><header>' +
-    picture(o === f ? containerIcon(f) : o.virtual ? o.i : o) +
+    packingIcon(o === f ? containerIcon(f) : o) +
     '<div>' +
     tag('Rename container') +
     '<h2 id="nameTitle">' +
@@ -104,7 +104,9 @@ function renameContainer(id, place = lootP, afterRename = null) {
   field.select();
 }
 function itemName(o, items = S.bag) {
-  const normal = G.isBag(o) ? bagName(o, items) : Landmarks.itemName(o) || defs[o.i].name;
+  const normal = G.isBag(o)
+    ? bagName(o, items)
+    : Landmarks.itemName(o) || (o.dish && escapedText(o.dish)) || defs[o.i].name;
   return (o.protected ? '<span class="keepsake" title="Protected">★</span> ' : '') + normal;
 }
 function itemPlace(o, items) {
@@ -113,8 +115,38 @@ function itemPlace(o, items) {
   if (parent) return bagName(parent, items) + (G.worn(o) ? ' · Active' : '');
   return G.worn(o) ? 'Equipped' : items === S.bag ? 'Slung' : 'Stored';
 }
+function packingIcon(slot) {
+  if (!slot?.virtual || !slot.hand) return picture(slot);
+  const item = G.contents(slot)[0];
+  const right = slot.i === 'rightHand';
+  const art = Icons.grip(right, item);
+  const side = right ? ' right' : ' left';
+  const state = item ? ' occupied' : ' free';
+  return (
+    '<img class="pixel hand-grip' +
+    side +
+    state +
+    '" src="' +
+    art +
+    '" draggable="false" alt="' +
+    (item ? 'Holding ' + defs[item.i].name : 'Empty hand') +
+    '">'
+  );
+}
 function bagMeter(bag, items) {
   const { used, capacity } = G.bagLoad(bag, items);
+  if (bag.hand) {
+    const full = G.contents(bag, items).length > 0;
+    return (
+      '<b>' +
+      (full ? '1 / 1' : 'Free') +
+      ' · ' +
+      volume(full ? used : capacity) +
+      '</b><i><u style="width:' +
+      (full ? 100 : 0) +
+      '%"></u></i>'
+    );
+  }
   return (
     '<b>' +
     used / 1000 +
@@ -162,7 +194,7 @@ function bagRail(f) {
   const choice = (id, title, info, icon = '') =>
     btn(
       'openbag:' + id,
-      (icon ? picture(icon) : '') +
+      (icon ? packingIcon(icon) : '') +
         '<span><b class="container-type">' +
         title +
         '</b>' +
@@ -171,7 +203,7 @@ function bagRail(f) {
       (id === openBagId ? 'current ' : '') + (id < 0 ? 'hasBag fixed' : icon ? 'hasBag' : '')
     );
   const slots = G.slots()
-    .map((o) => choice(o.n, bagName(o), bagMeter(o, S.bag), o.i))
+    .map((o) => choice(o.n, bagName(o), bagMeter(o, S.bag), o))
     .join('');
   const bags = (items) =>
     items
@@ -214,7 +246,6 @@ function inventoryColour(o) {
 function itemRow(o, items) {
   const bag = G.isBag(o);
   const info = [];
-  const moisture = Stock.wetLabel(o.w);
   const allCarried = items === S.bag && !G.item(openBagId);
   if (items === S.bag && G.worn(o) && defs[o.i].cat === 'Wear')
     info.push('Equipped · ' + caps(defs[o.i].slot));
@@ -233,17 +264,14 @@ function itemRow(o, items) {
       (o.traits?.length ? '<span class="material-mark">' + traitNames(o) + '</span>' : '') +
       tag(info.map((part) => part.replace(/ (kg|L)\b/, ' $1')).join(' · ')) +
       '</span>' +
+      '<span class="dur">' +
+      ItemStatus.condition(o) +
       (o.lit
         ? '<span class="burningTag">' + svg('flame') + o.fuel + 'm</span>'
         : o.seal > S.t
           ? '<span class="sealTag">Sealed</span>'
-          : moisture !== 'Dry'
-            ? '<span class="wetTag">' + svg('water') + moisture + '</span>'
-            : '') +
-      '<span class="dur ' +
-      (o.d < 30 ? 'warn' : '') +
-      '">' +
-      pct(o.d) +
+          : '') +
+      (o.w >= 0.5 ? ItemStatus.moisture(o) : '') +
       '</span>',
     'entry movable' + (bag ? ' bag-row' : '') + (selected === o.n ? ' sel' : '')
   );
@@ -289,6 +317,8 @@ function itemActions(o, f) {
   }
   if (['radio', 'laptop', 'phone'].includes(o.i)) actions += mainBtn('radio', 'Open radio');
   if (o.i === 'rod') actions += mainBtn('shore', 'Fishing');
+  if (CoastLife.placing(o.i))
+    actions += mainBtn('coastPlace:' + o.n, 'Set ' + defs[o.i].name.toLowerCase() + '…');
   if (o.i === 'tent' && o.d) actions += mainBtn('campmenu:' + o.n, 'Pitch tent…');
   if (a.stats?.ammo) actions += btn('ammo:' + a.stats.ammo, 'Craft ammo');
   if (a.burn)
@@ -350,7 +380,7 @@ function packingChoice(o, dest, from, to, adding) {
   const error = G.moveError(o, dest, from, to);
   const size = G.packedVolume(o, from);
   const bag = dest && bagProjection(dest, to, size, G.parents(o, from));
-  const remaining = bag && volume(bag.capacity - bag.after) + ' left';
+  const remaining = dest?.hand ? 'One item' : bag && volume(bag.capacity - bag.after) + ' left';
   const name = adding
     ? itemName(o, from) + inventoryColour(o)
     : dest
@@ -368,7 +398,7 @@ function packingChoice(o, dest, from, to, adding) {
   const target = dest?.n ?? (to === S.bag ? 0 : 'store');
   return btn(
     'moveto:' + o.n + ':' + target,
-    (adding ? picture(o) : dest ? picture(dest) : svg(to === S.bag ? 'up' : 'back')) +
+    (adding ? picture(o) : dest ? packingIcon(dest) : svg(to === S.bag ? 'up' : 'back')) +
       '<span>' +
       name +
       tag(error || info) +
@@ -651,7 +681,7 @@ function slotDetail(bag) {
   const c = G.conditions();
   return (
     '<div class="scroll"><div class="itemtop">' +
-    picture(bag.i) +
+    packingIcon(bag) +
     '<div>' +
     tag(bag.hand ? 'In hand' : 'Clothing') +
     '<h3>' +
@@ -662,13 +692,13 @@ function slotDetail(bag) {
     line('Shallows', !bag.hand && c.waders ? 'Covered' : 'Exposed') +
     text(
       bag.hand
-        ? 'Your active weapon uses space here. A free hand can carry bulky finds. Keep paper and electronics in a dry bag when it rains.'
+        ? 'Each hand holds one item. A bag in your hand can still hold other items. Keep paper and electronics in a dry bag when it rains.'
         : c.leaky
           ? 'Rain seeps into this pocket. Patch your jacket with a canvas strip or put sensitive items in a dry bag.'
           : 'Wear a waterproof coat to keep this pocket dry in rain. Waders protect it in the shallows.'
     ) +
     '</div><div class="foot">' +
-    mainBtn('additems:' + bag.n, 'Add items') +
+    mainBtn('additems:' + bag.n, bag.hand ? 'Hold item' : 'Add items', bag.hand && !!G.contents(bag).length) +
     '</div>'
   );
 }
@@ -733,7 +763,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     ? '<div class="bag-tools container-top">' +
       btn(
         'inspect:' + bag.n,
-        picture(bag) +
+        packingIcon(bag) +
           '<span>' +
           bagName(bag, items) +
           tag(
@@ -749,10 +779,10 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
       renameButton(bag.n) +
       btn(
         'additems:' + bag.n,
-        svg('plus') + '<span>Add items</span>',
+        svg('plus') + (bag.hand ? '<span>Hold item</span>' : '<span>Add items</span>'),
         'small add-contents',
-        false,
-        'Add items'
+        !!bag.hand && !!G.contents(bag).length,
+        bag.hand ? 'Hold item' : 'Add items'
       ) +
       '</div>'
     : f

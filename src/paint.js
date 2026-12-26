@@ -769,22 +769,17 @@ const Paint = (() => {
     sprites.set(key, image);
     return image;
   }
-  function wall(c, g, p, X, Y) {
+  function wall(c, g, p, X, Y, dark, windows) {
     const lot = g.lotAt(p),
       top = y(p) === lot.Y,
       base = y(p) === lot.Y + lot.height - 1,
       wx = x(p) - lot.X,
       a = hash(p + g.s.seed),
-      windowpane =
-        top && wx % 3 === 2
-          ? lot.phase
-            ? lot.phase === 'working' || g.baseAt(p)?.heatUntil > g.s.t
-              ? 2
-              : 1
-            : a % 4 === 2
-              ? 2
-              : 1
-          : 0;
+      glazed = top && wx % 3 === 2,
+      sash = g.baseAt(p) && lot.windows?.includes(p),
+      lit = dark && (glazed || sash) && HomeLife.windowLight(g, p),
+      windowpane = glazed ? (lit ? 2 : 1) : 0;
+    if (lit) windows.push([X + 16, Y + 3, sash && !top, lit]);
     c.drawImage(masonry(lot.colour, top, base, windowpane), X, Y - 26);
     const box = (col, u, v, w, h) => rect(c, col, X + u, Y + v, w, h);
     const height = base ? 13 : top ? 33 : 22;
@@ -1073,6 +1068,31 @@ const Paint = (() => {
     }
     return sprites.get(key);
   }
+  // Four trapezoids leave two dark mullions across the warm light.
+  // Draw after the night tint so the panes fade with dawn and dusk.
+  function windowSpill(c, u, v, side, strength) {
+    c.save();
+    c.globalAlpha = strength;
+    c.translate(u, v);
+    if (side) c.rotate(-Math.PI / 2);
+    glow(c, 0, -4, 39, '#fba65061');
+    c.fillStyle = '#f9ba6752';
+    for (const dx of [-1, 1]) {
+      for (const [start, end] of [
+        [7, 22],
+        [26, 41],
+      ]) {
+        c.beginPath();
+        c.moveTo(dx * 1.5, -start);
+        c.lineTo(dx * (8 + start * 0.25), -start);
+        c.lineTo(dx * (8 + end * 0.25), -end);
+        c.lineTo(dx * 1.5, -end);
+        c.closePath();
+        c.fill();
+      }
+    }
+    c.restore();
+  }
   function glow(c, a, b, r, colour) {
     const m = c.createRadialGradient(a, b, 0, a, b, r);
     m.addColorStop(0, colour);
@@ -1276,6 +1296,7 @@ const Paint = (() => {
     return (
       raw === 'u' ||
       raw === 'm' ||
+      (raw === 's' && sea.points.has(q)) ||
       sea.bars.has(q) ||
       sea.visitors.has(q) ||
       sea.wrecks.has(q) ||
@@ -1360,7 +1381,7 @@ const Paint = (() => {
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
     if (a?.k === 'tent') return Stock.defs.tent.name;
     if (a?.built && !a.up) return Stock.structures[a.k][0];
-    if (a?.up) return Stock.improvements[a.k][0];
+    if (a?.up) return g.fixtureName(a);
     if (a?.cargo) return 'Recover ' + g.fixtureName(a.cargo.object);
     if (a?.decor && Stock.fittings[a.k]) return g.fixtureName(a);
     if (a?.action === 'store' || a?.action === 'wayfinding') return g.fixtureName(a);
@@ -1484,7 +1505,8 @@ const Paint = (() => {
   function fixture(c, f, u, v, seed, time, minute, occupant = null, animate = false) {
     if (f.k === 'tent') {
       const blink = (time + 1.02) % 3.4 < 0.11;
-      return Props.draw(c, 'tent', u, v, occupant ? (blink ? 2 : 1) : 0, false, null, null, occupant);
+      Props.draw(c, 'tent', u, v, occupant ? (blink ? 2 : 1) : 0, false, null, null, occupant);
+      return HomeLife.surface(c, f, u, v, time, minute);
     }
     if (f.k === 'piano') return HistoryBook.upright(c, u, v, f.tuned);
     if (f.k === 'garden') {
@@ -1794,6 +1816,13 @@ const Paint = (() => {
       const g = this.g,
         s = g.s,
         c = this.ctx;
+      if (CoastLife.placing(this.build)) {
+        c.save();
+        c.globalAlpha = 0.78;
+        CoastLife.gearArt(c, this.build, U(p), V(p), time);
+        c.restore();
+        return;
+      }
       const haul = this.build === 'relocate' ? s.haul?.object : null;
       if (this.build === 'relocate' && !haul) return;
       // A new placement session replaces buildTiles. Cache one candidate so
@@ -1856,6 +1885,7 @@ const Paint = (() => {
           weather
         );
       const lights = [],
+        windows = [],
         marks = [],
         leaks = [],
         actors = {};
@@ -2012,7 +2042,7 @@ const Paint = (() => {
           Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
           c.globalAlpha = 1;
         }
-        if (k === 'h') wall(c, g, q, u - 16, v - 16);
+        if (k === 'h') wall(c, g, q, u - 16, v - 16, dark, windows);
         const lot = g.lotAt(q),
           room = lot && s.bases[lot.key];
         if (emblems[lot?.emblem] && lot.gates.includes(q)) {
@@ -2131,6 +2161,21 @@ const Paint = (() => {
             r.moving,
             this.enemy === b && t - this.hit < 0.14
           );
+          if (this.alerts?.has(b.p)) {
+            const pulse = reduced ? 1 : Math.round(1 + Math.sin(time * 5));
+            const r = 13 + pulse;
+            for (const dx of [-1, 1])
+              for (const dy of [-1, 1]) {
+                const i = X + dx * r,
+                  j = Y - 9 + dy * r;
+                rect(c, '#3f161b', i - (dx > 0 ? 7 : 1), j - 1, 10, 4);
+                rect(c, '#3f161b', i - 1, j - (dy > 0 ? 7 : 1), 4, 10);
+                rect(c, '#ff433a', i - (dx > 0 ? 6 : 0), j, 8, 2);
+                rect(c, '#ff433a', i, j - (dy > 0 ? 6 : 0), 2, 8);
+              }
+            rect(c, '#ff5542', X - 1, Y - 34 - pulse, 3, 6);
+            rect(c, '#ff5542', X - 1, Y - 26 - pulse, 3, 2);
+          }
           if (b.anger || b.hp < b.max) {
             rect(c, '#142021', X - 12, Y - 23, 24, 4);
             rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
@@ -2142,7 +2187,7 @@ const Paint = (() => {
             Y = Math.round(r.v * tile + 16) - T;
           if (k === 'w') Props.draw(c, 'dinghy', X, Y + 2, 0);
           const gesture = sneeze(r, t, a.ill && a.state === 'Online', false, reduced);
-          Actors.player(c, X, Y, a.dir, time, r.moving, a.hand, false, false, a, gesture);
+          Actors.player(c, X, Y, a.dir, time, !reduced && r.moving, a.hand, false, false, a, gesture);
           if (!reduced) coatDrip(c, r, a.moisture, a.dir, X, Y, L, T, time);
           c.save();
           c.font = 'bold 10px sans-serif';
@@ -2184,8 +2229,8 @@ const Paint = (() => {
             Y,
             s.dir,
             time,
-            hero.moving,
-            { pike: 'spear', repeater: 'bow', cleaver: 'blade' }[hand] || hand,
+            !reduced && hero.moving,
+            hand,
             t - this.hurt < 0.18,
             !!load,
             g.appearance(),
@@ -2277,6 +2322,7 @@ const Paint = (() => {
           c.restore();
         }
       }
+      for (const [u, v, side, strength] of windows) windowSpill(c, u, v, side, dark * strength);
       for (const [u, v, fire] of lights) {
         if (!fire && !dark) continue;
         c.globalAlpha = fire ? 1 : dark;

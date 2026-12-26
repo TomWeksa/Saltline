@@ -104,6 +104,7 @@ class World {
     // from the command or a display name that could change on reconnect.
     s.survivorId = id;
     s.contacts ??= {};
+    delete s.skills;
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};
@@ -360,7 +361,12 @@ return function packing(g, c) {
     case 'rename':
       return rename(g, c);
     case 'rack':
-      if (!serial(n) || !onMap(g, p) || typeof c.hang !== 'boolean') return false;
+      if (!serial(n) || !onMap(g, p)) return false;
+      if (Object.hasOwn(c, 'exchange')) {
+        if ((c.exchange !== 0 && !serial(c.exchange)) || c.hang !== undefined) return false;
+        return new Wardrobe(g).exchange(n, p, c.exchange);
+      }
+      if (typeof c.hang !== 'boolean') return false;
       return new Wardrobe(g).transfer(n, p, c.hang);
     case 'wear':
       return wear(g, c);
@@ -524,11 +530,12 @@ return function tides(g, c) {
     case 'coastFit':
       return (
         ['tidepost', 'creel', 'buoyreader'].includes(item) &&
-        !g.otherSurvivorAt(n) &&
-        CoastLife.install(g, n, item)
+        !g.otherSurvivorAt?.(n) &&
+        CoastLife.install(g, n, item, c.parts)
       );
+    case 'coastLift':
     case 'coastTake':
-      return CoastLife.haul(g, n);
+      return CoastLife.haul(g, n, task === 'coastLift', c.serial);
     case 'coastFeed':
     case 'coastObserve':
       return CoastLife.watch(g, n, task === 'coastFeed');
@@ -622,7 +629,11 @@ function execute(g, c, context) {
     case 'radio':
       return radio(g, c, context);
     case 'step':
-      return tile(g, p) && g.step(p);
+      // Wildlife may have moved since an automatic step was queued.
+      // A walk must never turn into an attack during a network delay.
+      if (!tile(g, p)) return false;
+      if (c.automatic && (c.impact !== (s.impact || 0) || g.beast(p))) return false;
+      return g.step(p);
     case 'attack':
       return tile(g, p) && g.visible(p) && g.attack(g.beast(p));
     case 'work':
@@ -731,7 +742,6 @@ function execute(g, c, context) {
       if (f.k !== 'beehive' || !(f.honey >= 100) || f.items.length) return false;
       f.honey = 0;
       f.items = ['honey', 'honey', 'wax', 'wax'].map((i) => g.create(i, 'Home apiary', 100, 100));
-      g.gain('farmer', 5);
       g.change(p, f);
       return true;
     default:
@@ -1195,7 +1205,6 @@ function validate(value) {
         Array.isArray(p.bag) &&
         p.bag.every((o) => record(o) && index(o.n) && typeof o.i === 'string') &&
         record(p.kit) &&
-        record(p.skills) &&
         record(p.coast) &&
         record(p.archive) &&
         record(p.restorations) &&

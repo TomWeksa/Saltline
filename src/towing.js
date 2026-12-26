@@ -99,6 +99,7 @@ function carryTo(p) {
   building = '';
   play();
   cam.dropTarget = p;
+  Trail.start(p, true);
   route = path;
   goal = () => {
     cam.dropTarget = null;

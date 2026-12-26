@@ -6,7 +6,8 @@ const TileInspector = (() => {
     '<span>' + label + '</span><b class="' + tone + '">' + escapedText(value) + '</b>';
 
   function contents(p, f) {
-    if (f.k === 'tent' && f.roll) return datum('Canvas', pct(f.roll.d) + ' · ' + Stock.wetLabel(f.roll.w));
+    if (f.k === 'tent' && f.roll)
+      return datum('Canvas', ItemStatus.condition(f.roll) + ' · ' + ItemStatus.moisture(f.roll));
     if (f.k === 'tree' && (!f.last || S.t - f.last >= 5760))
       return (
         datum('Camp nearby', 'Windbreak', 'good') +
@@ -156,7 +157,7 @@ const TileInspector = (() => {
         const travel = k === 'w' ? (G.tool('motor') ? 'Outboard' : 'Paddle') : k === 'm' ? 'Wade' : 'Walk';
         facts += datum(travel, G.stepMinutes(p) + ' min / tile');
         if (k === 'w' && G.tool('raft'))
-          facts += datum(Restoration.boat(G) ? 'Dinghy' : 'Coracle', pct(G.tool('raft').d) + ' condition');
+          facts += datum(Restoration.boat(G) ? 'Dinghy' : 'Coracle', ItemStatus.condition(G.tool('raft')));
       } else if (!Paint.interactive(f)) facts += datum('Movement', 'Blocked', 'warn');
     }
 
@@ -194,7 +195,10 @@ const TileInspector = (() => {
       facts += datum('Cold water', 'Chilling', 'warn');
     }
     facts += CoastLife.facts(G, p) + HomeLife.facts(G, p) + Restoration.facts(G, p);
-    if (CoastLife.context(G, p)) hint = 'O · Examine the strand';
+    if (!b && CoastLife.focus(G, p)) {
+      hint = (distance > 1 ? 'Approach · ' : '') + CoastLife.label(G, p);
+      warning = false;
+    }
     if (HistoryBook.at(G, p)) hint = 'Y · Look closer';
     if (building) {
       warning = !cam.canPlace(p);

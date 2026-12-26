@@ -244,9 +244,8 @@
     g.reveal();
     assert.deepEqual(s.landmarks, [site.n]);
     assert(!g.visible(p), 'The marker exposed an unentered building');
-    const xp = s.skills.field;
     g.reveal();
-    assert.equal(s.skills.field, xp);
+    assert.deepEqual(s.landmarks, [site.n], 'Returning to the same site added a duplicate');
     s.p = lot.gates[0];
     g.reveal();
     assert(s.entered[lot.key] && lot.tiles.every((q) => g.visible(q)));
@@ -279,7 +278,7 @@
     assert.deepEqual(saved.get(p).items, g.get(p).items);
     saved.reveal();
     assert.deepEqual(saved.s.landmarks, [site.n]);
-    assert.equal(saved.s.skills.field, s.skills.field);
+    assert(!('skills' in saved.s));
   }
 
   assert.equal(Coast.generator, 5);
@@ -320,7 +319,12 @@
     dimensions(g, 5);
     g.s.beasts = [];
     geography(g);
-    stops.add(Object.values(g.world.services).map((a) => a.p).sort((a, b) => a - b).join('|'));
+    stops.add(
+      Object.values(g.world.services)
+        .map((a) => a.p)
+        .sort((a, b) => a - b)
+        .join('|')
+    );
     if (seed === 3) {
       const saved = reload(g);
       dimensions(saved, 5);

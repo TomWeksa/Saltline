@@ -175,3 +175,23 @@
 .home-item .home-temperature {
   color: var(--gold);
 }
+.home-bedding {
+  border-left: 2px solid #bc9553;
+  background: #f9cd780b;
+  padding: 8px 10px;
+  margin: 10px 0;
+}
+.home-bedding .line {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.home-bedding .row {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.home-bedding button img {
+  height: 28px;
+  width: 28px;
+}

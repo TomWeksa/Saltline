@@ -72,3 +72,46 @@
     font-size: 14px;
   }
 }
+.tidal-focus .scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+.tidal-focus .row {
+  gap: 8px;
+  margin-top: 14px;
+}
+.tidal-focus .row button {
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+.tidal-kit {
+  border-top: 1px solid #658a814f;
+  margin-top: 16px;
+}
+.tidal-kit .entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: normal;
+}
+.tidal-kit .entry > span {
+  flex: 1;
+}
+.tidal-kit > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  cursor: pointer;
+  color: #edd9ab;
+}
+.tidal-kit > summary::-webkit-details-marker {
+  display: none;
+}
+.tidal-kit > summary > span {
+  flex: 1;
+}
+.tidal-kit[open] > summary svg {
+  transform: rotate(90deg);
+}

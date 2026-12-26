@@ -57,9 +57,14 @@ function supplyControl(o, action = 'use:' + o.n) {
   const meters = useMeters(o, after);
   const unneeded = d.use === 'Treat' && !needsTreatment(after);
   const verb = mug ? 'Drink' : d.use;
+  const bonus = Meals.describe(Meals.serving(o), S.meal);
   return btn(
     action,
-    '<span class="use-verb">' + (unneeded ? 'No need' : verb + svg('next')) + '</span>' + meters,
+    '<span class="use-verb">' +
+      (unneeded ? 'No need' : verb + svg('next')) +
+      '</span>' +
+      meters +
+      (bonus ? '<span class="meal-preview">' + escapedText(bonus) + '</span>' : ''),
     'primary supply-use',
     unneeded
   );

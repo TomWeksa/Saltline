@@ -128,6 +128,14 @@ function map(p = S.pin ?? S.p) {
   const places = (G.world.landmarks || [])
     .filter((l) => S.landmarks?.includes(l.n) && G.visible(l.p))
     .sort((a, b) => Coast.dist(S.p, a.p) - Coast.dist(S.p, b.p));
+  // Reports describe only public approaches. They do not survey a tile
+  // or reveal the resident at a counter the player has never visited.
+  if (G.world.services)
+    for (const id of Landmarks.ids) {
+      const p = G.world.services[id].anchor;
+      if (Landmarks.posted(G, id) && !places.some((a) => a.p === p))
+        places.push({ p, name: Landmarks.info(id).name });
+    }
   let zoom = Number($('#atlas')?.dataset.zoom) || 1;
   show(
     'map',

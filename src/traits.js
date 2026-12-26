@@ -90,6 +90,8 @@ const Traits = (() => {
     crab: 'sweet rich',
     smoked: 'oily rich sweet',
     meat: 'rich',
+    apple: 'juicy sweet',
+    tins: 'oily rich',
     beans: 'rich',
     milk: 'rich sweet',
     oats: 'rich fine',
@@ -215,8 +217,10 @@ const Traits = (() => {
   use('salve firstaid tonic', 'potent aromatic', 'sick', 6);
   use('water tea', 'clean pure', 'water', 4);
   use('tea', 'potent aromatic', 'energy', 6);
-  use('bread smoked jerky stew porridge ration saltfish', 'rich oily', 'hunger', 6);
-  use('bread stew porridge ration smoked saltfish', 'sweet aromatic', 'energy', 5);
+  use('tea', 'rich sweet', 'hunger', 4);
+  use('tea', 'juicy', 'water', 5);
+  use('bread smoked jerky stew porridge ration saltfish supper', 'rich oily', 'hunger', 6);
+  use('bread stew porridge ration smoked saltfish supper', 'sweet aromatic', 'energy', 5);
   use('stew porridge ration', 'juicy', 'water', 4);
   use('bread stew porridge', 'pure clean fine', 'hp', 3);
   use('saltfish', 'pure fine', 'fresh', 25);

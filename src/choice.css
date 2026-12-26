@@ -29,7 +29,7 @@
   gap: 3px 14px;
   margin-top: 5px;
 }
-.recipe-counts > div {
+.recipe-counts > :is(div,button) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -91,7 +91,7 @@
     column-gap: 5px;
     font-size: 14px;
   }
-  .recipe-counts > div {
+  .recipe-counts > :is(div,button) {
     padding: 3px 5px;
     gap: 3px;
   }
@@ -190,7 +190,7 @@
   .recipe-counts .pixel {
     display: none;
   }
-  .recipe-counts > div {
+  .recipe-counts > :is(div,button) {
     padding-block: 2px;
     font-size: 14px;
   }

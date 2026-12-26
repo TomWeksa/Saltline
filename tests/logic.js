@@ -59,6 +59,7 @@
     for (const bag of [...j.slots(), ...j.s.bag.filter((o) => j.isBag(o))]) {
       const { used, capacity } = j.bagLoad(bag);
       assert(used >= 0 && used <= capacity, 'Invalid volume for ' + bag.n);
+      if (bag.hand) assert(j.contents(bag).length <= 1, 'More than one item in a hand');
       assert(!j.parents(bag).includes(bag), 'Circular bag link');
     }
   }
@@ -119,7 +120,11 @@
           'Cannot start with ' + i
         );
       inspect(Coast.id(cottage.X + 1, cottage.Y + 1), 'cupboard', ['pan', 'oats', 'milk']);
-      inspect(Coast.id(cottage.X + 1, cottage.Y + cottage.height - 2), 'suitcase', ['linen', 'shard']);
+      inspect(Coast.id(cottage.X + 1, cottage.Y + cottage.height - 2), 'suitcase', [
+        'linen',
+        'shard',
+        'blanket',
+      ]);
       inspect(j.world.start + 3 * W + 3, 'dinghy', ['sheet', 'kelp']);
       inspect(Coast.id(stores.X + stores.width - 2, stores.Y + 1), 'shelf', ['file', 'handle']);
     }
@@ -139,6 +144,7 @@
       'leather',
       // Field sources outside the ordinary container pools.
       'watch',
+      'blanket',
       'carrot',
       'kale',
       'onion',
@@ -324,7 +330,10 @@
   }
   for (const version of [3, 4, 5])
     test(
-      seeds.length + ' v' + version + ' coasts connect settlements, journals, traders and mainland outposts on foot',
+      seeds.length +
+        ' v' +
+        version +
+        ' coasts connect settlements, journals, traders and mainland outposts on foot',
       () => connections(version)
     );
 
@@ -363,7 +372,7 @@
     loaded.record(book);
     equal(loaded.s.notes, [1], 'Lost or duplicate notebook');
     equal(loaded.s.t, j.s.t, 'Reading a known entry cost time');
-    equal(loaded.s.skills, j.s.skills, 'Rereading a note awarded skill twice');
+    assert(!('skills' in loaded.s), 'Rereading a note restored legacy skills');
     const quay = loaded.world.marks[2];
     walk(loaded, quay, true);
     assert(loaded.site === 2 && loaded.get(quay).action === 'trade', 'Failed to reach the quay stall');
@@ -442,7 +451,7 @@
     old.kit.back = sling.n;
     delete old.carryVersion;
     const migrated = new Journey(old.seed, old);
-    assert(migrated.s.carryVersion === 2, 'Unversioned carry layout');
+    assert(migrated.s.carryVersion === 3, 'Unversioned carry layout');
     assert(!('back' in migrated.s.kit) && !migrated.worn(migrated.item(sling.n)), 'Stale back slot');
     const savedBag = migrated.item(sling.n);
     const { used, capacity } = migrated.bagLoad(savedBag);
@@ -535,14 +544,16 @@
     assert(j.equip(coat) && !coat.bagId, 'Cannot put on coat');
     const poncho = give(j, 'poncho');
     give(j, 'cloth');
-    const logs = supply(j, { wood: 7 });
+    const logs = supply(j, { wood: 3 });
+    const otherHand = j.item(logs.at(-2).bagId);
+    assert(otherHand.hand && j.item(logs.at(-1).bagId).hand, 'Both hands should be full');
     verifyCarry(j);
     const before = JSON.stringify(j.s.bag);
     assert(!j.equip(poncho) && j.equipped('body') === coat, 'Coat replaced without storage');
     equal(JSON.stringify(j.s.bag), before, 'Blocked change moved an item');
     assert(j.drop(logs.at(-1)) && j.equip(poncho) && j.item(coat.bagId).hand, 'Coat not safely stowed');
     assert(
-      j.drop(logs.at(-2)) && j.moveItem(poncho, j.item(-4)) && !j.worn(poncho),
+      j.drop(logs.at(-2)) && j.moveItem(poncho, otherHand) && !j.worn(poncho),
       'Worn poncho remained equipped in hand'
     );
     verifyCarry(j);
@@ -744,7 +755,8 @@
     const j = quiet();
     j.s.bag = [];
     j.s.kit = {};
-    const pile = supply(j, { wood: 1, ingot: 22, scrap: 2, cord: 6 });
+    give(j, 'frame');
+    const pile = supply(j, { wood: 1, ingot: 20, scrap: 3, cord: 4 });
     verifyCarry(j);
     assert(j.load().kg === 20 && j.load().ratio === 1, 'Exact weight limit blocked or rounded');
     assert(!j.fits(j.create('hook', 'Overflow')), 'Overweight hook fit at the limit');
@@ -789,7 +801,8 @@
     j.drop(outer);
     assert(j.s.bag.length === 0 && j.get(j.world.start).items.length === 3, 'Drop split the bundle');
     const loaded = restore(j);
-    supply(loaded, { ingot: 20, wood: 3, scrap: 1 });
+    give(loaded, 'pack');
+    supply(loaded, { ingot: 19, wood: 3, scrap: 1 });
     verifyCarry(loaded);
     // The empty pack or any one child would fit individually.
     assert(
@@ -810,7 +823,7 @@
     assert(loaded.get(j.world.start).items.length === 2 && loaded.s.bag.length === 25, 'Wrong bundle size');
     equal(
       loaded.load().kg,
-      (20 * defs.ingot.m + defs.scrap.m + 2 * defs.wood.m + defs.sling.m + defs.pack.m) / 1000,
+      (19 * defs.ingot.m + defs.scrap.m + 2 * defs.wood.m + defs.sling.m + 2 * defs.pack.m) / 1000,
       'Bundle weight'
     );
   });
@@ -875,24 +888,29 @@
     // This fixture tests item accounting independently of station placement and power draw.
     j.station = () => true;
     j.powered = () => true;
+    j.fireMinutes = () => Infinity;
     for (const [i, r] of plans.entries()) {
       j.s.bag = [];
       j.s.kit = {};
       j.s.hp = j.s.heat = j.s.water = j.s.hunger = j.s.energy = 100;
       const t = j.s.t;
       assert(!j.craft(i) && j.s.t === t, 'Missing ingredients accepted for ' + r.i);
+      const pack = give(j, 'frame');
+      const vessel = Meals.needs(r) ? give(j, 'pan') : null;
       const inputs = supply(j, r.req);
       assert(j.craft(i), 'Craft failed for ' + r.i);
       verifyCarry(j);
-      assert(j.s.t === t + r.time && j.s.bag.length === r.n, 'Wrong time or quantity for ' + r.i);
-      assert(new Set(j.s.bag.map((o) => o.n)).size === r.n, 'Duplicate serials for ' + r.i);
-      for (const item of j.s.bag) {
+      const outputs = j.s.bag.filter((o) => o !== pack && o !== vessel);
+      assert(j.item(pack.n) && (!vessel || j.item(vessel.n)), 'Equipment consumed for ' + r.i);
+      assert(j.s.t === t + r.time && outputs.length === r.n, 'Wrong time or quantity for ' + r.i);
+      assert(new Set(outputs.map((o) => o.n)).size === r.n, 'Duplicate serials for ' + r.i);
+      for (const item of outputs) {
         assert(item.i === r.i && item.d > 0 && item.q > 0, 'Invalid output ' + r.i);
         for (const input of inputs)
           assert(!j.item(input.n) && item.from.includes('#' + input.n), 'Bad provenance for ' + r.i);
       }
     }
-    assert(j.s.skills.craft > 0 && j.tier('craft') > 0, 'Fabrication skill did not advance');
+    assert(j.s.crafted >= plans.length && !('skills' in j.s), 'Fabrication counter');
   });
 
   test('A portable tool roll substitutes for the bench and wears down', () => {
@@ -924,6 +942,7 @@
     for (const [k, plan] of Object.entries(Stock.structures)) {
       j.s.bag = [];
       j.s.kit = {};
+      give(j, 'frame');
       supply(j, plan[2]);
       assert(
         !j.build(k, j.world.start) && j.ingredients(plan[2]),
@@ -1416,7 +1435,9 @@
     bag.w = 60;
     assert(j.repair(bag) && j.itemWeather(spare).shield && !bag.w, 'Repair failed to restore bag protection');
     assert(
-      j.moveItem(spare, j.item(-3)) && j.itemWeather(spare).shield === j.itemWeather(held).shield,
+      j.moveItem(unlined, bag) &&
+        j.moveItem(spare, j.item(-3)) &&
+        j.itemWeather(spare).shield === j.itemWeather(held).shield,
       'Liner persisted after unpacking'
     );
   });

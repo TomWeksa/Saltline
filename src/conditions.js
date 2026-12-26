@@ -280,10 +280,8 @@ function statusItem(data) {
       '<span>' +
       (G.isBag(o) ? bagName(o) : defs[o.i].name) +
       tag(location + (detail ? ' · ' + detail : '')) +
-      '</span><b class="' +
-      (o.w >= 35 || trend?.id === 'wetting' ? 'warn' : 'good') +
-      '">' +
-      Stock.wetLabel(o.w) +
+      '</span><b>' +
+      ItemStatus.moisture(o) +
       '</b>' +
       svg('next'),
     'entry'
@@ -310,34 +308,12 @@ function weatherPanel() {
   const c = G.conditions();
   const feel = G.comfort(c);
   const exposure = S.bag
+    .filter((o) => !G.worn(o))
     .map((o) => ({ o, ...G.itemWeather(o, c) }))
     .sort((a, b) => b.loss - a.loss || b.wet - a.wet);
-  const layers = Object.values(S.kit)
-    .map((n) => G.item(n))
-    .filter((o) => o && ['body', 'feet', 'head', 'face'].includes(defs[o.i].slot));
   const bags = G.containers();
   const lot = G.lotAt();
   const base = G.baseAt();
-  const layersText =
-    layers
-      .map((o) =>
-        btn(
-          'gear:' + o.n,
-          picture(o.lit ? 'litTorch' : o) +
-            '<span>' +
-            defs[o.i].name +
-            tag(
-              Stock.wetLabel(o.w) +
-                ' · ' +
-                (Stock.leaky(o) ? 'Leaky seams' : waterproofLabel(Stock.waterproof(o))) +
-                (effective(o, 'warm') ? ' · ' + effective(o, 'warm') + ' insulation' : '')
-            ) +
-            '</span>' +
-            svg('next'),
-          'entry'
-        )
-      )
-      .join('') || text('Wear an oilskin or poncho for rain and waders for the shallows.');
   const conditions =
     '<div class="forecast">' +
     skyIcon(c) +
@@ -366,9 +342,8 @@ function weatherPanel() {
         : '') +
     line('Rain gear', c.leaky ? 'Leaky seams' : waterproofLabel(c.rainproof)) +
     (c.leaky
-      ? text(
-          'Below 60% condition, rain seeps through the seams into clothes and pockets. A storm pushes more through.'
-        ) + btn('gear:' + S.kit.body, 'Inspect seams · Repair with a canvas strip', 'small')
+      ? text('Worn and damaged seams let rain through to clothes and pockets. A storm pushes more through.') +
+        btn('gear:' + S.kit.body, 'Inspect seams · Repair with a canvas strip', 'small')
       : '') +
     (c.shivering
       ? text(
@@ -408,7 +383,7 @@ function weatherPanel() {
         'A waterproof coat keeps rain off worn clothes and pockets. Waders do the same in shallow water. Hands are exposed. Bags need their own waterproofing.'
       ) + bags.map(weatherBag).join('')
     ) +
-    section('Protective layers', layersText + btn('wear', 'Browse clothing', 'small'));
+    btn('wear', 'Browse clothing', 'small');
   const details =
     '<div class="scroll">' +
     '<div class="sub"><h3>Carried gear</h3>' +
@@ -426,8 +401,7 @@ function weatherPanel() {
     '</div>';
   show(
     'weather',
-    heading('Weather & shelter', G.location() + ' · ' + when(S.t), 'coat') +
-      split(conditions, details),
+    heading('Weather & shelter', G.location() + ' · ' + when(S.t), 'coat') + split(conditions, details),
     'wide'
   );
 }
@@ -464,7 +438,7 @@ function itemProtection(o, f) {
     if (d.slot) details.push('Wears faster while wet');
     if (effective(o, 'damage') < effective({ ...o, w: 0 }, 'damage')) details.push('Weaker strike');
   }
-  if (Stock.leaky(o)) details.push('Repair seams with a canvas strip. Waterproof from 60% condition.');
+  if (Stock.leaky(o)) details.push('Patch the seams with a canvas strip to restore waterproofing.');
   if (a.sealed) details.push('Seal expires on day ' + day(o.seal) + ' · ' + when(o.seal));
   else if (!f && d.slot && !Stock.waterproof(o) && !Stock.rainShell(o)) {
     details.push(
@@ -478,7 +452,7 @@ function itemProtection(o, f) {
     '<div class="sub">' +
     tag(place) +
     '<b>' +
-    Stock.wetLabel(o.w) +
+    ItemStatus.moisture(o) +
     '</b></div>' +
     effectRows(a.effects) +
     (details.length ? text(details.join(' · ')) : '') +
@@ -510,12 +484,14 @@ function tentControls(roll) {
   const o = f ? f.roll : roll;
   const title = f ? 'Pitched tent' : 'Trail tent';
   const detail =
-    pct(o.d) + ' condition · ' + Stock.wetLabel(o.w) + (o.bonuses?.bedding ? ' · Insulated' : '');
+    ItemStatus.condition(o) + ' · ' + ItemStatus.moisture(o) + (o.bonuses?.bedding ? ' · Insulated' : '');
   const caution = !f
     ? G.pitchError(roll)
-    : !o.d
-      ? 'Torn canvas. Pack it and repair it to restore cover.'
-      : '';
+    : f.items?.length
+      ? 'Take the furnishings out before packing your tent.'
+      : !o.d
+        ? 'Torn canvas. Pack it and repair it to restore cover.'
+        : '';
   let controls;
   if (f) {
     const targets = G.containers().filter((b) => !G.moveError(o, b, [o]));
@@ -535,7 +511,7 @@ function tentControls(roll) {
       ? '<div class="tent-pack"><select aria-label="Pack tent into" id="tentDestination">' +
         options +
         '</select>' +
-        btn('packtent:' + S.p, 'Pack up · 3 min', '', !!G.threat) +
+        btn('packtent:' + S.p, 'Pack up · 3 min', '', !!G.threat || !!f.items?.length) +
         '</div>'
       : text(
           G.fits(o, [o])
@@ -855,7 +831,12 @@ function effectsPanel(filter = 'all') {
           picture(o.lit ? 'litTorch' : o) +
             '<span>' +
             itemName(o) +
-            tag(itemPlace(o, S.bag) + ' · ' + pct(o.d) + ' condition') +
+            tag(
+              itemPlace(o, S.bag) +
+                ' · ' +
+                ItemStatus.condition(o) +
+                (o.w >= 0.5 ? ' · ' + ItemStatus.moisture(o) : '')
+            ) +
             '<span class="effect-flags">' +
             badges +
             '</span><small>' +

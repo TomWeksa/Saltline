@@ -101,7 +101,7 @@ const TouchWorld = (() => {
       !f &&
       !(S.restorations.ride && S.restorations.sites[S.restorations.ride].p === p);
     const stove = G.lotAt()?.flue === p && G.baseAt()?.stove;
-    const strand = dist <= 1 && CoastLife.context(G, p);
+    const strand = CoastLife.focus(G, p);
     if (fixture || strand || stove || project) {
       plan.onFoot = p !== S.p && G.pass(p);
       if (dist > 1 && !stove) {
@@ -116,7 +116,7 @@ const TouchWorld = (() => {
           : stove
             ? 'Stove'
             : strand
-              ? 'Examine'
+              ? CoastLife.label(G, p) || 'Examine'
               : project
                 ? 'Project'
                 : f.pool && !f.items
@@ -180,6 +180,7 @@ const TouchWorld = (() => {
       // Approaches never auto-search, attack or use an object on arrival.
       const path = G.path(p, action === 'near', true);
       if (!path?.length) return note('No open route on surveyed ground.', 'warn');
+      Trail.start(p, action === 'near');
       route = path;
       return paintHud();
     }
@@ -272,6 +273,7 @@ const TouchWorld = (() => {
       return;
     }
     movingAt = 0;
+    Trail.start(q, false, true);
     route = [q];
     move(tick);
   }

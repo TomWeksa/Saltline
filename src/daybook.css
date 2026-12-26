@@ -1,0 +1,342 @@
+/* The same hand-stitched organiser holds the log, field guide and workshop notes. */
+body:is(
+    [data-mode='book'],
+    [data-mode='craft'],
+    [data-mode='base'],
+    [data-mode='fieldbook'],
+    [data-mode='weather'],
+    [data-mode='pack'],
+    [data-mode='loot']
+  )
+  .panel:not(.addressbook) {
+  --hide:
+    radial-gradient(ellipse at top left, #b07c4857, transparent 23%),
+    radial-gradient(ellipse at bottom right, #a9774540, transparent 19%),
+    repeating-linear-gradient(111deg, #190f070c 0 1px, #eeb27307 1px 3px, transparent 4px 6px),
+    linear-gradient(106deg, #4f3327, #39251f 44%, #493024);
+  background: var(--hide);
+  border: 2px solid #28190f;
+  border-radius: 10px 19px 19px 10px;
+  box-shadow:
+    0 16px 60px #030905bd,
+    inset 0 0 0 2px #b679444a,
+    inset 0 0 12px #1e0e04;
+  isolation: isolate;
+}
+body:is(
+    [data-mode='book'],
+    [data-mode='craft'],
+    [data-mode='base'],
+    [data-mode='fieldbook'],
+    [data-mode='weather'],
+    [data-mode='pack'],
+    [data-mode='loot']
+  )
+  .panel:not(.addressbook)::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 5px;
+  border: 1px dashed #d7a77896;
+  border-radius: 7px 13px 13px 7px;
+}
+:is(.recipes, .base-room, .life-panel, .inventory, [data-mode='book'] .panel, [data-mode='weather'] .panel)
+  header
+  h2 {
+  color: #f5dfb5;
+  text-shadow: 0 2px #281409;
+  letter-spacing: -0.025em;
+}
+:is(.recipes, .base-room, .inventory, [data-mode='book'] .panel) > .tabs {
+  gap: 3px;
+  margin-bottom: 0;
+  padding-inline: 2px;
+  align-items: flex-end;
+}
+:is(.recipes, .base-room, .inventory, [data-mode='book'] .panel) > .tabs button {
+  background: linear-gradient(#395052, #2b4042);
+  border: 1px solid #9b98705e;
+  border-bottom: none;
+  border-radius: 4px 8px 0 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+  color: #fff0cc;
+}
+:is(.recipes, .base-room, .inventory, [data-mode='book'] .panel) > .tabs button.on {
+  color: #312b21;
+  background: linear-gradient(99deg, #d1bf92, #f1dfb7);
+  box-shadow: inset 0 3px #c97440;
+}
+:is(.recipes, .base-room, .inventory, [data-mode='book'] .panel, [data-mode='weather'] .panel) .split {
+  position: relative;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 28px, #d7dcc708 29px, transparent 30px),
+    linear-gradient(101deg, #203538, #17282b 80%);
+  border-radius: 3px 7px 6px 3px;
+  border: 1px solid #c9b58260;
+  box-shadow:
+    0 1px #7e704f,
+    0 2px #b9aa84,
+    0 3px #402d22;
+}
+.life-panel .life-card {
+  border-radius: 3px 9px 4px 3px;
+  box-shadow: 0 2px #20160f;
+  background: #1c3436;
+}
+.life-panel .life-card:hover {
+  background: #295052;
+}
+.recipes .left .entry,
+.base-room .left .entry,
+[data-mode='book'] .left .entry {
+  background: #263e3e;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  margin: 0;
+}
+.recipes .left .entry:hover,
+.base-room .left .entry:hover,
+[data-mode='book'] .left .entry:hover {
+  background: #335050;
+}
+.recipes .left .entry.sel,
+.base-room .left .entry.sel,
+[data-mode='book'] .left .entry.sel {
+  color: #292c23;
+  background: linear-gradient(95deg, #e0bd83, #f1e3bd 73%, #cdb889);
+  box-shadow: inset 4px 0 #b4452a;
+}
+:is(.recipes, .base-room, [data-mode='book']) .left .entry.sel :is(.tag, small, svg) {
+  color: #4b4c3b;
+}
+@media (min-width: 850px) and (min-height: 585px) {
+  .recipes .split,
+  [data-mode='book'] .panel.wide .split {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    gap: 28px;
+    background: linear-gradient(90deg, #243c3d 39%, #102024 41%, #091a1d 42%, #263b3a 44%, #1b3032);
+  }
+  .recipes .split::after,
+  [data-mode='book'] .panel.wide .split::after {
+    position: absolute;
+    content: '';
+    inset: 7% auto 6% calc(40% - 6px);
+    pointer-events: none;
+    width: 40px;
+    background:
+      linear-gradient(
+          transparent 0 14%,
+          #362c23 14% 15%,
+          #a37e52 15% 16%,
+          #fff0ca 16% 18%,
+          #ae936e 18% 20%,
+          #543521 20% 22%,
+          #04090980 22% 24%,
+          transparent 24%
+        )
+        center top / 32px 16.667% repeat-y,
+      radial-gradient(circle at 6px 18%, #040d10 4px, #946e44 5px, transparent 6px) left top / 100% 16.667%
+        repeat-y,
+      radial-gradient(circle at 34px 18%, #040d10 4px, #946e44 5px, transparent 6px) left top / 100% 16.667%
+        repeat-y;
+  }
+}
+.bar.low-need span b {
+  font: inherit;
+  color: #ff9d76;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.bars .low-need i {
+  box-shadow: inset 0 0 0 1px #e57b5794;
+}
+.resume-walk {
+  background: #913623;
+  color: #fff4e6;
+  border-color: #ffac78;
+}
+button.supply-use:has(.meal-preview) {
+  flex-wrap: wrap;
+}
+.meal-preview {
+  flex: 1 0 100%;
+  padding: 6px 9px;
+  background: #25483c;
+  color: #fff2bf;
+  font-size: 14px;
+  line-height: 1.24;
+  text-align: left;
+  white-space: normal;
+}
+.prerequisites,
+.variants {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: none;
+  margin-top: 6px;
+}
+.prerequisites {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tool-link,
+.craft-return {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 5px 9px;
+  min-height: 35px;
+  font-size: 14px;
+  color: #ffce87;
+  flex: none;
+}
+.tool-link .pixel {
+  width: 24px;
+  height: 24px;
+}
+.variants {
+  color: #cfbd94;
+  font-size: 14px;
+}
+.variants select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 28px 0 9px;
+  font: inherit;
+  appearance: none;
+  color: #fff0cd;
+  border: 1px solid #abbcb36b;
+  border-radius: 3px;
+  background:
+    linear-gradient(45deg, transparent 50%, #deb077 50%) right 14px center / 6px 6px no-repeat,
+    linear-gradient(135deg, #deb077 50%, transparent 50%) right 8px center / 6px 6px no-repeat,
+    #203b3d;
+}
+.recipe-counts .material-link {
+  border: none;
+  min-height: 32px;
+  color: #ffd494;
+  text-align: left;
+  justify-content: start;
+}
+.recipe-counts .material-link:hover {
+  background: #305357;
+}
+.recipe-counts .material-link span {
+  text-decoration: underline;
+  text-decoration-color: #ccac6e77;
+  text-underline-offset: 3px;
+}
+.recipes header #recipeQuery {
+  min-width: 0;
+}
+.daily-benefit {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #7dc590;
+  color: #b5e7b2;
+  background: #1d3730;
+  font-size: 15px;
+}
+.recipes .craft-result .supply-use,
+.stored-use .supply-use {
+  min-width: 0;
+}
+.recipes .recipe-top > div {
+  min-width: 0;
+}
+.recipes .recipe-top h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px), (max-height: 560px) {
+  .craft-return,
+  .tool-link {
+    font-size: 14px;
+    padding: 3px 6px;
+    min-height: 32px;
+  }
+  .recipes header #recipeQuery {
+    flex: 1;
+  }
+  .recipes .tabs,
+  .inventory .tabs {
+    scrollbar-width: thin;
+  }
+  .bar.low-need {
+    gap: 3px;
+  }
+  .bar.low-need span b {
+    font-size: 10px;
+  }
+  .recipe-materials {
+    margin-block: 5px;
+    padding-bottom: 5px;
+  }
+  .recipes .recipe-top {
+    min-height: 36px;
+  }
+}
+@media (max-height: 615px) {
+  .recipes .right {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .recipes .right > .scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .recipes .right > .recipe-materials {
+    flex: none;
+  }
+  .recipes .recipe-materials > .tag {
+    display: none;
+  }
+  .variants select {
+    height: 32px;
+  }
+}
+@media (max-width: 440px) {
+  .recipes .craft-return svg {
+    display: none;
+  }
+  .tool-link .pixel {
+    display: none;
+  }
+  .recipes header .square {
+    flex-shrink: 0;
+  }
+  .recipes .right {
+    overflow-y: auto;
+  }
+  .recipes .right > .scroll {
+    min-height: 65px;
+  }
+}
+.variants > label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+.variants .substitution {
+  width: 0;
+}
+@media (max-width: 440px) {
+  .variants:has(label + label) > label {
+    font-size: 12px;
+  }
+  .variants:has(label + label) select {
+    padding-left: 4px;
+    padding-right: 18px;
+    background-position:
+      right 9px center,
+      right 3px center,
+      center;
+  }
+}

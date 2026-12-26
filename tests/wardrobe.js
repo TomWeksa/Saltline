@@ -269,13 +269,72 @@
     assert.equal(plan.hanging, 4);
     assert.equal(plan.error, '');
     assert(w.wear(change));
-    assert.deepEqual(f.items, [...spare.slice(1), coat]);
+    assert.deepEqual(f.items, [coat, ...spare.slice(1)]);
     assert.equal(g.equipped('body'), spare[0]);
     assert.equal(g.equipped('feet'), shoes);
     assert.equal(g.equipped('head'), hood);
     assert.equal(g.equipped('face'), mask);
     assert(!g.s.bag.includes(coat));
     assert(!g.dismantle(p));
+  });
+
+  test('Each rack peg exchanges one garment and rechecks both identities before moving either piece', () => {
+    const g = game(),
+      p = g.s.p + 1,
+      f = rack(g, p);
+    const jacket = g.equipped('body'),
+      boots = dressed(g, 'boots');
+    const socks = item(g, 'socks', 57),
+      knit = item(g, 'jumper', 20),
+      spare = item(g, 'socks');
+    f.items.push(socks, knit, spare);
+    const w = new Wardrobe(g, p);
+    const before = inventory(g, f);
+    assert(!w.exchange(socks.n, p, jacket.n));
+    assert(!w.exchange(socks.n, p, 0));
+    assert(!w.exchange(boots.n, p, boots.n));
+    assert(!w.wear({ ...w.current(), feet: Wardrobe.ref(socks), body: Wardrobe.ref(knit) }, p));
+    assert.equal(inventory(g, f), before);
+    assert(w.exchange(knit.n, p, jacket.n));
+    assert.equal(g.equipped('body'), knit);
+    assert.equal(g.equipped('feet'), boots);
+    assert.deepEqual(f.items, [socks, jacket, spare]);
+    assert(!w.exchange(knit.n, p, jacket.n));
+    assert(w.exchange(socks.n, p, boots.n));
+    assert.equal(g.equipped('feet').w, 57);
+    assert.equal(g.equipped('body').w, 20);
+    assert.deepEqual(f.items, [boots, jacket, spare]);
+    const hood = item(g, 'hood');
+    f.items.push(hood);
+    assert(w.exchange(hood.n, p, 0));
+    assert.equal(g.equipped('head'), hood);
+    assert.equal(f.items.length, 3);
+  });
+
+  test('A change of clothes cannot fill a hand twice, even when volume permits it', () => {
+    const g = game();
+    bare(g);
+    const knit = dressed(g, 'cardigan'),
+      socks = dressed(g, 'socks');
+    for (const b of g.slots().filter((b) => !b.hand))
+      g.s.bag.push({ ...item(g, 'fish'), catchMl: b.capacity, bagId: b.n });
+    const hook = item(g, 'hook');
+    hook.bagId = -3;
+    g.s.bag.push(hook);
+    let w = new Wardrobe(g);
+    const remove = { ...w.current(), body: null, feet: null };
+    const before = inventory(g);
+    assert(!w.wear(remove, -1));
+    assert.equal(inventory(g), before);
+    const spare = item(g, 'socks');
+    spare.bagId = -4;
+    g.s.bag.push(spare);
+    w = new Wardrobe(g);
+    assert(w.wear({ ...w.current(), feet: Wardrobe.ref(spare) }, -1));
+    assert.equal(socks.bagId, -4);
+    assert.equal(g.equipped('body'), knit);
+    assert.equal(g.equipped('feet'), spare);
+    for (const b of g.slots().filter((b) => b.hand)) assert.equal(g.contents(b).length, 1);
   });
 
   test('Only garments can hang, worn and packed pieces keep their identity, and taking down uses a bag', () => {

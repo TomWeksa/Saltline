@@ -1,9 +1,68 @@
 'use strict';
 
+// The same scale appears on storage, clothing and the field portrait.
+// Grade is separate. A well-made coat can still be worn through.
+const ItemStatus = (() => {
+  const shades = ['#ff9384', '#f7ac77', '#edcd86', '#afd5aa', '#7ad7b2'];
+  const wear = ['Broken', 'Damaged', 'Worn', 'Good', 'Excellent'];
+  const food = ['Spoiled', 'Turning', 'Stale', 'Fresh', 'Fresh'];
+  function state(o) {
+    const tier = o.d <= 0 ? 0 : o.d < 30 ? 1 : o.d < 60 ? 2 : o.d < 90 ? 3 : 4;
+    const label = (Stock.defs[o.i]?.hours ? food : wear)[tier];
+    return { label, colour: shades[tier] };
+  }
+  function condition(o) {
+    const { label, colour } = state(o);
+    return '<span class="item-condition" style="color:' + colour + '">' + label + '</span>';
+  }
+  // Clipping the liquid avoids document-wide SVG IDs when a piece
+  // appears twice. Even a trace of damp leaves a visible sliver.
+  function drop(w) {
+    const level = w >= 0.5 ? Math.max(10, Math.round(Stock.clamp(w))) : 0;
+    const path = 'M8 1C6 5 1.6 9 1.6 13a6.4 6.4 0 0 0 12.8 0C14.4 9 10 5 8 1Z';
+    return (
+      '<path d="' +
+      path +
+      '" fill="#102831" stroke="none"/>' +
+      (level
+        ? '<path d="' +
+          path +
+          '" fill="#53d3fc" stroke="none" style="clip-path:inset(' +
+          (100 - level) +
+          '% 0 0) fill-box"/>'
+        : '') +
+      '<path d="' +
+      path +
+      '" fill="none" stroke="' +
+      (level ? '#a2e7ff' : '#739497') +
+      '" stroke-width="1.5"/>'
+    );
+  }
+  function wet(w = 0, label = Stock.wetLabel(w)) {
+    return (
+      '<svg viewBox="0 0 16 21" role="img" aria-label="' +
+      label +
+      '" class="item-drop"><title>' +
+      label +
+      '</title>' +
+      drop(w) +
+      '</svg>'
+    );
+  }
+  function moisture(o) {
+    const label = Stock.wetLabel(o.w);
+    return (
+      '<span class="item-moisture' + (label === 'Dry' ? ' dry' : '') + '">' + wet(o.w) + label + '</span>'
+    );
+  }
+  return { state, condition, wet, moisture, drop };
+})();
+
 // Body temperature is a shared core reading. Fabric colours come from the
 // individual items worn now, independent of wet spares in the pack.
 const BodyReading = (() => {
-  const percent = (n) => Math.round(Stock.clamp(n)) + '%';
+  const parts = { head: 'Head', face: 'Face', body: 'Body', waist: 'Waist', hand: 'In hand', feet: 'Feet' };
+  const uncovered = { head: 'No headwear', face: 'No mask', body: 'Shirt only', feet: 'Bare feet' };
   function fabric(slot) {
     const item = G.equipped(slot);
     if (!item) return null;
@@ -14,7 +73,7 @@ const BodyReading = (() => {
       tone: shade?.hex || '#98957c',
       shade: shade?.tones[1] || '#50615e',
       shine: shade?.tones[3] || '#ccd1bf',
-      wet: !Stock.waterproof(item) && (item.w || 0) >= 4,
+      item,
     };
   }
   function colour(wet, dry) {
@@ -151,16 +210,24 @@ const BodyReading = (() => {
       </g>
       <path fill="${core}" d="M43 19h10v2H43z"/>
       ${[
-        [hat, 6],
-        [mask, 17],
-        [coat, 31],
-        [feet, 54],
+        [hat, 'head', 8],
+        [mask, 'face', 17],
+        [coat, 'body', 30],
+        [fabric('waist'), 'waist', 40],
+        [fabric('hand'), 'hand', 49],
+        [feet, 'feet', 59],
       ]
-        .map(([piece, y]) =>
-          piece?.wet
-            ? '<path fill="#82e1fe" transform="translate(72 ' + y + ')" d="M0 0l3 5-1 3h-4l-1-3z"/>'
-            : ''
-        )
+        .map(([piece, slot, y]) => {
+          if (!piece) return '';
+          const o = piece.item;
+          const width = Math.round(Stock.clamp(o.d) * 0.12);
+          const { colour } = ItemStatus.state(o);
+          return `<g data-slot="${slot}" transform="translate(0 ${y})">
+          <rect x="15" y="-2" width="12" height="4" fill="#3d5252"/>
+          <rect x="15" y="-2" width="${width}" height="4" fill="${colour}"/>
+          ${o.w >= 0.5 ? '<g transform="translate(70 -5) scale(.46)">' + ItemStatus.drop(o.w) + '</g>' : ''}
+        </g>`;
+        })
         .join('')}
       </g></svg>`;
   }
@@ -172,14 +239,23 @@ const BodyReading = (() => {
     const map = !!opts.miniMap;
     mini.hidden = !map;
     panel.hidden = map;
-    const worn = Wardrobe.slots.map((slot) => {
+    const worn = Object.keys(parts).map((slot) => {
       const item = G.equipped(slot);
       if (!item) return slot === 'feet' ? 'Bare feet' : '';
-      return [Stock.shade(item)?.name, Stock.defs[item.i].name].filter(Boolean).join(' ');
+      return [
+        Stock.shade(item)?.name,
+        Stock.defs[item.i].name,
+        ItemStatus.state(item).label,
+        Stock.wetLabel(item.w),
+      ]
+        .filter(Boolean)
+        .join(' ');
     });
     const title = map
       ? 'Show body warmth and wetness'
-      : [feel.warmth, feel.moisture, ...worn, 'Tap for minimap'].filter(Boolean).join(' · ');
+      : [feel.warmth, feel.moisture, ...worn, 'Check layers and comfort'].filter(Boolean).join(' · ');
+    const flip = toggle.querySelector('.view-flip');
+    if (flip) flip.hidden = !map;
     toggle.title = title;
     toggle.setAttribute('aria-label', title);
     if (map) Paint.atlas(mini, G, true);
@@ -200,25 +276,77 @@ const BodyReading = (() => {
           : 'Warm up';
     bonus.className = feel.walkSaving ? 'good' : c.shivering ? 'warn' : 'cool';
   }
+  // Show the effective insulation that feeds Journey.conditions.
+  // Separate the recoverable losses from wear and water.
+  function insulation(o) {
+    const now = Stock.effective(o, 'warm');
+    const dry = Stock.effective({ ...o, w: 0 }, 'warm');
+    const mended = Stock.effective({ ...o, w: 0, d: 100 }, 'warm');
+    if (!mended) return '';
+    const benefits = ['+' + now + ' warmth'];
+    if (dry > now) benefits.push('Damp −' + (dry - now));
+    if (mended > dry) benefits.push('Wear −' + (mended - dry));
+    return benefits.join(' · ');
+  }
+  function contribution(o) {
+    const details = [insulation(o)];
+    if (Stock.leaky(o)) details.push('Leaky seams');
+    else if (Stock.waterproof(o)) details.push('Waterproof');
+    if (Stock.hardSoles(o)) details.push('Hard soles');
+    const filter = Stock.effective(o, 'filter');
+    if (filter) details.push(filter + '% filtration');
+    const strength = Stock.effective(o, 'kg');
+    if (strength) details.push('+' + strength + ' kg carry');
+    if (Stock.effective(o, 'light') && (Stock.defs[o.i].slot === 'head' || o.lit)) details.push('Light');
+    return details.filter(Boolean).join(' · ');
+  }
+  function slotRow(slot) {
+    const o = G.equipped(slot),
+      label = parts[slot];
+    if (!o)
+      return uncovered[slot]
+        ? '<div class="body-slot uncovered">' + tag(label) + uncovered[slot] + '</div>'
+        : '';
+    const info = contribution(o);
+    return btn(
+      'gear:' + o.n,
+      picture(o) +
+        '<span>' +
+        tag(label) +
+        '<strong>' +
+        itemName(o) +
+        '</strong>' +
+        '<span class="layer-condition">' +
+        ItemStatus.condition(o) +
+        ItemStatus.moisture(o) +
+        '</span>' +
+        (info ? '<small>' + info + '</small>' : '') +
+        '</span>' +
+        svg('next'),
+      'body-slot'
+    );
+  }
   function panel(c) {
     const feel = G.comfort(c);
     const air = HomeLife.air(G, S.p);
-    const detail = (slot, label) => {
-      const item = G.equipped(slot);
-      if (!item) return slot === 'feet' ? line(label, 'Bare feet') : '';
-      const status = Stock.waterproof(item) ? 'Waterproof' : percent(item.w || 0) + ' wet';
-      const soles = Stock.hardSoles(item) ? ' · Hard soles' : '';
-      return line(label, Stock.defs[item.i].name + colourTag(item) + '<small>' + status + soles + '</small>');
-    };
+    const trend = feel.drying ? 'Drying off' : feel.wetting ? 'Getting wetter' : '';
     return (
-      '<div class="body-detail">' +
+      '<div class="body-detail"><div class="body-summary">' +
       portrait(c) +
       '<div>' +
-      line('Skin', percent(S.damp) + ' wet') +
-      detail('head', 'Head') +
-      detail('face', 'Face') +
-      detail('body', 'Body') +
-      detail('feet', 'Feet') +
+      tag('Skin') +
+      ItemStatus.wet(S.damp, G.moisture(S.damp)) +
+      G.moisture(S.damp) +
+      (trend ? '<small>' + trend + '</small>' : '') +
+      '</div><div>' +
+      tag('Layers') +
+      '+' +
+      G.stat('warm') +
+      ' warmth</div>' +
+      btn('bodyView', opts.miniMap ? 'Show figure' : 'Minimap', 'small') +
+      '</div>' +
+      '<div class="body-layers">' +
+      Object.keys(parts).map(slotRow).join('') +
       '</div></div>' +
       (air && !air.hole ? line('Indoors', air.temp + '°C · ' + air.humidity + '% humidity') : '') +
       '<p class="comfort-note ' +
@@ -236,5 +364,5 @@ const BodyReading = (() => {
       '</p>'
     );
   }
-  return { hud, panel, portrait };
+  return { hud, panel, portrait, insulation };
 })();

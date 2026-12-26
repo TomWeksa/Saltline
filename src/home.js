@@ -27,7 +27,7 @@ const HomeLife = (() => {
     cat: 'Tools',
     slot: 'tool',
     stats: {},
-    desc: 'Set it on a surface for a pool of amber light. A dry cell or two units from a nearby bank lasts twelve hours. Switch it off to save the charge.',
+    desc: 'Set it on a surface or hang it beside a pitched tent for a pool of amber light. A dry cell or two units from a nearby bank lasts twelve hours. Switch it off to save the charge.',
     recycle: ['glass', 'wire'],
   };
   Stock.plans.push(
@@ -41,6 +41,8 @@ const HomeLife = (() => {
     'Six places for finds and working objects. They remain visible and set aside from crafting. Arrange them under Household.',
   ];
   const places = {
+    bed: 1,
+    tent: 2,
     table: 3,
     bench: 2,
     desk: 3,
@@ -53,11 +55,39 @@ const HomeLife = (() => {
   };
   const capacity = (f) => (f && Object.hasOwn(places, f.k) ? places[f.k] : 0);
   const shown = (f) => (f?.items || []).filter((a) => a.displaySlot && !a.bagId);
+  // A tent has a bedroll and an exterior hook. The hook illuminates
+  // the entrance without taking up space on the bedroll.
+  const specificSlot = (f, n) =>
+    f.k === 'tent' ? (n === 1 ? 'blanket' : 'handlamp') : f.k === 'bed' ? 'blanket' : null;
+  function fitsSlot(f, o, n) {
+    const wanted = specificSlot(f, n);
+    if (wanted) return wanted === o.i;
+    return o.i !== 'blanket' || f.k !== 'sofa' || !shown(f).some((piece) => piece.i === 'blanket');
+  }
+  const blanket = (f) => f?.items?.find((o) => o.i === 'blanket' && o.displaySlot);
+  function insulation(f) {
+    const o = blanket(f);
+    if (!o?.d) return 0;
+    // The wool loses loft as it wets through. It regains it as it dries.
+    return round(24 * (1 - clamp(o.w || 0) / 100));
+  }
+  function blanketWarmth(g, activity, at) {
+    if (activity === 'sit') {
+      let best = 0;
+      for (const [p, f] of g.nearby(1, at))
+        if (f.k === 'sofa' && g.lotAt(p) === g.lotAt(at)) best = max(best, insulation(f));
+      return best;
+    }
+    if (activity === 'sleep' || (activity === 'bivvy' && g.campAt(at)?.roll.d)) return insulation(g.get(at));
+    return 0;
+  }
   const lanternTime = (o, now) =>
     o.lanternUntil ? max(0, o.lanternUntil - now) : (o.remainingLight ?? Stock.burnMinutes(o));
   const shining = (o, now) => o.i === 'handlamp' && o.d > 0 && o.lanternUntil > now;
   const warmDrink = (o, now) => o.hotUntil > now && o.waterMl;
   const flash = (g, point) => g.get(point)?.items?.some((o) => o.displaySlot && shining(o, g.s.t));
+  const lampBeside = (g, p) =>
+    g.nearby(1, p).some(([q, f]) => q !== p && g.lotAt(q) === g.lotAt(p) && (f.k === 'lamp' || flash(g, q)));
   const positionName = (p) => x(p) + ' / ' + y(p);
   const location = (g, p) => g.fixtureName(g.get(p));
   function link(p) {
@@ -91,6 +121,12 @@ const HomeLife = (() => {
     // Split along the long axis. A draught screen can later separate the
     // two bays without blocking floor tiles or sealing a way out.
     for (const lot of Object.values(g.world.lots)) {
+      lot.lights = new Set(
+        lot.tiles.filter((p) => {
+          const f = g.get(p);
+          return f?.k === 'lamp' || g.isHearth(f);
+        })
+      );
       lot.crosswise = lot.height > lot.width;
       lot.seam = lot.crosswise ? lot.Y + floor(lot.height / 2) : lot.X + floor(lot.width / 2);
       lot.windows = [0, 1].map((z) => {
@@ -117,7 +153,12 @@ const HomeLife = (() => {
       const rack = layer.k === 'clothesRack' ? layer : layer.cargo?.object;
       if (rack?.k === 'clothesRack') g.clothesRacks.set(p, rack);
     }
-    const key = g.lotAt(p)?.key;
+    const lot = g.lotAt(p);
+    const key = lot?.key;
+    if (lot?.lights) {
+      if (f?.k === 'lamp' || g.isHearth(f)) lot.lights.add(p);
+      else lot.lights.delete(p);
+    }
     if (capacity(f) && f.items?.some((o) => o.displaySlot)) {
       f.surfaceAt = p;
       g.displayed.add(p);
@@ -149,7 +190,7 @@ const HomeLife = (() => {
     const lot = g.lotAt(),
       base = g.baseAt();
     const bayLight = lot && base ? room(base, bay(lot, s.p)) : null;
-    let amount = bayLight?.wiredUntil > s.t ? 2 : 0;
+    let amount = bayLight?.wiredUntil > s.t || (g.campAt() && lampBeside(g, s.p)) ? 2 : 0;
     for (const p of g.displaysByLot.get(lot?.key) || []) {
       if (range(s.p, p) > 3) continue;
       if (flash(g, p)) {
@@ -258,10 +299,17 @@ const HomeLife = (() => {
     return bedding + (a.carpet ? 0.045 : 0) + (a.curtain ? 0.04 : 0) + (bed[1].quilt ? 0.1 : 0);
   }
   function environment(g, p, f, o, climate = g.climate(), time = g.s.t) {
-    const outside = g.world.roofs[p] == null,
+    const fly = f.k === 'tent' && f.roll?.d > 0;
+    const outside = !fly && g.world.roofs[p] == null,
       wet = rain(climate);
     const a = outside ? null : air(g, p, climate, time);
-    const source = outside ? (wet ? 'Exposed to rain' : 'Outside') : 'On display';
+    const source = fly
+      ? 'Under the tent fly'
+      : outside
+        ? wet
+          ? 'Exposed to rain'
+          : 'Outside'
+        : 'On display';
     const heat = (!outside || !wet) && (g.dryingFire(p, time) || a?.heat >= 8 || (!a && g.heated(p)));
     // Humidity still affects comfort, but gear left under an intact roof
     // dries the same way it would in a cupboard.
@@ -351,7 +399,7 @@ const HomeLife = (() => {
     const f = g.get(p);
     return (
       Number.isInteger(p) &&
-      range(p, g.s.p) === 1 &&
+      (range(p, g.s.p) === 1 || (p === g.s.p && f?.k === 'tent')) &&
       capacity(f) &&
       g.canAlter(p) &&
       !f.lock &&
@@ -365,9 +413,10 @@ const HomeLife = (() => {
   function openPlaces(g) {
     return g.nearby(1).filter(([p]) => canReach(g, p));
   }
-  function freeSlot(f) {
+  function freeSlot(f, item = null) {
     const taken = shown(f);
-    for (let n = 1; n <= capacity(f); n++) if (!taken.some((o) => o.displaySlot === n)) return n;
+    for (let n = 1; n <= capacity(f); n++)
+      if ((!item || fitsSlot(f, item, n)) && !taken.some((o) => o.displaySlot === n)) return n;
     return 0;
   }
   function place(g, p, id, slot) {
@@ -375,18 +424,24 @@ const HomeLife = (() => {
       o = g.item(id);
     if (!canReach(g, p) || !displayable(g, o))
       return g.fail('Move beside the furniture and free the item first.');
-    if (!slot) slot = freeSlot(f);
+    if (!slot) slot = freeSlot(f, o);
     if (
       !Number.isInteger(slot) ||
       slot < 1 ||
       slot > capacity(f) ||
+      !fitsSlot(f, o, slot) ||
       shown(f).some((a) => a.displaySlot === slot)
     )
       return g.fail('Choose a free place first.');
     f.items ??= [];
-    if (!g.stash(p, o)) return false;
+    if (f.k === 'tent') {
+      if (!g.moveItem(o, null, g.s.bag, f.items)) return false;
+    } else if (!g.stash(p, o)) return false;
     o.displaySlot = slot;
+    if (f.k === 'tent' && o.i === 'handlamp' && o.d && lanternTime(o, g.s.t) > 0)
+      o.lanternUntil = g.s.t + lanternTime(o, g.s.t);
     g.change(p, f);
+    if (shining(o, g.s.t)) g.reveal();
     if (!g.s.houseBook.some((a) => a.n === id)) {
       g.s.houseBook.unshift({ n: id, i: o.i, found: o.h, p, t: g.s.t, marking: o.marking, make: o.make });
     }
@@ -460,6 +515,7 @@ const HomeLife = (() => {
         const after = sipVitals(g, o);
         if (!after) return g.fail('Boil this water before drinking it.');
         Object.assign(g.s, after);
+        Meals.eat(g, o);
         g.emit('drink');
       }
       delete o.waterMl;
@@ -501,7 +557,6 @@ const HomeLife = (() => {
       } else if (op === 'rug' || op === 'pendant') r[op] = p;
       else r[op] = true;
       minutes = task[4];
-      g.gain('craft', 1);
       g.emit('craft');
     } else if (op === 'window' && lot.windows[z] != null) r.open = !r.open;
     else if (op === 'curtains' && r.curtain) r.drawnBack = !r.drawnBack;
@@ -582,9 +637,23 @@ const HomeLife = (() => {
     }
     if (lamp) html += line(shining(o, S.t) ? 'Lantern on' : 'Battery', lanternTime(o, S.t) + ' min');
     if (carried && displayable(G, o)) {
-      const sites = openPlaces(G);
-      if (sites.length) html += row(btn('hmselect:' + o.n, 'Place on furniture', 'small'));
-      else if (lamp || o.i === 'mug')
+      const sites = openPlaces(G).filter(([, place]) => freeSlot(place, o));
+      const use = sites.find(([, place]) =>
+        o.i === 'blanket' ? ['bed', 'tent', 'sofa'].includes(place.k) : lamp && place.k === 'tent'
+      );
+      if (use) {
+        const [q, place] = use;
+        html += row(
+          btn(
+            'hmput:' + q + ':' + o.n + '-' + freeSlot(place, o),
+            lamp ? 'Hang beside tent' : 'Spread on ' + (place.k === 'tent' ? 'tent bedroll' : location(G, q)),
+            'primary'
+          )
+        );
+      }
+      if (sites.length && (!use || sites.length > 1))
+        html += row(btn('hmselect:' + o.n, 'Place on furniture', 'small'));
+      else if (!use && (lamp || o.i === 'mug'))
         html += text('Stand beside a shelf, table or seat to put this on display.');
     } else if (o.displaySlot && f) {
       html += line('On display', 'Place ' + o.displaySlot);
@@ -593,6 +662,62 @@ const HomeLife = (() => {
     return html ? '<div class="home-item">' + html + '</div>' : '';
   }
 
+  // Rest and the furniture panel use the exact same display slots,
+  // serials and controls as the household page, including on a guest.
+  function bedding(p = -1) {
+    if (p < 0) {
+      const nearest =
+        G.near('bed', 1) || G.nearby(1).find(([q, f]) => f.k === 'sofa' && G.lotAt(q) === G.lotAt());
+      p = G.campAt() ? S.p : nearest?.[0];
+    }
+    if (!Number.isInteger(p) || !canReach(G, p)) return '';
+    const f = G.get(p);
+    if (!['bed', 'tent', 'sofa'].includes(f.k)) return '';
+    const tent = f.k === 'tent',
+      cover = blanket(f);
+    const buttons = [],
+      rows = [];
+    function placeButton(i, label) {
+      const item = S.bag.find((o) => o.i === i && o.d && displayable(G, o));
+      const slot = item && freeSlot(f, item);
+      if (slot) buttons.push(btn('hmput:' + p + ':' + item.n + '-' + slot, picture(item) + label, 'small'));
+    }
+    if (cover) {
+      rows.push(
+        line(
+          'Anchor blanket',
+          ItemStatus.moisture(cover) + ' · ' + (insulation(f) ? 'Extra warmth' : 'No warmth')
+        )
+      );
+      buttons.push(btn('hmtake:' + p + ':' + cover.n, 'Take blanket', 'small'));
+    } else placeButton('blanket', 'Spread blanket');
+    if (tent) {
+      const lamp = shown(f).find((o) => o.i === 'handlamp');
+      const fuel = G.fireMinutes(p, 2, S.t, false);
+      rows.push(line('Campfire', fuel ? 'Warming · ' + heatDuration(fuel) : 'No fire nearby'));
+      if (lamp) {
+        const left = lanternTime(lamp, S.t),
+          lit = shining(lamp, S.t);
+        rows.push(line('Storm lantern', lit ? 'Lit · ' + heatDuration(left) : left ? 'Off' : 'Flat'));
+        buttons.push(
+          btn(
+            (left ? 'hmlight:' : 'hmcharge:') + p + ':' + lamp.n,
+            left ? (lit ? 'Switch off' : 'Light lantern') : 'Charge lantern',
+            'small',
+            !lamp.d
+          )
+        );
+        buttons.push(btn('hmtake:' + p + ':' + lamp.n, 'Take lantern', 'small'));
+      } else placeButton('handlamp', 'Hang lantern');
+      if (lampBeside(G, p)) rows.push(line('Nearby light', 'Lighting the tent'));
+      if (!lamp && !cover && !buttons.length)
+        rows.push(
+          text('Carry an anchor blanket for the bedroll or a storm lantern to hang at the entrance.')
+        );
+    }
+    if (!buttons.length && !rows.length) return '';
+    return '<div class="home-bedding">' + rows.join('') + (buttons.length ? row(...buttons) : '') + '</div>';
+  }
   function frame(title, sub, kind, html, tab, keep = false) {
     const body =
       heading(title, sub, kind) +
@@ -608,7 +733,7 @@ const HomeLife = (() => {
       '<div class="scroll">' +
       html +
       '</div>' +
-      row(btn('fieldbook', 'Fieldbook'), btn('build', 'Build furniture'));
+      row(btn('fieldbook', 'Fieldbook'), btn('build', 'Craft furniture'));
     show('household', body, 'guide home-panel', keep);
   }
   function menu(keep = false) {
@@ -726,7 +851,7 @@ const HomeLife = (() => {
     return (
       '<span>' +
       defs[o.i].name +
-      tag('#' + o.n + ' · ' + pct(o.d) + (brand ? ' · ' + escapedText(brand) : '')) +
+      tag('#' + o.n + ' · ' + ItemStatus.condition(o) + (brand ? ' · ' + escapedText(brand) : '')) +
       '</span>'
     );
   }
@@ -735,10 +860,10 @@ const HomeLife = (() => {
       o = G.item(n);
     const list = sites
       .map(([p, f]) => {
-        const free = freeSlot(f),
+        const free = freeSlot(f, o),
           amount = shown(f).length;
         return btn(
-          o ? 'hmput:' + p + ':' + n : 'hmsurface:' + p,
+          o ? 'hmput:' + p + ':' + n + '-' + free : 'hmsurface:' + p,
           picture(f.k === 'bench' ? 'toolkit' : 'plank') +
             '<span>' +
             namedContainer(location(G, p), f) +
@@ -784,7 +909,15 @@ const HomeLife = (() => {
       if (!o)
         return btn(
           'hmslot:' + p + ':' + n,
-          '<b>' + n + '</b><span>Empty</span>',
+          '<b>' +
+            n +
+            '</b><span>' +
+            (specificSlot(f, n) === 'blanket'
+              ? 'Blanket'
+              : specificSlot(f, n) === 'handlamp'
+                ? 'Lantern hook'
+                : 'Empty') +
+            '</span>',
           'home-space' + (n === empty ? ' current' : '')
         );
       return (
@@ -800,7 +933,7 @@ const HomeLife = (() => {
     const details = things
       .sort((a, b) => a.displaySlot - b.displaySlot)
       .map((o) => {
-        let info = Stock.wetLabel(o.w);
+        let info = ItemStatus.moisture(o);
         let action = '';
         if (o.i === 'handlamp') {
           const left = lanternTime(o, S.t);
@@ -838,7 +971,7 @@ const HomeLife = (() => {
       body += text('Damp gear dries on any surface in warm, dry air. A roof keeps rain off it.');
     if (empty) {
       const rows = S.bag
-        .filter((o) => displayable(G, o))
+        .filter((o) => displayable(G, o) && fitsSlot(f, o, empty))
         .map((o) =>
           btn(
             'hmput:' + p + ':' + o.n + '-' + empty,
@@ -852,7 +985,14 @@ const HomeLife = (() => {
         rows || text('Carry an item to put it here. Take off clothing before displaying it.')
       );
     } else body += text('Take an item down to make space.');
-    frame(namedContainer(location(G, p), f), 'Display · ' + positionName(p), 'mug', body, 'hmsurfaces');
+    if (['bed', 'tent', 'sofa'].includes(f.k)) body = row(btn('rest', 'Rest & recovery')) + body;
+    frame(
+      namedContainer(location(G, p), f),
+      'Display · ' + positionName(p),
+      f.k === 'tent' ? 'pitchedTent' : f.k === 'bed' ? 'blanket' : 'mug',
+      body,
+      'hmsurfaces'
+    );
   }
   function collection() {
     const index = new Map();
@@ -1056,7 +1196,58 @@ const HomeLife = (() => {
     seal = '#24545b',
     flax = '#e2c180',
     snow = '#fff1ce';
+  // Lit rooms cast the shape of the sash on the ground. Re-evaluate
+  // only at a visible window, and only inspect sources in that house.
+  function windowLight(g, p) {
+    const lot = g.lotAt(p);
+    if (!lot) return 0;
+    const base = g.baseAt(p),
+      z = bay(lot, p),
+      roomHere = room(base, z),
+      t = g.s.t;
+    const divided = base?.screen && !base.screenTied;
+    const reaches = (q) => !divided || bay(lot, q) === z;
+    const brightness = roomHere.curtain && !roomHere.drawnBack ? 0.22 : 1;
+    if (
+      roomHere.wiredUntil > t ||
+      (!divided && room(base, 1 - z).wiredUntil > t) ||
+      (base?.heatUntil > t && reaches(lot.flue)) ||
+      (lot.service && Landmarks.online(g, lot.service))
+    )
+      return brightness;
+    for (const q of lot.lights || [])
+      if (reaches(q) && (g.get(q)?.k === 'lamp' || g.fireRemaining(q) > 0)) return brightness;
+    for (const q of g.displaysByLot?.get(lot.key) || []) if (reaches(q) && flash(g, q)) return brightness;
+    return 0;
+  }
+  // Reuse the same indigo stripe, central anchor and tassels on a
+  // smaller woollen throw draped over a cushion, bunk or tent threshold.
+  function spread(px, f, o) {
+    const tent = f.k === 'tent',
+      sofa = f.k === 'sofa';
+    const cx = tent ? -2 : sofa ? (o.displaySlot === 1 ? -5 : 5) : 0;
+    const cy = tent ? 7 : sofa ? -3 : -1;
+    const w = tent ? 7 : sofa ? 6 : 10;
+    const wool = o.w >= 35 ? '#c4b9a6' : '#f6e8c7';
+    px('#171e27', cx - w - 1, cy - 7, w * 2 + 3, 15);
+    px('#aa8f77', cx - w, cy - 6, w * 2 + 1, 14);
+    px(wool, cx - w, cy - 6, w * 2, 13);
+    px('#e0ba83', cx - w, cy - 5, w * 2);
+    px('#214366', cx - w, cy - 4, w * 2, 9);
+    px('#426487', cx - w + 1, cy - 4, 2, 9);
+    px('#172f49', cx + w - 2, cy - 4, 2, 9);
+    px('#f5cf72', cx - 1, cy - 3, 3);
+    px(flax, cx, cy - 2, 1, 6);
+    px(snow, cx - 2, cy - 1, 5);
+    for (const sign of [-1, 1]) {
+      px(snow, cx + 3 * sign, cy + 1, 1, 2);
+      px(flax, cx + 2 * sign, cy + 2);
+      px(flax, cx + sign, cy + 3);
+    }
+    for (let k = 1; k < 2 * w; k += 3) px(k % 2 ? wool : flax, cx - w + k, cy + 7, 1, 2);
+  }
   function spot(f, o) {
+    if (f.k === 'tent') return [14, 1];
     const slot = o.displaySlot - 1,
       cap = capacity(f);
     const col = slot % 3;
@@ -1090,6 +1281,10 @@ const HomeLife = (() => {
     if (!f.items?.length) return;
     for (const o of f.items) {
       if (!o.displaySlot || o.bagId) continue;
+      if (o.i === 'blanket' && ['bed', 'sofa', 'tent'].includes(f.k)) {
+        spread(px, f, o);
+        continue;
+      }
       const [sx, sy] = spot(f, o);
       px('#0b181bbb', sx - 4, sy - 1, 8, 2);
       if (o.i === 'mug') {
@@ -1107,6 +1302,12 @@ const HomeLife = (() => {
         }
       } else if (o.i === 'handlamp') {
         const on = shining(o, now);
+        if (f.k === 'tent') {
+          px(ink, sx + 3, sy - 15, 2, 26);
+          px('#af7349', sx + 3, sy - 14, 1, 24);
+          px(flax, sx, sy - 13, 4);
+          px(ink, sx, sy - 12, 1, 2);
+        }
         px(ink, sx - 2, sy - 11, 5, 7);
         px('#96724a', sx - 1, sy - 10, 3, 3);
         px(ink, sx - 4, sy - 8, 9, 8);
@@ -1130,7 +1331,7 @@ const HomeLife = (() => {
     }
   }
   function windowArt(g, p, px, t, a) {
-    const light = !!a.light || a.heat >= 1;
+    const light = windowLight(g, p);
     const swing = a.r.open ? round(Math.sin(t * 3 + p) * 1.6) : 0;
     px(ink, -10, -22, 20, 20);
     px(light ? '#edb767' : a.sunlight ? '#91b5b5' : '#436473', -9, -21, 18, 18);
@@ -1204,7 +1405,7 @@ const HomeLife = (() => {
         if (on) lights?.push([u + 9, v - 14, false]);
       }
     }
-    if (f?.quilt && f.k === 'bed') {
+    if (f?.quilt && f.k === 'bed' && !blanket(f)) {
       const px = brush(c, u, v);
       px(ink, -11, -9, 22, 12);
       for (let i = 0; i < 5; i++)
@@ -1217,7 +1418,21 @@ const HomeLife = (() => {
     }
     if (capacity(f)) {
       if (!painted) surface(c, f, u, v, t, now);
-      if (flash(g, p)) lights?.push([u, v - 13, false]);
+      const lantern = flash(g, p);
+      if (f.k === 'tent') {
+        const fire = g.fireMinutes(p, 1, now, false);
+        const lit = lantern || lampBeside(g, p);
+        if (lit || fire) {
+          const px = brush(c, u, v);
+          for (let j = 0; j < 10; j++) {
+            const w = 1 + floor(j * 0.45);
+            px(lit ? '#ffdc8240' : '#ff912f45', -2 - w, j - 12, w * 2 + 1);
+          }
+          px('#f3bb5baf', -9, 1, 1, 5);
+          px('#ffc66fb9', 5, 0, 1, 5);
+        }
+        if (lantern) lights?.push([u + 14, v - 5, false]);
+      } else if (lantern) lights?.push([u, v - 13, false]);
     }
     if (!f && g.wetTracks?.length && g.wetTracks.at(-1).t + 36 > now && range(g.s.p, p) < 11) {
       for (const step of g.wetTracks) {
@@ -1241,6 +1456,9 @@ const HomeLife = (() => {
     rackEnvironment,
     warmth,
     restBonus,
+    blanketWarmth,
+    windowLight,
+    bedding,
     extraSight,
     link,
     capacity,

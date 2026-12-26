@@ -28,14 +28,14 @@ function passage(p) {
   if (k === 'machinery') {
     op = btn('generator:' + p, 'Run · 15 min', 'primary', !grid?.online);
     details = line('Fuel per run', '1 charcoal') + knowHow('charcoal', 'Make charcoal');
-  } else if (['chair', 'sofa', 'table'].includes(k)) {
+  } else if (['bed', 'chair', 'sofa', 'table'].includes(k)) {
     op = mainBtn('rest', 'Rest');
   } else if (k === 'clothesRack') {
     op = switches('clothesRack', 'Manage clothes');
     status = goods + ' / ' + Stock.rackCapacity + ' hanging';
     const cover = G.roofGap(p) ? 'Roof gap' : G.world.roofs[p] == null ? 'Outdoors' : 'Under cover';
     details = line('Shelter', cover);
-    for (const o of f.items) details += line(defs[o.i].name, Stock.wetLabel(o.w));
+    for (const o of f.items) details += line(defs[o.i].name, ItemStatus.moisture(o));
   } else if (k === 'garden') {
     const seasons = Almanac.seasons;
     op = f.crop && f.growth >= 100 ? switches('reap', 'Harvest') : '';
@@ -159,7 +159,10 @@ function passage(p) {
   if (goods && k !== 'clothesRack') {
     const open = switches('station', 'Open storage');
     if (k === 'machinery') actions += row(open);
-    else if (Object.values(Almanac.stations).includes(k) || ['bench', 'chair', 'sofa', 'table'].includes(k)) {
+    else if (
+      Object.values(Almanac.stations).includes(k) ||
+      ['bed', 'bench', 'chair', 'sofa', 'table'].includes(k)
+    ) {
       if (k === 'bench') op = btn('craft', 'Craft', 'primary');
       actions += row(open);
     } else op = open;
@@ -171,6 +174,7 @@ function passage(p) {
       gridReadout(grid) +
       text(f.up ? improve[2] : plan[3]) +
       fittingBenefit(f) +
+      (k === 'bed' || k === 'sofa' ? HomeLife.bedding(p) : '') +
       details +
       actions +
       extra +
@@ -193,7 +197,7 @@ function fireFuelRows(p, lit) {
     const origin = f
       ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(q) + ' / ' + y(q))
       : 'Carried';
-    const info = origin + ' · ' + Stock.wetLabel(o.w) + (o.traits?.length ? ' · ' + traitNames(o) : '');
+    const info = origin + ' · ' + ItemStatus.moisture(o) + (o.traits?.length ? ' · ' + traitNames(o) : '');
     const key = [o.i, info, minutes].join('/');
     if (!groups.has(key)) groups.set(key, { o, minutes, info, count: 0 });
     groups.get(key).count++;
@@ -244,7 +248,7 @@ function firePanel(p) {
   if (!G.isHearth(f) || range(S.p, p) > 1 || !G.visible(p)) return play();
   const left = G.fireRemaining(p);
   const reachable = G.lotAt() === G.lotAt(p);
-  const upgrade = f.built && Stock.improvements[f.k];
+  const upgrade = G.canAlter(p) && Stock.improvements[G.fittingKind(f)];
   const choice = !reachable
     ? text('Stand on the same side of the wall as the fire to tend it.')
     : left > 720
@@ -330,13 +334,14 @@ function shore() {
     heading('Fishing', forecast, 'rod') +
       '<div class="scroll">' +
       fishingView +
-      CoastLife.fishingInfo(G) +
+      CoastLife.fishingInfo(G, false) +
+      CoastLife.kit(G) +
       cast +
       text(
         'A cast takes 18 minutes. Dawn and dusk bring fish to the surface. Eels feed at night. Try meat on the flats or a lure offshore.'
       ) +
       row(
-        btn('coast', 'Explore coast' + key('O')),
+        btn('coast:tides', 'Tide table' + key('O')),
         btn('dig', 'Dig bait · 20 min'),
         btn('fill', 'Collect runoff', '', !ready),
         knowHow('lure')
@@ -389,13 +394,13 @@ function trade(z, remote = false) {
     .map((o, j) => {
       const ok = G.ingredients({ [o.i]: o.n });
       return btn(
-        'deal:' + z + ':' + j,
+        'deal:' + z + ':' + o.key,
         picture(o) +
           '<span>' +
           o.n +
           ' ' +
           defs[o.i].name +
-          tag(o.left ? o.left + ' trades left' : 'Sold out') +
+          tag(o.basic ? 'Everyday · Unlimited' : o.left ? o.left + ' trades left' : 'Sold out') +
           '</span>' +
           svg('next') +
           picture(o.a) +
@@ -417,11 +422,11 @@ function trade(z, remote = false) {
       line('Trust', standing < 4 ? standing + ' / 4 to unlock rare trades' : 'Regular customer') +
       section('Give  →  Receive', goods) +
       text(
-        'Offers change every two days. Traders accept usable goods from your pack or accessible storage. Equipped items stay with you.'
+        'Everyday goods trade two for one with no limit. Local offers change every two days. Traders accept usable goods from your pack or accessible storage. Equipped items stay with you.'
       ) +
       loadBar() +
       '</div>' +
-      row(btn('pack', 'Inventory'), btn('radio', 'Radio')),
+      row(btn('pack', 'Inventory'), btn('play', 'Leave market')),
     'guide',
     mode === 'trade'
   );
@@ -575,7 +580,8 @@ function buildingProjects(lot) {
   const installed = {};
   for (const p of lot.tiles) {
     const object = G.get(p);
-    if (object?.built) (installed[object.k] ??= []).push(p);
+    const code = G.fittingKind(object);
+    if (code) (installed[code] ??= []).push(p);
   }
   const fittings = ['bed', 'chest', 'clothesRack', 'bench', 'fire', 'fence'];
   const rest = Object.keys(structures).filter((k) => !fittings.includes(k));
@@ -597,9 +603,9 @@ function buildingProjects(lot) {
     const [name, req, desc] = spec;
     const units = installed[fitting.code] || [];
     const upgrade = { name, icon: fitting.icon, req, desc, time: 45, kind: fitting.code };
-    if (!units.length) add('Upgrades', 'up-' + fitting.code, upgrade, 'Build first · ' + fitting.name);
+    if (!units.length) add('Upgrades', 'up-' + fitting.code, upgrade, 'Build or move in · ' + fitting.name);
     for (const target of units) {
-      const block = G.get(target).up ? 'Installed' : range(target, S.p) > 1 ? 'Move closer' : '';
+      const block = G.upgradeBlock(target);
       add(
         'Upgrades',
         'up-' + target,
@@ -675,7 +681,7 @@ function projectDescription(lot, base, plan) {
   if (group === 'Fittings') {
     const next = Stock.improvements[code];
     if (next) extra = line('Upgrades to', next[0]);
-    if (plan.count) extra += line('Built here', plan.count);
+    if (plan.count) extra += line('In this building', plan.count);
     const parts = G.ingredients(req);
     if (parts) extra += fittingBenefit(FittingQualities.preview(code, parts));
     extra += row(btn('facility:' + code, 'Choose components' + svg('next'), 'small'));
@@ -973,7 +979,6 @@ function activities(k, v, u) {
         if (f.honey >= 100 && !f.items.length) {
           f.honey = 0;
           f.items = ['honey', 'honey', 'wax', 'wax'].map((i) => G.create(i, 'Home apiary', 100, 100));
-          G.gain('farmer', 5);
           G.advance(9);
         }
       } else G.farm(p, { sow: 'plant', irrigate: 'water', feed: 'feed', reap: 'reap' }[k], u);

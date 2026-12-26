@@ -2,7 +2,7 @@
 //
 // Add --standard for normal wildlife and needs. The original routine uses
 // peaceful wildlife and slow needs. Both use the starter kit. Travel, supplies,
-// time, skills and equipment wear all come from play. The crops and rain
+// time and equipment wear all come from play. The crops and rain
 // barrel continue running through four seasonal reloads.
 (function homestead() {
   'use strict';
@@ -225,15 +225,18 @@
 
   function visitMarket() {
     if (game.s.standing[0] >= 4) return;
-    const offer = game.offers(0).findIndex((deal) => deal.i === 'bait' && deal.left);
-    if (offer < 0) return;
+    const offer = game.offers(0).find((deal) => deal.i === 'bait' && deal.a === 'hook' && deal.left);
+    if (!offer) return;
     walk(start);
-    while (count('bait') < 3) dig();
+    while (count('bait') < offer.n) dig();
     walk(merchant, true);
     const hooks = count('hook');
-    check(game.barter(0, offer), 'Could not trade at Home Quay');
+    check(game.barter(0, offer.key), 'Could not trade at Home Quay');
     stats.trades++;
-    check(count('hook') === hooks + 2 && game.s.standing[0] === stats.trades, 'Trade payment or standing');
+    check(
+      count('hook') === hooks + offer.m && game.s.standing[0] === stats.trades,
+      'Trade payment or standing'
+    );
   }
 
   function putAway() {

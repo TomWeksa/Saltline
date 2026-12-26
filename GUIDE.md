@@ -14,10 +14,10 @@ Time passes in menus. Propose a rest from **R** or the tent button. Everyone onl
 
 Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the shore almanac, household, restoration projects, broadcasts, collections and your own notes. All of these activities are optional. There is no deadline.
 
-- **Try a morning walk.** Press **O** by the shore. Watch the next low water, search the pools, look for drift after a storm and watch for returning gulls and seals. A tide staff takes a local reading. Add a gauge to transmit readings to a powered mesh set in the district. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
+- **Try a morning walk.** Press **O** to read the tide table. Visit marked pools, wrack, washed-up parcels and exposed wrecks on foot. Double-tap a target or use its nearby action. A high tide can put a site underwater again. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
 - **Keep a favourite object.** Look inside a desk or suitcase for the previous occupant’s letters, photographs and equipment. Read a postcard to keep a copy in the scrapbook. Some households shared a negative. Use **Protect** on an object or a whole bag to exclude it from automatic recipe and trade selection. Add your own inscription. A box camera uses one roll of film. Develop it inside after dark, under a sound roof with a workbench or toolkit, clean water and charcoal.
 - **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Leave a wet jumper on a shelf to dry, put a storm lantern on a table or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
-- **Take up angling.** Use **O → Catches** to choose a float or weighted rig, compare records and revisit a big fish that escaped. Fish vary in size and weight, and fishing pressure recovers if you leave a stretch alone. Set a baited creel through high water or bring salt to preserve the catch.
+- **Take up angling.** Press **F** or use **Fishing kit** on the toolbar. Bring a working rod and bait or a usable lure to fish at the water. Choose a float or weighted rig, dig for worms, compare records and revisit a big fish that slipped the hook. Craft a crab pot and select **Set crab pot**. Choose a highlighted water tile, bait the pot and return after high tide. Check the float and catch on the map, then interact with that pot to collect the catch or pick the pot up.
 - **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
 - **Spend an evening listening.** Open **Shortwave** from **V** or the fieldbook. Try the forecast on 6030 kHz. Reception depends on the set, aerial, weather, location and programme schedule. Make a cassette recording to replay later. A mesh set works separately. Its screen receives messages on its own. Sending or replying requires a phone or laptop.
 
@@ -46,7 +46,7 @@ Three worlds autosave in this browser. Each browser, profile and local file path
 
 At first Mae judges the hour by the light. **≈ Morning**, **≈ Late afternoon** and **≈ Dusk** are estimates. Sunrise and sunset shift with the seasons, and darkness or bad weather can throw the estimate off by nearly an hour. The tides, crops and other timers keep their normal schedules. Press **Q** to check how Mae is telling the time.
 
-For an exact reading, search the **Luggage** in the cottage northeast of the Home Quay fire. Carry the mechanical **Wristwatch** in a pocket, hand or bag. It needs no battery. Dry it after rain and use plate scrap to repair it. Other unopened luggage and writing desks can also hold watches.
+For an exact reading, search the **Luggage** in the cottage northeast of the Home Quay fire. Carry the mechanical **Wristwatch** in a pocket, hand or bag. It needs no battery. The case is waterproof. Use plate scrap to repair it. Other unopened luggage and writing desks can also hold watches.
 
 A charged **Mesh transceiver** shows the time even outside radio coverage. If the radio runs flat, Mae uses a working watch if she has one. Leave both in storage and she goes back to judging the light. Journal entries made by eye keep their original estimates.
 
@@ -73,12 +73,12 @@ Hold the left mouse button to inspect a tile. Release to hide the details. Doubl
 | Space | Attack a target in reach |
 | I | Open inventory, organise bags and equip gear |
 | T | Change clothes or manage a nearby clothes rack |
-| C / B | Craft an item or build a structure |
+| C / B | Open Craft / open Craft filtered to Structures |
 | L | Find a vacant building, claim it or work on your base |
 | G | Drag furniture or choose where to place it |
-| F | Fish, dig bait or collect water |
+| F | Check fishing kit, set a crab pot, cast or dig bait |
 | Y | Open the Life fieldbook, household, scrapbook and notes |
-| O | Open the shore almanac, tides, catches and wildlife records |
+| O | Open the tide table, catches and wildlife records |
 | U | Check restoration projects and vehicle cargo |
 | V | Open the shore mesh or switch to shortwave |
 | Q | Weather, shelter and item protection |
@@ -93,6 +93,8 @@ Hold the left mouse button to inspect a tile. Release to hide the details. Doubl
 Closing an active fight with a fish cuts the line. To interrupt a long walk before reaching the destination, press Escape. Travel also stops for nearby threats, damage or dangerously low supplies.
 
 ## Zoom and navigation
+
+Select a surveyed container to walk up to that particular container. A threat that interrupts travel has red corner marks. **Resume walk** lets you pass that animal while it stays aggressive. Another threat or an actual hit may stop you again. Low needs stay beside the affected bar so you can reach shelter even as a meter runs down.
 
 Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 12×. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Pin a bearing anywhere. Choose **Walk here** on explored ground to follow a surveyed route. Panning and zooming leave the destination in place.
 
@@ -126,7 +128,7 @@ For tap controls, select **Take into…** and choose a destination, or open a ba
 
 | Place | Capacity | Protection from water |
 | --- | --- | --- |
-| Each hand | 4 L | Exposed. A wielded weapon takes up space in one hand. |
+| Each hand | 4 L | One exposed item per hand. A loaded bag counts as one item, subject to the volume limit. |
 | Each pocket | 1.5 L | Protected by waterproof outerwear in rain and by waders in the shallows. |
 | Canvas satchel | 5 L | Not waterproof |
 | Roll-top dry bag | 10 L | Waterproof |
@@ -142,7 +144,26 @@ Bags travel by their straps without an equip step. They can also go inside other
 
 Tools, food, medicine, radios and crafting materials work from inside containers. Crafted goods, catches and purchases go into the first available bag, pocket or hand. If something is too heavy or has nowhere to fit, check the ground. Older saves automatically repack unassigned items. Overflow stays in a nearby pile with its coordinates in the journal.
 
+## Meals for the road
+
+**Craft** lists each finished product once. Use the ingredient selector to choose a different recipe. For stew, choose a base and a side. Select a linked ingredient, fire, bench or machine to see how to make it. **Back** returns to the previous recipe. Smoking and simple brews only need a fire. For a hot meal, stew or porridge, bring a frying pan or a stoneware pot. The cookware is reusable. An available frying pan takes priority. A study of service notes adds 15 grade to the next bench project.
+
+The latest meal or drink bonus lasts until sleep. Only one can be active. A quick sit, plain water, snacks and medicine keep your current bonus. Check the preview before using a serving. You can also see the active effect in the journal.
+
+| Prepared food or drink | Benefit |
+| --- | --- |
+| Fish, including eel, perch and cod | 15 points more bite chance before the cap and two extra units of reeling distance |
+| Game or jerky | Four more damage per hit |
+| Crab | 35% chance of an extra quality find on a wrack pile, in a rock pool or in washed-up cargo |
+| Vegetable stew, nettle tea, hot milk, kale, onion or kelp broth | Extra warmth in cold conditions |
+| Porridge, hot apple juice, honey, oats, wheat, potato or bean drinks | Walking effort falls by a quarter |
+| Bramble tea, field cap broth or carrot broth | 30% chance of extra supplies on a first search |
+
 ## Make a building your base
+
+**Bring a workshop home.** A salvaged fitting with an upgrade can use the same improvement as its crafted equivalent. Try moving a workbench into your base and checking **L**. At a market, twelve everyday trades take two pieces for one in return, with no daily limit. Each trader also has rotating offers and a trust reward.
+
+**Look for the anchor blanket** in the cottage luggage near Home Quay. Fit it to a bunk, sofa or pitched tent from Rest. The stripe and anchor identify it on the furniture. It insulates best when dry. A fire on an adjoining tile warms the tent, and a lit lamp at the entrance lights the area. Remove your furnishings before packing the tent. At night, light spills through the windows of an occupied room. Curtains dim it.
 
 Away from buildings, press **L** or choose **Build → Find a base** to see nearby vacant buildings on your chart. Select one to locate it and use **Walk here** to reach the door. On a new map, seven market keepers have homes of their own. You can claim any of the other 189 buildings, including workshops, ruined stores and island lofts. Older worlds keep all their buildings available.
 
@@ -150,12 +171,12 @@ The **Base** icon appears on the bottom toolbar inside an available building or 
 
 ### Move furniture
 
-Point at a fixture and press **G** or open **Move furniture** from **Build** or **Base**. The list includes nearby furniture and equipment in the building. Select a piece to locate it on the floor plan. Choose **Walk closer** if needed. Occupied properties are protected.
+Point at a fixture and press **G** or open **Move furniture** from **Craft → Structures** or **Base**. The list includes nearby furniture and equipment in the building. Select a piece to locate it on the floor plan. Choose **Walk closer** if needed. Occupied properties are protected.
 
 1. Unlock and search a cabinet once. Leave its contents inside, including packed bags. Harvest planted beds and check baited traps before moving them.
 2. For a quick move, drag a neighbouring piece onto a clear explored tile. Mae walks it over and sets it down. On a touch screen, tap the piece once to select it, then drag from the selected tile. An initial swipe only inspects the ground.
 3. For a longer move, select **Drag**, then walk through doors or to another building. Choose **Place** or press **G** and pick a clear tile. Leave exits open. **Escape** cancels the route or placement and keeps the piece in tow. A blocked route or an animal can interrupt the walk.
-4. Starting and finishing a move each take six game minutes. Each step takes one extra minute. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
+4. Starting and finishing a move each take six game minutes. Each step takes one extra minute and spends one extra energy. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
 5. Your save keeps the piece, its contents, nickname, upgrades and charge. A home bunk moves the return point when placed. After a collapse with pack loss enabled, recover the furniture at the red marker after emptying the fallen pack.
 
 Salvaged cabinets become supply storage when placed. An icebox still slows spoilage. Build chairs, tables, sofas and cupboards from **B** or **L → Fittings**. For a short rest without a bunk or pitched tent, stand beside a chair or sofa for three extra energy per hour. Stand beside both the seat and a table for six extra energy per hour.
@@ -262,7 +283,9 @@ The **Wear** tab in inventory lists **Wearing now** separately from the open bag
 
 Look for a **Harbour cardigan** and **Wool socks** in unsearched luggage in the cottage northeast of Home Quay on the latest maps. On any map, open **Craft → Wear**. A cardigan needs two spun yarn and a canvas strip. Socks need one spun yarn. Socks keep your feet warm but sharp scrap will cut through them.
 
-Build a **Clothes rack** with two driftwood, twine and a box of nails. Open **Manage clothes** at the rack or use the **Rack** tab in Clothes. **Rename** lets you label each rack. **Hang clothing** puts a piece on the rack immediately, even if you’re wearing it. **Pack** puts a piece away in the indicated bag, hand or pocket. **Try on** previews a change. You can exchange a coat for a jumper even with all four places full.
+Build a **Clothes rack** with two driftwood, twine and a box of nails. Open the rack to check each of its four pegs. **Hang clothing** puts one piece on the rack. Choose **Wear** for an empty clothing slot or **Swap** to exchange one garment with the one already on your body. This works even if every peg is taken. **Pack** puts the garment away. The rest of your clothing stays put.
+
+The blue droplet fills as a piece gets wetter. A coloured word describes its condition. Tap the figure beside the weather readout to compare wear, wetness and warmth by clothing slot. Press **Q** for the same breakdown and the option to show the minimap.
 
 You can see the garments on the rack in the world. Hold on its tile to check drying conditions. Under a sound roof, hanging clothes dry twice as fast as clothes in an ordinary cupboard at the same temperature. Rain can reach a rack through a roof gap. Drag the loaded rack to a dry spot near a fire or into a heated room. Its contents stay out of crafting supplies.
 
@@ -297,7 +320,7 @@ Fog slows exploration. Storms reduce radio range and increase wind turbine outpu
 
 ## Making use of salvage
 
-In **Craft** and **Build**, the selected recipe keeps its required materials in view. The building projects in **L** show them above the floor plan. Compare the number available on the left with the number needed on the right. **Just made** lets you eat, drink, treat an injury, equip or inspect the exact items you made, even if an older copy is in your pack.
+In **Craft**, the selected recipe keeps its required materials in view. The building projects in **L** show them above the floor plan. Compare the number available on the left with the number needed on the right. **Just made** lets you eat, drink, treat an injury, equip or inspect the exact items you made, even if an older copy is in your pack.
 
 Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
 
@@ -331,7 +354,7 @@ Once you survey a central junction, open **Map** and select its star or use the 
 
 ### Meet the people on the road
 
-Start a new coast to meet the six residents. Existing maps keep their buildings and claims. Read the road sign at Home Quay or open **Y → Road contacts**. The distances are estimates in a straight line. Once someone gives you a bearing, choose **Chart** to pin the approach. Walk inside to see the floor plan. Stand beside the counter and choose **Talk**, or walk into it.
+The six residents live on coasts generated from version 5 onwards. Open an attended counter to meet its resident and add a page to **Journal → Address book**. Signposts and reports give you bearings. Each signed page has a portrait, opening hours, trust, the local order and space for a private note. In an older version 5 save, visit again to start the page. Earlier worlds keep their original layouts.
 
 | Stop | What to bring | What you can do there |
 | --- | --- | --- |
@@ -342,7 +365,7 @@ Start a new coast to meet the six residents. Existing maps keep their buildings 
 | Trent Power Station | Pipe, rubber, bearings, oil, spare parts, cable and a fuse | Help Len restore the pumps, turbine and switchyard. Streetlights come on, the market has mains power and battery banks in the district gain two units an hour. |
 | White Tor Rescue | A log, wire and spare parts | Cross the airstrip to Kit’s hut. Dry off, copy a route south or repair the mast for a nine-hour forecast. |
 
-**Take something with you.** Each counter accepts one delivery a day across the whole world. Look for **Wanted** in Road contacts before you set off. For example, take a treated plank to Kit for a long-burning flare. You can keep it for the walk down or deliver it to Len for insulated cable. Saira can use the cable in the ward. You can join in at any point.
+**Take something with you.** Each counter accepts one delivery a day across the whole world. Check the daily trade in each contact’s page before you set off. For example, take a treated plank to Kit for a long-burning flare. You can keep it for the walk down or deliver it to Len for insulated cable. Saira can use the cable in the ward. You can join in at any point.
 
 **Look after the crew.** Repairs stay fixed for everyone. Meals, ward supplies and flares are shared and replenish daily. The public board at The Last Turn also appears at Byte Back when its network is working. Visitors can read the last 20 notes. Trust is personal. Earn three points at a counter and return while the resident is on duty to collect their gift once. A full pack leaves the item at your feet or on a neighbouring tile.
 
@@ -372,7 +395,7 @@ Start a new coast to meet the six residents. Existing maps keep their buildings 
 
 **Power a settlement.** Place a wind turbine within nine squares of a battery bank. Storms charge it faster. Add solar generation and use stored power for a mill, forge, distillery or heater. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
 
-**Take risks.** Your six skills improve through use. Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
+**Take risks.** Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
 
 Open your lost pack and choose **Recover all**. Bags keep their contents. Loose items return to their previous hand or pocket where possible. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
 
@@ -407,7 +430,7 @@ This is an offline, single-player simulation inspired by Meshtastic. Messages st
 
 Settings include world scale, permanent interaction markers, reduced motion, mute and independent music and ambience levels. A desktop or laptop gives more space for the inventory and map. Touch controls are supported. On small screens, scroll the lists and detail panes to see all actions. Map and world navigation rely on the visual canvas.
 
-Rain on canvas and wind in the reeds were made with OpenAI Sound. Their mix changes as you move between open ground, a tent and a building. The effects slider controls both. The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. Listen for the stove, shutters in a storm, the shore and individual station signatures. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
+Rain on canvas, wind in the reeds, rolling thunder and the calls of hounds and boars were made with OpenAI Sound. Their mix changes as you move between open ground, a tent and a building. The effects slider controls them together. The ambient industrial score is generated live with Web Audio. The mix follows daylight, weather, place and danger. Listen for the stove, shutters in a storm, the shore and individual station signatures. The playable coast, equipment, people, animals and fishing view use original code-drawn pixel art. The two illustrations were made using the built-in OpenAI image generation tool. See [illustration prompts and paths](assets/art.md). Saltline was created with OpenAI Codex. Barlow, Barlow Condensed and IBM Plex Mono are bundled under the SIL Open Font License. License files are in the assets folder and included in the portable HTML.
 
 ## Development and checks
 

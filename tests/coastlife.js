@@ -52,6 +52,7 @@
   const clearPack = () => {
     g.s.bag = [];
     g.s.kit = {};
+    gear('frame');
     Object.assign(g.s, { hp: 100, hunger: 100, water: 100, heat: 94, energy: 100 });
   };
   const beside = (p) => go(neighbours(p).find((q) => g.pass(q, false)));

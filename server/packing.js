@@ -100,7 +100,12 @@ module.exports = function packing(g, c) {
     case 'rename':
       return rename(g, c);
     case 'rack':
-      if (!serial(n) || !onMap(g, p) || typeof c.hang !== 'boolean') return false;
+      if (!serial(n) || !onMap(g, p)) return false;
+      if (Object.hasOwn(c, 'exchange')) {
+        if ((c.exchange !== 0 && !serial(c.exchange)) || c.hang !== undefined) return false;
+        return new Wardrobe(g).exchange(n, p, c.exchange);
+      }
+      if (typeof c.hang !== 'boolean') return false;
       return new Wardrobe(g).transfer(n, p, c.hang);
     case 'wear':
       return wear(g, c);

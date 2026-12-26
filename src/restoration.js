@@ -363,7 +363,6 @@ const Restoration = (() => {
           : 100;
         for (const o of ingredients) g.remove(o);
         apply(ingredients, grade);
-        g.gain('craft', 2);
         g.log(name + ' · ' + designs[a.key].name, 'repair');
         g.advance(minutes);
         return true;
@@ -620,7 +619,7 @@ const Restoration = (() => {
     if (S.haul) content += text('Set down the furniture before travelling.');
     if (a.key === 'cutter') {
       content +=
-        line('Hull', pct(a.hull.d)) +
+        line('Hull', ItemStatus.condition(a.hull)) +
         text('Under 20% condition only the oars work. Walk inland to beach her. Supplies stay in the hold.') +
         '<div class="row rst-name"><input id="rstName" autocomplete="off" maxlength="26" aria-label="Dinghy name">' +
         btn('rstName', 'Rename') +

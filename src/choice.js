@@ -50,6 +50,7 @@ const IngredientChoice = (() => {
     if (G.isBag(o)) return btn('openbag:' + o.n, 'Open bag');
     if (['radio', 'laptop', 'phone'].includes(o.i)) return btn('radio', 'Open radio');
     if (o.i === 'rod') return btn('shore', 'Fishing');
+    if (CoastLife.placing(o.i)) return btn('coastPlace:' + o.n, 'Set ' + d.name.toLowerCase() + '…');
     if (o.i === 'tent') return btn('campmenu:' + o.n, 'Pitch tent…');
     if (o.i === 'trap') return btn('facility:net', 'Build snare');
     if (!d.slot || d.slot === 'tool') return btn('gear:' + o.n, 'Inspect');
@@ -104,18 +105,22 @@ const IngredientChoice = (() => {
   function requirements(r, stock) {
     const rows = Object.entries(r.req).map(([i, need]) => {
       const have = stock.filter((o) => o.i === i && G.available(o, stock)).length;
+      const id = projectId(i);
       return (
-        '<div>' +
+        (id < 0 || r.k === id
+          ? '<div>'
+          : '<button type="button" class="material-link" data-a="recipe:' + id + '">') +
         picture(i) +
         '<span>' +
-        defs[i].name +
+        (Meals.family[i] || defs[i].name) +
         '</span><b class="' +
         (have >= need ? 'good' : 'warn') +
         '">' +
         have +
         ' / ' +
         need +
-        '</b></div>'
+        '</b>' +
+        (id < 0 || r.k === id ? '</div>' : '</button>')
       );
     });
     return (
@@ -242,6 +247,7 @@ const IngredientChoice = (() => {
       o.n +
       '">' +
       '<span><b>' +
+      (o.dish ? escapedText(o.dish) + ' · ' : '') +
       (labels(o) || 'Standard') +
       colourTag(o) +
       '</b> <small>#' +
@@ -250,9 +256,9 @@ const IngredientChoice = (() => {
       '<span>Grade ' +
       o.q +
       ' · ' +
-      pct(o.d) +
+      ItemStatus.condition(o) +
       ' condition' +
-      (o.w >= 0.5 ? ' · ' + Stock.wetLabel(o.w) : '') +
+      (o.w >= 0.5 ? ' · ' + ItemStatus.moisture(o) : '') +
       '</span>' +
       '<span>' +
       source(o, stores) +
@@ -291,7 +297,7 @@ const IngredientChoice = (() => {
         i +
         '"><legend>' +
         picture(i) +
-        defs[i].name +
+        (Meals.family[i] || defs[i].name) +
         '<small></small></legend>' +
         (Stock.colourSource(r) === i ? '<div class="dye-options" hidden></div>' : '') +
         options.map((o) => piece(r, o, stores)).join('') +

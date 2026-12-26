@@ -648,16 +648,17 @@ const Icons = (() => {
         box(Sun[4], 15, 9, 2, 2);
       });
     },
-    leftHand() {
+    leftHand(flex = 0, holding = false) {
       layer(() => {
         poly(Wood[0], 6, 17, 10, 10, 22, 11, 25, 16, 22, 25, 11, 26);
         poly(Wood[2], 6, 17, 10, 11, 22, 12, 23, 17, 20, 24, 11, 25);
-        for (const [x, y] of [
+        for (const [x, tip] of [
           [6, 8],
           [10, 4],
           [14, 3],
           [18, 5],
         ]) {
+          const y = tip + (holding ? 3 : 0) + Math.round(flex * (x === 6 ? 0.6 : 1));
           box(Wood[1], x, y + 1, 4, 13 - y + 1);
           box(Wood[3], x, y + 1, 3, 14 - y);
           box(Salt[3], x + 1, y, 2, 1);
@@ -667,9 +668,10 @@ const Icons = (() => {
         poly(Wood[3], 6, 13, 21, 13, 20, 20, 12, 22, 7, 18);
         line(Wood[4], 7, 14, 8, 18, 13, 22);
         line(Wood[2], 12, 16, 16, 15, 19, 15);
-        line(Wood[1], 20, 16, 24, 11, 26, 10, 27, 12, 23, 19, 21, 22);
-        poly(Wood[3], 17, 19, 24, 11, 26, 11, 26, 13, 20, 22);
-        line(Salt[3], 18, 18, 25, 11);
+        const thumb = Math.round(flex * 0.7);
+        line(Wood[1], 20, 16, 24 - thumb, 11, 26 - thumb, 10, 27 - thumb, 12, 23, 19, 21, 22);
+        poly(Wood[3], 17, 19, 24 - thumb, 11, 26 - thumb, 11, 26 - thumb, 13, 20, 22);
+        line(Salt[3], 18, 18, 25 - thumb, 11);
         box(Tar[0], 10, 23, 13, 6);
         box(Sea[2], 10, 24, 12, 4);
         box(Sea[3], 11, 24, 7, 1);
@@ -808,6 +810,9 @@ const Icons = (() => {
             }
           line(Wood[2], x + 4, y + 5, x + 7, y + 2);
         });
+    },
+    supper() {
+      drawings.stew();
     },
     stew() {
       layer(() => {
@@ -4490,6 +4495,37 @@ const Icons = (() => {
         dot(glint, 5, 11);
       });
     },
+    blanket() {
+      // A rolled wool hem, compressed folds and a woven anchor in the band.
+      layer(() => {
+        box(Salt[1], 3, 6, 26, 20);
+        box(Salt[2], 5, 4, 22, 24);
+        box(Salt[3], 4, 5, 24, 19);
+        box(Salt[4], 5, 6, 6, 17);
+        box(Salt[4], 19, 6, 4, 17);
+        box(Salt[1], 4, 23, 24, 2);
+        box(Salt[3], 6, 25, 20, 2);
+        box(Salt[4], 5, 4, 21, 1);
+        box(Blue[1], 3, 9, 26, 12);
+        box(Blue[0], 3, 10, 26, 10);
+        box(Blue[1], 5, 10, 4, 10);
+        box(Blue[1], 24, 10, 3, 10);
+        for (let i = 4; i < 28; i += 3) {
+          dot(Sun[3], i, 8);
+          dot(Sun[3], i, 21);
+          box(Salt[3], i, 27, 1, 1 + (i % 2));
+        }
+        const gold = Sun[4];
+        line(gold, 15, 10, 17, 10, 17, 12, 15, 12, 15, 10);
+        line(gold, 16, 13, 16, 19);
+        line(gold, 13, 14, 19, 14);
+        line(gold, 11, 16, 13, 18, 16, 19, 19, 18, 21, 16);
+        line(gold, 11, 17, 11, 15, 13, 16);
+        line(gold, 21, 17, 21, 15, 19, 16);
+        line(Sun[3], 15, 19, 17, 19);
+        line(glint, 15, 10, 16, 10);
+      });
+    },
     handlamp() {
       loop(16, 10, Tar, 8, 8);
       layer(() => {
@@ -4863,5 +4899,61 @@ const Icons = (() => {
     ctx.drawImage(sprite(source, colour).canvas, x, y, 32 * scale, 32 * scale);
     ctx.imageSmoothingEnabled = old;
   }
-  return { url, draw };
+  // Four small cels on a single strip. Cache by the same artwork as the
+  // item icon so a long-lived pack never accumulates per-serial canvases.
+  function grip(right, o) {
+    const source = sprite(o ? (o.lit ? 'litTorch' : o) : 'leftHand');
+    const key = right ? 'rightGrip' : 'leftGrip';
+    if (source[key]) return source[key];
+    const strip = document.createElement('canvas');
+    strip.width = 128;
+    strip.height = 32;
+    const c = strip.getContext('2d');
+    c.imageSmoothingEnabled = false;
+    const paint = () => {
+      for (let i = 0; i < pixels.length; i++) {
+        if (!pixels[i]) continue;
+        c.fillStyle = pixels[i];
+        c.fillRect(i % 32, i >> 5, 1, 1);
+      }
+    };
+    for (let flex = 0; flex < 4; flex++) {
+      c.save();
+      c.translate(flex * 32 + (right ? 32 : 0), 0);
+      if (right) c.scale(-1, 1);
+      pixels = new Array(1024);
+      drawings.leftHand(flex, !!o);
+      paint();
+      if (o) {
+        // Turn the hand, but keep writing and tools on the same side.
+        c.save();
+        if (right) {
+          c.translate(32, 0);
+          c.scale(-1, 1);
+        }
+        c.drawImage(source.canvas, 4, 1 + Math.round(flex / 3), 24, 24);
+        c.restore();
+        pixels = new Array(1024);
+        layer(() => {
+          const tuck = Math.round(flex * 0.65);
+          poly(Wood[1], 18, 20, 23 - tuck, 14, 25, 13, 26, 16, 23, 21, 20, 22);
+          poly(Wood[3], 18, 19, 23 - tuck, 13, 25, 13, 25, 15, 20, 21);
+          line(Wood[4], 18, 19, 23 - tuck, 13);
+          for (let j = 0; j < 3; j++) {
+            const x = 6 + j,
+              y = 12 + j * 3;
+            box(Wood[1], x, y, 4 + tuck, 3);
+            box(Wood[3], x, y, 4 + tuck, 2);
+            dot(Salt[3], x + 2 + tuck, y);
+          }
+        });
+        paint();
+      }
+      pixels = null;
+      c.restore();
+    }
+    source[key] = strip.toDataURL();
+    return source[key];
+  }
+  return { url, draw, grip };
 })();

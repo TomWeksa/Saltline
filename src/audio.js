@@ -193,7 +193,27 @@ const Sound = (() => {
       });
     return bed;
   }
+  const fieldTakes = new Map();
+  function cue(name, t, volume, pan = 0) {
+    const buffer = fieldTakes.get(name);
+    if (!buffer) return;
+    const sample = unit(ctx.createBufferSource(), gain(volume, place(fx, pan, 0.12)));
+    sample.buffer = buffer;
+    sample.playbackRate.value = between(0.92, 1.05);
+    sample.start(t);
+  }
+  let nextThunder = 0;
+  function thunder(t) {
+    if (t < nextThunder || !fieldTakes.has('thunder')) return;
+    nextThunder = t + between(17, 37);
+    cue('thunder', t, view.mode === 'camp' ? 0.32 : 0.65, between(-0.35, 0.35));
+  }
   function atmosphere() {
+    for (const [name, data] of Object.entries(FieldAudio))
+      recording(data)
+        .then((buffer) => fieldTakes.set(name, buffer))
+        .catch(() => {});
+
     weatherBeds = {
       patter: fieldRecording(WeatherAudio.rain),
       reeds: fieldRecording(WeatherAudio.gale),
@@ -218,8 +238,8 @@ const Sound = (() => {
     const air = weatherBeds;
     const aim = (param, target, time) => param.setTargetAtTime(target, t, time);
     const focus = mode === 'title' || mode === 'credits' ? 0 : mode === 'map' ? 0.5 : 1;
-    const downpour = rain ? (storm ? 0.92 : 0.62) : 0;
-    const breeze = storm ? 0.78 : weather === 'snow' ? 0.52 : rain ? 0.28 : fog ? 0.055 : 0.115;
+    const downpour = rain ? (storm ? 1.13 : 0.84) : 0;
+    const breeze = storm ? 0.94 : weather === 'snow' ? 0.67 : rain ? 0.38 : fog ? 0.055 : 0.15;
     const windCover = outside ? 1 : enclosed ? 0.1 : underRoof ? 0.25 : view.windbreak ? 0.28 : 0.53;
     aim(
       air.patter.amp.gain,
@@ -264,7 +284,8 @@ const Sound = (() => {
       }
       if (rand() < 0.31) plate(fx, t + beat * 0.41, between(390, 645), 0.009, 0.65, pan);
     }
-    if (storm && rand() < 0.18) {
+    if (storm) thunder(t);
+    if (storm && !fieldTakes.has('thunder') && rand() < 0.18) {
       const crack = place(fx, between(-0.5, 0.5), 1);
       scrape(crack, t, 190, 0.74, 0.26, 0.14, 5.1, 48);
       scrape(crack, t + 0.4, 67, 0.7, 0.38, 0.95, 6.6);
@@ -666,6 +687,10 @@ const Sound = (() => {
         detent(t, false, 0.73);
         note(fx.dry, t + 0.056, felt, 243, 0.057, 0.006, 0.235, 187, 0.105);
         break;
+      case 'hound':
+      case 'boar':
+        cue(name, t, 0.52, between(-0.42, 0.42));
+        break;
       case 'hurt':
         note(fx.dry, t, reed, 124, 0.186, 0.008, 0.69, 46, 0.26);
         scrape(fx.dry, t, 245, 0.71, 0.325, 0.007, 0.49, 88);
@@ -721,6 +746,8 @@ const Sound = (() => {
   let timer;
   const last = new Map();
   const spacing = {
+    hound: 3.8,
+    boar: 3.5,
     warn: 0.81,
     travel: 0.68,
     pack: 0.21,

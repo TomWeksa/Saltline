@@ -98,6 +98,7 @@ class World {
     // from the command or a display name that could change on reconnect.
     s.survivorId = id;
     s.contacts ??= {};
+    delete s.skills;
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};

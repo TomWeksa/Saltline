@@ -70,6 +70,19 @@ class Wardrobe {
     g.emit('pack');
     return true;
   }
+  // Bind both sides of a rack exchange to the pieces the player saw.
+  // A missing garment or a different layer on the player cancels the swap.
+  exchange(n, rack, expected) {
+    const g = this.g,
+      fresh = new Wardrobe(g, rack);
+    const piece = fresh.pieces.get(n);
+    if (fresh.stores.get(rack)?.k !== 'clothesRack' || piece?.p !== rack)
+      return g.fail('That garment is no longer on this rack.');
+    const slot = Stock.defs[piece.o.i].slot;
+    if ((g.equipped(slot)?.n ?? 0) !== expected)
+      return g.fail('Your clothes have changed. Check the swap again.');
+    return fresh.wear({ ...fresh.current(), [slot]: Wardrobe.ref(piece.o) }, rack);
+  }
   destination(set) {
     if (this.stores.has(this.open)) return this.open;
     for (const k of Wardrobe.slots) {
@@ -91,6 +104,10 @@ class Wardrobe {
     );
     for (const { o, p } of incoming)
       if (p === -1) for (const b of g.parents(o)) free.set(b, free.get(b) + Stock.volumeOf(o));
+    // A hand holding a bag can accept pieces inside that bag. The hand
+    // itself can only take a new item if its current one is being worn.
+    const dressing = new Set(incoming.map(({ o }) => o.n));
+    const occupied = new Set(bags.filter((b) => b.hand && g.contents(b).some((o) => !dressing.has(o.n))));
     const paths = bags.map((b) => [b, ...g.parents(b)]);
     const sorted = [...outgoing].sort((a, b) => Stock.volumeOf(b) - Stock.volumeOf(a));
     const destinations = new Map();
@@ -99,12 +116,14 @@ class Wardrobe {
       const o = sorted[index],
         size = Stock.volumeOf(o);
       for (const path of paths) {
-        if (path.some((b) => free.get(b) < size)) continue;
+        if (occupied.has(path[0]) || path.some((b) => free.get(b) < size)) continue;
+        if (path[0].hand) occupied.add(path[0]);
         for (const b of path) free.set(b, free.get(b) - size);
         if (fit(index + 1)) {
           destinations.set(o.n, path[0]);
           return true;
         }
+        occupied.delete(path[0]);
         for (const b of path) free.set(b, free.get(b) + size);
       }
       return false;
@@ -148,6 +167,14 @@ class Wardrobe {
       }
     }
     const storage = this.stores.get(destination);
+    const fromRack = result.incoming.filter((piece) => this.stores.get(piece.p)?.k === 'clothesRack');
+    if (storage?.k === 'clothesRack' || fromRack.length) {
+      const layers = new Set(
+        [...result.outgoing, ...result.incoming.map((piece) => piece.o)].map((o) => Stock.defs[o.i].slot)
+      );
+      if (layers.size > 1 || fromRack.some((piece) => piece.p !== destination))
+        return fail('Swap one garment at a time on the rack.');
+    }
     if (storage?.k === 'clothesRack') {
       const removed = result.incoming.filter((piece) => piece.p === destination).length;
       result.hanging = storage.items.length - removed + result.outgoing.length;
@@ -173,13 +200,18 @@ class Wardrobe {
     const changed = new Set();
     const storage = fresh.stores.get(plan.destination);
     if (storage) g.freshen(storage);
+    const peg =
+      storage?.k === 'clothesRack' && plan.incoming[0]?.p === plan.destination
+        ? storage.items.indexOf(plan.incoming[0].o)
+        : -1;
     for (const o of plan.outgoing) {
       delete g.s.kit[Stock.defs[o.i].slot];
       if (storage) {
         g.s.bag.splice(g.s.bag.indexOf(o), 1);
         delete o.bagId;
         if (storage.pool) o.deposited = true;
-        storage.items.push(o);
+        if (peg >= 0) storage.items.splice(peg, 0, o);
+        else storage.items.push(o);
         changed.add(plan.destination);
       } else o.bagId = plan.bags.get(o.n).n;
     }

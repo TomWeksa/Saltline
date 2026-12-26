@@ -9,7 +9,7 @@ const Exchange = (() => {
       ['herb', 2, 'cell', 1],
       ['scrap', 3, 'wire', 3],
       ['jerky', 1, 'seeds', 4],
-      ['coil', 1, 'radio', 1],
+      ['coil', 1, 'circuit', 1],
     ],
     [
       ['wood', 2, 'glass', 3],
@@ -69,7 +69,21 @@ const Exchange = (() => {
     ['wax', 2, 'accumulator', 1],
     ['ration', 2, 'dynamo', 1],
   ];
-  return { goods, rare };
+  const basics = [
+    ['wood', 'cord'],
+    ['scrap', 'wire'],
+    ['cloth', 'bandage'],
+    ['berries', 'water'],
+    ['fish', 'bait'],
+    ['herb', 'biscuit'],
+    ['nails', 'scrap'],
+    ['charcoal', 'cloth'],
+    ['rope', 'tape'],
+    ['plank', 'oil'],
+    ['glass', 'hook'],
+    ['potato', 'seeds'],
+  ];
+  return { goods, rare, basics };
 })();
 Object.assign(Journey.prototype, {
   merchant(z) {
@@ -85,7 +99,7 @@ Object.assign(Journey.prototype, {
       (_, i) => pool[(cycle + i + ((s.seed + z) % pool.length)) % pool.length]
     );
     if (s.standing[z] >= 4) goods.push(Exchange.rare[z]);
-    return goods.map(([i, n, a, m], j) => ({
+    const market = goods.map(([i, n, a, m], j) => ({
       i,
       n,
       a,
@@ -93,17 +107,31 @@ Object.assign(Journey.prototype, {
       left: (j === 4 ? 1 : 2) - ((s.barter[z]?.cycle === cycle ? s.barter[z].count[j] : 0) || 0),
       cycle,
     }));
+    // Keep keys stable when the fourth trade unlocks the special offer.
+    return [
+      ...market.map((o, key) => ({ ...o, key })),
+      ...Exchange.basics.map(([i, a], j) => ({
+        key: 5 + j,
+        basic: true,
+        i,
+        n: 2,
+        a,
+        m: 1,
+        left: Infinity,
+        cycle,
+      })),
+    ];
   },
   barter(z, j) {
     if (Coast.range(this.s.p, this.world.marks[z * 4 + 2]) > 1) return false;
-    const deal = this.offers(z)[j],
+    const deal = this.offers(z).find((o) => o.key === j),
       s = this.s;
     if (!deal || deal.left <= 0) return false;
     const pay = this.ingredients({ [deal.i]: deal.n });
     if (!pay) return this.fail('Missing trade goods.');
     pay.forEach((o) => this.remove(o));
     if (s.barter[z]?.cycle !== deal.cycle) s.barter[z] = { cycle: deal.cycle, count: [0, 0, 0, 0, 0] };
-    s.barter[z].count[j]++;
+    if (!deal.basic) s.barter[z].count[j]++;
     s.standing[z]++;
     for (let n = 0; n < deal.m; n++)
       this.give(
@@ -238,7 +266,7 @@ Object.assign(Journey.prototype, {
   handsetRange() {
     const set = this.radio();
     if (!(set?.battery > 0)) return 0;
-    const base = Math.floor(40 + 30 * Stock.quality(set) + this.tier('radio') * 3);
+    const base = Math.floor(40 + 30 * Stock.quality(set));
     return base + (set.special === 'power' ? 25 : 0) + (this.terminal()?.special === 'net' ? 20 : 0);
   },
   // A handset can finish a route but cannot relay it. Check the final hop
@@ -305,7 +333,6 @@ Object.assign(Journey.prototype, {
     r.battery = Math.round((r.battery - cost) * 100) / 100;
     this.wear(r, 0.13);
     this.advance(2, 'radio');
-    this.gain('radio', 2);
   },
   packet(channel, key, body = '', parent = null) {
     const r = this.radio(),

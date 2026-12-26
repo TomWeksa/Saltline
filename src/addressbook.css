@@ -1,0 +1,346 @@
+/* A repaired leather cover, brass rings and one index tab per signature. */
+.panel.addressbook {
+  --pen: #293838;
+  --red: #963b27;
+  --paper: #e6d7ad;
+  width: min(96vw, 706px);
+  height: min(95dvh, 830px);
+  max-height: calc(100dvh - 24px);
+  isolation: isolate;
+  padding: clamp(13px, 2.2vw, 22px);
+  background:
+    radial-gradient(ellipse at 0 100%, #deb36d5e, transparent 14%),
+    radial-gradient(ellipse at 95% 3%, #f3c68038, transparent 24%),
+    repeating-linear-gradient(130deg, #290e0609 0 3px, #ffe8a009 4px 5px),
+    linear-gradient(105deg, #51372a, #342219 57%, #533727);
+  border: 2px solid #28190f;
+  border-radius: 12px 21px 18px 11px;
+  box-shadow:
+    0 14px 64px #030905b5,
+    inset 0 0 13px #160904aa,
+    inset 0 0 0 2px #b378473d;
+}
+.addressbook::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 9px 16px 14px 8px;
+  border: 1px dashed #d1a975a1;
+  pointer-events: none;
+}
+.addressbook > header {
+  flex: none;
+  margin-bottom: 10px;
+  color: #fbdfaf;
+}
+.addressbook > header h2 {
+  font-size: clamp(24px, 5.6vw, 38px);
+  letter-spacing: -0.01em;
+}
+.addressbook > header img {
+  width: 42px;
+  height: 42px;
+}
+.addressbook > header .tag {
+  margin-bottom: 3px;
+  color: #e9be8b;
+}
+.addressbook > .row {
+  flex: none;
+  margin-top: 13px;
+}
+.address-leaves {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding-left: 16px;
+  display: flex;
+}
+.address-page {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.address-rings {
+  position: absolute;
+  inset: 62px auto 26px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 1;
+}
+.address-rings i {
+  width: 33px;
+  height: 8px;
+  border-radius: 5px;
+  border: 1px solid #372a20;
+  background: linear-gradient(#967a48, #f7e7b3 28%, #bc9e6a 58%, #675132);
+  box-shadow: 0 3px 2px #45322070;
+}
+.address-rings i:after {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: -3px 0 0 auto;
+  border-radius: 50%;
+  background: #473621;
+  box-shadow: 1px -1px 1px #b2915e;
+  position: relative;
+  z-index: -1;
+}
+.address-page nav {
+  flex: none;
+  display: flex;
+  gap: 3px;
+  overflow: auto;
+  margin: 0 6px;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+.addressbook .address-tab {
+  min-width: fit-content;
+  flex: 1;
+  min-height: 43px;
+  padding: 8px 10px;
+  font:
+    bold 16px Barlow,
+    sans-serif;
+  color: #212f31;
+  background: #bcaf87;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  box-shadow: inset 0 -5px 5px #392c2066;
+}
+.address-tab:nth-child(3n + 1) {
+  background: #d8a283;
+}
+.address-tab:nth-child(3n) {
+  background: #94b6a1;
+}
+.addressbook .address-tab.current {
+  background: var(--paper);
+  box-shadow: inset 0 3px var(--red);
+}
+.address-sheet.scroll {
+  flex: 1;
+  padding: clamp(15px, 3.2vw, 24px) clamp(12px, 3vw, 24px) 20px clamp(30px, 5vw, 44px);
+  background:
+    linear-gradient(to right, #705d423d, transparent 40px),
+    linear-gradient(90deg, transparent 22px, #a041353d 22px 23px, transparent 23px),
+    repeating-linear-gradient(transparent 0 24px, #45665424 24px 25px),
+    linear-gradient(102deg, var(--paper), #f5ebd0 64%, #decea6);
+  border-radius: 3px 5px 9px 2px;
+  color: var(--pen);
+  font:
+    18px/1.32 Barlow,
+    sans-serif;
+  box-shadow:
+    0 2px #977c52,
+    0 4px #dac38b,
+    0 6px #4d331e,
+    2px 6px 10px #1a0d0699;
+  overflow-wrap: anywhere;
+  scrollbar-color: #826746 transparent;
+  scrollbar-width: thin;
+}
+.address-sheet h3 {
+  color: #213d45;
+  font:
+    italic bold clamp(23px, 4.5vw, 36px) / 1.08 Georgia,
+    serif;
+  margin: 0 0 6px;
+  text-transform: none;
+  letter-spacing: -0.025em;
+}
+.address-sheet small,
+.address-sheet p,
+.address-sheet li {
+  color: #3a483d;
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 4px 0;
+  display: block;
+}
+.address-sheet b,
+.address-sheet strong {
+  color: var(--pen);
+}
+.address-sheet h4,
+.address-writing label {
+  color: var(--red);
+  font:
+    bold 15px/1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  margin: 12px 0 5px;
+}
+.address-sheet ul {
+  padding: 0;
+  margin: 0 0 6px;
+}
+.address-top {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3.6vw, 24px);
+  margin: 5px 0 16px;
+}
+.address-top figure {
+  position: relative;
+  flex: none;
+  transform: rotate(-4deg);
+  margin: 0;
+  padding: 5px;
+  color: #665842;
+  background: #fff6df;
+  font:
+    italic 15px Georgia,
+    serif;
+  text-align: center;
+  box-shadow: 1px 2px 4px #3c271878;
+}
+.address-top figure::before {
+  content: '';
+  position: absolute;
+  background: #c3aa68a1;
+  width: 50%;
+  height: 15px;
+  top: -7px;
+  right: 22%;
+  transform: rotate(9deg);
+}
+.address-top canvas {
+  image-rendering: pixelated;
+  display: block;
+  width: clamp(65px, 14vw, 110px);
+  height: auto;
+  margin-bottom: 4px;
+}
+.address-stamp {
+  display: inline-block;
+  color: var(--red);
+  transform: rotate(-3deg);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  padding: 1px 6px;
+  font:
+    bold 13px Barlow,
+    sans-serif;
+}
+.address-route {
+  border-block: 1px solid #88654c69;
+  padding: 8px 0;
+  display: flow-root;
+}
+.address-sheet button {
+  min-height: 44px;
+  white-space: nowrap;
+  background: #344d49;
+  color: #f7eacf;
+  padding: 8px 13px;
+  border-radius: 4px;
+  border-color: #1c3532;
+}
+.address-sheet button:hover {
+  background: #21625c;
+  color: white;
+}
+.address-route button {
+  float: right;
+  margin-left: 10px;
+}
+.address-rows {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+  margin-bottom: 10px;
+}
+.address-sheet .address-rating {
+  letter-spacing: 0.18em;
+  color: var(--red);
+}
+.address-writing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 11px 0 4px;
+}
+.address-writing label {
+  margin: 0;
+}
+.address-status {
+  color: #3c5947;
+  font-size: 14px;
+  margin-left: auto;
+}
+.address-sheet textarea {
+  color: #24435b;
+  width: 100%;
+  resize: vertical;
+  padding: 4px 9px;
+  min-height: 82px;
+  background: repeating-linear-gradient(#f4e8c89e 0 24px, #45665437 24px 25px);
+  border: 1px solid #8d724761;
+  border-radius: 2px;
+  font:
+    italic 17px/25px Georgia,
+    serif;
+}
+.address-empty {
+  max-width: 380px;
+  margin: 44px auto;
+  text-align: center;
+}
+.address-empty img {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 18px;
+}
+.address-empty p {
+  margin: 14px 0;
+}
+@media (max-width: 500px) {
+  .address-rows {
+    display: block;
+  }
+  .address-page nav {
+    flex-wrap: wrap;
+  }
+  .address-tab {
+    flex-basis: 29% !important;
+  }
+  .address-sheet.scroll {
+    font-size: 16px;
+    scrollbar-gutter: auto;
+  }
+  .address-writing {
+    flex-wrap: wrap;
+  }
+  .address-writing button {
+    padding: 7px;
+  }
+}
+@media (max-height: 500px) {
+  .addressbook > header img,
+  .addressbook > header .tag,
+  .addressbook > .row {
+    display: none;
+  }
+  .addressbook > header {
+    margin-bottom: 4px;
+  }
+  .addressbook > header h2 {
+    font-size: 21px;
+  }
+  .address-page nav {
+    flex-wrap: nowrap;
+  }
+  .address-rings {
+    inset: 49px auto 15px 0;
+  }
+}

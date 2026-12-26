@@ -94,7 +94,6 @@ function validate(value) {
         Array.isArray(p.bag) &&
         p.bag.every((o) => record(o) && index(o.n) && typeof o.i === 'string') &&
         record(p.kit) &&
-        record(p.skills) &&
         record(p.coast) &&
         record(p.archive) &&
         record(p.restorations) &&

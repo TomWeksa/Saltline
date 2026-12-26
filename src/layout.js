@@ -55,6 +55,7 @@ function layoutHeading() {
   return btn('layout', svg('shift') + 'Move furniture' + key('G'), 'layout-link');
 }
 function placementName() {
+  if (CoastLife.placing(building)) return defs[building].name;
   return building === 'relocate' ? G.fixtureName(S.haul.object) : structures[building][0];
 }
 
@@ -103,11 +104,7 @@ function layoutPanel(preferred) {
     p == null ? text('Move closer to a building, a piece of furniture or a work station.') : layoutDetail(p);
   show(
     'layout',
-    heading(
-      'Move furniture',
-      (lot?.label || G.location()) + ' · ' + list.length + ' nearby',
-      'toolkit'
-    ) +
+    heading('Move furniture', (lot?.label || G.location()) + ' · ' + list.length + ' nearby', 'toolkit') +
       banner +
       split(rows || text('No furniture in reach.'), detail) +
       row(btn('build', 'Build new'), lot ? btn('base', 'Building projects') : '', btn('close', 'Back')),
@@ -141,7 +138,8 @@ function layoutDetail(p) {
       ? heatDuration(G.fireRemaining(p)) +
         ' of fuel. The fire burns down in transit and warms its surroundings once set down.'
       : 'Cold. Set down and add driftwood or charcoal to relight.';
-  else if (f.built) description = f.up ? Stock.improvements[f.k][2] : structures[f.k][3];
+  else if (f.up) description = Stock.improvements[G.fittingKind(f)][2];
+  else if (f.built) description = structures[f.k][3];
   else if (Stock.cabinets.includes(f.k))
     description =
       'After placement, use these supplies within four tiles or anywhere inside the same claimed building.' +
@@ -150,7 +148,7 @@ function layoutDetail(p) {
   else if (f.action === 'bed' && G.homeBunk(p))
     description = 'Your return point will follow this bunk when you place it.';
   const hint =
-    'Walk with the piece and its contents. Choose Place or press G and pick clear explored ground. Mae walks it there. Dragging adds one minute per tile.';
+    'Walk with the piece and its contents. Choose Place or press G and pick clear explored ground. Mae walks it there. Dragging costs one extra energy and one extra minute per tile.';
   const survey = lot
     ? '<div class="layout-plan"><canvas id="floor-plan" width="232" height="108"></canvas>' +
       '<div>' +
@@ -165,6 +163,16 @@ function layoutDetail(p) {
     generator && !block
       ? section('Repair generator', needs(Stock.generatorRepair)) +
         row(btn('restoregen:' + p, 'Repair · 30 min', '', !G.ingredients(Stock.generatorRepair)))
+      : '';
+  const upgrade = Stock.improvements[G.fittingKind(f)];
+  const improvement =
+    upgrade && canUse && !G.upgradeBlock(p)
+      ? section(
+          'Upgrade to ' + upgrade[0],
+          text(upgrade[2]) +
+            needs(upgrade[1]) +
+            row(btn('improve:' + p, 'Upgrade · 45 min', '', !G.ingredients(upgrade[1])))
+        )
       : '';
   const strip = canUse && !loaded && f.decor && Stock.fittings[f.k];
   let controls = '';
@@ -199,6 +207,7 @@ function layoutDetail(p) {
     (f.built && !grid && !loaded ? line('Status', G.status(p)) : '') +
     (canUse && !block ? text(hint) + line('Set down', '6 min') : '') +
     repairs +
+    improvement +
     '</div><div class="foot">' +
     (block ? '<p class="warn">' + block + '</p>' : '') +
     (controls ? row(controls) : '') +
@@ -236,6 +245,7 @@ function unload() {
 function placeFixture(p) {
   if (!Number.isInteger(p) || p < 0 || p >= G.world.ground.length) return;
   if (!G.visible(p)) return note('Explore this ground before placing.', 'warn');
+  if (CoastLife.placing(building)) return CoastLife.place(p);
   if (building !== 'relocate') return Work.build(building, p, buildingLot, buildingParts);
   if (range(S.p, p) > 1) return carryTo(p);
   if (Coop.active)

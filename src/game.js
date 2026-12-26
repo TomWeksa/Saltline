@@ -247,6 +247,7 @@ function effect(k, msg) {
   if (msg) note(msg, k);
 }
 function stop() {
+  Trail.abandon();
   TouchWorld.stopPad();
   if (cam) cam.dropTarget = null;
   held = [];
@@ -479,7 +480,7 @@ function guide() {
   const a = [
     [
       'Life on the Wash',
-      'Press Y for your fieldbook. O opens the coast and U opens restoration projects. Explore near the strand at low water, follow leads from old letters and keep a personal record. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
+      'Press Y for your fieldbook. O opens the tide table and U opens restoration projects. Explore near the strand at low water, follow leads from old letters and keep a personal record. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
     ],
     [
       'Explore',
@@ -487,15 +488,15 @@ function guide() {
     ],
     [
       'Telling the time',
-      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display below the weather to open the newest unread message.',
+      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a waterproof wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display below the weather to open the newest unread message.',
     ],
     [
       'Change clothes',
-      'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. Build a clothes rack to display four pieces and air them under cover. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
+      'Press T or choose Clothes in Inventory. Tap a layer to replace or remove it. Choose where to put the old clothes, then confirm the change. Hang four pieces on a rack. Swap one for a worn garment on the same peg. The blue droplet fills as clothing gets wet. Heat speeds up drying. The cottage luggage northeast of Home Quay has a cardigan and socks. You can also make them by hand.',
     ],
     [
       'Material qualities',
-      'Look for the gold words beside a find. Fluffy yarn gives a cardigan more insulation. A strong cord can add room to a pack. Choose components in Craft or Build to compare real pieces from your bags and nearby storage. Ordinary materials go first. Protect a favourite to guarantee it stays put. Matching qualities carry through processing. The same quality only counts once in a batch.',
+      'Look for the gold words beside a find. Fluffy yarn gives a cardigan more insulation. A strong cord can add room to a pack. Choose components in Craft to compare real pieces from your bags and nearby storage. Ordinary materials go first. Protect a favourite to guarantee it stays put. Matching qualities carry through processing. The same quality only counts once in a batch.',
     ],
     [
       'Carry and loot',
@@ -503,7 +504,7 @@ function guide() {
     ],
     [
       'Where to put things',
-      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L. A waterproof coat covers your pockets in rain and waders protect them in the shallows. Each hand holds 4 L and leaves its contents exposed. Your active weapon takes space in a hand. Select Move to change where an item goes.',
+      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L. A waterproof coat covers your pockets in rain and waders protect them in the shallows. Each hand holds one item up to 4 L, exposed to the weather. Your active weapon takes space in a hand. Select Move to change where an item goes.',
     ],
     [
       'Packing bags',
@@ -543,15 +544,19 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap it to switch to the mini map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to check each layer’s condition, warmth and wetness or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
       'Equip a frying pan, ring spanner or bat from your pack. Open Craft and select Arms to compare damage, reach, energy and noise. A staff can strike from two squares away. A catapult uses pellets. Search workshops for parts or strip furniture with a boarding axe or wrecking bar.',
     ],
     [
+      'Cooking for the journey',
+      'Smoke a catch or brew a drink at a fire. A reusable pan or stoneware pot lets you cook meat, fish, stews and porridge. Choose ingredients inside one recipe. Check the preview for the bonus. Only the latest bonus lasts until sleep. Snacks, water, first aid and a short rest leave it in place.',
+    ],
+    [
       'Live off the shore',
-      'Try F at the water. Carry a rod and dig worms for bait. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health.',
+      'Look for wrack, parcels and tidal pools on the map. Approach one to search it. Press F for your fishing kit, or cast at the water with a rod and bait. Set a crab pot on highlighted water and bait it before high tide. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health.',
     ],
     [
       'Claim a building',
@@ -559,7 +564,7 @@ function guide() {
     ],
     [
       'Furnish your base',
-      'C opens crafting. Better stock yields better tools. Work within three squares of the station. In a building, press L to see repairs, fittings and upgrades together. Choose a fitting and select a highlighted tile. B also builds outside. Use materials from storage within four tiles or anywhere inside your current base. Each recipe shows which supplies it will use. Skip or Esc shortens the work scene. The materials and game time are spent when you confirm. Set home beside a bunk. Interact with structures to upgrade them. Strip furniture with a wrecking bar or axe.',
+      'C opens Craft. Use the Structures filter for building work. Select a linked tool or ingredient to see its plan, then Back to return. Better stock yields better tools. Work within three squares of the station. In a building, press L to see repairs, fittings and upgrades together. Choose a fitting and select a highlighted tile. B opens the same list filtered to Structures. Use materials from storage within four tiles or anywhere inside your current base. Each recipe shows which supplies it will use. Skip or Esc shortens the work scene. The materials and game time are spent when you confirm. Set home beside a bunk. Interact with structures to upgrade them. Strip furniture with a wrecking bar or axe.',
     ],
     [
       'Farming and trapping',
@@ -637,6 +642,7 @@ function bar(k, ic, title, colour) {
       : '';
   return (
     '<div class="bar' +
+    (n <= 20 ? ' low-need' : '') +
     (tired ? ' fever' : limit ? ' ill-health' : '') +
     '" style="--meter:' +
     (n > 20 ? colour : '#ff5943') +
@@ -653,11 +659,18 @@ function bar(k, ic, title, colour) {
     '<i><u style="width:' +
     n +
     '%"></u></i><span>' +
+    (n <= 20
+      ? '<b>' +
+        ({ hp: 'Injured', energy: 'Tired', water: 'Thirsty', hunger: 'Hungry', heat: 'Cold' }[k] || 'Low') +
+        '</b> '
+      : '') +
     n +
     '</span></div>'
   );
 }
 function actionTarget() {
+  const wanted = Trail.arrived();
+  if (wanted != null) return wanted;
   const b = nearest();
   if (b && range(S.p, b.p) <= 1 && b.type !== 'hare') return b.p;
   const f = G.nearby(1).filter(
@@ -670,6 +683,7 @@ function actionTarget() {
     f.find(([p]) => p === S.p + Coast.directions[S.dir])?.[0] ??
     f.find(([, a]) => !a.items || a.items.length)?.[0] ??
     f[0]?.[0] ??
+    CoastLife.nearest(G) ??
     -1
   );
 }
@@ -681,6 +695,7 @@ function nearest() {
 }
 function paintHud() {
   if (mode !== 'play') return;
+  Trail.observe();
   const load = G.load(),
     target = actionTarget(),
     d = G.site;
@@ -698,6 +713,7 @@ function paintHud() {
     load.ratio > 1 ? 'Overloaded' : '',
     S.stealth ? 'Quiet' : '',
     G.threat ? 'Danger' : '',
+    S.meal && Meals.bonuses[S.meal] ? Meals.bonuses[S.meal][0] + ' · Until sleep' : '',
   ].filter(Boolean);
   $('#status').innerHTML =
     btn(
@@ -739,7 +755,7 @@ function paintHud() {
     ['attack', torch ? 'litTorch' : G.equipped('hand')?.i || 'club', 'Space', 'Attack'],
     ['pack', 'pack', 'I', 'Items'],
     ['craft', 'toolkit', 'C', 'Craft'],
-    ['build', 'axe', 'B', 'Build'],
+    ['shore', 'rod', 'F', CoastLife.ready(G) ? 'Fish' : 'Fishing kit'],
     ...(workshop && !workshop.owner ? [['base', 'house', 'L', 'Base']] : []),
     ['map', 'chart', 'M', 'Map'],
     ['book', 'log', 'J', 'Journal'],
@@ -782,19 +798,25 @@ function paintHud() {
             'use haul-action'
           )
         : target >= 0
-          ? btn('act:' + target, key('E') + namedContainer(Paint.here(G, target), G.get(target)), 'use')
-          : '';
+          ? btn(
+              'act:' + target,
+              key('E') + (CoastLife.label(G, target) || namedContainer(Paint.here(G, target), G.get(target))),
+              'use'
+            )
+          : CoastLife.prompt(G);
   const first = G.get(G.world.start - W - 1);
   $('#guide').innerHTML = building
-    ? buildingLot
-      ? 'Choose a highlighted space inside ' + buildingLot.label
-      : building === 'relocate'
-        ? 'Choose a clear explored tile · 6 min to place. Cancel to keep dragging.'
-        : 'Choose an empty square beside you'
+    ? CoastLife.placing(building)
+      ? 'Choose highlighted tidal water'
+      : buildingLot
+        ? 'Choose a highlighted space inside ' + buildingLot.label
+        : building === 'relocate'
+          ? 'Choose a clear explored tile · 6 min to place. Cancel to keep dragging.'
+          : 'Choose an empty square beside you'
     : G.threat
       ? 'Space to strike · X to sneak'
       : S.haul
-        ? 'Dragging · +1 min per tile · G to place'
+        ? 'Dragging · 1 extra energy per tile · G to place'
         : first?.first && !first.items && G.site === 2 && S.steps < 12
           ? 'Search the chest beside the fire'
           : S.crafted === 0 && S.steps < 16
@@ -802,8 +824,11 @@ function paintHud() {
             : '';
   if (TouchWorld.active()) {
     const guide = $('#guide');
-    if (building) guide.textContent = 'Tap a site to preview, then confirm placement.';
-    else if (S.haul) guide.textContent = 'Tap Place to set down your load.';
+    if (building)
+      guide.textContent = CoastLife.placing(building)
+        ? 'Tap highlighted water to preview, then confirm.'
+        : 'Tap a site to preview, then confirm placement.';
+    else if (S.haul) guide.textContent = '1 extra energy per tile · Tap Place to set down.';
     else if (G.threat) guide.textContent = 'Tap Attack to strike a nearby threat.';
     else if (S.steps < 8) guide.textContent = 'Hold to inspect · Double-tap to walk';
   }
@@ -836,6 +861,7 @@ function paintHud() {
             )
           : '';
   $('#hint').innerHTML =
+    Trail.button() +
     signs +
     (a == null
       ? ''
@@ -860,7 +886,11 @@ function play() {
   show('play');
   cam.build = building;
   G.recordSurvey();
-  cam.buildTiles = building ? G.buildSites(buildingLot).filter((p) => G.visible(p)) : [];
+  cam.buildTiles = CoastLife.placing(building)
+    ? CoastLife.sites(G, building)
+    : building
+      ? G.buildSites(buildingLot).filter((p) => G.visible(p))
+      : [];
   cam.draw(tick, opts.markers, route, opts.reduce);
   paintHud();
   queueSave();
@@ -981,8 +1011,7 @@ function strength(o) {
     list.push(line('Illness risk', o.d <= 0 ? '100%' : pct(d.risk)));
   return list.join('');
 }
-const cond = (o) =>
-  o.d < 1 ? 'Ruined' : o.d < 30 ? 'Worn' : o.q > 100 ? 'Fine' : o.q < 75 ? 'Rough' : 'Standard';
+const cond = (o) => ItemStatus.condition(o);
 function itemDesc(o, f = null) {
   const a = defs[o.i],
     m = materials[a.material];
@@ -993,7 +1022,7 @@ function itemDesc(o, f = null) {
     '>' +
     picture(o.lit ? 'litTorch' : o) +
     '<div>' +
-    tag((o.d <= 0 && a.hours ? 'Spoiled' : cond(o)) + '  /  ' + (a.slot || a.cat)) +
+    tag(cond(o) + '  /  ' + (a.slot || a.cat)) +
     '<h3>' +
     itemName(o, f?.items) +
     '</h3></div></div>' +
@@ -1004,9 +1033,17 @@ function itemDesc(o, f = null) {
     (a.burn && !f && !o.lit && G.ignitionError(o)
       ? '<p class="ignition">' + G.ignitionError(o) + '</p>'
       : '') +
-    text(a.desc) +
+    text(
+      o.dish
+        ? o.i === 'tea'
+          ? 'Brewed over a fire. Restores water and energy.'
+          : o.i === 'stew'
+            ? 'A hot serving of stew.'
+            : a.desc
+        : a.desc
+    ) +
     '<div class="numbers">' +
-    line('Condition', pct(o.d)) +
+    line('Condition', cond(o)) +
     line('Grade', o.q + ' / 125') +
     line(G.isBag(o) ? 'Empty weight' : 'Weight', mass(o) + ' g') +
     line(G.isBag(o) ? 'Empty size' : 'Volume', Stock.volumeOf(o) + ' ml') +
@@ -1122,7 +1159,7 @@ function needs(req, stock = G.stock(), picked = null) {
       const label =
         picture(i) +
         '<span>' +
-        defs[i].name +
+        (Meals.family[i] || defs[i].name) +
         sources(i) +
         (have < n ? tag(source(i)) : '') +
         '</span><b class="' +
@@ -1139,52 +1176,168 @@ function needs(req, stock = G.stock(), picked = null) {
     })
     .join('');
 }
-function recipeList(build = false, j = null, filter = 'All', retain = false, typing = false) {
-  currentTab = filter;
-  const search = typing || retain ? $('#recipeQuery')?.value || '' : '';
-  const query = search.trim().toLowerCase();
-  const recipes = build
-    ? Object.entries(structures).map(([k, [name, icon, req, desc]]) => ({
-        k,
-        name,
-        icon,
-        req,
-        desc,
-        at: 'Site',
-        time: 24,
-        n: 1,
-      }))
-    : plans.map((r, k) => ({ ...r, k, icon: r.i, name: defs[r.i].name, desc: defs[r.i].desc }));
-  const list = [];
-  const stock = G.stock();
-  const fire = build ? 0 : G.fireMinutes(S.p, 3);
-  for (const r of recipes) {
-    if (!build && filter !== 'All' && filter !== 'Ready' && filter !== r.at && filter !== defs[r.i].cat)
-      continue;
-    const ingredients = Object.keys(r.req).map((i) => defs[i].name);
-    if (query && ![r.name, ...ingredients].some((n) => n.toLowerCase().includes(query))) continue;
-    const parts = IngredientChoice.selected(r, stock);
-    if (!build) Object.assign(r, G.project(r, parts));
-    r.ok = !!parts && G.station(r.at) && G.powered(r.at) && (r.at !== 'Fire' || fire >= r.time);
-    // Spending the last ingredient must not hide the finished batch in Ready.
-    if (filter === 'Ready' && !r.ok && !(j === r.k && IngredientChoice.justMade(r.k))) continue;
-    if (!build) {
-      const others = plans.filter((p) => p.i === r.i);
-      if (others.length > 1) {
-        const key =
-          Object.keys(r.req).find((i) => others.filter((p) => p.req[i]).length === 1) ||
-          Object.keys(r.req)[0];
-        r.variant = defs[key].name;
-      }
+const craftPages = [];
+function alternatives(sel, options) {
+  if (options.length < 2) return '';
+  const label = (r, copy) =>
+    '<option value="' +
+    r.k +
+    '"' +
+    (r.k === sel.k ? ' selected' : '') +
+    '>' +
+    escapedText((r.ok ? '✓ ' : '') + copy) +
+    '</option>';
+  const picker = (title, entries) =>
+    '<label>' +
+    title +
+    '<select class="substitution" aria-label="' +
+    title +
+    '">' +
+    entries.join('') +
+    '</select></label>';
+  if (sel.i === 'stew') {
+    // Two choices, even when all seven catches can be paired with six sides.
+    const groups = new Map();
+    for (const r of options) {
+      const key = Object.keys(r.req)[0];
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
     }
+    const main = Object.keys(sel.req)[0];
+    const side = (r) =>
+      Object.keys(r.req)
+        .filter((k) => k !== 'water')
+        .slice(1);
+    const mains = [...groups].map(([i, entries]) => {
+      const r =
+        i === main
+          ? sel
+          : entries.find((a) => side(a)[0] === side(sel)[0]) ||
+            entries.find((a) => a.ok) ||
+            entries.find((a) => a.ready) ||
+            entries[0];
+      return label(r, defs[i].name);
+    });
+    return (
+      '<div class="variants">' +
+      picker('Base', mains) +
+      picker(
+        'With',
+        groups.get(main).map((r) =>
+          label(
+            r,
+            side(r)
+              .map((i) => defs[i].name)
+              .join(' + ')
+          )
+        )
+      ) +
+      '</div>'
+    );
+  }
+  const station = new Set(options.map((r) => r.at)).size > 1;
+  const alternatives = options
+    .slice()
+    .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.ready) - Number(a.ready));
+  return (
+    '<div class="variants">' +
+    picker(
+      'Use',
+      alternatives.map((r) =>
+        label(r, r.label + (station ? ' · ' + r.at : '') + (r.n > 1 ? ' · ×' + r.n : ''))
+      )
+    ) +
+    '</div>'
+  );
+}
+const stationCode = (at) => ({ Fire: 'fire', Bench: 'bench' })[at] || Almanac.stations[at];
+function recipeList(
+  build = false,
+  j = null,
+  filter = 'All',
+  retain = false,
+  typing = false,
+  previousQuery = null
+) {
+  if (mode !== 'craft') craftPages.length = 0;
+  if (build && !retain) filter = 'Structures';
+  currentTab = filter;
+  const search = previousQuery ?? (typing || retain ? $('#recipeQuery')?.value || '' : '');
+  const query = search.trim().toLowerCase();
+  const recipes = [
+    ...plans.map((r, k) => ({
+      ...r,
+      k,
+      icon: r.i,
+      name: Meals.family[r.i] || defs[r.i].name,
+      desc: defs[r.i].desc,
+      cat: defs[r.i].cat,
+    })),
+    ...Object.entries(structures).map(([k, [name, icon, req, desc]]) => ({
+      k,
+      name,
+      icon,
+      req,
+      desc,
+      at: 'Site',
+      time: 24,
+      n: 1,
+      cat: 'Structures',
+    })),
+  ];
+  const groups = new Map();
+  const stock = G.stock(),
+    vessel = Meals.vessel(G, stock);
+  const fire = G.fireMinutes(S.p, 3);
+  const stations = new Map();
+  for (const r of recipes) {
+    if (!['All', 'Ready', r.at, r.cat].includes(filter)) continue;
+    const id = r.i ? 'item:' + r.i : 'site:' + r.k;
+    const group = groups.get(id) || [];
+    group.push(r);
+    groups.set(id, group);
+    const ingredients = Object.keys(r.req).map((i) => defs[i].name);
+    const meal = Meals.recipe(r);
+    r.match =
+      !query ||
+      [
+        r.name,
+        defs[r.i]?.name,
+        ...ingredients,
+        r.at,
+        meal?.[0],
+        r.cat,
+        stationCode(r.at),
+        meal && Meals.describe(meal[1]),
+      ].some((v) => v?.toLowerCase().includes(query));
+    r.label = Object.entries(r.req)
+      .map(([id, n]) => (n > 1 ? n + ' × ' : '') + (Meals.family[id] || defs[id].name))
+      .join(' + ');
+    const parts = IngredientChoice.selected(r, stock);
+    if (!stations.has(r.at)) stations.set(r.at, G.station(r.at) && G.powered(r.at));
+    r.ready = !!parts;
+    if (r.i && parts) Object.assign(r, G.project(r, parts));
+    r.ok =
+      !!parts && stations.get(r.at) && (r.at !== 'Fire' || fire >= r.time) && (!Meals.needs(r) || !!vessel);
+  }
+  const list = [];
+  for (const variants of groups.values()) {
+    const matches = variants.filter((r) => r.match);
+    if (!matches.length) continue;
+    const chosen = variants.find((r) => r.k === j);
+    if (filter === 'Ready' && !matches.some((r) => r.ok) && !(chosen && IngredientChoice.justMade(chosen.k)))
+      continue;
+    const r = chosen || matches.find((r) => r.ok) || matches.find((r) => r.ready) || matches[0];
+    if (variants.length > 1) r.variant = variants.length + ' options';
     list.push(r);
   }
   if (query)
     list.sort(
       (a, b) => Number(b.name.toLowerCase().includes(query)) - Number(a.name.toLowerCase().includes(query))
     );
-  const sel = list.find((r) => r.k === j) || list.find((a) => a.ok) || list[0];
+  const sel = list.find((r) => r.k === j || 'product:' + r.i === j) || list.find((r) => r.ok) || list[0];
   selected = sel?.k;
+  build = !!sel && !sel.i;
   const near = G.near('bench') ? 'Bench nearby' : G.tool('toolkit') ? 'Tool roll' : 'No bench';
   let body = list
     .map((a) =>
@@ -1209,6 +1362,27 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
       sample.q = sel.q;
       Traits.apply(sample, Traits.preview(sel, parts));
     }
+    const flavours = groups.get('item:' + sel.i) || [];
+    const variants = alternatives(sel, flavours);
+    const station = stationCode(sel.at);
+    const prereq =
+      (station && structures[station]
+        ? btn(
+            'facility:' + station,
+            picture(structures[station][1]) + structures[station][0] + (G.station(sel.at) ? ' ✓' : ''),
+            'tool-link'
+          )
+        : '') +
+      (Almanac.watts[sel.at] ? btn('facility:battery', picture('cell') + 'Battery bank', 'tool-link') : '') +
+      (Meals.needs(sel)
+        ? btn(
+            'recipe:' + projectId('pot'),
+            picture(vessel?.i || 'pot') + (vessel ? defs[vessel.i].name + ' ✓' : 'Pot or pan'),
+            'tool-link' + (vessel ? '' : ' warn')
+          )
+        : '');
+    const serving = Meals.recipe(sel);
+    const desc = serving ? Meals.describe(serving[1], S.meal) : '';
     detail =
       '<div class="itemtop recipe-top">' +
       picture(sel.colour ? sel : sel.icon) +
@@ -1216,7 +1390,7 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
       tag(sel.at + ' · ' + sel.time + ' min') +
       colourTag(sel) +
       '<h3>' +
-      sel.name +
+      (serving?.[0] || sel.name) +
       '</h3></div>' +
       mainBtn(
         build ? 'place:' + sel.k : 'makeitem:' + sel.k,
@@ -1224,16 +1398,20 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
         !sel.ok
       ) +
       '</div>' +
+      (prereq ? '<div class="prerequisites">' + prereq + '</div>' : '') +
+      variants +
       IngredientChoice.requirements(sel, stock) +
       '<div class="scroll">' +
-      (build ? '' : IngredientChoice.result(sel.k)) +
+      (build
+        ? '<div class="layout-links">' + layoutHeading() + baseLink() + '</div>'
+        : IngredientChoice.result(sel.k)) +
+      (desc ? '<p class="daily-benefit">' + escapedText(desc) + '</p>' : '') +
+      (Meals.needs(sel) && !vessel
+        ? text('Bring a usable frying pan or stoneware pot. The cookware stays with you.')
+        : '') +
+      (S.benchNotes && sel.at === 'Bench' ? text('Service notes · +15 grade on this project.') : '') +
       (!G.station(sel.at)
-        ? '<p class="warn">Stand within three squares of a ' +
-          sel.at.toLowerCase() +
-          '.</p>' +
-          (Almanac.stations[sel.at]
-            ? btn('facility:' + Almanac.stations[sel.at], 'View building', 'small')
-            : '')
+        ? '<p class="warn">Stand within three squares of a ' + sel.at.toLowerCase() + '.</p>'
         : sel.at === 'Fire' && fire < sel.time
           ? '<p class="warn">Add fuel to keep the fire lit for the whole recipe.</p>'
           : '') +
@@ -1242,7 +1420,15 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
           (!G.powered(sel.at) ? text('Charge a bank within nine tiles of the machine.') : '')
         : '') +
       IngredientChoice.panel(sel, stock) +
-      text(sel.desc) +
+      text(
+        sel.i === 'tea'
+          ? 'A warming brew for the journey.'
+          : sel.i === 'stew'
+            ? 'Simmer the ingredients together for a filling hot meal.'
+            : sel.i === 'smoked'
+              ? 'Slow smoking preserves the catch for a long trip.'
+              : sel.desc
+      ) +
       (!build
         ? '<div class="numbers">' +
           line(parts ? 'Grade' : 'Base grade', sample.q) +
@@ -1264,36 +1450,37 @@ function recipeList(build = false, j = null, filter = 'All', retain = false, typ
     $('.right').innerHTML = detail;
     return;
   }
+  const filters = ['All', 'Ready', 'Structures', ...catList.slice(1)];
+  if (!filters.includes(filter)) filters.splice(2, 0, filter);
   show(
-    build ? 'build' : 'craft',
-    heading(
-      build ? 'Build' : 'Craft',
-      build ? 'Shelter and supplies' : near + ' · ' + (G.hasFire() ? 'Fire nearby' : 'No fire'),
-      build ? 'axe' : 'toolkit'
-    ) +
-      (build
-        ? '<div class="layout-links">' + layoutHeading() + baseLink() + '</div>'
-        : tabList(
-            ['All', 'Ready', ...catList.slice(1)].map((k) => [k, k]),
-            'crafttab',
-            filter
-          )) +
+    'craft',
+    heading('Craft', near + ' · ' + (G.hasFire() ? 'Fire nearby' : 'No fire'), 'toolkit') +
+      tabList(
+        filters.map((k) => [k, k]),
+        'crafttab',
+        filter
+      ) +
       split(body || text('No matching recipes.'), detail),
     'wide recipes',
     retain
   );
-  if (!build) {
-    const field = document.createElement('input');
-    field.type = 'search';
-    field.id = 'recipeQuery';
-    field.placeholder = 'Find recipe or material';
-    field.setAttribute('aria-label', 'Search recipes by name or ingredient');
-    field.value = search;
-    field.addEventListener('input', () => recipeList(false, null, filter, false, true));
-    $('#screen header .square').before(field);
-    if (j !== null && !retain) $('.left .sel')?.scrollIntoView({ block: 'nearest' });
-  }
+  const field = document.createElement('input');
+  field.type = 'search';
+  field.id = 'recipeQuery';
+  field.placeholder = 'Find recipe or material';
+  field.setAttribute('aria-label', 'Search recipes by name or ingredient');
+  field.value = search;
+  field.addEventListener('input', () => recipeList(false, null, filter, false, true));
+  $('#screen header .square').before(field);
+  if (craftPages.length)
+    field.insertAdjacentHTML('beforebegin', btn('craftBack', svg('back') + 'Back', 'craft-return'));
+  if (j != null && !retain) $('.left .sel')?.scrollIntoView({ block: 'nearest' });
+  $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+document.addEventListener('change', (e) => {
+  if (mode === 'craft' && e.target.classList.contains('substitution'))
+    recipeList(false, Number(e.target.value), currentTab, true);
+});
 function bedMenu(p = -1, roll = G.tool('tent')) {
   const bed = G.near('bed', 1),
     water = G.onWater();
@@ -1308,6 +1495,7 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       line('Food', pct(S.hunger)) +
       '</div>' +
       (p >= 0 ? HomeLife.link(p) : '') +
+      HomeLife.bedding(p) +
       tentControls(roll) +
       sleepAdvice() +
       (Coop.active
@@ -1482,7 +1670,6 @@ function journal(where = 'status', z = G.zone) {
   area = z;
   const weather = G.climate(),
     time = weather.name + ' · Day ' + weather.date;
-  const skill = (k, n, t) => line(n + ' · Level ' + G.tier(k), t);
   let body = '';
   const districts = Tales.districts
     .map((d, i) =>
@@ -1513,15 +1700,19 @@ function journal(where = 'status', z = G.zone) {
           section('Energy on the trail', energyReadout()) +
           row(btn('aid', 'First aid'), btn('rest', 'Rest'))
       ) +
-        section(
-          'Experience',
-          skill('field', 'Foraging', 'Larger yields') +
-            skill('fight', 'Combat', 'Stronger attacks') +
-            skill('craft', 'Fabrication', 'Better gear') +
-            skill('farmer', 'Husbandry', 'Growth and trapping') +
-            skill('angler', 'Fishing', 'More bites') +
-            skill('radio', 'Radio', 'Longer reach')
-        ) +
+        (S.meal ? section('Food & drink', text(Meals.describe(S.meal))) : '') +
+        (G.world.services
+          ? section(
+              'Address book',
+              btn(
+                'contacts',
+                picture('fieldbook') +
+                  'People met · ' +
+                  Landmarks.ids.filter((id) => S.contacts[id]?.met).length,
+                'entry'
+              )
+            )
+          : '') +
         section(
           'This world',
           line(
@@ -1609,7 +1800,7 @@ function journal(where = 'status', z = G.zone) {
     'wide'
   );
 }
-function interact(p, direct = false) {
+function interact(p, direct = p === Trail.arrived()) {
   if (p < 0 || !G.visible(p)) return note('Nothing in reach. Select a nearby object.');
   const b = G.beast(p),
     f = G.get(p);
@@ -1622,12 +1813,14 @@ function interact(p, direct = false) {
     return;
   }
   if (range(S.p, p) > 1) return note('Move closer.');
+  if (CoastLife.context(G, p)) return CoastLife.open(p);
   if (G.campAt(p)) {
     if (p === S.p) return bedMenu();
     // Interactions can reach diagonally, but entering the tent always uses
     // the ordinary walking rules, with a real step and its full time cost.
     const path = G.path(p, false, true);
     if (!path?.length) return note('No clear way into the tent.', 'warn');
+    Trail.start(p);
     route = path;
     goal = () => {
       if (S.p === p && G.campAt()) bedMenu();
@@ -1656,7 +1849,10 @@ function interact(p, direct = false) {
   }
   if (f?.action === 'offline' || (f?.decor && Stock.fittings[f.k])) return layoutPanel(p);
   if (!f || f.decor) return note(Paint.here(G, p));
-  if (f.built && !direct) return passage(p);
+  // An approach opens the chosen storage or the station's controls.
+  // The controls' own Use action goes directly to the underlying activity.
+  if (f.built && (!direct || (direct !== 'station' && !f.items?.length && f.action !== 'store')))
+    return passage(p);
   if (f.built && f.items?.length) {
     if (Coop.active) return Coop.open(p);
     G.freshen(f);
@@ -1683,6 +1879,7 @@ function interact(p, direct = false) {
   if (!finish()) inventory(0, p);
 }
 function beginWalk(p) {
+  Trail.cancel();
   if (p < 0 || p >= G.world.ground.length) return;
   if (!G.visible(p)) {
     const gate = G.entrance(p);
@@ -1691,18 +1888,19 @@ function beginWalk(p) {
     // deliberately never consulted for the approach.
     const path = G.path(gate, false, true);
     if (!path?.length) return note('No charted route to the entrance.', 'warn');
+    Trail.start(gate);
     route = path;
     return paintHud();
   }
   if (Restoration.focus(p)) return;
   if (HistoryBook.focus(p)) return;
-  if (range(S.p, p) <= 1 && CoastLife.context(G, p)) return CoastLife.menu();
   if (G.lotAt()?.flue === p && G.baseAt()?.stove) return basePanel('stoke');
   if (p < 0 || p >= G.world.ground.length) return;
   const b = G.beast(p),
-    act = b || Paint.interactive(G.get(p));
+    act = b || CoastLife.focus(G, p) || Paint.interactive(G.get(p));
   if (act && range(S.p, p) <= (b ? max(1, G.stat('reach')) : 1)) {
-    interact(p);
+    Trail.reached(p);
+    interact(p, true);
     return;
   }
   // A bare water tile can be approached from shore. Fishing and rest
@@ -1720,6 +1918,7 @@ function beginWalk(p) {
     paintHud();
     return;
   }
+  Trail.start(p, !!act || shore);
   route = a;
   goal = act ? p : shore ? () => G.waterWarning() : null;
   paintHud();
@@ -1734,6 +1933,7 @@ function move(t) {
   const d = held.at(-1),
     walking = route.length > 0;
   if (d == null && !walking) return;
+  if (walking && Trail.hit()) return Trail.interrupt(true);
   let q = walking ? route.shift() : S.p + Coast.directions[d];
   movingAt = t + (opts.reduce ? 0.112 : 0.14) * (Restoration.riding(G) ? 0.67 : 1);
   if (building) {
@@ -1746,61 +1946,33 @@ function move(t) {
     note('The route has changed. Check the next tile.', 'warn');
     return paintHud();
   }
-  if (walking && G.beast(q)) {
-    stop();
-    note('An animal is blocking the path.', 'warn');
-    return;
-  }
-  const prev = {
-    hp: S.hp,
-    energy: S.energy,
-    water: S.water,
-    hunger: S.hunger,
-    sick: S.sick,
-    bleed: S.bleed,
-    hurt: cam.hurt,
-  };
+  if (walking && G.beast(q)) return Trail.blocked(q);
+  if (!walking) Trail.cancel();
+  const prev = { impact: S.impact || 0, falls: S.falls, order: Trail.current(), q };
   if (!walking && G.visible(q) && !G.pass(q) && Paint.interactive(G.get(q))) {
     stop();
     interact(q);
     return;
   }
-  if (Coop.active) return Coop.step(q, (ok) => afterStep(ok, walking, prev));
+  if (Coop.active) return Coop.step(q, (ok) => afterStep(ok, walking, prev), walking);
   afterStep(G.step(q), walking, prev);
 }
 function afterStep(moved, walking, prev) {
-  if (!moved) stop();
   if (!Coop.active && finish()) return;
-  // Ongoing illness may take a fraction of a point every step. Still
-  // stop on fresh exposure, injury, a depleted need or a nearby threat.
-  const illnessOnly =
-    prev.sick > 0 &&
-    !prev.bleed &&
-    !S.bleed &&
-    prev.hurt === cam.hurt &&
-    S.hp >= G.illness().floor &&
-    S.heat > 0 &&
-    S.energy > 0 &&
-    S.hunger > 0 &&
-    S.water > 0;
-  if (
-    walking &&
-    (G.threat ||
-      S.sick > prev.sick ||
-      (prev.hp > S.hp && !illnessOnly) ||
-      ['energy', 'water', 'hunger'].some((k) => prev[k] > 15 && S[k] <= 15))
-  ) {
-    stop();
-    note('Walk interrupted. Check your surroundings.', 'warn');
-    paintHud();
+  if (prev.falls !== S.falls) return;
+  // A second tap while a crew step was in flight replaces the route.
+  // Replan the new order from the position confirmed by the host.
+  if (prev.order !== Trail.current()) {
+    if (Trail.current() && route.length) Trail.repath();
     return;
   }
-  if (!route.length && goal != null) {
-    const g = goal;
-    goal = null;
-    if (typeof g === 'function') g();
-    else interact(g);
+  if (walking && Trail.interrupt((S.impact || 0) !== prev.impact)) return;
+  if (!moved) {
+    if (walking && G.beast(prev.q)) return Trail.blocked(prev.q);
+    stop();
+    return paintHud();
   }
+  if (walking && !route.length) Trail.complete();
 }
 function close() {
   if (mode === 'peer') return PeerWorld.close();
@@ -1846,7 +2018,7 @@ function showIntro() {
       para(Tales.intro) +
       (G.world.services
         ? text(
-            'Follow the road sign by the quay to The Last Turn. Nell trades hot food for supplies. Open Life → Road contacts for bearings.'
+            'Follow the road sign by the quay to The Last Turn. Trade supplies for hot food at the counter. Meet people at their counters to add them to your journal.'
           )
         : G.world.landmarks
           ? text(
@@ -1929,11 +2101,15 @@ function respond(a) {
   const [k, v, u] = a.split(':'),
     n = Number(v),
     o = G?.item(n);
+  if (mode === 'craft' && ['recipe', 'facility'].includes(k) && selected != null) {
+    craftPages.push({ selected, filter: currentTab, query: $('#recipeQuery')?.value || '' });
+    if (craftPages.length > 16) craftPages.shift();
+  }
   if (k === 'browserHost') return v === 'manage' ? PeerWorld.manage() : PeerWorld.open('', v);
   if (mode === 'peer' && PeerWorld.handle(k, v)) return;
   if (k === 'coop') return Lobby.open();
   if (G && k.startsWith('venue')) return Venue.act(k, n, u);
-  if (G && k === 'contacts' && G.world.services) return roadContacts();
+  if (G && k === 'contacts' && G.world.services) return roadContacts(v, u);
   if (Lobby.handle(k, v, u)) return;
   if (Coop.active && Coop.handle(k, v, u)) return;
   if (TouchWorld.handle(k, v, u)) return;
@@ -2058,7 +2234,7 @@ function respond(a) {
       break;
     case 'station':
       play();
-      interact(n, true);
+      interact(n, 'station');
       break;
     case 'effects':
       effectsPanel();
@@ -2154,7 +2330,7 @@ function respond(a) {
       recipeList();
       break;
     case 'recipe':
-      recipeList(false, n);
+      if (plans[n]) recipeList(false, 'product:' + plans[n].i);
       break;
     case 'crafttab':
       recipeList(false, null, v);
@@ -2163,7 +2339,7 @@ function respond(a) {
       recipeList(true);
       break;
     case 'choose':
-      recipeList(mode === 'build', mode === 'build' ? v : n, currentTab, true);
+      recipeList(false, Object.hasOwn(structures, v) ? v : n, currentTab, true);
       if ($('.right .scroll')) $('.right .scroll').scrollTop = 0;
       if (innerWidth < 680) $('.right')?.scrollIntoView({ block: 'nearest' });
       break;
@@ -2200,8 +2376,8 @@ function respond(a) {
       IngredientChoice.act(n, u);
       break;
     case 'place':
-      buildingParts = mode === 'build' ? IngredientChoice.serials(v) : null;
-      if (mode === 'build' && !buildingParts) return note('Check the materials for this build.', 'warn');
+      buildingParts = mode === 'craft' ? IngredientChoice.serials(v) : null;
+      if (mode === 'craft' && !buildingParts) return note('Check the materials for this build.', 'warn');
       buildingLot = mode === 'base' ? G.lotAt() : null;
       if (mode === 'base' && (!buildingLot || buildingLot.owner))
         return note('Enter a vacant building first.');
@@ -2277,9 +2453,11 @@ function respond(a) {
       break;
     }
     case 'bodyView':
+      if (mode === 'play' && !opts.miniMap) return weatherPanel();
       opts.miniMap = !opts.miniMap;
       write('options', opts);
       BodyReading.hud(G.conditions());
+      if (mode === 'weather') return play();
       break;
     case 'map':
       map();
@@ -2302,6 +2480,8 @@ function respond(a) {
         queueSave();
       }
       break;
+    case 'resumeWalk':
+      return Trail.resume();
     case 'go':
       S.pin = mapSpot;
       play();
@@ -2322,6 +2502,11 @@ function respond(a) {
     case 'read':
       story(n);
       break;
+    case 'craftBack': {
+      const page = craftPages.pop();
+      if (page) recipeList(false, page.selected, page.filter, false, false, page.query);
+      break;
+    }
     case 'facility':
       recipeList(true, v);
       break;
@@ -2473,7 +2658,7 @@ document.addEventListener('keydown', (e) => {
     if (!e.repeat && !cancelPackingDrag()) close();
     return;
   }
-  if (e.target.matches('input, textarea')) return;
+  if (e.target.matches('input, textarea, select')) return;
   if (mode === 'play') {
     if (TileInspector.focused() != null || !$('#viewTools').hidden) {
       TouchWorld.reset();
@@ -2492,6 +2677,7 @@ document.addEventListener('keydown', (e) => {
     if (k in moveKeys) {
       e.preventDefault();
       if (e.repeat) return;
+      Trail.cancel();
       route = [];
       goal = null;
       cam.dropTarget = null;

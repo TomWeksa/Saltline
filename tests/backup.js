@@ -61,7 +61,7 @@ function data(t = 450, world = id) {
           home: 1,
           bag: [],
           kit: {},
-          skills: {},
+          meal: '',
           coast: {},
           archive: {},
           restorations: {},

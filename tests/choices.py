@@ -222,17 +222,16 @@ def clothing(p, stock, pos, knit):
     if p.touch:
         page.set_viewport_size({"width": 740, "height": 360})
         check_fit(p, ".wardrobe")
-    click(f"dressTry:{knit}")
-    assert "In by the fire" in p.button("dressSlot:store").inner_text()
-    assert "4/4 after" in p.button("dressSlot:store").inner_text()
-    assert "→" in page.locator(".clothes-actions").inner_text()
-    click("dressReset")
-    assert p.button("dressWear").is_disabled() and js("S.kit.body") == stock["coat"]
-    click("dressSlot:body")
-    click(f"dressPick:{knit}")
-    click("dressWear")
+    assert "In by the fire" in page.locator(".rack-list").inner_text()
+    assert page.locator(".hanging .item-drop").count() >= 4
+    assert page.locator(".hanging .item-condition").count() >= 4
+    assert page.locator('[data-a="dressWear"]').count() == 0
+    click(f"dressExchange:{knit}")
+    p.mode("clothes")
+    assert page.locator(".hanging").count() == 4
+    check_fit(p, ".wardrobe")
     assert js("S.kit.body") == knit and js("S.kit.hand") == stock["hand"]
-    final = [*others, stock["coat"]]
+    final = [stock["coat"], *others]
     assert js("p=>G.get(p).items.map(o=>o.n)", pos) == final
     assert sprite(p, pos) not in (empty, loaded)
     click("close")

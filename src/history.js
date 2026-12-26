@@ -886,10 +886,6 @@ const HistoryBook = (() => {
         '<div class="scroll">' +
         note +
         '<div class="life-pages">' +
-        (G.world.services
-          ? card('contacts', 'compass', 'Road contacts', 'Directions and opening hours')
-          : '') +
-        card('coast', 'seashell', 'Walk the strand', 'Pools, drift and wildlife', 'O') +
         card('coast:tides', 'tidepost', 'Tide table', 'Crossings and gauges') +
         card('shore', 'rod', 'Fishing', 'Bait and casting', 'F') +
         card('coast:catch', 'strandfloat', 'Angling book', 'Rig a line and record catches') +

@@ -120,6 +120,15 @@ const Stock = (() => {
     ['key', 'Service key', 'steel', 50, 65, 'Opens a single rusted lock. The bit snaps off inside.'],
   ];
   for (const args of supplies) def(...args);
+  def(
+    'blanket',
+    'Anchor blanket',
+    'wool',
+    960,
+    1740,
+    'Cream wool with a little gold anchor woven into the indigo stripe. Spread it on a bunk, sofa or tent bedroll to keep warm while resting. Dry wool works best.',
+    { cat: 'Tools', slot: 'tool', stats: {}, recycle: ['wool', 'cloth'] }
+  );
   def('flare', 'Distress flare', 'polymer', 250, 350, 'Frightens nearby animals for several turns.', {
     cat: 'Aid',
     use: 'Ignite',
@@ -304,8 +313,8 @@ const Stock = (() => {
     'steel',
     78,
     75,
-    { timepiece: 1 },
-    'Carry this mechanical watch to read the exact time. Dry the steel case after rain to limit rust.'
+    { timepiece: 1, waterproof: true },
+    'Carry this mechanical watch to read the exact time. Its sealed case is waterproof.'
   );
   tool(
     'compass',
@@ -571,7 +580,7 @@ const Stock = (() => {
     190,
     300,
     { read: 1 },
-    'Study to gain fabrication experience. Each copy can be studied once.',
+    'Study the diagrams for a better finish on your next bench project.',
     ['cloth']
   );
   tool('lure', 'Casting spoon', 'steel', 58, 40, { lure: 1 }, 'A reusable lure for river and sea fishing.', [
@@ -838,7 +847,7 @@ const Stock = (() => {
     1490,
     'hand',
     { damage: 24, reach: 1, cost: 4, noise: 8 },
-    'A cast-iron pan. A good hit rings across the quay.',
+    'Cook meals or swing it as a weapon. A good hit rings across the quay.',
     ['scrap', 'handle']
   );
   gear(

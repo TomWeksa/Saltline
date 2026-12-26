@@ -4,6 +4,17 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Field kit, travel and the address book
+
+- [ ] Run `node tests/fieldwork.js`, `node tests/shelter.js`, `node tests/shore.js`, `node tests/wardrobe.js`, and the updated logic, traits, co-op, backup, facilities, storage, fishing and cooking tests at the next simulation phase. Recheck previous saves, hand overflow and a mixed host/guest world.
+- [ ] Compare desktop, small portrait, landscape and single-touch controls. Check binder tabs, text and scroll positions. Search all products and structures. Navigate a machine, its bank, a workbench and ingredients, then go Back to the right recipe. Test ready filters, every catch, a pot alone and a pan alone, animation, power, consumption and exact serials in the supply preview.
+- [ ] Compare the six temporary benefits with baseline play. Verify previews and replacement messages, mug tea, plain drinking water, medicine, a short rest, sleep, bivouac, collapse and co-op votes. Test a carried manual and exercise the journal without skill levels.
+- [ ] Fill each hand, including nested luggage. View all four directions and the pack rail while idle, walking, sneezing, wielding, dragging and observing a guest. Check reduced motion, empty and full hands, old saves, a full four-peg swap, damp clothing, worn boots and the wetness and warmth display.
+- [ ] Approach one of several adjacent pallets or cupboards from the map and world. Check touch, keyboard, chart, full storage, empty fixtures, farms, base equipment and crew. Walk with depleted bars, then try a hound, red warning, resume, another hit, a second animal, de-aggro, loss of connection, a displaced target and a blocked route.
+- [ ] Search wrack, exposed rock pools, tide-marked cargo, drift and a wreck from their actual tiles. Verify a deployed pot at high and low water, catch sprite, retrieval, bait and the fishing kit with and without gear. Verify the old shore menu cannot bypass range, visibility or tide checks.
+- [ ] Move salvaged stations in and out of a building and upgrade each eligible type. Compare full, empty, wet and pre-upgraded furniture, inaccessible and lit units, charge, storage, ownership and one extra energy per tile. Fit the striped anchor blanket to bed, sofa and tent, compare insulation, place a fire and lamp beside the tent, close curtains on a lit room and watch night lighting. Listen for rain, wind, thunder, dog and boar cues under cover and with effects muted.
+- [ ] Compare home and remote markets. Test two-for-one stock past the fourth trade and after a save. Open an attended counter, verify private contact details and note persistence, meet a second person, visit after hours and confirm a reported bearing never creates a contact. Check signed pages and public board in both co-op modes.
+
 ### Six staffed stops and deliveries
 
 - [ ] Run `node tests/landmarks.js`, `node tests/north.js` and the v3 through v5 generation and route sweep in `tests/logic.js`. Open one save from each previous version. Check all six signs, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
