@@ -1874,7 +1874,7 @@ const Props = (() => {
         }
         vents(12, -4, 8, 1, sea);
         for (const x of [10, 22]) {
-          const status = x === 10 ? v & 3 : v >> 2;
+          const status = x === 10 ? v & 7 : v >> 3;
           cut(x - 5, 0, 10, 16, ink);
           r(x - 4, 1, 7, 14, black);
           r(x - 4, 2, 1, 12, iron[1]);
@@ -1900,11 +1900,15 @@ const Props = (() => {
             r(x - 1, 4, 1, 3, iron[1]);
             for (const y of [10, 12, 14]) line(x - 2, y + 1, x + 1, y, iron[3]);
           }
-          r(x - 4, 16, 8, 5, ink);
-          r(x - 3, 17, 6, 3, [coal, '#fa5747', '#ffb23e', '#62ea97'][status]);
-          if (status) {
-            r(x - 2, 17, 3, 1, paper);
-            halo(x, 18, 6, [null, '#ed492f66', '#ffa42466', '#62ea9759'][status]);
+          // A dark bezel keeps the two colours distinct at low zoom. Only
+          // the lens dims during a flash, so the seated cell stays visible.
+          r(x - 5, 16, 10, 6, ink);
+          const lens = [coal, '#ff5145', '#ffb332', '#43e784', '#64ff98', '#195337'][status];
+          r(x - 4, 17, 8, 4, lens);
+          if (status && status !== 5) {
+            halo(x, 19, status === 4 ? 10 : 7, lens + (status === 4 ? 'aa' : '77'));
+            r(x - 3, 17, 4, 1, paper);
+            if (status === 4) r(x - 3, 18, 6, 2, '#d5ffe1');
           }
         }
         r(15, 17, 2, 3, sea[0]);
@@ -2849,27 +2853,29 @@ const Props = (() => {
     }
   }
 
-  // Two bits per socket keep all sixteen states reusable across tiles,
-  // previews and moving loads. A new percent never allocates a frame.
-  function chargerLights(items) {
+  // Three bits per socket. The cache stores only the visible combinations,
+  // independent of time, serial numbers and fractional charge.
+  const lampStates = { red: 1, amber: 2, green: 3, full: 4 };
+  function chargerLights(items, time) {
     let variant = 0;
     for (const o of items || []) {
       if (o.i !== 'cell' || (o.socket !== 1 && o.socket !== 2)) continue;
-      const charge = Stock.cellCharge(o);
-      const status = charge === 0 ? 1 : charge < 100 ? 2 : 3;
-      variant |= o.socket === 1 ? status : status << 2;
+      let status = lampStates[Stock.cellLight(o)];
+      // A null clock means reduced motion or a still preview. Show the bright phase.
+      if (status === 4 && time != null && time % 1.2 >= 0.72) status = 5;
+      variant |= o.socket === 1 ? status : status << 3;
     }
     return variant;
   }
 
-  function draw(ctx, key, x, y, seed = 0, opened = false, items, dripTime = null, occupant = null) {
+  function draw(ctx, key, x, y, seed = 0, opened = false, items, time = null, occupant = null) {
     if (!key) return;
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
     // Most props have four visual states. Trader seeds are district numbers.
     let variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
     if (key === 'charger') {
-      variant = chargerLights(items);
+      variant = chargerLights(items, time);
       opened = false;
     }
     const index = key + (variant + (opened ? 8 : 0));
@@ -2893,7 +2899,7 @@ const Props = (() => {
         if (!piece.dripping) continue;
         const phase = Coast.hash(item.n ?? seed + i) / 4294967296;
         const period = (item.w >= 70 ? 1.32 : 2.9) + phase * 0.74;
-        const age = dripTime == null ? 0 : (dripTime + phase * 5) % period;
+        const age = time == null ? 0 : (time + phase * 5) % period;
         drip(ctx, left + piece.spout, top + piece.hem, top + 33, age);
       }
     }

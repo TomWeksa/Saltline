@@ -218,6 +218,8 @@ Stand within three tiles of a machine to craft. On batteries, a saw mill takes f
 
 Build a **Battery charger** with one control board, two copper wires, one plate scrap and one rubber. Select **Insert cell** in either numbered slot. The charger offers a used dry cell from your bag first, then from shared storage. Select **To bag** at any time. Both slots start automatically and keep their charge if the power fails. Your heater gets priority and both slots share the remaining supply. Each flat cell needs six units and six hours at full power. Suitable wire or a high-quality circuit can reduce this to five hours.
 
+Read each slot’s light on the charger without opening it. Red means **0–33%**, amber **34–66%** and green **67–99%**. **Flashing green** means the cell is full. Empty slots stay dark. With reduced motion enabled, a full cell shows a steady bright green light with a pale centre.
+
 A cell used to power a radio or lamp stays in its original bag or store, marked **Flat**. Fully charge it before using it again. Recipes that build a cell into a device still consume that component. A cell in the charger stays out of crafting until you remove it.
 
 Hold on a highlighted square during placement to inspect the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.

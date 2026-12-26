@@ -6,6 +6,17 @@ const { Coast, Journey, Stock } = require('../server/model');
 const { World } = require('../server/world');
 const execute = require('../server/commands');
 
+test('Charge readout and socket light change together at 34%, 67% and a full cell', () => {
+  for (const [charge, percent, colour] of [
+    [0, 0, 'red'], [33.99, 33, 'red'], [34, 34, 'amber'], [66.99, 66, 'amber'],
+    [67, 67, 'green'], [99.999999999, 99, 'green'], [100, 100, 'full'],
+  ]) {
+    const o = { i: 'cell', cellCharge: charge };
+    assert.equal(Stock.cellPercent(o), percent);
+    assert.equal(Stock.cellLight(o), colour);
+  }
+});
+
 const still = { weather: 'fog', sun: false, wind: 0 };
 const clear = { weather: 'clear', sun: true, wind: 0 };
 const close = (value, expected) => assert(Math.abs(value - expected) < 1e-8, value + ' vs ' + expected);

@@ -11,13 +11,9 @@ function fittingBenefit(f) {
   const labels = (f.traits || []).map(Traits.label).join(' · ');
   return line(labels || 'Component quality', '<span class="good">' + benefits.join(' · ') + '</span>');
 }
-// Avoid rounding a nearly full cell to a usable 100% before the grid does.
-function cellPercent(charge) {
-  return charge >= 100 ? 100 : Math.min(99, Math.floor(charge + 1e-8));
-}
 function cellLevel(o) {
   const charge = Stock.cellCharge(o);
-  return charge === 100 ? 'Full · 100%' : charge === 0 ? 'Flat · 0%' : cellPercent(charge) + '% charged';
+  return charge === 100 ? 'Full · 100%' : charge === 0 ? 'Flat · 0%' : Stock.cellPercent(o) + '% charged';
 }
 
 // Keep the two numbered bays in place, including when only slot 2 is in use.
@@ -42,11 +38,11 @@ function chargerPanel(p) {
     const label = o ? 'To bag' : 'Insert cell';
     return (
       '<div class="home-space cell-slot' + (o ? ' full' : '') + (active ? ' charging' : '') +
-      (o && charge === 100 ? ' ready' : '') + '">' +
+      '" data-light="' + (o ? Stock.cellLight(o) : 'empty') + '">' +
       '<b>' + socket + '</b>' + picture(o || 'cell') +
       '<strong>' + status + '</strong>' +
       '<div class="cell-gauge"><i style="width:' + charge + '%"></i></div>' +
-      '<span>' + (active ? cellPercent(charge) + '% · ' : '') + detail + '</span>' +
+      '<span>' + (active ? Stock.cellPercent(o) + '% · ' : '') + detail + '</span>' +
       btn(action, label, o && charge === 100 || !o && candidate ? 'primary' : '',
         o ? !!missing : !candidate, label + ' · slot ' + socket) +
       (missing ? '<small class="warn">' + missing + '</small>' : '') +

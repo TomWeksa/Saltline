@@ -1307,6 +1307,16 @@ const Stock = (() => {
   }
   // Cells in older saves were single-use and always carried a full charge.
   const cellCharge = (o) => clamp(o.cellCharge ?? 100);
+  // Use the same whole percent for the readout and the lamps. Compensate for
+  // fractional grid ticks, but reserve the full signal for a usable cell.
+  function cellPercent(o) {
+    const charge = cellCharge(o);
+    return charge === 100 ? 100 : Math.min(99, Math.floor(charge + 1e-8));
+  }
+  function cellLight(o) {
+    const percent = cellPercent(o);
+    return percent < 34 ? 'red' : percent < 67 ? 'amber' : percent < 100 ? 'green' : 'full';
+  }
   const wearRate = (o) => Math.max(0, 1 - (o.bonuses?.durability || 0) / 100);
   const nutrition = (o, k, scale = 1) => (defs[o.i][k] || 0) * scale + (o.bonuses?.[k] || 0);
   const hours = (o) => (defs[o.i].hours || 0) * (1 + (o.bonuses?.fresh || 0) / 100);
@@ -1491,6 +1501,8 @@ const Stock = (() => {
     burnMinutes,
     chargeCost,
     cellCharge,
+    cellPercent,
+    cellLight,
     dryMass,
     waterproof,
     rainShell,

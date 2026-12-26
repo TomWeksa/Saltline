@@ -597,7 +597,7 @@ Object.assign(Journey.prototype, {
     if (f.k === 'charger') {
       const levels = [1, 2].map((n) => {
         const o = f.items.find((a) => a.socket === n);
-        return o ? Math.floor(Stock.cellCharge(o)) + '%' : 'empty';
+        return o ? Stock.cellPercent(o) + '%' : 'empty';
       });
       return this.powerInfo(f.k, p, f).label + ' · ' + levels.join(' / ');
     }

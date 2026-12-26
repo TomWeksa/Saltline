@@ -6,6 +6,8 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Portable cells and direct clothing transfers
 
+- [ ] Compare both world lights with the charger panel, inspection and mesh report at 0, 33, 34, 66, 67, 99 and 100%. Test one empty slot, slot 2 alone and one full beside a partial cell. Check flashing at full charge with the game clock stopped, under night lighting, at low zoom, during hauling and after a reload. Reduced motion and still previews should show the bright phase.
+
 - [ ] Run `node --test tests/cell-charger.js`, then `tests/facilities.js`, `tests/fixturetraits.js` and `tests/catalogue.js`. Compare one and two slots on full, limited, absent and restored power. Check a six-unit full charge, improved parts, heater priority, bank pooling, completion during sleep, a partial cell while travelling and read-only rest previews.
 - [ ] Use cells in a mesh set, wall repeater, shortwave, storm lantern, head torch repair and the Last Light reserve. Check identity, colour, quality, charge, grouped storage and protection. Confirm that a cell installed by a recipe is spent, a flat cell cannot fund another action and a cell from an older save starts full.
 - [ ] Run `tests/workshop-save.js` and `tests/workshop_save.py`. Inspect the charger on the right of the locker and the rack on the left. Compare slot 2 alone, both slots, full cells, partially charged cells, power loss and a full bag. Inspect art on the map, placement, hauling and in the furniture panel. Try a stale co-op click while a second player removes the cell or moves the charger. Reopen on a phone and a desktop after saving and rejoining.
