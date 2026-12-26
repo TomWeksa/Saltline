@@ -49,7 +49,7 @@
   function gather(q, ...wanted) {
     walk(q);
     const f = g.get(q);
-    assert(f.pool ? g.search(q) : g.harvest(q), 'Search ' + q);
+    assert(f.pool ? f.opened || g.search(q) : g.harvest(q), 'Search ' + q);
     for (const id of wanted) {
       const o = g.get(q).items.find((a) => a.i === id);
       assert(o && g.take(q, o.n), 'Cannot take ' + id + ' at ' + q + ' carrying ' + g.load().kg);
@@ -105,8 +105,9 @@
   }
   function playRoute() {
     // Pack the essentials and turn a salvaged lamp into cell and wire.
-    gather(143459, 'cloth', 'cord', 'leather', 'scrap', 'wire', 'wood', 'nails');
+    gather(143459, 'cloth', 'cord', 'leather');
     craft('pack');
+    gather(143459, 'scrap', 'wire', 'wood', 'nails');
     walk(home, false);
     craft('saw');
     gather(143466, 'wood', 'wood');

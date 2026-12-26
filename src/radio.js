@@ -104,6 +104,7 @@ function meshScreen(net, radio, device) {
           : mainBtn('reply', 'Reply', !canSend)
         : '',
     msg && Number.isInteger(msg.pin) ? btn('point:' + msg.pin, 'Map pin') : '',
+    msg?.channel === 'dispatch' ? btn('radioTab:run', 'North Run') : '',
     parent ? btn('readPacket:' + log.indexOf(parent), msg.out ? 'Original' : 'In reply to') : ''
   );
   const history = log
@@ -175,12 +176,77 @@ function meshScreen(net, radio, device) {
   );
 }
 
+function meshRoute(net, target) {
+  const labels = [];
+  for (let n = target; n; n = net.find((a) => a.hop === n.hop - 1 && a.p === n.parent)) {
+    labels.unshift(n.name);
+    if (!n.hop) break;
+  }
+  return line(target.hop === 1 ? '1 hop' : target.hop + ' hops', labels.join(' → '));
+}
+
+function northRunScreen(net, radio, device) {
+  const run = S.northRun;
+  const active = NorthRun.pending(G);
+  const wait = run ? Math.max(0, Math.ceil((run.next - S.t) / 60)) : 0;
+  const walls = net.filter((n) => n.baseRelay);
+  const link = walls.filter((n) => n.hop).sort((a, b) => a.hop - b.hop || b.strength - a.strength)[0];
+  const cost = Stock.chargeCost(radio, 4);
+  let body =
+    '<div class="paired">' +
+    picture(run ? 'dynamo' : 'radio') +
+    '<span>' +
+    (run ? NorthRun.name : 'North Run · Unanswered call') +
+    tag(run ? 'Dispatch channel open' : 'Wall repeaters only') +
+    '</span></div>';
+  if (active) {
+    body +=
+      section(
+        'Box ' + Number(run.number) + ' · ' + escapedText(run.label),
+        text('“Look for the two orange straps. Leave the box empty and I’ll know it reached you.”') +
+          line(escapedText(run.place), 'X ' + x(run.p) + ' · Y ' + y(run.p)) +
+          row(mainBtn('point:' + Number(run.p), 'Show bearing'))
+      ) + (CrewRadio.active() ? text('This delivery is shared by the whole crew.') : '');
+  } else if (run) {
+    body += text('“Box collected. Keep the wall set on. Our next lorry is heading inland.”');
+  } else {
+    body += text(
+      '“Anyone still keeping a station on the coast? We’re running freight inland. Check in through a wall set and we’ll put your name down.”'
+    );
+  }
+  if (wait) body += line('Next departure', 'In ' + wait + ' h');
+  if (link) {
+    body += meshRoute(net, link);
+    if (!active && !wait) {
+      if (!device) body += pairingHelp();
+      else if (radio.battery < cost) body += text('Recharge your handset to check in.');
+      else
+        body += row(
+          mainBtn('send:dispatch:' + link.p, (run ? 'Request delivery' : 'Check in') + ' · ' + cost + '%')
+        );
+    }
+  } else if (walls.length) {
+    body += text(
+      walls.some((n) => n.r)
+        ? 'Move closer to a wall repeater or bridge the gap with another relay.'
+        : 'Wall repeater offline. Restore power or recharge it at the wall.'
+    );
+  } else {
+    body += text(
+      'Mount a mesh repeater on the outer wall of an unowned building. Bring a phone or laptop to answer.'
+    );
+  }
+  body += text('Each run leaves one box inland. Collect it and allow three days between departures.');
+  return '<div class="scroll">' + body + '</div>';
+}
+
 function meshRequests(chosen, radio, device, ready) {
   if (chosen.service) return '';
   if (!device) return pairingHelp();
   if (!ready) return text('Recharge your handset to transmit.');
   const queries = chosen.relay
-    ? btn('send:farm:' + chosen.p, 'Check equipment', 'entry')
+    ? (chosen.baseRelay ? btn('radioTab:run', 'North Run' + svg('next'), 'entry') : '') +
+      btn('send:farm:' + chosen.p, 'Check equipment', 'entry')
     : ['trade', 'report', 'weather', 'roads', ...(G.world.version >= 3 ? ['delivery'] : [])]
         .map((k, i) =>
           btn(
@@ -219,7 +285,7 @@ function meshStations(net, radio, device, target) {
           '<span>' +
           a.name +
           tag(
-            (a.service ? 'Public repeater' : a.relay ? 'Repeater' : Tales.districts[a.z]) +
+            (a.service ? 'Public repeater' : a.baseRelay ? 'North Run' : a.relay ? 'Repeater' : Tales.districts[a.z]) +
               ' · ' +
               (a.hop ? a.hop + ' hop' + (a.hop > 1 ? 's' : '') : !a.r ? 'Offline' : 'Out of range')
           ) +
@@ -270,7 +336,7 @@ function meshStations(net, radio, device, target) {
       line('Direct distance', round(Math.hypot(x(S.p) - x(chosen.p), y(S.p) - y(chosen.p))) + ' tiles') +
       (chosen.hop
         ? line('Last link margin', pct(chosen.strength)) +
-          line('Relay hops', chosen.hop - 1) +
+          meshRoute(net, chosen) +
           meshRequests(chosen, radio, device, ready)
         : text(
             'Move closer or build a repeater between you and the destination. Trees, masonry and storms weaken links.'
@@ -304,7 +370,7 @@ function mesh(page = 'mail', target = null) {
         needs(plans[projectId('radio')].req) +
         row(
           mainBtn('recipe:' + projectId('radio'), 'Radio recipe'),
-          btn('build', 'Build relay'),
+          btn('relay', 'Build relay'),
           Restoration.radioButton()
         ),
       'compact'
@@ -314,7 +380,7 @@ function mesh(page = 'mail', target = null) {
       'radio',
       header +
         text(
-          'The display is dark. Fit a dry cell or use six units of stored power near a battery bank. Your messages are saved.'
+          'The display is dark. Recharge with a dry cell, a live supply or six units of stored power. Your messages are saved.'
         ) +
         row(mainBtn('charge', 'Recharge'), Restoration.radioButton()),
       'compact'
@@ -327,7 +393,8 @@ function mesh(page = 'mail', target = null) {
     [
       ['mail', 'Display'],
       ['links', 'Stations'],
-      ['manual', 'How it works'],
+      ['run', 'North Run'],
+      ['manual', 'Guide'],
     ],
     'radioTab',
     page
@@ -342,6 +409,7 @@ function mesh(page = 'mail', target = null) {
   const net = G.links();
   let content;
   if (page === 'links') content = meshStations(net, radio, device, target);
+  else if (page === 'run') content = northRunScreen(net, radio, device);
   else if (page === 'mail') {
     mailCursor = Math.max(0, Math.min(S.messages.length - 1, target ?? 0));
     // A preview or a visit to the station list never acknowledges a packet.
@@ -387,9 +455,15 @@ function mesh(page = 'mail', target = null) {
         )
       ) +
       section(
+        'North Run',
+        text(
+          'A repeater on an outer wall opens the freight channel. Check in from the North Run tab using a phone or laptop to get a delivery bearing. Watch for two orange straps beside the road. Each run heads further inland before looping back.'
+        )
+      ) +
+      section(
         'Watch your base',
         text(
-          'Select a repeater you built and request a report on crops, traps, storage and equipment within twelve tiles of it.'
+          'Request an equipment report from your repeater. It covers twelve tiles and the whole building on its wall.'
         )
       ) +
       section(
@@ -398,7 +472,7 @@ function mesh(page = 'mail', target = null) {
           'A transmission costs ' +
             Stock.chargeCost(radio, 4) +
             (CrewRadio.active() ? '% charge.' : '% charge and two minutes.') +
-            ' Recharge a handset or a ten-day repeater with a dry cell or six units from a battery bank. Solar repeaters stay on.'
+            ' Recharge with a dry cell, a live power supply or six stored units. One charge lasts ten days. Wall units refill from connected banks when the reserve runs out. High-gain units also run in direct sunshine.'
         )
       ) +
       '</div>';
@@ -531,13 +605,17 @@ const CrewRadio = (() => {
   const stamp = (net) =>
     JSON.stringify([
       S.messages[0]?.id,
+      S.northRun?.number,
+      NorthRun.pending(G),
+      S.northRun && Math.max(0, Math.ceil((S.northRun.next - S.t) / 60)),
+      net.filter((n) => n.relay).map((n) => [n.p, n.r, n.hop, n.parent]),
       G.unread().length,
       G.radio()?.battery,
       G.weather,
       contacts(net).map((p) => [p.id, !!p.r, p.link?.hop, Math.floor(p.link?.strength / 25)]),
     ]);
   function track(page, target, net) {
-    screen = { page, target, net, selected: S.messages[mailCursor]?.id, stamp: stamp(net) };
+    screen = { page, target, selected: S.messages[mailCursor]?.id, stamp: stamp(net) };
   }
 
   // Preserve the packet under the cursor if the server prepends new mail.
@@ -548,7 +626,7 @@ const CrewRadio = (() => {
       mode !== 'radio' ||
       screen.page === 'manual' ||
       !G.radio()?.battery ||
-      screen.stamp === stamp(screen.net)
+      screen.stamp === stamp(G.links())
     )
       return;
     const index = S.messages.findIndex((m) => m.id === screen.selected);

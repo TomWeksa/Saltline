@@ -47,7 +47,7 @@ const Clothes = (() => {
   }
   function storageClimate(p) {
     const f = wardrobe.stores.get(p);
-    if (!f) return 'Use free space in bags, pockets and hands';
+    if (!f) return 'Use your equipped bag';
     if (f.k === 'clothesRack') {
       const env = HomeLife.rackEnvironment(G, p);
       if (env.wet) return env.source + ' · clothes exposed to water';
@@ -369,7 +369,7 @@ const Clothes = (() => {
     else if (receipt) feedback = '<p class="good">' + receipt + '</p>';
     else if (!changed && Stock.leaky(coat))
       feedback =
-        '<p class="warn">Rain can reach your pockets. Use a canvas strip to repair the seams in Items, or change your jacket.</p>';
+        '<p class="warn">Your jacket is leaking. Use a canvas strip to repair the seams in Items, or change your jacket.</p>';
     else if (!changed)
       feedback = text(
         'Tap a layer to replace or remove it.' + (f ? '' : ' Build a clothes rack to hang and air your gear.')

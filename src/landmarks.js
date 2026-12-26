@@ -168,7 +168,7 @@ const Landmarks = (() => {
     return (
       timbers[o.species][3] +
       (o.finish === 'treated'
-        ? ' Treated for 80% less wet wear.'
+        ? ' Treated for 80% less saltwater damage.'
         : o.finish === 'seasoned'
           ? ' Kiln dried for a higher grade.'
           : '')
@@ -628,7 +628,7 @@ const Landmarks = (() => {
               ? 'Two boards from one length.'
               : mode === 'season'
                 ? 'One straight board at a higher grade.'
-                : 'One treated board. Wet wear reduced by 80%.';
+                : 'One treated board. Saltwater damage reduced by 80%.';
           add(
             mode + type,
             label + ' · ' + name,

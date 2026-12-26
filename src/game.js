@@ -515,11 +515,11 @@ function guide() {
     ],
     [
       'Where to put things',
-      'Double-click or double-tap a carried item to put it into the open store. Do the same on a stored item to choose where to carry it. Tap again in place for your main pack. Opening a carried bag makes it the first choice. You can also drag one item to a bag, pocket or hand at the top. On touch, hold the item briefly before moving. Hold at either end of the row to scroll. Check the weight preview before dropping. Drop to store names the open chest or pile. The pencil adds a name to a container. You can also tap a find and choose Take into… or open a destination at the top first. Each pocket holds 1.5 L. A waterproof coat covers your pockets in rain and waders protect them in the shallows. Each hand holds one item up to 4 L, exposed to the weather. Your active weapon takes space in a hand. Select Move to change where an item goes.',
+      'Double-click or double-tap a stored item to take it straight into your equipped bag. Repeat on a packed item to put it in the open container, or to drop it if no store is open. Drag to see the weight and space first. Choose Sort for heavy, bulky or soon-to-spoil items. Destroy spoiled food from its details or keep it for compost.',
     ],
     [
       'Packing bags',
-      'You can carry a bag by its strap, or put it in another bag if the whole bundle fits. Open a bag and choose Add items to pack one at a time. A roll-top dry bag or Longshore pack keeps everything inside dry, including smaller bags. Drop or store a bag to leave its contents together. Crafted goods go into the first space available. Check the ground if you run out of room.',
+      'Equip one bag. A larger crafted bag takes over automatically and leaves the old one on the ground. Take a stored bag to swap it with yours if the combined contents fit. A dropped bag keeps its contents. Weapons and clothes use their equipment slots. Stow them in the bag when you take them off.',
     ],
     [
       'Choosing a colour',
@@ -527,7 +527,7 @@ function guide() {
     ],
     [
       'Item effects',
-      'Press K or select Effects in inventory. Pick an effect to see which items it affects and what you can do. A wet blade keeps rusting while it dries. Oil or pitch seals the surface of one item for three days. Use a waterproof bag to protect everything inside. Inspect stored supplies to check their own surroundings.',
+      'Press K or select Effects in inventory. Rain affects warmth and comfort. It does not damage gear. Salt water can damage items while wading. Oil or pitch seals a surface for three days. A waterproof bag protects its contents.',
     ],
     [
       'Keeping warm overnight',
@@ -555,7 +555,7 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to check each layer’s condition, warmth and wetness or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check each bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to check each layer’s condition, warmth and wetness or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check your bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
@@ -587,7 +587,7 @@ function guide() {
     ],
     [
       'Enduring workshops',
-      'Build a turbine and a battery bank within nine tiles of each other. Mills, forges, stills and heaters draw from nearby banks. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
+      'Mount solar arrays and wind turbines on outer walls. The whole building shares their power. Surplus charges indoor battery banks. Use a mill to cut planks, a kiln to make furnace blocks and a sail loft to weave weatherproof kit. The home tab of your journal maps your buildings.',
     ],
     [
       'Survive',
@@ -607,7 +607,7 @@ function guide() {
     ],
     [
       'Restore a workshop',
-      'Search a generator at a substation or machine shop. Choose Move or repair. Repairs need a gear set, two wires and machine oil. Fit a battery bank within nine tiles and run the generator on charcoal. Place a machine within nine tiles of the bank. Dotted lines show possible connections before placement.',
+      'Search a generator at a substation or machine shop. Choose Move or repair. Repairs need a gear set, two wires and machine oil. Mount a solar array or wind turbine on an outer wall. Fit battery banks inside to store their surplus or charge from charcoal. The whole building shares power. Dotted lines show possible connections before placement.',
     ],
     [
       'Inland roads',
@@ -819,7 +819,9 @@ function paintHud() {
   $('#guide').innerHTML = building
     ? CoastLife.placing(building)
       ? 'Choose highlighted tidal water'
-      : buildingLot
+      : ['solar', 'windmill', 'relay', 'battery'].includes(building === 'relocate' ? S.haul?.object.k : building)
+        ? G.placementHint(building === 'relocate' ? S.haul?.object.k : building)
+        : buildingLot
         ? 'Choose a highlighted space inside ' + buildingLot.label
         : building === 'relocate'
           ? 'Choose a clear explored tile · 6 min to place. Cancel to keep dragging.'
@@ -894,7 +896,7 @@ function play() {
   cam.buildTiles = CoastLife.placing(building)
     ? CoastLife.sites(G, building)
     : building
-      ? G.buildSites(buildingLot).filter((p) => G.visible(p))
+      ? G.buildSites(buildingLot, building === 'relocate' ? S.haul?.object.k : building)
       : [];
   cam.draw(tick, opts.markers, route, opts.reduce);
   paintHud();
@@ -1065,7 +1067,7 @@ function itemDesc(o, f = null) {
     (a.slot
       ? text(
           'Wear per use ' +
-            fmt(((m.useWear * 100) / o.q) * (1 + o.w * 0.006) * Stock.wearRate(o)) +
+            fmt(((m.useWear * 100) / o.q) * Stock.wearRate(o)) +
             ' · Repairs ' +
             o.repairs +
             ' · Uses ' +
@@ -1370,6 +1372,7 @@ function recipeList(
     const flavours = groups.get('item:' + sel.i) || [];
     const variants = alternatives(sel, flavours);
     const station = stationCode(sel.at);
+    const powerTile = Almanac.watts[sel.at] ? G.stationTile(sel.at) : null;
     const prereq =
       (station && structures[station]
         ? btn(
@@ -1378,7 +1381,11 @@ function recipeList(
             'tool-link'
           )
         : '') +
-      (Almanac.watts[sel.at] ? btn('facility:battery', picture('cell') + 'Battery bank', 'tool-link') : '') +
+      (Almanac.watts[sel.at]
+        ? btn('facility:solar', picture('panel') + 'Solar', 'tool-link') +
+          btn('facility:windmill', picture('rotor') + 'Wind', 'tool-link') +
+          btn('facility:battery', picture('cell') + 'Battery bank', 'tool-link')
+        : '') +
       (Meals.needs(sel)
         ? btn(
             'recipe:' + projectId('pot'),
@@ -1421,8 +1428,8 @@ function recipeList(
           ? '<p class="warn">Add fuel to keep the fire lit for the whole recipe.</p>'
           : '') +
       (Almanac.watts[sel.at]
-        ? line('Power cost', Almanac.watts[sel.at] + ' units') +
-          (!G.powered(sel.at) ? text('Charge a bank within nine tiles of the machine.') : '')
+        ? line('Power', powerTile != null && G.gridLive(powerTile) ? 'Direct' : Almanac.watts[sel.at] + ' stored units') +
+          (powerTile == null ? text('Use an active solar array, wind turbine or charged banks in this building.') : '')
         : '') +
       IngredientChoice.panel(sel, stock) +
       text(
@@ -2256,7 +2263,12 @@ function respond(a) {
     case 'moveto':
       transferItem(n, u === 'store' ? 'store' : Number(u));
       break;
+    case 'destroySpoiled':
+      destroySpoiled(n);
+      break;
     case 'take':
+      takeIntoPack(n);
+      break;
     case 'store':
     case 'equip':
     case 'ignite':
@@ -2265,14 +2277,13 @@ function respond(a) {
     case 'treat':
     case 'drop':
     case 'recycle': {
-      if (k === 'take') G.take(lootP, n, G.item(openBagId) || null);
       if (k === 'store') G.stash(lootP, o);
       if (o && ['equip', 'ignite', 'extinguish', 'repair', 'treat', 'drop', 'recycle'].includes(k)) G[k](o);
       if (!finish()) {
         if (k === 'ignite' && o?.lit) {
           inventory(n, lootP);
           $('.left .sel')?.scrollIntoView({ block: 'nearest' });
-        } else inventory(k === 'take' ? 0 : selected, lootP, currentTab, true);
+        } else inventory(selected, lootP, currentTab, true);
       }
       break;
     }
@@ -2353,6 +2364,7 @@ function respond(a) {
         return note('Enter a vacant building first.');
       building = v;
       play();
+      if (!cam.buildTiles.length) note(G.placementHint(v), 'warn');
       break;
     case 'makeitem':
       {
@@ -2387,11 +2399,9 @@ function respond(a) {
     case 'pitch':
       if (G.pitchTent(o) && !finish()) play();
       break;
-    case 'packtent': {
-      const target = $('#tentDestination');
-      if (target && G.packTent(n, Number(target.value)) && !finish()) play();
+    case 'packtent':
+      if (G.packTent(n, undefined, Number(u)) && !finish()) play();
       break;
-    }
     case 'showtent':
       if (G.campAt(n)) map(n);
       break;

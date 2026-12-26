@@ -22,6 +22,7 @@ const sharedKeys = [
   'changes',
   'stations',
   'piles',
+  'northRun',
   'bases',
   'places',
   'beasts',
@@ -311,11 +312,9 @@ function rename(g, { n, p, value }) {
   }
   const o = n === 0 ? f : p === -1 ? g.item(n) : f.items.find((a) => a.n === n);
   if (!o || (o !== f && !g.isBag(o))) return g.fail('This container has moved.');
-  const target = o.virtual ? (g.s.slotNames ??= {}) : o;
-  const key = o.virtual ? n : 'nickname';
   const name = value.trim().replace(/\s+/g, ' ');
-  if (name) target[key] = name;
-  else delete target[key];
+  if (name) o.nickname = name;
+  else delete o.nickname;
   if (f) g.change(p, f);
   return true;
 }
@@ -396,6 +395,8 @@ return function packing(g, c) {
     case 'hmsip':
     case 'hmempty':
       return serial(n) && HomeLife.useMug(g, g.item(n), op.slice(2));
+    case 'destroySpoiled':
+      return g.destroySpoiled(n, p);
     case 'study':
       return g.study(n, p);
     case 'use': {
@@ -484,7 +485,7 @@ function radio(g, c, context) {
     case 'crew':
       return crewPacket(g, c, context);
     case 'request':
-      if (!['trade', 'report', 'weather', 'roads', 'delivery', 'farm'].includes(c.channel)) return false;
+      if (!['trade', 'report', 'weather', 'roads', 'delivery', 'farm', 'dispatch'].includes(c.channel)) return false;
       return g.packet(c.channel, c.key);
     case 'write': {
       if (c.parent == null) return g.packet('message', c.key, c.body);
@@ -678,7 +679,11 @@ function execute(g, c, context) {
     case 'pitch':
       return Number.isInteger(n) && g.item(n)?.i === 'tent' && g.pitchTent(g.item(n));
     case 'packtent':
-      return Number.isInteger(n) && Number.isInteger(c.dest) && g.packTent(n, c.dest);
+      return (
+        Number.isInteger(n) &&
+        (Number.isSafeInteger(c.roll) || (c.roll == null && Number.isSafeInteger(c.dest))) &&
+        g.packTent(n, c.dest, c.roll)
+      );
     case 'fill':
       return g.fill();
     case 'deal':

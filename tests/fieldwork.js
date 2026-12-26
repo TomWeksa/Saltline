@@ -104,27 +104,27 @@ test('Legacy hands retain the equipped tool and repack each other serial exactly
     knife = give(g, 'knife'),
     wire = give(g, 'wire');
   assert(g.equip(knife));
-  const hand = g.item(knife.bagId);
-  const parent = wire.bagId;
-  assert(!g.moveItem(wire, hand));
-  assert.equal(wire.bagId, parent);
+  const bag = g.equipped('bag');
+  assert(!g.moveItem(wire, knife));
+  assert.equal(wire.bagId, bag.n);
   g.s.carryVersion = 2;
   g.s.skills = { fight: 99 };
-  wire.bagId = watch.bagId = hand.n;
+  wire.bagId = watch.bagId = knife.bagId = -4;
   watch.w = 80;
   const loaded = reload(g);
-  assert.equal(loaded.s.carryVersion, 3);
+  assert.equal(loaded.s.carryVersion, 4);
   assert(!('skills' in loaded.s));
   assert.deepEqual(
     loaded.s.bag.map((o) => o.n),
     g.s.bag.map((o) => o.n)
   );
   assert.equal(loaded.equipped('hand').n, knife.n);
+  assert(!loaded.item(-4) && !loaded.item(knife.n).bagId);
   assert.deepEqual(
-    loaded.contents(loaded.item(hand.n)).map((o) => o.n),
-    [knife.n]
+    loaded.contents(loaded.item(bag.n)).map((o) => o.n),
+    [watch.n, wire.n]
   );
-  for (const o of [wire, watch]) assert(loaded.item(o.n).bagId && loaded.item(o.n).bagId !== hand.n);
+  for (const o of [wire, watch]) assert.equal(loaded.item(o.n).bagId, bag.n);
   assert(Stock.waterproof(loaded.item(watch.n)));
   assert.equal(loaded.item(watch.n).w, 0);
 });

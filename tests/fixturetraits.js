@@ -76,7 +76,7 @@
   close(battery.charge, 7);
 
   // Check actual draw, net output, station time and the cold-start limit.
-  const sky = { ...g.climate(), weather: 'storm', sun: false, phase: 0, temp: 10 };
+  const sky = { ...g.climate(), weather: 'storm', wind: 4, sun: false, phase: 0, temp: 10 };
   const heater = place('heater', p + W, part('coil', 'insulated'));
   assert(Almanac.heaterReady(0.85, 60, heater));
   assert(!Almanac.heaterReady(0.84, 60, heater));

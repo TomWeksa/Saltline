@@ -323,10 +323,7 @@ const HistoryBook = (() => {
           if (a.stage === 3)
             a.reserve = Math.min(900, a.reserve + dt * 1.5 * (1 + (a.bonuses?.solarGain || 0) / 100));
         } else if (!supplied) {
-          // Long rests can use several banks. Recheck the fullest at each draw.
-          const bank = a.reserve < dt ? g.bank(market) : null;
-          if (bank?.charge >= 1) {
-            bank.charge--;
+          if (a.reserve < dt && g.drawPower(market, 1)) {
             a.reserve += 240 + (a.bonuses?.boardTime || 0);
           }
           a.reserve = Math.max(0, a.reserve - dt);

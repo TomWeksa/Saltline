@@ -61,7 +61,7 @@ const ItemEffects = (() => {
       drying: type(
         'Drying out',
         'good',
-        'Fire and powered heaters speed drying. Damp items can still lose condition as they dry.'
+        'Fire and powered heaters speed drying. Rain and drying leave condition unchanged.'
       ),
       sealed: type(
         'Sealed',
@@ -108,30 +108,31 @@ const ItemEffects = (() => {
       rusting: type(
         'Rusting',
         'warn',
-        'Wet iron and steel lose condition. Dry the item or seal equipment with machine oil. Repairs restore lost condition.'
+        'Salt water attacks exposed steel and iron. Leave the shallows or use a waterproof bag.'
       ),
       corroding: type(
         'Corroding',
         'warn',
-        'Water attacks the copper. Keep it dry until you need it for a repair or circuit.'
+        'Salt water attacks copper. Leave the shallows or keep it in a waterproof bag.'
       ),
       contactWear: type(
         'Contact damage',
         'warn',
-        'Moisture wears out electronics quickly. Use a dry bag or seal the device with machine oil.'
+        'Salt water damages electronics. Use a waterproof bag or seal the device with machine oil.'
       ),
       softening: type(
         'Softening',
         'warn',
-        'Wet paper loses condition quickly. Let it dry near heat and store it in a dry bag.'
+        'Submerged paper loses condition quickly. Keep it in a waterproof bag while wading.'
       ),
       wetWear: type(
         'Water damage',
         'warn',
-        'Damp material loses condition. Dry it near a fire or powered heater.'
+        'Salt water damages exposed material. Leave the shallows or use waterproof gear.'
       ),
     },
-    advance({ item, material, wetMinutes }) {
+    advance({ item, material, wetMinutes, environment }) {
+      if (!environment.saltwater) return;
       const loss = Math.min(
         item.d,
         (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * wetMinutes) / (100 * 1440)
@@ -142,10 +143,11 @@ const ItemEffects = (() => {
         item.waterWear = (item.waterWear || 0) + loss;
       }
     },
-    describe({ item, material, now }, add) {
+    describe({ item, material, now, environment }, add) {
+      if (!environment.saltwater) return;
       if (!item.d || Stock.waterproof(item) || item.seal > now || item.w < 0.5 || !material.wetWear) return;
       const daily = (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * item.w) / 100;
-      add(material.damage, rate(daily) + '% condition lost per day at this wetness');
+      add(material.damage, rate(daily) + '% condition lost per day in salt water');
     },
   };
   const freshness = {
@@ -155,7 +157,7 @@ const ItemEffects = (() => {
         'food',
         'Eat, cook or preserve perishable food before it spoils. A fridge or upgraded store slows decay.'
       ),
-      spoiled: type('Spoiled', 'warn', 'Spoiled food can make you ill. Use it as compost in a kitchen plot.'),
+      spoiled: type('Spoiled', 'warn', 'Compost spoiled food in a kitchen plot or destroy it from the inventory.'),
     },
     advance({ item, def, minutes, environment }) {
       if (def.hours)
@@ -212,7 +214,7 @@ const ItemEffects = (() => {
       leaky: type(
         'Leaky seams',
         'water',
-        'Rain seeps through the lining into your pockets. Patch the jacket with a canvas strip or change into a sound one.'
+        'Rain seeps through the lining into your clothes. Patch the jacket with a canvas strip or change into a sound one.'
       ),
       broken: type(
         'Broken',

@@ -85,7 +85,7 @@ const CrewPacking = (() => {
         renameContainer(v === 'store' ? v : n);
         break;
       case 'take':
-        transferItem(n, G.item(openBagId)?.n ?? 0);
+        takeIntoPack(n);
         break;
       case 'store':
         transferItem(n, 'store');

@@ -16,6 +16,7 @@ const sharedKeys = [
   'changes',
   'stations',
   'piles',
+  'northRun',
   'bases',
   'places',
   'beasts',

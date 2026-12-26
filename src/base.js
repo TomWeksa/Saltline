@@ -25,7 +25,7 @@ Object.assign(Journey.prototype, {
     if (!Stock.improvements[this.fittingKind(f)]) return 'No upgrade available';
     if (f.up) return 'Installed';
     if (!this.canAlter(p)) return 'This building is occupied';
-    if (Coast.range(p, this.s.p) > 1 || !this.visible(p) || this.lotAt(p) !== this.lotAt())
+    if (Coast.range(p, this.s.p) > 1 || !this.visible(p) || (this.lotAt(p) !== this.lotAt() && !this.wallMount(p)))
       return 'Move closer';
     if (f.lock || (f.pool && (!f.items || this.canSearchAgain(f)))) return 'Search first';
     return '';
@@ -120,8 +120,8 @@ Object.assign(Journey.prototype, {
     if (!haul) return false;
     if (!this.canAlter(p)) return this.fail('This building is occupied.');
     if (this.blocksExit(p)) return this.fail('Leave the doorway and a clear route out.');
-    if (!this.canBuild(p)) return this.fail('Pick a highlighted dry square beside you.');
     const f = haul.object;
+    if (!this.canBuild(p, null, f.k)) return this.fail(this.placementHint(f.k));
     if (f.items) this.freshen(f);
     if (f.pool) this.detachSalvage(f);
     if (this.isHearth(f)) {
@@ -138,6 +138,7 @@ Object.assign(Journey.prototype, {
     if (f.items && f.k !== 'clothesRack') f.wet = this.roofGap(p) ? 36 : this.world.roofs[p] != null ? 7 : 5;
     if (f.built) s.stations.push(p);
     this.change(p, f);
+    this.splitArray(p, f);
     delete s.haul;
     if (s.pin === haul.source) s.pin = p;
     if (haul.home && s.homeBunk == null) {
@@ -181,7 +182,7 @@ Object.assign(Journey.prototype, {
     this.change(p, f);
     this.service(p, f);
     this.advance(30);
-    this.log('Generator repaired. Run it beside a battery bank.', 'craft');
+    this.log('Generator repaired. Connect an indoor battery bank.', 'craft');
     return true;
   },
   // A table and seat make a better resting spot when used together.
@@ -256,6 +257,49 @@ Object.assign(Journey.prototype, {
   },
   canAlter(p = this.s.p) {
     return !this.lotAt(p)?.owner;
+  },
+  // A wall fitting shares the wall tile, so mounting it never seals a path
+  // or replaces the physical wall. The flue and window locations stay free.
+  wallMount(p) {
+    const lot = this.lotAt(p);
+    if (!lot || lot.owner || this.world.ground[p] !== 'h') return false;
+    if (lot.flue === p || lot.windows?.includes(p)) return false;
+    const { X, Y, width, height } = lot;
+    const x = Coast.x(p), y = Coast.y(p);
+    if (y === Y && (x - X) % 3 === 2) return false;
+    return x === X || y === Y || x === X + width - 1 || y === Y + height - 1;
+  },
+  fittingSite(k, p) {
+    const ground = this.world.ground[p];
+    if (k === 'solar' || k === 'windmill' || (k === 'relay' && this.lotAt(p))) return this.wallMount(p);
+    if (k === 'battery' && !this.lotAt(p)) return false;
+    return 'asdgrcf'.includes(ground);
+  },
+  placementHint(k) {
+    if (k === 'solar' || k === 'windmill') return 'Stand beside a free outer wall. Leave windows and the flue clear.';
+    if (k === 'relay') return 'Choose a free outer wall or open ground beside you.';
+    if (k === 'battery') return 'Choose a clear indoor tile beside you. Leave doorways open.';
+    return 'Choose an empty, dry tile beside you. Leave doorways open.';
+  },
+  // Older upgrades combined 120 units of storage with two panels. Separate
+  // them once, without moving a survivor's furniture or changing its charge.
+  splitArray(p, f) {
+    if (f?.k !== 'battery' || !f.up || f.expanded) return;
+    f.expanded = true;
+    const lot = this.lotAt(p);
+    const mount = lot?.tiles.find((q) => this.wallMount(q) && !this.get(q) &&
+      Coast.neighbours(q).some((r) => this.lotAt(r) === lot && this.pass(r, false)));
+    if (mount != null) {
+      const array = { k: 'solar', action: 'solar', items: [], built: true };
+      this.change(mount, array);
+      this.service(mount, array);
+    } else {
+      // Legacy outdoor banks may have no building. Recover the exact recipe
+      // into the bank's own storage for a future installation.
+      f.items ??= [];
+      for (const [kind, count] of Object.entries(Stock.structures.solar[2]))
+        for (let n = 0; n < count; n++) f.items.push(this.create(kind, 'Recovered solar array', 100, 100, 0, false));
+    }
   },
   // Keep a route to the outside from every connected part of the floor.
   // This checks both sides of a doorway, including furniture set on the path

@@ -120,10 +120,16 @@ function passage(p) {
     );
   } else if (k === 'relay') {
     op = btn('radio', 'Open mesh', 'primary');
-    if (!f.up) actions = row(btn('charge:' + p, 'Refuel repeater', '', f.powerUntil > S.t + 9 * 1440));
-    details = text(
-      'A dry cell lasts ten days. Open the mesh to check which stations can route packets through this relay.'
-    );
+    const wall = G.wallMount(p);
+    actions = row(btn('charge:' + p, 'Recharge repeater', '', f.powerUntil > S.t + 9 * 1440));
+    status = G.status(p);
+    details =
+      line('Cell reserve', f.powerUntil > S.t ? heatDuration(f.powerUntil - S.t) : 'Empty') +
+      text(
+        wall
+          ? 'Opens the North Run with a paired handset. Without live power, an empty wall set automatically draws six stored units for ten days.'
+          : 'Mount this repeater on the outside wall of a base to unlock the North Run.'
+      );
   } else if (k === 'beehive') {
     op = btn('honey:' + p, 'Harvest', 'primary', f.honey < 100);
   } else if (k === 'heater') {
@@ -138,7 +144,7 @@ function passage(p) {
           (issue === 'Wall gap' ? 'close the wall gap' : issue.toLowerCase()) +
           '.'
       );
-  } else if (['battery', 'windmill', 'fence'].includes(k)) op = '';
+  } else if (['battery', 'windmill', 'solar', 'fence'].includes(k)) op = '';
   else if (Object.values(Almanac.stations).includes(k)) {
     op = btn('machine:' + k, 'View recipes', 'primary');
   }
@@ -625,6 +631,9 @@ function buildingProjects(lot) {
 
 function buildingSurvey(lot, base, project) {
   const heated = base?.heatUntil > S.t;
+  const cells = G.structures('battery').filter((p) => G.lotAt(p) === lot).map((p) => G.get(p));
+  const capacity = cells.reduce((n, f) => n + Almanac.bankCapacity(f), 0);
+  const grid = G.gridLive(lot.tiles[0]);
   const heaters = G.structures('heater').filter((p) => G.lotAt(p) === lot);
   const powered = heaters.some((p) => G.get(p).on && G.get(p).active);
   const issue = powered ? G.enclosureIssue(lot) : '';
@@ -653,6 +662,8 @@ function buildingSurvey(lot, base, project) {
           ? '<span class="good">Sealed · Dry</span>'
           : 'Intact'
     ) +
+    (capacity || grid ? line('Power', (grid ? 'Live' : 'Battery') +
+      (capacity ? ' · ' + floor(Almanac.reserve(cells)) + '/' + capacity : ' · no storage')) : '') +
     (heaters.length ? line('Heater', powered ? reach : 'Inactive') : '') +
     line('Insulation', '+' + G.baseWarmth(lot.tiles[0])) +
     line('Stove', heated ? heatDuration(base.heatUntil - S.t) : base?.stove ? 'Cold' : 'Unfitted') +
@@ -730,11 +741,13 @@ function projectAction(lot, base, plan) {
   }
   if (block === 'Complete' || block === 'Installed') return '';
   if (group === 'Fittings') {
-    const room = G.buildSites(lot).length;
+    const room = G.buildSites(lot, code).length;
+    const wall = ['solar', 'windmill', 'relay'].includes(code);
+    const prompt = wall
+      ? room ? 'Choose a highlighted outer wall.' : 'Stand beside a free outer wall, clear of the flue and windows.'
+      : room ? 'Choose a highlighted tile beside you.' : 'Move beside a clear indoor tile first. Keep the doorway open.';
     return (
-      (room
-        ? '<p class="fine">Choose a highlighted tile beside you.</p>'
-        : '<p class="warn">Move beside a clear indoor tile first. Keep the doorway open.</p>') +
+      '<p class="' + (room ? 'fine' : 'warn') + '">' + prompt + '</p>' +
       mainBtn('place:' + code, 'Place ' + name + ' · ' + time + ' min', !ready || !room)
     );
   }

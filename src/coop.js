@@ -273,8 +273,9 @@ const Coop = (() => {
       case 'fill':
         return send({ op: k }, back);
       case 'pitch':
+        return send({ op: k, n }, back);
       case 'packtent':
-        return send({ op: k, n, dest: Number($('#tentDestination')?.value) }, back);
+        return send({ op: k, n, roll: Number(u) }, back);
       case 'haul':
       case 'salvage':
       case 'remove':

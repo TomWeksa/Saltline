@@ -104,7 +104,11 @@ function execute(g, c, context) {
     case 'pitch':
       return Number.isInteger(n) && g.item(n)?.i === 'tent' && g.pitchTent(g.item(n));
     case 'packtent':
-      return Number.isInteger(n) && Number.isInteger(c.dest) && g.packTent(n, c.dest);
+      return (
+        Number.isInteger(n) &&
+        (Number.isSafeInteger(c.roll) || (c.roll == null && Number.isSafeInteger(c.dest))) &&
+        g.packTent(n, c.dest, c.roll)
+      );
     case 'fill':
       return g.fill();
     case 'deal':

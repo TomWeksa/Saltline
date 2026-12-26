@@ -1,7 +1,7 @@
 // Units for physical stock are grams, millilitres and game minutes. Each copy
 // travels through the world independently, including the ones left on shelves.
 const Stock = (() => {
-  // Wet wear is the daily loss of condition at full saturation.
+  // Wet wear is daily condition loss during saltwater immersion at full saturation.
   const material = (name, wetWear, useWear, damage = 'wetWear') => ({
     name,
     wetWear,
@@ -389,7 +389,7 @@ const Stock = (() => {
     1230,
     'body',
     { warm: 25, waterproof: true, armour: 12 },
-    'A hooded rain jacket. Sound seams keep you and your pockets dry. Your pack needs its own cover.',
+    'A hooded rain jacket. Sound seams keep your inner layers dry. Your pack needs its own cover.',
     ['cloth', 'rubber']
   );
   gear(
@@ -433,7 +433,7 @@ const Stock = (() => {
     1720,
     'bag',
     { litres: 23 },
-    'A deep canvas hold stretched over a steel frame. Pack sensitive gear in a dry bag.',
+    'A deep canvas hold stretched over a steel frame. Keep it out of the shallows.',
     ['scrap', 'leather', 'rope']
   );
   function plan(i, req, time, at = 'Hand', n = 1) {
@@ -504,7 +504,7 @@ const Stock = (() => {
     ['rotor', 'Rotor blades', 'steel', 1140, 1840, 'A balanced set of turbine blades.'],
     ['belt', 'Drive belt', 'rubber', 365, 410, 'Turns the shaft on a machine.'],
     ['bearings', 'Ball bearings', 'steel', 210, 140, 'Matched rollers for a turbine shaft.'],
-    ['panel', 'Solar panel', 'electrical', 1660, 2300, 'Fit to a battery bank for daylight generation.'],
+    ['panel', 'Solar panel', 'electrical', 1660, 2300, 'Use two to build a wall-mounted solar array.'],
     ['accumulator', 'Deep-cycle cell', 'electrical', 2140, 1190, 'Stores the turbine output in a bank.'],
     ['dynamo', 'Dynamo', 'electrical', 1210, 930, 'A generator salvaged from an old capstan.'],
     ['bait', 'Earthworms', 'food', 60, 105, 'Dig in soft ground. Feed fish or bait a trap.'],
@@ -969,7 +969,7 @@ const Stock = (() => {
     980,
     'bag',
     { litres: 10, waterproof: true },
-    'Keeps everything inside dry, even when packed inside another bag.',
+    'Keeps its contents dry on your back or in storage.',
     ['sheet', 'foam']
   );
 
@@ -1059,7 +1059,7 @@ const Stock = (() => {
       'Charcoal generator',
       'dynamo',
       { dynamo: 1, cable: 1, scrap: 3, parts: 1 },
-      'Burn one charcoal to supply up to six units to a battery bank within nine tiles. You can also restore a generator found in a machine shop.',
+      'Burn one charcoal to supply up to six units to a connected battery bank. You can also restore a generator found in a machine shop.',
     ],
     chair: [
       'Wooden chair',
@@ -1098,19 +1098,25 @@ const Stock = (() => {
       'Mesh repeater',
       'radio',
       { circuit: 1, wire: 2, cell: 1, wood: 2 },
-      'Relays packets over hills and water. Runs for 10 days per dry cell.',
+      'Mount on an outer wall to reach the North Run, or set up on open ground. One dry cell lasts ten days.',
     ],
     windmill: [
       'Wind turbine',
       'rotor',
       { rotor: 1, dynamo: 1, cable: 1, wood: 3 },
-      'Generates power for a battery bank within nine tiles. Output rises in storms.',
+      'Mount on an outer wall. Powers the building in wind and charges connected banks with the surplus. Stops in calm air.',
+    ],
+    solar: [
+      'Solar array',
+      'panel',
+      { panel: 2, circuit: 1, glass: 2 },
+      'Mount on an outer wall. Supplies the building in clear daylight. Add indoor batteries to keep surplus energy for later.',
     ],
     battery: [
       'Battery bank',
       'accumulator',
       { accumulator: 1, cable: 1, scrap: 2 },
-      'Stores up to 60 units of electricity. Powers equipment within nine tiles.',
+      'Place indoors. Stores up to 60 units for the whole building. Add more banks to increase total capacity.',
     ],
     kiln: [
       'Brick kiln',
@@ -1122,7 +1128,7 @@ const Stock = (() => {
       'Saw mill',
       'plank',
       { saw: 1, belt: 1, parts: 1, wood: 2 },
-      'Cut timber to size. Requires 4 units from a battery bank.',
+      'Cut timber to size. Uses live power or 4 stored units per batch.',
     ],
     loom: [
       'Sail loft',
@@ -1134,13 +1140,13 @@ const Stock = (() => {
       'Steel forge',
       'ingot',
       { brickwork: 3, parts: 1, scrap: 2 },
-      'Smelt metal and forge equipment. Draws 6 units per batch.',
+      'Smelt metal and forge equipment. Uses live power or 6 stored units per batch.',
     ],
     heater: [
       'Space heater',
       'dynamo',
       { brickwork: 1, coil: 1, cable: 1 },
-      'Warms tiles within five squares on battery power. With continuous walls, secured doors, an intact roof and shut windows, it heats the whole building.',
+      'Warms tiles within five squares on live or stored power. With continuous walls, secured doors, an intact roof and shut windows, it heats the whole building.',
     ],
     beehive: [
       'Apiary',
@@ -1158,7 +1164,7 @@ const Stock = (() => {
       'Distillery',
       'pot',
       { pot: 1, coil: 1, scrap: 1 },
-      'Produce salt or clean water from runoff. Draws 2 units per batch.',
+      'Produce salt or clean water from runoff. Uses live power or 2 stored units per batch.',
     ],
 
     chest: [
@@ -1214,12 +1220,12 @@ const Stock = (() => {
     relay: [
       'High-gain relay',
       { cable: 1, coil: 1, panel: 1 },
-      'Solar-powered mesh relay. Boosts link distance to 150 squares.',
+      'Extends range to 150 tiles and runs on direct sun. Keep a charge for nights and bad weather.',
     ],
     battery: [
-      'Solar array',
-      { panel: 2, circuit: 1, glass: 2 },
-      'Charges by day even without a turbine. Stores up to 120 units.',
+      'Expanded battery bank',
+      { accumulator: 1, cable: 1, scrap: 2 },
+      'Doubles storage to 120 units. Connect a separate solar array, wind turbine or generator to recharge.',
     ],
     chest: [
       'Cold locker',

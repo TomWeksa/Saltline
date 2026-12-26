@@ -9,8 +9,9 @@ const start = world.time;
 function survivor(name) {
   world.join(name);
   return world.run(name, (g) => {
-    g.s.bag = [];
-    g.s.kit = {};
+    const bag = g.equipped('bag');
+    g.s.bag = [bag];
+    g.s.kit = { bag: bag.n };
     return g;
   });
 }
@@ -101,8 +102,8 @@ const cycle = a.s.restorations.sites.cycle;
 const road = a.world.ground.findIndex((k) => 'drbc'.includes(k));
 assert(road >= 0);
 cycle.p = a.s.p = b.s.p = road;
-a.s.bag = [];
-b.s.bag = [];
+a.s.bag = [a.equipped('bag')];
+b.s.bag = [b.equipped('bag')];
 const oil = give(a, 'oil'),
   chain = give(a, 'chain');
 const tapeRoll = give(b, 'tape');

@@ -27,7 +27,7 @@ const HomeLife = (() => {
     cat: 'Tools',
     slot: 'tool',
     stats: {},
-    desc: 'Set it on a surface or hang it beside a pitched tent for a pool of amber light. A dry cell or two units from a nearby bank lasts twelve hours. Switch it off to save the charge.',
+    desc: 'Set it on a surface or hang it beside a pitched tent for a pool of amber light. Use live power, one dry cell or two stored units for twelve hours of light. Switch it off to save the charge.',
     recycle: ['glass', 'wire'],
   };
   Stock.plans.push(
@@ -454,11 +454,9 @@ const HomeLife = (() => {
     if (o?.i !== 'handlamp' || !o.d) return g.fail('Take it down and repair the lantern.');
     if (charge) {
       if (lanternTime(o, g.s.t) > 0) return g.fail('The battery still holds a charge.');
-      const bank = g.bank(p);
-      if (bank?.charge >= 2) bank.charge -= 2;
-      else {
+      if (!g.drawPower(p, 2)) {
         const cell = g.ingredients({ cell: 1 });
-        if (!cell) return g.fail('Bring a dry cell or supply two units from a battery bank.');
+        if (!cell) return g.fail('Use live power, a dry cell or two stored units.');
         g.remove(cell[0]);
       }
       o.remainingLight = Stock.burnMinutes(o);
@@ -563,15 +561,13 @@ const HomeLife = (() => {
     else if (op === 'tie' && base.screen) base.screenTied = !base.screenTied;
     else if (op === 'moveRug' && r.rug != null) r.rug = p;
     else if (op === 'wire' && r.pendant != null) {
-      const bank = g.bank(r.pendant);
       if (r.wiredUntil > g.s.t) {
         r.lightLeft = r.wiredUntil - g.s.t;
         delete r.wiredUntil;
       } else {
         if (!r.lightLeft) {
-          if (!bank || bank.charge < 1)
-            return g.fail('The lamp needs one unit from a bank within nine tiles.');
-          bank.charge -= 1;
+          if (!g.drawPower(r.pendant, 1))
+            return g.fail('The lamp needs live power or one stored unit.');
           r.lightLeft = 360;
         }
         r.wiredUntil = g.s.t + r.lightLeft;
@@ -835,7 +831,7 @@ const HomeLife = (() => {
           command(
             'wire',
             a.light ? 'Switch lamp off' : left ? 'Switch lamp on' : 'Charge and switch on',
-            !left && !(G.bank(r.pendant)?.charge >= 1)
+            !left && !G.gridAvailable(r.pendant)
           )
         );
     }

@@ -3055,27 +3055,6 @@ body[data-mode='aid'] .fine {
   }
 }
 
-/* A fixed slot has a smaller icon and a short name. Leave room for the
-   active bag and keep all four body slots visible at desktop sizes. */
-.bag-rail .fixed {
-  min-width: 139px;
-  padding: 6px 9px;
-  gap: 6px;
-  flex: 1 0 auto;
-  max-width: 175px;
-  font-size: 15px;
-}
-.bag-rail .fixed .pixel {
-  width: 31px;
-  height: 31px;
-}
-.bag-rail .fixed .tag {
-  font-size: 10px;
-  letter-spacing: 0;
-}
-.bag-rail .fixed .tag b {
-  white-space: nowrap;
-}
 .inventory .bag-tools .bag-inspect {
   text-align: left;
 }
@@ -3087,14 +3066,6 @@ body[data-mode='aid'] .fine {
   line-height: 1.35;
 }
 @media (max-width: 690px) {
-  .bag-rail .fixed {
-    min-width: 121px;
-    padding: 4px 7px;
-  }
-  .bag-rail .fixed .pixel {
-    width: 24px;
-    height: 24px;
-  }
   .inventory .bag-tools .bag-inspect .tag {
     font-size: 9px;
   }
@@ -3229,8 +3200,7 @@ body[data-mode='aid'] .fine {
   outline: 1px solid var(--gold);
 }
 
-/* Fit two full bags alongside all four slots on a wide panel. More bags
-   remain available by scrolling, including ones in the open chest. */
+/* A large store may contain many different bags. */
 @media (min-width: 691px) {
   .bag-rail:has(> button:nth-child(7)) button {
     padding: 6px 8px;
@@ -3245,14 +3215,7 @@ body[data-mode='aid'] .fine {
     width: 32px;
     height: 32px;
   }
-  .bag-rail:has(> button:nth-child(7)) .fixed {
-    flex: 1 1 120px;
-    min-width: 116px;
-  }
-  .bag-rail:has(> button:nth-child(7)) .fixed .pixel {
-    width: 25px;
-    height: 25px;
-  }
+
 }
 .inventory .pack-grid .entry .tag {
   letter-spacing: -0.01em;
@@ -5406,8 +5369,7 @@ body[data-mode='play']:has(.haul-action) #guide {
   padding: 12px;
   margin: 10px 0;
 }
-.trail-camp > div:first-child,
-.tent-pack {
+.trail-camp > div:first-child {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5422,23 +5384,4 @@ body[data-mode='play']:has(.haul-action) #guide {
 }
 .trail-camp .row {
   margin: 6px 0 0;
-}
-.tent-pack {
-  flex-wrap: wrap;
-}
-.tent-pack select {
-  flex: 1 1 124px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  appearance: none;
-  background:
-    linear-gradient(45deg, transparent 50%, var(--gold) 50%) calc(100% - 15px) center / 5px 5px no-repeat,
-    linear-gradient(135deg, var(--gold) 50%, transparent 50%) calc(100% - 10px) center / 5px 5px no-repeat,
-    #192e32;
-  color: var(--gold);
-  border: 1px solid var(--rule);
-  font: inherit;
-  font-size: 16px;
-  padding: 4px 28px 4px 8px;
 }

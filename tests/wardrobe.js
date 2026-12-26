@@ -21,6 +21,8 @@
     return new Journey(data.seed, data);
   }
   function rack(g, p) {
+    // Timber and the full starter load together exceed the satchel.
+    if (g.equipped('bag')?.i !== 'pack') assert(g.give(item(g, 'pack')));
     for (const [kind, n] of Object.entries(Stock.structures.clothesRack[2]))
       for (let i = 0; i < n; i++) assert(g.give(item(g, kind)));
     assert(g.build('clothesRack', p));
@@ -150,28 +152,25 @@
     assert.equal(saved.comfort(fire).warmth, 'Cold');
   });
 
-  test('Every enclosing pack must fit the returning clothes after the swap', () => {
+  test('The equipped bag must fit all clothes coming off after the swap', () => {
     const g = game();
     bare(g);
     const jacket = dressed(g, 'vest'),
       boots = dressed(g, 'boots');
-    const outer = item(g, 'pack'),
-      inner = item(g, 'sling');
-    inner.bagId = outer.n;
-    g.s.bag.push(inner, outer);
-    const pack = (o, b) => {
-      o.bagId = b.n;
-      g.s.bag.push(o);
+    const bag = dressed(g, 'pack');
+    const pack = (o) => {
+      assert(g.give(o));
       return o;
     };
     // Variable-sized catches let the test straddle a capacity by just 1 ml.
-    const fill = (b, ml) => pack({ ...item(g, 'fish'), catchMl: ml, catchGrams: 250 }, b);
-    for (const b of g.slots()) fill(b, b.capacity);
     const volume = Stock.volumeOf(jacket) + Stock.volumeOf(boots);
-    fill(inner, g.bagLoad(inner).capacity - volume);
-    const catchInPack = fill(outer, g.bagLoad(outer).capacity - g.bagLoad(outer).used - volume + 1);
-    const body = pack(item(g, 'cardigan'), inner),
-      socks = pack(item(g, 'socks'), inner);
+    const catchInPack = pack({
+      ...item(g, 'fish'),
+      catchMl: g.bagLoad(bag).capacity - volume + 1,
+      catchGrams: 250,
+    });
+    const body = pack(item(g, 'cardigan')),
+      socks = pack(item(g, 'socks'));
     const w = new Wardrobe(g),
       set = { ...w.current(), body: Wardrobe.ref(body), feet: Wardrobe.ref(socks) },
       before = inventory(g);
@@ -183,9 +182,8 @@
     assert.equal(w.plan(set, -1).error, '');
     assert(w.wear(set, -1));
     assert.equal(g.grams(g.s.bag), grams);
-    assert.equal(g.bagLoad(outer).used, g.bagLoad(outer).capacity);
-    assert(g.bagLoad(inner).used <= g.bagLoad(inner).capacity);
-    for (const o of [jacket, boots]) assert(g.parents(o).includes(outer));
+    assert.equal(g.bagLoad(bag).used, g.bagLoad(bag).capacity);
+    for (const o of [jacket, boots]) assert.equal(o.bagId, bag.n);
     for (const o of [body, socks]) assert(g.worn(o) && !o.bagId);
   });
 
@@ -204,6 +202,7 @@
     ballast.bagId = frame.n;
     ballast.catchMl = ballast.catchGrams = limit + 1 - g.grams([frame, jacket, waders]);
     g.s.bag.push(frame, ballast);
+    g.s.kit.bag = frame.n;
     const w = new Wardrobe(g, p),
       set = { ...w.current(), body: Wardrobe.ref(jacket), feet: Wardrobe.ref(waders) },
       plan = w.plan(set);
@@ -311,30 +310,29 @@
     assert.equal(f.items.length, 3);
   });
 
-  test('A change of clothes cannot fill a hand twice, even when volume permits it', () => {
+  test('Clothes require a bag, and changing socks can reuse the space the new pair occupied', () => {
     const g = game();
     bare(g);
     const knit = dressed(g, 'cardigan'),
-      socks = dressed(g, 'socks');
-    for (const b of g.slots().filter((b) => !b.hand))
-      g.s.bag.push({ ...item(g, 'fish'), catchMl: b.capacity, bagId: b.n });
-    const hook = item(g, 'hook');
-    hook.bagId = -3;
-    g.s.bag.push(hook);
+      socks = dressed(g, 'socks'),
+      knife = dressed(g, 'knife');
     let w = new Wardrobe(g);
     const remove = { ...w.current(), body: null, feet: null };
     const before = inventory(g);
     assert(!w.wear(remove, -1));
     assert.equal(inventory(g), before);
+    const bag = dressed(g, 'sling');
     const spare = item(g, 'socks');
-    spare.bagId = -4;
-    g.s.bag.push(spare);
+    assert(g.give(spare));
+    const { used, capacity } = g.bagLoad(bag);
+    assert(g.give({ ...item(g, 'fish'), catchMl: capacity - used }));
     w = new Wardrobe(g);
     assert(w.wear({ ...w.current(), feet: Wardrobe.ref(spare) }, -1));
-    assert.equal(socks.bagId, -4);
+    assert.equal(socks.bagId, bag.n);
     assert.equal(g.equipped('body'), knit);
     assert.equal(g.equipped('feet'), spare);
-    for (const b of g.slots().filter((b) => b.hand)) assert.equal(g.contents(b).length, 1);
+    assert.equal(g.equipped('hand'), knife);
+    assert.equal(g.bagLoad(bag).used, capacity);
   });
 
   test('Only garments can hang, worn and packed pieces keep their identity, and taking down uses a bag', () => {
@@ -342,11 +340,11 @@
       p = g.s.p + 1;
     bare(g);
     const f = rack(g, p),
-      pack = item(g, 'pack'),
+      pack = g.equipped('bag'),
       knit = dressed(g, 'jumper', 70),
       socks = item(g, 'socks', 35),
       wood = item(g, 'wood');
-    for (const o of [pack, socks, wood]) assert(g.give(o));
+    for (const o of [socks, wood]) assert(g.give(o));
     assert.equal(socks.bagId, pack.n);
     const w = new Wardrobe(g, p);
     assert(!w.transfer(wood.n, p, true));

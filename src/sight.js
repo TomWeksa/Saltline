@@ -96,6 +96,7 @@ Object.assign(Journey.prototype, {
       !!this.seen[p] ||
       this.stationBearing(p) != null ||
       this.s.messages.some((m) => m.pin === p) ||
+      this.s.northRun?.p === p ||
       (this.world.services &&
         Landmarks.ids.some((id) => this.world.services[id].anchor === p && Landmarks.posted(this, id))) ||
       p === this.s.home

@@ -40,7 +40,7 @@ for (const name of [
 }
 
 module.exports = runInContext(
-  `({ Journey, Coast, North, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
+  `({ Journey, Coast, North, Stock, Almanac, ItemEffects, Exchange, CoastLife,
       HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves, Landmarks, Meals,
       Tales, Districts, Interiors, ignitionBlock })`,
   model

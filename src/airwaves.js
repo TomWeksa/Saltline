@@ -151,7 +151,7 @@ const Airwaves = (() => {
   }
   function receivers(g) {
     // Installed or displayed sets are usable in the same building. Field
-    // pockets and the aerial remain independent of radio network routing.
+    // receivers and the aerial remain independent of radio network routing.
     const all = [...g.s.bag];
     if (g.baseAt())
       for (const [p, f] of g.stores())
@@ -176,7 +176,7 @@ const Airwaves = (() => {
     return o ? (o.power ?? 100) : 0;
   }
   function charge(g) {
-    return !!g.baseAt()?.aerial && g.bank()?.charge >= 1;
+    return !!g.baseAt()?.aerial && g.gridAvailable();
   }
   function grade(g, station, o) {
     if (!power(o) || !station || !station.open(g)) return 0;
@@ -248,7 +248,7 @@ const Airwaves = (() => {
     if (!o || power(o) >= 100) return;
     if (useBank) {
       if (!charge(g)) return;
-      g.bank().charge--;
+      g.drawPower(g.s.p, 1);
     } else {
       const cell = g.ingredients({ cell: 1 })?.[0];
       if (!cell) return;
@@ -394,7 +394,7 @@ const Airwaves = (() => {
         ) +
         row(
           btn('swCell', 'Fit dry cell', '', power(o) >= 100 || !G.ingredients({ cell: 1 })),
-          charge(G) ? btn('swBank', 'Bank · 1 unit', '', power(o) >= 100) : '',
+          charge(G) ? btn('swBank', G.gridLive() ? 'Grid · direct' : 'Bank · 1 unit', '', power(o) >= 100) : '',
           btn('recipe:' + projectId('reelTape'), 'Cassette recipe')
         ) +
         (power(o) < 100 ? needs({ cell: 1 }) : '');
@@ -453,7 +453,7 @@ const Airwaves = (() => {
     if (base && !base.aerial)
       log += section(
         'Roof aerial',
-        text('A permanent signal boost here. Connect a battery bank to recharge from the grid.') +
+        text('A permanent signal boost here. Use live generation or battery power to recharge.') +
           needs(aerialReq) +
           row(btn('swInstall', 'Fit aerial' + duration(55), '', !G.ingredients(aerialReq)))
       );

@@ -125,8 +125,20 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
     upgrades = 0;
   for (const k of Object.keys(Stock.structures)) {
     prepare();
-    const site = g.buildSites(g.lotAt())[0];
-    assert(site != null && g.build(k, site, g.lotAt()), k);
+    const origin = s.p;
+    const lot = g.lotAt();
+    if (['solar', 'windmill', 'relay'].includes(k)) {
+      // Walk to a mounting point without moving or spawning any materials.
+      const route = lot.tiles
+        .filter((p) => g.wallMount(p) && !g.get(p))
+        .map((p) => g.path(p, true, true))
+        .filter((steps) => steps && steps.every((p) => g.lotAt(p) === lot))
+        .sort((a, b) => a.length - b.length)[0];
+      assert(route, 'No accessible free outer wall');
+      for (const p of route) assert(g.step(p));
+    }
+    const site = g.buildSites(lot, k)[0];
+    assert(site != null && g.build(k, site, lot), k);
     assert.equal(g.get(site).k, k);
     built++;
     if (Stock.improvements[k]) {
@@ -134,6 +146,7 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
       upgrades++;
     }
     assert(g.dismantle(site) && !g.get(site), 'Remove ' + k);
+    if (s.p !== origin) for (const p of g.path(origin, false, true)) assert(g.step(p));
   }
   assert.equal(s.falls, 0);
   console.log({ built, upgrades, supplies, day: g.day, minutes: s.t - start, health: s.hp, falls: s.falls });

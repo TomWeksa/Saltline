@@ -240,7 +240,7 @@ function unload() {
   buildingLot = null;
   building = 'relocate';
   play();
-  if (!cam.buildTiles.length) note('Pick a clear tile further away or cancel to keep dragging.', 'warn');
+  if (!cam.buildTiles.length) note(G.placementHint(S.haul.object.k), 'warn');
 }
 function placeFixture(p) {
   if (!Number.isInteger(p) || p < 0 || p >= G.world.ground.length) return;

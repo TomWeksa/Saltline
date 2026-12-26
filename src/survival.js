@@ -20,11 +20,43 @@ const Almanac = (() => {
   const watts = { Mill: 4, Forge: 6, Still: 2 };
   const gridRange = 9;
   const machineDraw = Object.fromEntries(Object.entries(watts).map(([at, cost]) => [stations[at], cost]));
-  function windOutput(weather) {
-    return { clear: 1.25, fog: 0.55, rain: 2, storm: 4, snow: 1.6 }[weather];
+  function sunny(climate) {
+    return climate.sun && climate.weather === 'clear';
   }
-  function bankOutput(turbines, solar, climate, district = false) {
-    return turbines * windOutput(climate.weather) + (solar && climate.sun ? 2 : 0) + (district ? 2 : 0);
+  function windOutput(weather) {
+    return { clear: 1.25, fog: 0, rain: 2, storm: 4, snow: 1.6 }[weather] || 0;
+  }
+  function generation(f, climate) {
+    if (f.k === 'solar') return sunny(climate) ? 2 * (1 + (f.bonuses?.solarGain || 0) / 100) : 0;
+    if (f.k === 'windmill') return (climate.wind ?? windOutput(climate.weather)) * turbineFactor(f);
+    return 0;
+  }
+  // A source's output is shared. Extra banks increase storage, never production.
+  function reserve(banks) {
+    return banks.reduce((sum, f) => sum + f.charge, 0);
+  }
+  function transfer(banks, amount, direction) {
+    // Share each transfer equally. Redistribute any remainder when a bank
+    // hits zero or its own capacity (including upgraded and trait bonuses).
+    const space = (f) => direction > 0 ? bankCapacity(f) - f.charge : f.charge;
+    let open = banks.filter((f) => space(f) > 1e-10);
+    while (amount > 1e-10 && open.length) {
+      const share = amount / open.length;
+      for (const f of open) {
+        const moved = Math.min(share, space(f));
+        f.charge = storedCharge(f.charge + direction * moved);
+        amount -= moved;
+      }
+      if (amount > 1e-10) open = open.filter((f) => space(f) > 1e-10);
+    }
+  }
+  function discharge(banks, amount) {
+    if (reserve(banks) + 1e-10 < amount) return false;
+    transfer(banks, amount, -1);
+    return true;
+  }
+  function charge(banks, amount) {
+    transfer(banks, amount, 1);
   }
   function bankCapacity(f) {
     return (f?.up ? 120 : 60) + (f?.bonuses?.bankSpace || 0);
@@ -121,6 +153,8 @@ const Almanac = (() => {
       temp,
       weather,
       sun,
+      // Clear spells can be still. Slot boundaries also divide long actions.
+      wind: weather === 'clear' && Coast.hash(seed ^ slot ^ 0x12341) % 3 === 0 ? 0 : windOutput(weather),
       year: Math.floor(t / (84 * 1440)) + 1,
       date: (Math.floor(t / 1440) % 21) + 1,
       name: seasons[phase],
@@ -133,7 +167,11 @@ const Almanac = (() => {
     gridRange,
     machineDraw,
     windOutput,
-    bankOutput,
+    sunny,
+    generation,
+    reserve,
+    discharge,
+    charge,
     bankCapacity,
     storedCharge,
     heaterReady,
@@ -182,7 +220,35 @@ Object.assign(Journey.prototype, {
   structures(type, p = this.s.p, r = Infinity) {
     return this.s.stations.filter((q) => Coast.range(p, q) <= r && this.get(q)?.k === type);
   },
-  bank(p = this.s.p, links = this.structures('battery', p, Almanac.gridRange)) {
+  // A wall and every room in a building share its footprint. Keep the short
+  // cable reach outdoors for field equipment and pre-existing installations.
+  gridLinked(p, q) {
+    const a = this.lotAt(p), b = this.lotAt(q);
+    return a && b ? a === b : Coast.range(p, q) <= Almanac.gridRange;
+  },
+  gridSites(p, k) {
+    return this.s.stations.filter((q) => this.gridLinked(p, q) && (!k || this.get(q)?.k === k));
+  },
+  gridBanks(p) {
+    return this.gridSites(p, 'battery').map((q) => this.get(q));
+  },
+  gridLive(p = this.s.p) {
+    const climate = this.climate();
+    return this.s.stations.some((q) => {
+      const f = this.get(q);
+      return f && (f.k === 'solar' || f.k === 'windmill') && this.gridLinked(p, q) &&
+        Almanac.generation(f, climate) > 0;
+    });
+  },
+  // A working array or turbine runs appliances directly. A disconnected or
+  // idle source has no residual power. Only the banks can cover a shortfall.
+  gridAvailable(p = this.s.p, amount = 1) {
+    return this.gridLive(p) || Almanac.reserve(this.gridBanks(p)) + 1e-10 >= amount;
+  },
+  drawPower(p, amount) {
+    return this.gridLive(p) || Almanac.discharge(this.gridBanks(p), amount);
+  },
+  bank(p = this.s.p, links = this.gridSites(p, 'battery')) {
     let fullest;
     for (const q of links) {
       const bank = this.get(q);
@@ -205,7 +271,7 @@ Object.assign(Journey.prototype, {
     if (sites.length > 1)
       sites.sort(([, a], [, b]) => (b.bonuses?.batchTime || 0) - (a.bonuses?.batchTime || 0));
     const cost = Almanac.watts[at];
-    if (cost) return sites.find(([p]) => this.bank(p)?.charge >= cost)?.[0] ?? null;
+    if (cost) return sites.find(([p]) => this.gridAvailable(p, cost))?.[0] ?? null;
     const site = sites.find(([, f]) => f.up) || sites[0];
     if (site) return site[0];
     return at === 'Fire' && this.baseAt()?.heatUntil >= this.s.t + Math.max(1, minutes)
@@ -219,8 +285,8 @@ Object.assign(Journey.prototype, {
     const p = this.stationTile(at);
     return p == null ? null : this.bank(p);
   },
-  powered(at, bank = this.craftBank(at)) {
-    return !Almanac.watts[at] || (bank?.charge ?? 0) >= Almanac.watts[at];
+  powered(at) {
+    return !Almanac.watts[at] || this.stationTile(at) != null;
   },
   // The focus panel must not age actual storage. Check stored fuel on a
   // copy, including the effect of any nested bags and an expiring stove.
@@ -252,8 +318,8 @@ Object.assign(Journey.prototype, {
     const f = this.get(p);
     if (f?.k !== 'machinery' || !f.built || Coast.range(this.s.p, p) > 1)
       return this.fail('Stand beside a working generator.');
-    const links = this.structures('battery', p, Almanac.gridRange);
-    if (!links.length) return this.fail('Place a bank within nine tiles of the generator.');
+    const links = this.gridSites(p, 'battery');
+    if (!links.length) return this.fail('Connect an indoor battery bank to the generator.');
     const { target, units } = this.generatorPlan(links, f);
     if (target == null) return this.fail('All linked battery banks are full.');
     const fuel = this.ingredients({ charcoal: 1 });
@@ -267,58 +333,46 @@ Object.assign(Journey.prototype, {
   // Read both installed and proposed layouts from the same connections.
   // A removed station immediately drops out of s.stations during transport.
   powerInfo(k, p, f = null) {
-    const { gridRange, machineDraw } = Almanac;
+    const { machineDraw } = Almanac;
     const cost = machineDraw[k];
-    if (!cost && !['battery', 'windmill', 'heater', 'machinery'].includes(k)) return null;
+    if (!cost && !['battery', 'solar', 'windmill', 'heater', 'machinery'].includes(k)) return null;
     if (!f && this.get(p)?.k === k) f = this.get(p);
     if (k === 'machinery' && (f ? !f.built : !!this.get(p))) return null;
-    const links = [];
+    const links = this.gridSites(p).filter((q) => {
+      if (q === p) return false;
+      const station = this.get(q);
+      if (!station) return false;
+      if (k === 'machinery') return station.k === 'battery';
+      return machineDraw[station.k] || ['battery', 'windmill', 'solar', 'heater', 'relay'].includes(station.k)
+        || (station.k === 'machinery' && station.built);
+    });
     const result = (online, label, detail) => ({ online, label, links, detail });
-    // A bank just short of a batch must not display a full batch of energy.
-    const units = (n) => Math.floor(n * 100) / 100;
-    if (k === 'battery') {
-      let turbines = 0,
-        generation = 0,
-        generators = 0;
-      for (const q of this.s.stations) {
-        if (q === p || Coast.range(p, q) > gridRange) continue;
-        const station = this.get(q);
-        const type = station?.k;
-        if (type === 'windmill') {
-          turbines++;
-          generation += Almanac.turbineFactor(station);
-        } else if (type === 'machinery' && station.built) generators++;
-        else if (type !== 'heater' && !machineDraw[type]) continue;
-        links.push(q);
-      }
-      const district = Landmarks.lit(this, p);
-      const output = Almanac.bankOutput(generation, f?.up, this.climate(), district);
-      const charge = f?.charge ?? 0;
-      const loads = links.length - turbines - generators;
-      const input = output
-        ? 'Generation supplies ' +
-          units(output) +
-          ' units per hour' +
-          (district ? ', including 2 from ' + Landmarks.info('power').name + '.' : '.')
-        : f?.up
-          ? 'Solar generation resumes at dawn.'
-          : generators
-            ? 'Run a generator with charcoal.'
-            : 'Place a turbine or generator within ' + gridRange + ' tiles.';
-      const manual = generators
-        ? generators + (generators === 1 ? ' manual generator, ' : ' manual generators, ')
-        : '';
-      return result(
-        charge > 0 || output > 0,
-        (output ? 'Online' : charge ? 'Stored' : 'Empty') +
-          ' · ' +
-          units(charge) +
-          ' / ' +
-          Almanac.bankCapacity(f),
-        input + ' ' + manual + loads + (loads === 1 ? ' load in range.' : ' loads in range.')
-      );
+    const units = (n) => Math.floor(n * 100 + 1e-9) / 100;
+    const climate = this.climate();
+    const banks = this.gridBanks(p);
+    const stored = Almanac.reserve(banks);
+    const battery = banks.length
+      ? banks.length + (banks.length === 1 ? ' bank · ' : ' banks · ') + units(stored) + ' units stored.'
+      : 'Fit an indoor battery bank to save surplus power.';
+    if (k === 'solar' || k === 'windmill') {
+      const output = Almanac.generation(f || { k }, climate);
+      const idle = k === 'windmill' ? 'Calm · idle' : !climate.sun ? 'Night · idle' : 'Overcast · idle';
+      return result(output > 0, output ? 'Generating · ' + units(output) + ' units/h' : idle, battery);
     }
-    links.push(...this.structures('battery', p, gridRange));
+    const input = links.reduce((n, q) => n + Almanac.generation(this.get(q), climate), 0);
+    const live = input > 0;
+    if (k === 'battery') {
+      const district = Landmarks.lit(this, p);
+      const output = input + (district ? 2 : 0);
+      const charge = f?.charge ?? 0;
+      const label = units(charge) + ' / ' + Almanac.bankCapacity(f) + ' units';
+      const full = charge >= Almanac.bankCapacity(f);
+      const supply = output
+        ? 'Grid input · ' + units(output) + ' units/h' + (district ? ' including 2 from Trent.' : '.')
+        : 'No generation. Use a wall array, turbine or charcoal generator.';
+      return result(charge > 0 || output > 0, (full ? 'Full' : charge ? 'Stored' : 'Empty') + ' · ' + label,
+        supply + (banks.length > 1 ? ' ' + battery : ''));
+    }
     if (k === 'machinery') {
       const plan = this.generatorPlan(links, f);
       const count = links.length;
@@ -330,7 +384,7 @@ Object.assign(Journey.prototype, {
           : !ready
             ? 'Needs charcoal'
             : 'Ready · +' + Almanac.unitLabel(plan.units);
-      const banks = count + (count === 1 ? ' bank' : ' banks') + ' within ' + gridRange + ' tiles. ';
+      const banks = count + (count === 1 ? ' bank' : ' banks') + ' connected. ';
       const action = plan.units
         ? 'One charcoal supplies ' +
           Almanac.unitLabel(plan.units) +
@@ -340,38 +394,18 @@ Object.assign(Journey.prototype, {
           ' units in 15 minutes. A bank needs free capacity.';
       return { ...result(ready, label, banks + action), ...plan };
     }
-    if (!links.length)
-      return result(false, 'No bank in range', 'Place a battery bank within ' + gridRange + ' tiles.');
-    if (k === 'windmill') {
-      const count = links.length;
-      return result(
-        true,
-        'Online · ' + units(Almanac.windOutput(this.weather) * Almanac.turbineFactor(f)) + ' units/h',
-        'Supplies ' +
-          count +
-          (count === 1 ? ' battery bank.' : ' battery banks.') +
-          ' Output changes with the weather.'
-      );
-    }
-    const charge = this.bank(p).charge;
-    const available =
-      'The fullest bank holds ' + units(charge) + (units(charge) === 1 ? ' unit.' : ' units.');
+    const supply = (live ? 'Live generation · ' + units(input) + ' units/h. ' : '') + battery;
     if (k === 'heater') {
       const on = f?.on !== false;
-      const online = on && Almanac.heaterReady(charge, 1, f);
-      const draw = Almanac.unitLabel(Almanac.heaterDraw(f));
-      return result(
-        online,
-        !on ? 'Switched off' : online ? 'Online · ' + draw + '/h' : 'Low charge',
-        available + ' Heating draws ' + draw + ' per hour.'
-      );
+      const draw = Almanac.heaterDraw(f);
+      const online = on && this.tickGrid(1, climate, { p, f });
+      return result(online, !on ? 'Switched off' : online ? 'Online · ' + draw + '/h' : 'No power',
+        supply + ' Heating draws ' + draw + ' per hour.');
     }
-    const online = charge >= cost;
-    return result(
-      online,
-      online ? 'Online · ' + cost + ' units/batch' : 'Low · ' + units(charge) + ' / ' + cost + ' units',
-      available + ' Each batch needs ' + cost + ' units.'
-    );
+    const online = live || stored + 1e-10 >= cost;
+    return result(online,
+      live ? 'Direct power' : online ? 'On battery · ' + cost + ' units/batch' : 'Low · ' + units(stored) + ' / ' + cost + ' units',
+      supply + ' Each batch on batteries needs ' + cost + ' units.');
   },
   service(p, f) {
     if (f.k === 'battery') f.charge = 0;
@@ -504,44 +538,76 @@ Object.assign(Journey.prototype, {
       f.dryUntil = through;
     }
   },
+  // The inspector previews one minute in the same installation order as
+  // the world. Retain shared bank identities in the preview so the first
+  // heater can claim a finite charge without spending real energy.
+  tickGrid(dt, climate, preview = null) {
+    const copies = preview && new Map();
+    const banksAt = (p) => {
+      const banks = this.gridBanks(p);
+      if (!preview) return banks;
+      return banks.map((bank) => {
+        if (!copies.has(bank)) copies.set(bank, { ...bank });
+        return copies.get(bank);
+      });
+    };
+    // Each source feeds the connected loads first and deposits only the
+    // remaining energy. Keep minute ordering at a full or nearly empty bank.
+    const sources = [];
+    const districts = new Set();
+    for (const p of this.s.stations) {
+      const f = this.get(p);
+      if (!f) continue;
+      let rate = Almanac.generation(f, climate);
+      if (f.k === 'battery' && Landmarks.lit(this, p)) {
+        const district = this.lotAt(p) || p;
+        if (districts.has(district)) continue;
+        districts.add(district);
+        rate = 2;
+      }
+      if (rate > 0) sources.push({ p, rate, banks: banksAt(p) });
+    }
+    const heaters = [];
+    const sites = this.structures('heater');
+    // A proposed heater joins the end of the queue, just as it will when built.
+    if (preview && !sites.includes(preview.p)) sites.push(preview.p);
+    for (const p of sites) {
+      const f = !preview ? this.get(p) : p === preview.p ? { ...preview.f, on: true } : { ...this.get(p) };
+      f.active = false;
+      if (!f.on) continue;
+      const incoming = sources.filter((source) => this.gridLinked(p, source.p));
+      heaters.push({ p, f, incoming, banks: banksAt(p) });
+    }
+    for (let remaining = dt; remaining > 0 && (sources.length || heaters.length); ) {
+      const step = heaters.length ? Math.min(1, remaining) : remaining;
+      remaining -= step;
+      for (const source of sources) source.left = (source.rate * step) / 60;
+      for (const { p, f, incoming, banks } of heaters) {
+        const generation = incoming.reduce((sum, source) => sum + source.left, 0);
+        f.active = Almanac.heaterReady(generation + Almanac.reserve(banks), step, f);
+        if (preview && p === preview.p) return f.active;
+        if (!f.active) continue;
+        let need = (step * Almanac.heaterDraw(f)) / 60;
+        for (const source of incoming) {
+          const used = Math.min(source.left, need);
+          source.left -= used;
+          need -= used;
+        }
+        if (need > 0) Almanac.discharge(banks, need);
+      }
+      for (const source of sources) if (source.left > 0) Almanac.charge(source.banks, source.left);
+    }
+  },
   tickBase(dt, climate) {
     const s = this.s;
     if (!s.stations.length) return;
     const { weather, phase, temp } = climate,
       wet = weather === 'rain' || weather === 'storm';
-    // A full bank can accept power again after each minute of heater use.
-    // Cache connections for the action, then choose the fullest linked bank
-    // on each draw. Emptying partway through an action is handled by timeSlice.
-    const banks = this.structures('battery').map((p) => {
-      const f = this.get(p);
-      const turbines = this.structures('windmill', p, Almanac.gridRange).reduce(
-        (sum, q) => sum + Almanac.turbineFactor(this.get(q)),
-        0
-      );
-      const output = Almanac.bankOutput(turbines, f.up, climate, Landmarks.lit(this, p));
-      return { f, output, cap: Almanac.bankCapacity(f) };
-    });
-    const heaters = [];
-    for (const p of this.structures('heater')) {
-      const f = this.get(p);
-      f.active = false;
-      if (f.on) heaters.push({ p, f, links: this.structures('battery', p, Almanac.gridRange) });
-    }
-    for (let remaining = dt; remaining > 0 && banks.length; ) {
-      const step = heaters.length ? Math.min(1, remaining) : remaining;
-      remaining -= step;
-      for (const { f, output, cap } of banks)
-        f.charge = Almanac.storedCharge(Math.min(cap, f.charge + (output * step) / 60));
-      for (const { p, f, links } of heaters) {
-        const bank = this.bank(p, links);
-        f.active = !!bank && Almanac.heaterReady(bank.charge, step, f);
-        if (f.active)
-          bank.charge = Almanac.storedCharge(Math.max(0, bank.charge - (step * Almanac.heaterDraw(f)) / 60));
-      }
-    }
+    this.tickGrid(dt, climate);
     for (const p of s.stations) {
       const f = this.get(p);
       if (!f) continue;
+      if (f.k === 'relay' && !(f.powerUntil > s.t + dt)) this.backupRelay(p, f, climate);
       if (f.k === 'beehive' && phase !== 1)
         f.honey = Math.min(100, f.honey + (dt * (1 + (f.bonuses?.nesting || 0) / 100)) / 57.6);
       else if (f.k === 'garden') {

@@ -60,7 +60,7 @@ def use(p, n, expected, *, mode="pack", risk=None, action="click", stored=False)
             box = element.bounding_box()
             return (box["x"]+box["width"]/2, box["y"]+box["height"]/2)
 
-        item, dest = p.js("[G.tool('water').n, -2]")
+        item, dest = p.js("[G.equipped('hand').n, G.equipped('bag').n]")
         source = p.button(f"inspect:{item}")
         source.scroll_into_view_if_needed()
         start, end = centre(source), centre(p.button(f"openbag:{dest}"))
@@ -163,8 +163,14 @@ def risks(p):
         n = sample(p, "brine", random=seed)
         use(p, n, dict(water=60), risk=sick)
     n = sample(p, "apple", condition=0)
-    use(p, n, dict(water=38, hunger=30, hp=41, sick=36))
-    print("Both ditch water outcomes and spoiled food passed.", flush=True)
+    before = p.js("[S.t,S.water,S.hunger,S.hp,S.sick,S.bag.length]")
+    assert not p.button(f"use:{n}").count()
+    p.click(f"destroySpoiled:{n}")
+    p.mode("pack")
+    assert p.js("n=>!G.item(n)", n)
+    assert p.js("[S.t,S.water,S.hunger,S.hp,S.sick,S.bag.length+1]") == before
+    p.click("close")
+    print("Both ditch water outcomes and discarding a spoiled item passed.", flush=True)
 
 
 def aid(p):
@@ -196,16 +202,22 @@ def aid(p):
 
 
 def packing(p):
-    n, bag, outer = p.js("""()=>{
-        const water=G.create('water','Supply test',100,100);
-        const bag=G.create('drybag','Supply test');
-        const outer=G.create('pack','Supply test');
+    n, bag, outer, bad, wood, order = p.js("""()=>{
+        const [water,outer,bad,wood,wire]=['water','drybag','apple','wood','wire']
+            .map(i=>G.create(i,'Supply test',100,i==='apple'?0:100));
         S.water=25; S.beasts=[];
-        for(const o of [water,bag,outer]) if (!G.give(o)) throw Error('Fixture overflow');
-        if(!G.moveItem(bag,outer)) throw Error('Nested bag fixture');
-        inventory();
-        return [water.n,bag.n,outer.n];
+        const place=G.spill([water,outer,bad,wood,wire]);
+        inventory(water.n,place);
+        return [water.n,G.equipped('bag').n,outer.n,bad.n,wood.n,G.get(place).items.map(o=>o.n)];
     }""")
+    for method, first in [('weight',wood), ('volume',wood), ('spoil',bad)]:
+        p.page.locator('#inventorySort').select_option(method)
+        assert p.js("selected") == first
+        assert p.js("G.get(lootP).items.map(o=>o.n)") == order
+    assert not p.button(f"use:{bad}").count()
+    p.click(f"destroySpoiled:{bad}")
+    assert p.js("G.get(lootP).items.map(o=>o.n)") == [x for x in order if x != bad]
+    p.page.locator('#inventorySort').select_option('default')
     signature = """n=>[S.t,S.random,JSON.stringify(G.item(n)||G.get(lootP).items.find(o=>o.n===n))]"""
     before = p.js(signature, n)
     row = p.button(f"inspect:{n}")
@@ -223,36 +235,20 @@ def packing(p):
     p.click(f"inspect:{n}")
     preview(p.button(f"use:{n}"), dict(water=73))
     assert p.js(signature, n) == before
-    assert p.js("n=>G.parents(G.item(n),S.bag).map(o=>o.n)", n) == [bag, outer]
+    assert p.js("n=>G.parents(G.item(n),S.bag).map(o=>o.n)", n) == [bag]
     p.click(f"moveitem:{n}")
-    p.click(f"moveto:{n}:-1")
-    p.click("openbag:-1")
-    before = p.js(signature, n)
-    p.click(f"inspect:{n}")
-    preview(p.button(f"use:{n}"), dict(water=73))
-    assert p.js(signature, n) == before
-    p.click("openbag:0")
-    p.button(f"inspect:{n}").focus()
-    p.key("Tab")
-    assert p.js("selected") == bag
-    p.button(f"inspect:{n}").drag_to(title)
+    p.click(f"moveto:{n}:{outer}")
+    p.click(f"openbag:{outer}")
+    p.double_item(n)
     assert p.js("n=>G.item(n).bagId", n) == bag
-    p.click(f"inspect:{n}")
-    p.click(f"drop:{n}")
-    p.js("n=>inventory(n,G.spill([G.create('apple','Supply test')]))", n)
-    p.mode("loot")
-    before = p.js(signature, n)
+    p.double_item(n)
+    assert p.js("n=>G.get(lootP).items.find(o=>o.n===n).bagId", n) == outer
     p.click(f"inspect:{n}")
     preview(p.button(f"use:{n}"), dict(water=73))
-    assert p.button(f"use:{n}").is_enabled()
-    assert p.js("!G.use(G.get(lootP).items[0])")
-    assert p.js(signature, n) == before
-    p.click(f"openbag:{bag}")
-    p.click(f"inspect:{n}")
     p.click(f"take:{n}")
     p.click(f"inspect:{n}")
     use(p, n, dict(water=73), mode="loot")
-    print("Tab, heading drag, bag target, Move, pocket, nested storage and loot return passed.", flush=True)
+    print("Sort, discard, tab, drag, Move and double-click to and from a stored bag passed.", flush=True)
 
 
 def stored_supplies(p):
@@ -281,10 +277,10 @@ def stored_supplies(p):
 def repeat_servings(p):
     bag, first, last, before = p.js("""()=>{
         S.beasts=[]; S.water=1;
-        const bag=G.create('pack','Test');
+        const bag=G.equipped('bag');
+        for (const o of G.contents(bag)) if(!G.drop(o)) throw Error('Cannot clear bag');
         const a=G.create('water','Test'), b=G.create('water','Test');
-        if (![bag,a,b].every(o=>G.give(o)) || !G.moveItem(a,bag) || !G.moveItem(b,bag))
-            throw Error('Failed to pack drinks');
+        if (!G.give(a) || !G.give(b)) throw Error('Failed to pack drinks');
         inventory(a.n,-1,'Food',false,bag.n);
         return [bag.n,a.n,b.n,S.t];
     }""")

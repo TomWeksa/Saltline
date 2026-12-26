@@ -1376,6 +1376,7 @@ const Paint = (() => {
     const a = g.get(p),
       b = g.beast(p);
     if (b) return b.type === 'dog' ? 'Feral hound' : b.type === 'hare' ? 'Hare' : 'Wild boar';
+    if (a?.northRun) return 'North Run · Dispatch box';
     if (a?.relief) return 'Neighbourhood chest';
     if (a?.k === 'service') return serviceLabel(g, a.place);
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
@@ -1500,6 +1501,16 @@ const Paint = (() => {
     Props.drip(c, d.x - L, d.y - T - 4, d.y - T + 8, age);
   }
 
+  function dispatchBox(c, u, v) {
+    Props.draw(c, 'cache', u, v);
+    for (const dx of [-5, 1]) {
+      rect(c, '#752e22', u + dx, v - 11, 4, 18);
+      rect(c, '#ff8446', u + dx, v - 11, 3, 8);
+      rect(c, '#da542c', u + dx, v - 2, 3, 9);
+      rect(c, '#ffda91', u + dx, v - 8, 3, 2);
+    }
+  }
+
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
   function fixture(c, f, u, v, seed, time, minute, occupant = null, animate = false) {
@@ -1513,7 +1524,7 @@ const Paint = (() => {
       const stage = !f.crop ? 0 : f.growth >= 100 ? 3 : f.growth > 38 ? 2 : 1;
       return Props.draw(c, 'crop', u, v, stage);
     }
-    if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !f.up && !(f.powerUntil > minute));
+    if (f.k === 'relay') return Props.draw(c, 'relay', u, v, 0, !(f.powerUntil > minute));
     const frame =
       f.k === 'windmill' ? Math.floor(time * 5) : f.k === 'fire' ? Math.floor(time * 6) : (f.variant ?? seed);
     const empty = f.action === 'fire' ? !(f.fireUntil > minute) : !!f.items && !f.items.length;
@@ -1812,7 +1823,7 @@ const Paint = (() => {
       // The placement session owns an immutable set of neighbouring tiles.
       // Cache the more expensive exit check when pointing across the room.
       if (this.candidate?.tiles !== this.buildTiles || this.candidate.p !== p)
-        this.candidate = { tiles: this.buildTiles, p, valid: this.g.placementClear(p) };
+        this.candidate = { tiles: this.buildTiles, p, valid: this.g.placementClear(p, null, this.g.s.haul?.object.k) };
       return this.candidate.valid;
     }
     placement(p, U, V, time) {
@@ -1851,7 +1862,8 @@ const Paint = (() => {
         s = g.s,
         p = s.p,
         hero = this.hero;
-      const { weather, phase: season, temp } = g.climate();
+      const climate = g.climate();
+      const { weather, phase: season, temp } = climate;
       if (this.roofRevision !== g.world.roofRevision || this.season !== season) {
         this.roofRevision = g.world.roofRevision;
         this.season = season;
@@ -1995,19 +2007,6 @@ const Paint = (() => {
       }
       const dot = Math.max(2, stride);
       for (const q of route) rect(c, '#ffe89dbe', U(q) - dot, V(q) - dot, 2 * dot, 2 * dot);
-      if (this.build) {
-        for (const q of this.buildTiles) {
-          if (!sight.mask[q]) continue;
-          const u = U(q),
-            v = V(q);
-          rect(c, '#9cecb739', u - 15, v - 15, 30, 30);
-          c.strokeStyle = '#98dfbc';
-          c.lineWidth = 1;
-          c.strokeRect(u - 14.5, v - 14.5, 29, 29);
-          rect(c, '#d5f2d7', u - 3, v, 7, 1);
-          rect(c, '#d5f2d7', u, v - 3, 1, 7);
-        }
-      }
       for (const b of s.beasts) {
         if (b.hp <= 0 || !sight.mask[b.p] || x(b.p) < u0 || x(b.p) > u1 || y(b.p) < v0 || y(b.p) > v1)
           continue;
@@ -2087,6 +2086,14 @@ const Paint = (() => {
                 v - 91
               );
             else Props.draw(c, 'post', u, v, a);
+          } else if (f.k === 'solar' || f.k === 'windmill') {
+            const output = Almanac.generation(f, climate);
+            const spin = f.k === 'windmill' && output && !reduced ? Math.floor(time * Math.min(10, 3 * output)) : 0;
+            Props.draw(c, f.k, u, v, spin, !output);
+          } else if (f.k === 'relay') {
+            Props.draw(c, 'relay', u, v, 0, !g.radioOn(q));
+          } else if (f.northRun) {
+            dispatchBox(c, u, v);
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0], u - 16, v - 20);
           } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered ? g.appearance() : null, !reduced);
@@ -2372,6 +2379,20 @@ const Paint = (() => {
         Work.paint(c, job, U(job.p), V(job.p), time, fixture);
         return;
       }
+      // Draw placement marks above the walls as well as on empty floors.
+      if (this.build) {
+        for (const q of this.buildTiles) {
+          if (!sight.mask[q]) continue;
+          const u = U(q),
+            v = V(q);
+          rect(c, '#9cecb739', u - 15, v - 15, 30, 30);
+          c.strokeStyle = '#98dfbc';
+          c.lineWidth = 1;
+          c.strokeRect(u - 14.5, v - 14.5, 29, 29);
+          rect(c, '#d5f2d7', u - 3, v, 7, 1);
+          rect(c, '#d5f2d7', u, v - 3, 1, 7);
+        }
+      }
       if (this.build && this.canPlace(aim)) this.placement(aim, U, V, time);
       else if (this.build === 'relocate' && s.haul && aim >= 0) {
         // Keep the object attached to the pointer across blocked floor space.
@@ -2564,6 +2585,8 @@ const Paint = (() => {
       Locals.fitting(c, k, 0, 0, k === 'terminal' && site && Landmarks.online(g, site));
     } else if (k === 'tree') Props.draw(c, 'post', 0, 0, a);
     else if (k === 'trader') Props.draw(c, k, 0, 0, f.s >> 2);
+    else if (k === 'relay') Props.draw(c, 'relay', 0, 0, 0, !g.radioOn(p));
+    else if (f.northRun) dispatchBox(c, 0, 0);
     else if (k === 'pile' || k === 'bag' || k === 'corpse')
       Icons.draw(c, k === 'bag' ? 'pack' : k === 'corpse' ? 'bone' : f.items?.[0] || 'scrap', -16, -24);
     else fixture(c, f, 0, 0, a, 0, g.s.t);

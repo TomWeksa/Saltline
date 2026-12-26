@@ -142,19 +142,21 @@
       'Expected a fresh world'
     );
     check(bushes.length >= 2 && game.station('Bench') && game.station('Fire'), 'Home facilities missing');
-    check(game.search(chest) && collect(chest), 'Could not loot the starter chest');
+    check(game.search(chest), 'Could not search the starter chest');
+    const supplies = game.contents(game.equipped('bag')).filter((o) => !['cord', 'cloth'].includes(o.i));
+    for (const i of ['cloth', 'cord', 'leather']) {
+      const item = game.get(chest).items.find((o) => o.i === i);
+      check(item && game.take(chest, item.n), 'Could not pack ' + i);
+    }
     // The bunk is three tiles from the original fire, just outside its warmth.
     check(
       game.haulFixture(game.near('fire')[0]) && game.setDown(hearth),
       'Move the fire within reach of the bunk'
     );
     make('pack');
-    const sling = game.tool('sling');
-    const pack = game.tool('pack');
-    const supplies = game.contents(sling);
-    check(pack && supplies.length, 'Missing new pack or starter supplies');
-    for (const item of supplies) check(game.moveItem(item, pack), 'Could not repack ' + item.i);
-    check(game.recycle(sling) && supplies.every((o) => game.contents(pack).includes(o)), 'Pack upgrade');
+    const pack = game.equipped('bag');
+    check(pack.i === 'pack' && supplies.every((o) => game.contents(pack).includes(o)), 'Pack upgrade');
+    check(collect(chest), 'Could not take the remaining starter supplies');
     make('cord');
     // Use the steel in the starter knife if this chest yields just one scrap.
     if (!game.ingredients({ scrap: 2 })) check(game.recycle(game.tool('knife')), 'Strip starter knife');
@@ -373,7 +375,7 @@
     for (const o of game.s.bag) {
       const owner = game.item(o.bagId);
       check(
-        owner ? game.isBag(owner) : game.isBag(o) || (game.worn(o) && Stock.defs[o.i].slot !== 'hand'),
+        owner ? owner === game.equipped('bag') : game.worn(o),
         'Unassigned ' + o.i
       );
     }

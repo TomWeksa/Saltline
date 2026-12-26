@@ -1820,6 +1820,39 @@ const Props = (() => {
         r(14, -26, 2, 1, amber);
         break;
       }
+      case 'solar': {
+        // A pair of blue-glass modules in a bolted frame, tilted off the wall.
+        shade(1, 11, 30, 12, 18);
+        for (const x of [3, 25]) {
+          box(x, 1, 5, 26, 2, iron);
+          bolt(x + 2, 23);
+        }
+        line(6, 16, 14, 22, ink);
+        line(25, 17, 19, 21, rust[2]);
+        for (const x of [0, 16]) {
+          for (let j = 0; j < 23; j++) {
+            const i = x + 2 - Math.floor(j / 5);
+            r(i, j - 5, 16, 1, ink);
+            if (j === 0 || j === 22) continue;
+            r(i + 1, j - 5, 14, 1, j < 2 ? salt[4] : j > 19 ? iron[1] : zinc[4]);
+            if (j < 2 || j >= 20) continue;
+            const cells = open ? ['#162639', '#1b3048', '#263950'] : ['#203758', '#294f82', '#355f8b'];
+            r(i + 2, j - 5, 12, 1, '#6789a4');
+            if (j % 6 === 1) continue;
+            for (let col = 0; col < 3; col++) {
+              const cell = i + 2 + 4 * col;
+              r(cell, j - 5, 3, 1, cells[(col + Math.floor(j / 6)) % 3]);
+              if (!open && j + 2 * col === 9) r(cell, j - 5, 3, 1, '#90d2ed');
+            }
+          }
+        }
+        box(9, 18, 14, 9, 2, iron);
+        r(11, 21, 10, 4, coal);
+        r(12, 22, 3, 2, open ? rust[1] : teal);
+        if (!open) halo(13, 23, 7, '#64f3d754');
+        vents(17, 22, 3, 1, iron);
+        break;
+      }
       case 'battery': {
         shade(1, 8, 30, 16, 24);
         legs(1, 14, 30, 11, iron);

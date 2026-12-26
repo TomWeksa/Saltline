@@ -28,6 +28,7 @@ const FittingQualities = (() => {
   const padding = 'fluffy warm';
   const profiles = {
     // Power and communications
+    solar: ['solarGain', { panel: 'efficient conductive clear', circuit: 'efficient precise conductive', glass: 'clear' }],
     battery: ['bankSpace', { accumulator: 'efficient conductive' }],
     windmill: [
       'windGain',

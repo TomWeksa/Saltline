@@ -45,11 +45,9 @@ function rename(g, { n, p, value }) {
   }
   const o = n === 0 ? f : p === -1 ? g.item(n) : f.items.find((a) => a.n === n);
   if (!o || (o !== f && !g.isBag(o))) return g.fail('This container has moved.');
-  const target = o.virtual ? (g.s.slotNames ??= {}) : o;
-  const key = o.virtual ? n : 'nickname';
   const name = value.trim().replace(/\s+/g, ' ');
-  if (name) target[key] = name;
-  else delete target[key];
+  if (name) o.nickname = name;
+  else delete o.nickname;
   if (f) g.change(p, f);
   return true;
 }
@@ -130,6 +128,8 @@ module.exports = function packing(g, c) {
     case 'hmsip':
     case 'hmempty':
       return serial(n) && HomeLife.useMug(g, g.item(n), op.slice(2));
+    case 'destroySpoiled':
+      return g.destroySpoiled(n, p);
     case 'study':
       return g.study(n, p);
     case 'use': {

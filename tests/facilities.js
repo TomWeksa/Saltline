@@ -497,10 +497,13 @@
     assert(!g.powerInfo('mill', mill).online && !g.craft(j));
     battery.charge = 9;
     g.s.p = p + 1;
-    assert(g.haulFixture(p) && g.setDown(p - W + 1));
+    assert(g.haulFixture(p) && !g.setDown(p - W + 1), 'Outdoor bank placement');
     assert.equal(battery.charge, 9);
-    g.s.p = p - W;
-    assert(g.haulFixture(p - W + 1) && g.setDown(p - W - 1));
+    // Test the cable reach from a legacy field bank one tile farther away.
+    const q = p - W - 1;
+    g.change(q, battery);
+    g.s.stations.push(q);
+    delete g.s.haul;
     g.s.p = mill - 3;
     assert(g.bank() === battery && !g.craftBank('Mill') && !g.craft(j));
     assert(g.ingredients(Stock.plans[j].req) && battery.charge === 9);
@@ -534,7 +537,10 @@
   test('Solar stops at sunset and starts at dawn during long actions, wind works at night', (g) => {
     const p = yard(g);
     const bank = install(g, 'battery', p - 1);
-    bank.up = true;
+    bank.up = bank.expanded = true;
+    install(g, 'solar', p + W);
+    const forecast = g.climate.bind(g);
+    g.climate = (t) => ({ ...forecast(t), weather: 'clear', wind: 1.25 });
     for (const [day, dawn, dusk] of [
       [1, 6, 20],
       [21, 8, 17],
@@ -560,12 +566,46 @@
     assert(g.powerInfo('windmill', turbine).online);
     g.advance(10);
     close(bank.charge, before + rate / 6);
-    assert(g.haulFixture(p - 1) && !g.powerInfo('windmill', turbine).online);
+    assert(g.haulFixture(p - 1) && g.powerInfo('windmill', turbine).online);
+    assert(g.gridLive(p), 'A turbine must supply live power with no bank');
     const carried = bank.charge;
     g.advance(30);
     assert.equal(bank.charge, carried);
-    assert(g.setDown(p + W));
-    assert(bank.up && bank.charge > carried && g.bank() === bank);
+    assert(!g.setDown(p - 1), 'A battery bank needs an indoor floor');
+    const lot = g.world.lots[9];
+    const tile = lot.tiles.find((q) => g.pass(q) && g.placementClear(q, lot, 'battery') &&
+      neighbours(q).some((a) => g.lotAt(a) === lot && g.pass(a)));
+    g.s.p = neighbours(tile).find((a) => g.lotAt(a) === lot && g.pass(a));
+    g.reveal();
+    assert(g.setDown(tile));
+    assert(bank.up && bank.charge === carried && g.bank() === bank);
+  });
+
+  test('Heater previews share wind and finite reserves in installation order', (g) => {
+    const p = yard(g);
+    const weather = { ...g.climate(), wind: 1.25 };
+    g.climate = () => weather;
+    install(g, 'windmill', p - W);
+    const first = install(g, 'heater', p - 1);
+    assert(!g.powerInfo('heater', p + 1).online, 'Proposed heater double-counted turbine output');
+    const second = install(g, 'heater', p + 1);
+    assert(g.powerInfo('heater', p - 1).online && !g.powerInfo('heater', p + 1).online);
+    g.tickBase(1, weather);
+    assert(first.active && !second.active);
+    first.on = false;
+    assert(g.powerInfo('heater', p + 1).online);
+    first.on = true;
+    weather.wind = 0;
+    const bank = install(g, 'battery', p + W);
+    bank.charge = 1 / 60;
+    assert(!g.powerInfo('heater', p + 1).online, 'Both heaters claimed the last stored minute');
+    close(bank.charge, 1 / 60);
+    bank.charge = 2 / 60;
+    assert(g.powerInfo('heater', p + 1).online && !second.active);
+    close(bank.charge, 2 / 60);
+    g.tickBase(1, weather);
+    assert(first.active && second.active);
+    close(bank.charge, 0);
   });
 
   test('Heater switches persist and a partial charge heats as long as in live play', (g) => {
@@ -693,20 +733,24 @@
   test('Solar reaches exact crafting thresholds and feeds heaters at capacity during long jobs', (g) => {
     const p = yard(g);
     const bank = install(g, 'battery', p - 1);
-    bank.up = true;
+    bank.up = bank.expanded = true;
+    install(g, 'solar', p + 2);
+    const forecast = g.climate.bind(g);
+    g.climate = (t) => ({ ...forecast(t), weather: 'clear' });
     install(g, 'mill', p + 1);
     for (let minute = 0; minute < 119; minute++) g.advance(1);
-    assert(!g.powered('Mill'));
+    assert(g.powered('Mill') && bank.charge < 4, 'Live solar should power the mill directly');
     g.advance(1);
     assert.equal(bank.charge, 4);
     assert(g.powered('Mill') && g.powerInfo('mill', p + 1).online);
     bank.charge = 120;
     install(g, 'heater', p + W);
     g.advance(30);
-    close(bank.charge, 120 - 1 / 60);
+    close(bank.charge, 120);
     g.advance(60);
-    close(bank.charge, 120 - 1 / 60);
-    // Two equally charged banks should share the load as their levels change.
+    close(bank.charge, 120);
+    // Two equally charged banks should share the load once the sun sets.
+    g.s.t = 21 * 60;
     bank.up = false;
     bank.charge = 4;
     const second = install(g, 'battery', p - W);
@@ -714,6 +758,33 @@
     g.advance(30);
     close(bank.charge, 3.75);
     close(second.charge, 3.75);
+  });
+  test('Wall generation spans a whole building and two banks split the surplus once', (g) => {
+    const lot = Object.values(g.world.lots).find((l) => !l.owner && l.width > 11 && l.height >= 5);
+    assert(lot);
+    const wall = lot.tiles.find((p) => g.wallMount(p) && Coast.x(p) === lot.X);
+    const far = id(lot.X + lot.width - 2, lot.Y + 2);
+    assert(range(wall, far) > Almanac.gridRange);
+    assert(!g.fittingSite('battery', wall) && !g.fittingSite('solar', far));
+    assert(g.fittingSite('solar', wall) && g.fittingSite('windmill', wall));
+    assert(g.fittingSite('relay', wall) && !g.fittingSite('relay', far));
+    const array = install(g, 'solar', wall);
+    const sky = { ...g.climate(), weather: 'clear', sun: true, wind: 0 };
+    g.climate = () => sky;
+    assert(g.gridLive(far) && g.drawPower(far, 6) && !g.bank(far));
+    const a = install(g, 'battery', far);
+    const b = install(g, 'battery', far - 1);
+    g.tickBase(60, sky);
+    close(a.charge, 1);
+    close(b.charge, 1);
+    assert(!('charge' in array));
+    sky.weather = 'rain';
+    assert(!g.gridLive(far) && !g.drawPower(far, 3));
+    assert(g.drawPower(far, 2));
+    close(a.charge + b.charge, 0);
+    sky.weather = 'clear';
+    sky.sun = false;
+    assert(!g.gridLive(far));
   });
   console.log(passed + ' facility scenarios passed.');
 })();

@@ -80,7 +80,7 @@ const Restoration = (() => {
         ],
         [
           'Wind the motor',
-          'Use one unit from a bank within nine tiles for a quicker finish.',
+          'Use live power or one stored unit for a quicker finish.',
           { coil: 1, belt: 1, fuse: 1 },
           70,
           'weld',
@@ -324,9 +324,7 @@ const Restoration = (() => {
         if (g.climate(t).sun) {
           if (lamp.parts.length >= 6) lamp.reserve = Math.min(1440, lamp.reserve + dt * 2);
         } else {
-          const bank = lamp.reserve <= dt ? g.bank(lamp.p) : null;
-          if (bank?.charge >= 1) {
-            bank.charge -= 1;
+          if (lamp.reserve <= dt && g.drawPower(lamp.p, 1)) {
             lamp.reserve += 360;
           }
           lamp.reserve = Math.max(0, lamp.reserve - dt);
@@ -385,8 +383,7 @@ const Restoration = (() => {
   }
   function glass(g, a, wrap) {
     if (!ready(a)) return;
-    const bank = g.bank(a.p);
-    const fast = !wrap && a.parts.length >= 3 && bank?.charge >= 1;
+    const fast = !wrap && a.parts.length >= 3 && g.gridAvailable(a.p);
     const i = wrap ? 'pendant' : 'cabochon';
     return projectJob(
       g,
@@ -397,7 +394,7 @@ const Restoration = (() => {
       wrap ? 15 : fast ? 12 : 50,
       wrap ? { cabochon: 1, wire: 1 } : { seaglass: 1 },
       (items, grade) => {
-        if (fast) bank.charge--;
+        if (fast) g.drawPower(a.p, 1);
         const first = items[0],
           o = g.create(i, 'Jubilee Row · from ' + first.h, grade, 100, 0, false);
         Traits.apply(o, Traits.preview({ i }, items));
@@ -436,23 +433,37 @@ const Restoration = (() => {
     return [ml - used, grams - g.grams(a.items)];
   }
   function loadError(a, o, g = G) {
-    if (g.worn(o)) return 'Equipped';
+    if (g.worn(o) && !g.isBag(o)) return 'Equipped';
     const [ml, grams] = space(a, g);
     if (g.packedVolume(o) > ml) return 'Full';
     if (g.grams(g.bundle(o)) > grams) return 'Too heavy';
     return g.moveError(o, null, g.s.bag, a.items);
   }
+  function takeError(g, a, item, bag) {
+    const error = g.moveError(item, bag, a.items, g.s.bag);
+    if (error || !g.isBag(item)) return error;
+    // The incoming bag and its contents leave the vehicle. The old bag
+    // returns empty, so check its shell against both remaining allowances.
+    const old = g.equipped('bag');
+    if (!old) return '';
+    const [ml, grams] = space(a, g);
+    if (Stock.volumeOf(old) > ml + g.packedVolume(item, a.items)) return 'Old bag too large for cargo.';
+    if (Stock.mass(old) > grams + g.grams(g.bundle(item, a.items))) return 'Old bag too heavy for cargo.';
+    return '';
+  }
   function transfer(g, a, n, dest, take) {
     if (!capacity(a) || !nearby(g, a)) return;
     const o = g.item(n);
     if (!take) {
-      if (!o || o.virtual || loadError(a, o, g)) return;
+      if (!o || loadError(a, o, g)) return;
       if (!g.moveItem(o, null, g.s.bag, a.items)) return;
     } else {
       const item = a.items.find((v) => v.n === n);
       if (!item) return;
       const bag = dest == null ? null : g.item(dest);
-      if (!bag && !g.isBag(item)) return;
+      if (dest != null && !bag) return g.fail('The selected bag has moved.');
+      const error = takeError(g, a, item, bag);
+      if (error) return g.fail(error);
       if (!g.moveItem(item, bag, a.items, g.s.bag)) return;
     }
     return true;
@@ -492,25 +503,24 @@ const Restoration = (() => {
         )
       )
       .join('');
-    const targets = targetItem
-      ? section(
-          'Take ' + itemName(targetItem, a.items) + ' into',
-          (G.isBag(targetItem)
-            ? btn('rstTake:' + a.key + ':' + target, 'Carry by the straps', '', !G.fits(targetItem, a.items))
-            : '') +
-            G.containers()
-              .map((b) => {
-                const err = G.moveError(targetItem, b, a.items, S.bag);
-                return btn(
-                  'rstTake:' + a.key + ':' + target + '~' + b.n,
-                  bagName(b) + tag(err || 'Take'),
-                  'entry',
-                  !!err
-                );
-              })
-              .join('')
+    let targets = '';
+    if (targetItem) {
+      const active = G.equipped('bag');
+      const incoming = G.isBag(targetItem);
+      const bag = incoming ? null : active;
+      const error = takeError(G, a, targetItem, bag);
+      const action = incoming ? (active ? 'Swap bag' : 'Equip bag') : 'Take';
+      const hint = error || (incoming ? (active ? 'Leave ' + bagName(active) + ' here' : '') : bagName(bag));
+      targets = section(
+        itemName(targetItem, a.items),
+        btn(
+          'rstTake:' + a.key + ':' + target + (bag ? '~' + bag.n : ''),
+          action + (hint ? tag(hint) : ''),
+          'entry',
+          !!error
         )
-      : '';
+      );
+    }
     show(
       'restoration',
       heading(
@@ -555,7 +565,7 @@ const Restoration = (() => {
   function actions(a) {
     const n = a.parts.length;
     if (a.key === 'tumbler') {
-      const fast = n >= 3 && G.bank(a.p)?.charge >= 1;
+      const fast = n >= 3 && G.gridAvailable(a.p);
       const buttons = [];
       if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor' + Airwaves.duration(35)));
       if (ready(a))
@@ -587,7 +597,7 @@ const Restoration = (() => {
       return (
         line('Night reserve', Math.ceil(a.reserve / 60) + ' h') +
         text(
-          'One unit from a nearby battery bank powers the lantern for six hours. One dry cell runs it for twelve.'
+          'Live power or one stored unit runs the lantern for six hours. One dry cell runs it for twelve.'
         ) +
         row(
           btn(

@@ -4,6 +4,16 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### A single bag, tent bundles, base power and North Run
+
+- [ ] Run `node --test tests/one-bag.js tests/lost-pack.js tests/wardrobe.js tests/shelter.js tests/fieldwork.js`. Try full, missing, protected and broken bags, a worn tool, a clothing exchange, a loaded swap and an old save at sea. Account for every serial after migration, travel, collapse and two reloads. Check the overflow pile coordinates.
+- [ ] Run `tests/play.py`, `tests/supplies.py` and `tests/workshop_save.py` on the portable build. Try mouse, keyboard and single touch. Double-tap into the equipped bag, back into the open container, into a stored bag and onto the ground. Try an interrupted drag, a delayed second tap, sorting during a search, grouped stock and removing the last serving. Check weight, volume and spoil order against packed bags and cold storage.
+- [ ] Compare spoilage, condition and drying on carried, worn, displayed, stored and pitched items through rain, storms, roof leaks, a heated room and immersion in the shallows. Destroy a spoiled item and verify the serial, protected parent, remaining food, clock, vitals and compost option. Check an outdated co-op request after another player takes it.
+- [ ] Pitch a tent with a blanket, charged lamp and adjacent fire. Check the full bundle preview, normal packing, over-capacity and missing bag, lamp charge, unrelated furniture, collection from the marked tile and two players packing at once.
+- [ ] Run `tests/facilities.js`, `tests/fixturetraits.js`, `tests/catalogue.js` and `tests/workshop.js`. Check placement and moving against exterior walls, windows, flues, doorways and interior floors. Test an old combined installation, isolated next-door lots and a workshop spanning several rooms. Check sun, cloud, calm and wind, direct power, competing heaters, surplus into several banks, joint discharge, full batteries and overnight rest. Compare energy before and after save and reload.
+- [ ] Run `tests/north-run.js`, `tests/coop-radio.js` and `tests/coop-model.js`. Try a handset alone, then a phone or laptop, a disconnected field repeater, a powered wall hop and an exhausted reserve. Verify Kit Vale’s response, fog, orange straps, partial collection, repeat requests, the three-day interval, further northern destinations and simultaneous crew requests across reconnection.
+- [ ] Follow with `tests/logic.js --coasts`, `tests/homestead.js`, `tests/workshop-save.js` and `tests/field.py`. Confirm normal recipe costs, starter pack progression, the Workshop bag, folded bag samples and 100 of each supply. Check browser host and dedicated server handling of older survivors.
+
 ### Roaming black-market trader
 
 - [ ] Run `node tests/north.js` on short and extended coasts. Check a full day's route, occupied tiles, mesh equipment, reload and unchanged item serials and random state. Compare a host and guest after sleeping and reconnecting.

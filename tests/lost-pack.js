@@ -23,25 +23,29 @@ function fall(g) {
 }
 const recover = (g, p) => g.recoverPack(p, g.get(p).items[0].n);
 
-test('Recover the pack layer intact, including a nested bag, hands and emergency supplies', () => {
+test('Recover supplies to the same bag, keeping the weapon equipped and the ground pile intact', () => {
   let g = fresh();
   const hidden = fixture(g, 'wood');
   g.change(g.s.p, { k: 'pile', items: [hidden] });
   const pack = fixture(g, 'pack'),
     sling = g.tool('sling'),
     loose = fixture(g, 'bandage');
-  assert(g.give(pack) && g.moveItem(sling, pack));
   const inside = g.contents(sling)[0];
-  assert(inside);
-  assert(g.give(loose) && g.moveItem(loose, g.item(-3)));
+  const weapon = g.equipped('hand');
+  assert(inside && g.give(pack) && g.give(loose));
+  assert.equal(inside.bagId, pack.n);
+  assert.equal(g.equipped('bag'), pack);
   const original = g.s.bag.map((o) => o.n);
   const p = fall(g);
   const kept = g.s.bag.map((o) => o.n);
   g = restore(g);
   assert(recover(g, p));
-  assert.equal(g.item(sling.n).bagId, pack.n);
-  assert.equal(g.item(inside.n).bagId, sling.n);
-  assert.equal(g.item(loose.n).bagId, -3);
+  assert.equal(g.equipped('bag').n, pack.n);
+  assert.equal(g.equipped('hand').n, weapon.n);
+  assert.equal(g.item(weapon.n).bagId, undefined);
+  assert.equal(g.item(inside.n).bagId, pack.n);
+  assert.equal(g.item(loose.n).bagId, pack.n);
+  assert(!g.item(sling.n) && g.get(p).items.some((o) => o.n === sling.n));
   assert.deepEqual(new Set(g.s.bag.map((o) => o.n)), new Set([...original, ...kept]));
   assert.equal(g.s.bag.length, new Set(g.s.bag.map((o) => o.n)).size);
   assert(!g.item(hidden.n) && g.get(p).items[0].n === hidden.n);
@@ -69,30 +73,32 @@ test('Leave overweight bundles together, continue past them and allow a second t
   assert(g.s.piles.includes(p));
   assert(!recover(g, p));
   delete g.maxKg;
+  const old = g.equipped('bag');
   assert(recover(g, p));
   assert.equal(g.item(heavy.n).bagId, pack.n);
-  assert(!g.s.piles.includes(p));
+  assert.equal(g.equipped('bag'), pack);
+  assert.deepEqual(g.lostPack(p).items, [old]);
+  assert(g.s.piles.includes(p) && !recover(g, p));
 });
 
-test('Respect the volume of every occupied hand and pocket', () => {
+test('Respect remaining volume in the equipped bag and continue past oversized objects', () => {
   const g = fresh(),
-    p = g.s.p;
-  g.s.bag = [];
-  g.s.kit = {};
-  // Each pocket has 250 ml left. Both hands already hold one item.
-  for (const slot of g.slots()) g.s.bag.push({ ...fixture(g, 'wood'), bagId: slot.n });
+    p = g.s.p,
+    bag = g.equipped('bag'),
+    weapon = g.equipped('hand');
+  const { used, capacity } = g.bagLoad(bag);
+  const ballast = fixture(g, 'fish');
+  ballast.catchMl = capacity - used - 250;
+  assert(g.give(ballast));
   const cloth = fixture(g, 'cloth'),
     wire = fixture(g, 'wire');
   g.change(p, { k: 'bag', items: [cloth, wire] });
   g.s.piles.push(p);
   assert(recover(g, p));
-  assert([-1, -2].includes(g.item(wire.n).bagId));
+  assert.equal(g.item(wire.n).bagId, bag.n);
   assert(!g.item(cloth.n) && g.get(p).items[0] === cloth);
-  for (const bag of g.slots()) {
-    const { used, capacity } = g.bagLoad(bag);
-    assert(used <= capacity);
-    if (bag.hand) assert.equal(g.contents(bag).length, 1);
-  }
+  assert.equal(g.bagLoad(bag).used, capacity - 250 + g.packedVolume(wire));
+  assert.equal(g.equipped('hand'), weapon);
 });
 
 test('Do not collect other piles, abandoned furniture or another fall with a stale command', () => {

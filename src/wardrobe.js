@@ -62,7 +62,7 @@ class Wardrobe {
     if (hang && f.items.length >= Stock.rackCapacity) return g.fail('The rack is full.');
     if (!hang && !g.fits(o, from)) return g.fail('Over the carry limit.');
     const bag = hang ? null : g.roomFor(o, from);
-    if (!hang && !bag) return g.fail('No space in your bags, pockets or hands.');
+    if (!hang && !bag) return g.fail('No space in your equipped bag.');
     if (!g.moveItem(o, bag, from, hang ? f.items : g.s.bag)) return false;
     delete o.deposited;
     if (source) g.change(p, source);
@@ -91,44 +91,17 @@ class Wardrobe {
     }
     return -1;
   }
-  // Test the final packing, including space freed by dressing. A smaller
-  // piece can use a pocket if a larger one needs the last space in a bag.
+  // Check the final load after putting on the incoming pieces.
   pack(incoming, outgoing) {
-    const g = this.g,
-      bags = g.containers();
-    const free = new Map(
-      bags.map((b) => {
-        const { used, capacity } = g.bagLoad(b);
-        return [b, capacity - used];
-      })
-    );
-    for (const { o, p } of incoming)
-      if (p === -1) for (const b of g.parents(o)) free.set(b, free.get(b) + Stock.volumeOf(o));
-    // A hand holding a bag can accept pieces inside that bag. The hand
-    // itself can only take a new item if its current one is being worn.
-    const dressing = new Set(incoming.map(({ o }) => o.n));
-    const occupied = new Set(bags.filter((b) => b.hand && g.contents(b).some((o) => !dressing.has(o.n))));
-    const paths = bags.map((b) => [b, ...g.parents(b)]);
-    const sorted = [...outgoing].sort((a, b) => Stock.volumeOf(b) - Stock.volumeOf(a));
-    const destinations = new Map();
-    function fit(index) {
-      if (index === sorted.length) return true;
-      const o = sorted[index],
-        size = Stock.volumeOf(o);
-      for (const path of paths) {
-        if (occupied.has(path[0]) || path.some((b) => free.get(b) < size)) continue;
-        if (path[0].hand) occupied.add(path[0]);
-        for (const b of path) free.set(b, free.get(b) - size);
-        if (fit(index + 1)) {
-          destinations.set(o.n, path[0]);
-          return true;
-        }
-        occupied.delete(path[0]);
-        for (const b of path) free.set(b, free.get(b) + size);
-      }
-      return false;
-    }
-    return fit(0) ? destinations : null;
+    if (!outgoing.length) return new Map();
+    const g = this.g;
+    const bag = g.equipped('bag');
+    if (!bag) return null;
+    const { used, capacity } = g.bagLoad(bag);
+    let free = capacity - used;
+    for (const { o, p } of incoming) if (p === -1 && o.bagId === bag.n) free += Stock.volumeOf(o);
+    for (const o of outgoing) free -= Stock.volumeOf(o);
+    return free < 0 ? null : new Map(outgoing.map((o) => [o.n, bag]));
   }
   plan(set, destination = this.destination(set)) {
     const g = this.g;

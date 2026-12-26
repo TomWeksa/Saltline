@@ -180,6 +180,7 @@ const Work = (() => {
         'circuit',
         'cell',
         'battery',
+        'solar',
         'relay',
         'heater',
         'machinery',

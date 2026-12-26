@@ -631,62 +631,6 @@ const Icons = (() => {
     });
   }
   const drawings = {
-    pocket() {
-      layer(() => {
-        poly(Tar[0], 4, 6, 27, 6, 26, 23, 16, 29, 5, 23);
-        poly(Sea[1], 5, 7, 26, 7, 25, 22, 16, 27, 6, 22);
-        poly(Sea[2], 6, 8, 23, 9, 22, 22, 16, 26, 7, 21);
-        line(Sea[3], 6, 12, 7, 21, 15, 25);
-        line(Sea[0], 8, 21, 15, 24, 23, 20);
-        for (let i = 0; i < 4; i++) spots(Salt[2], 8, 13 + i * 2, 22, 13 + i * 2);
-        poly(Tar[1], 4, 5, 27, 5, 27, 12, 16, 16, 4, 12);
-        poly(Sea[2], 4, 4, 27, 4, 27, 10, 16, 14, 4, 10);
-        line(Sea[4], 5, 4, 26, 4);
-        line(Sea[3], 5, 5, 5, 9, 15, 13, 25, 10);
-        box(Wood[0], 14, 9, 5, 5);
-        box(Sun[2], 15, 9, 3, 4);
-        box(Sun[4], 15, 9, 2, 2);
-      });
-    },
-    leftHand(flex = 0, holding = false) {
-      layer(() => {
-        poly(Wood[0], 6, 17, 10, 10, 22, 11, 25, 16, 22, 25, 11, 26);
-        poly(Wood[2], 6, 17, 10, 11, 22, 12, 23, 17, 20, 24, 11, 25);
-        for (const [x, tip] of [
-          [6, 8],
-          [10, 4],
-          [14, 3],
-          [18, 5],
-        ]) {
-          const y = tip + (holding ? 3 : 0) + Math.round(flex * (x === 6 ? 0.6 : 1));
-          box(Wood[1], x, y + 1, 4, 13 - y + 1);
-          box(Wood[3], x, y + 1, 3, 14 - y);
-          box(Salt[3], x + 1, y, 2, 1);
-          box(Wood[4], x, y + 2, 1, 12 - y);
-          dot(Wood[2], x + 1, y + 4);
-        }
-        poly(Wood[3], 6, 13, 21, 13, 20, 20, 12, 22, 7, 18);
-        line(Wood[4], 7, 14, 8, 18, 13, 22);
-        line(Wood[2], 12, 16, 16, 15, 19, 15);
-        const thumb = Math.round(flex * 0.7);
-        line(Wood[1], 20, 16, 24 - thumb, 11, 26 - thumb, 10, 27 - thumb, 12, 23, 19, 21, 22);
-        poly(Wood[3], 17, 19, 24 - thumb, 11, 26 - thumb, 11, 26 - thumb, 13, 20, 22);
-        line(Salt[3], 18, 18, 25 - thumb, 11);
-        box(Tar[0], 10, 23, 13, 6);
-        box(Sea[2], 10, 24, 12, 4);
-        box(Sea[3], 11, 24, 7, 1);
-        box(Sun[2], 14, 26, 5, 2);
-      });
-    },
-    rightHand() {
-      drawings.leftHand();
-      for (let y = 0; y < 32; y++)
-        for (let i = 0; i < 16; i++) {
-          const a = y * 32 + i,
-            b = y * 32 + 31 - i;
-          [pixels[a], pixels[b]] = [pixels[b], pixels[a]];
-        }
-    },
     torch() {
       pitchTorch(false);
     },
@@ -4780,61 +4724,5 @@ const Icons = (() => {
     ctx.drawImage(sprite(source, colour).canvas, x, y, 32 * scale, 32 * scale);
     ctx.imageSmoothingEnabled = old;
   }
-  // Four small cels on a single strip. Cache by the same artwork as the
-  // item icon so a long-lived pack never accumulates per-serial canvases.
-  function handGrip(right, o) {
-    const source = sprite(o ? (o.lit ? 'litTorch' : o) : 'leftHand');
-    const key = right ? 'rightGrip' : 'leftGrip';
-    if (source[key]) return source[key];
-    const strip = document.createElement('canvas');
-    strip.width = 128;
-    strip.height = 32;
-    const c = strip.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    const paint = () => {
-      for (let i = 0; i < pixels.length; i++) {
-        if (!pixels[i]) continue;
-        c.fillStyle = pixels[i];
-        c.fillRect(i % 32, i >> 5, 1, 1);
-      }
-    };
-    for (let flex = 0; flex < 4; flex++) {
-      c.save();
-      c.translate(flex * 32 + (right ? 32 : 0), 0);
-      if (right) c.scale(-1, 1);
-      pixels = new Array(1024);
-      drawings.leftHand(flex, !!o);
-      paint();
-      if (o) {
-        // Turn the hand, but keep writing and tools on the same side.
-        c.save();
-        if (right) {
-          c.translate(32, 0);
-          c.scale(-1, 1);
-        }
-        c.drawImage(source.canvas, 4, 1 + Math.round(flex / 3), 24, 24);
-        c.restore();
-        pixels = new Array(1024);
-        layer(() => {
-          const tuck = Math.round(flex * 0.65);
-          poly(Wood[1], 18, 20, 23 - tuck, 14, 25, 13, 26, 16, 23, 21, 20, 22);
-          poly(Wood[3], 18, 19, 23 - tuck, 13, 25, 13, 25, 15, 20, 21);
-          line(Wood[4], 18, 19, 23 - tuck, 13);
-          for (let j = 0; j < 3; j++) {
-            const x = 6 + j,
-              y = 12 + j * 3;
-            box(Wood[1], x, y, 4 + tuck, 3);
-            box(Wood[3], x, y, 4 + tuck, 2);
-            dot(Salt[3], x + 2 + tuck, y);
-          }
-        });
-        paint();
-      }
-      pixels = null;
-      c.restore();
-    }
-    source[key] = strip.toDataURL();
-    return source[key];
-  }
-  return { url, draw, grip: handGrip };
+  return { url, draw };
 })();

@@ -48,19 +48,29 @@
     return items.length && items.every((o) => j.take(p, o.n));
   }
 
+  function emptyKit(j, i = 'sling') {
+    j.s.bag = [];
+    j.s.kit = {};
+    return give(j, i);
+  }
+  // Exchange the starter bag without leaving a ground pile on the test tile.
+  function expandKit(j, i = 'frame') {
+    const bag = j.create(i, 'Fixture', 100, 100, 0, false);
+    assert(j.moveItem(bag, null, [bag]), 'Could not equip ' + i);
+    return bag;
+  }
   function verifyCarry(j) {
+    const bag = j.equipped('bag');
+    equal(j.s.bag.filter((o) => j.isBag(o)), bag ? [bag] : [], 'Extra or missing bag');
+    equal(j.containers(), bag ? [bag] : [], 'Unexpected storage destinations');
+    assert(new Set(j.s.bag.map((o) => o.n)).size === j.s.bag.length, 'Duplicate serial');
     for (const o of j.s.bag) {
-      if (j.worn(o) && defs[o.i].slot === 'hand') {
-        assert(o.bagId === -3 || o.bagId === -4, 'Active weapon outside a hand');
-      } else if (j.worn(o)) assert(!o.bagId, 'Worn clothing packed');
-      if (!o.bagId) assert(j.isBag(o) || j.worn(o), 'Missing destination for ' + o.i);
-      else assert(j.isBag(j.item(o.bagId)), 'Missing parent for ' + o.i);
+      if (j.worn(o)) assert(!o.bagId, 'Packed equipment ' + o.i);
+      else assert(bag && o.bagId === bag.n, 'Missing bag for ' + o.i);
     }
-    for (const bag of [...j.slots(), ...j.s.bag.filter((o) => j.isBag(o))]) {
+    if (bag) {
       const { used, capacity } = j.bagLoad(bag);
       assert(used >= 0 && used <= capacity, 'Invalid volume for ' + bag.n);
-      if (bag.hand) assert(j.contents(bag).length <= 1, 'More than one item in a hand');
-      assert(!j.parents(bag).includes(bag), 'Circular bag link');
     }
   }
 
@@ -113,6 +123,7 @@
           );
       };
       inspect(first, 'chest', ['wood', 'nails', 'cord']);
+      expandKit(j);
       assert(collect(j, first), 'Starter chest inaccessible');
       for (const i of ['staff', 'nailbat'])
         assert(
@@ -344,6 +355,7 @@
     assert(a.search(first) && b.search(first), 'Starter search failed');
     equal(a.get(first).items, b.get(first).items, 'Loot depends on unrelated random calls');
     const t = a.s.t;
+    expandKit(a);
     const chosen = a.get(first).items[0];
     assert(a.take(first, chosen.n) && a.item(chosen.n) === chosen, 'Single item transfer lost its identity');
     assert(!a.get(first).items.includes(chosen), 'Item duplicated');
@@ -360,6 +372,7 @@
   test('A trip to Ropewalk keeps the survey and drops obsolete notebook data across reloads', () => {
     const j = quiet(3);
     const first = j.world.start - W - 1;
+    expandKit(j);
     assert(j.search(first) && collect(j, first) && j.craft(recipe('rope')), 'Open, loot and braid');
     const square = j.world.home[1];
     walk(j, square);
@@ -380,7 +393,7 @@
     assert(s.steps > 100 && !s.falls && s.hp > 0 && s.hunger < 90 && s.water < 92, 'Trip costs or survival');
   });
 
-  test('Wet wear and drying evolve over time without changing carried mass', () => {
+  test('Rain and drying change moisture without damaging material or changing carried mass', () => {
     const j = quiet();
     const metal = j.create('scrap', 'Jetty', 100, 100),
       stepped = { ...metal };
@@ -391,7 +404,8 @@
     Stock.age(metal, t + 1440, 95);
     for (let m = 10; m <= 1440; m += 10) Stock.age(stepped, t + m, 95);
     assert(
-      metal.d < 100 && Math.abs(metal.d - stepped.d) < 1e-8 && Math.abs(metal.w - stepped.w) < 1e-8,
+      metal.w > 0 && !metal.waterWear && metal.d === 100 && stepped.d === 100 &&
+        Math.abs(metal.w - stepped.w) < 1e-8,
       'Lazy ageing diverged'
     );
     Stock.age(cloth, t + 720, 90);
@@ -416,15 +430,22 @@
     equal(cloth, old, 'Rewinding clock changed item');
   });
 
-  test('A cold container slows spoilage and spoiled fish causes illness', () => {
+  test('Cold storage slows spoilage and only unprotected spoiled food can be destroyed', () => {
     const j = quiet();
     const raw = give(j, 'fish'),
       cold = { k: 'fridge', items: [{ ...raw }], wet: 0 };
+    assert(!j.destroySpoiled(raw.n) && j.item(raw.n) === raw, 'Fresh fish discarded');
     j.advance(12 * 60 + 1, 'sleep');
     j.freshen(cold);
     assert(raw.d === 0 && cold.items[0].d > 40, 'Cold chain');
     assert(!j.ingredients({ fish: 1 }), 'Rotten ingredient accepted');
-    assert(j.use(raw) && j.s.sick > 30 && !j.item(raw.n), 'Rotten food had no cost');
+    const t = j.s.t;
+    raw.protected = true;
+    assert(!j.destroySpoiled(raw.n) && j.item(raw.n) === raw, 'Protected fish removed');
+    delete raw.protected;
+    assert(j.destroySpoiled(raw.n) && !j.item(raw.n) && j.s.t === t, 'Could not discard spoiled fish');
+    assert(!j.destroySpoiled(raw.n) && !j.destroySpoiled(j.tool('water').n), 'Invalid discard');
+    j.s.sick = 36;
     assert(j.use(give(j, 'pills')) && j.s.sick === 0, 'Medicine failed');
     j.s.water = 20;
     const drinks = j.s.bag.filter((o) => o.i === 'water');
@@ -434,41 +455,29 @@
     );
   });
 
-  test('The starter satchel and legacy backpacks become independent containers on load', () => {
+  test('Legacy pockets and spare bags migrate to one equipped pack and a recoverable pile', () => {
     const j = quiet(),
-      sling = j.tool('sling');
-    assert(j.isBag(sling) && !j.worn(sling) && !j.equip(sling), 'Satchel used an equipment slot');
+      sling = j.equipped('bag');
+    assert(j.isBag(sling) && j.worn(sling) && !j.equip(sling), 'Bag toggled like clothing');
     assert(j.contents(sling).includes(j.tool('water')), 'Starter water missing from the satchel');
-    for (const i of ['pack', 'frame', 'satchel', 'drybag']) {
-      const bag = give(j, i);
-      assert(j.isBag(bag) && !j.equip(bag) && !j.worn(bag), 'Wearable bag ' + i);
-      assert(j.bagLoad(bag).used === 0 && j.bagLoad(bag).capacity > 0, 'No storage space in ' + i);
-    }
-    supply(j, { wood: 4 });
-    // Saves from before bags tracked their own contents have only a back slot.
+    j.s.bag.push(...['pack', 'frame', 'satchel', 'drybag'].map((id) => j.create(id, 'Legacy')));
+    j.tool('cloth').bagId = -1;
+    j.equipped('hand').bagId = -3;
+    const ids = j.s.bag.map((o) => o.n).sort((a, b) => a - b);
     const old = JSON.parse(JSON.stringify(j.snapshot()));
-    for (const o of old.bag) delete o.bagId;
     old.kit.back = sling.n;
-    delete old.carryVersion;
+    delete old.kit.bag;
+    old.carryVersion = 3;
     const migrated = new Journey(old.seed, old);
-    assert(migrated.s.carryVersion === 3, 'Unversioned carry layout');
-    assert(!('back' in migrated.s.kit) && !migrated.worn(migrated.item(sling.n)), 'Stale back slot');
-    const savedBag = migrated.item(sling.n);
-    const { used, capacity } = migrated.bagLoad(savedBag);
-    assert(used > 0 && used <= capacity, 'Migration failed to pack within the satchel limit');
-    assert(
-      migrated.s.bag.some((o) => o.i === 'wood' && o.bagId !== sling.n),
-      'Expected some wood outside the satchel'
-    );
-    verifyCarry(migrated);
-    equal(
-      migrated.s.bag.map((o) => o.n),
-      j.s.bag.map((o) => o.n),
-      'Migration lost or duplicated items'
-    );
-    const unpacked = migrated.contents(savedBag)[0];
-    assert(migrated.moveItem(unpacked, migrated.item(-1)), 'Could not move supplies to a pocket');
-    equal(restore(migrated).s.bag, migrated.s.bag, 'Reload reassigned a pocket item');
+    for (const game of [migrated, restore(migrated)]) {
+      verifyCarry(game);
+      assert(game.s.carryVersion === 4 && !('back' in game.s.kit), 'Stale carry layout');
+      const bag = game.equipped('bag');
+      assert(bag.i === 'satchel' && game.tool('cloth').bagId === bag.n, 'Wrong pack or lost supplies');
+      const pile = game.get(game.s.p).items;
+      assert(pile.length === 4 && pile.every((o) => game.isBag(o) && !o.bagId), 'Missing spare bags');
+      equal([...game.s.bag, ...pile].map((o) => o.n).sort((a, b) => a - b), ids, 'Migration changed serials');
+    }
   });
 
   test('Legacy overflow is recoverable without loss or duplication', () => {
@@ -487,78 +496,52 @@
         pile.items.every((o) => !o.bagId),
         'Dropped items point at an absent container'
       );
-      const found = [...game.s.bag, ...pile.items].map((o) => o.n).sort((a, b) => a - b);
+      assert(game.equipped('bag').i === 'sling', 'No fallback bag');
+      const found = [...game.s.bag, ...pile.items]
+        .filter((o) => o.i === 'wood')
+        .map((o) => o.n)
+        .sort((a, b) => a - b);
       equal(found, serials, 'Migration lost, duplicated or recreated overflow');
     }
   });
 
-  test('Each pickup chooses one serial and respects hand, pocket and bag capacities', () => {
-    const j = quiet();
+  test('Each pickup chooses one serial and respects the equipped bag’s capacity', () => {
+    const j = quiet(),
+      bag = emptyKit(j);
     const { start } = j.world;
-    const left = j.item(-1);
-    const right = j.item(-2);
-    const hand = j.item(-3);
-    // The starter coat leaks. Sound seams protect the pockets but not the hands.
-    assert(!j.bagShield(left) && !j.bagShield(right), 'Leaky coat sealed the pockets');
-    j.equipped('body').d = 97;
-    equal(
-      j
-        .slots()
-        .map((o) => o.n)
-        .sort((a, b) => b - a),
-      [-1, -2, -3, -4],
-      'Carry slots'
-    );
-    for (const slot of j.slots()) {
-      assert(slot.virtual && j.isBag(slot) && !j.s.bag.includes(slot), 'Slot counted as a real item');
-      const pocket = slot.n >= -2;
-      assert(j.bagLoad(slot).capacity === (pocket ? 1500 : 4000), 'Slot volume');
-      assert(j.bagShield(slot) === pocket, 'Slot protection');
-    }
+    const logs = supply(j, { wood: 3 });
     const a = j.create('wood', 'Jetty'),
       b = j.create('wood', 'Jetty'),
       c = j.create('axe', 'Jetty');
     j.spill([a, b, c]);
     assert(!j.take(start) && j.get(start).items.length === 3, 'Serial-free pickup collected items');
-    assert(j.take(start, b.n, left) && b.bagId === left.n, 'Selected pickup missed pocket');
-    equal(
-      j.get(start).items.map((o) => o.n),
-      [a.n, c.n],
-      'Pickup affected neighbours'
-    );
-    assert(!j.take(start, a.n, left) && !a.bagId && !j.item(a.n), 'Pickup overfilled a pocket');
-    assert(j.take(start, a.n, right) && j.take(start, c.n, hand), 'Alternate destinations rejected');
-    assert(!j.get(start) && j.bagLoad(hand).used === defs.axe.v, 'Hand volume or ground cleanup');
-    assert(!j.moveItem(c, left) && c.bagId === hand.n, 'Failed transfer removed the axe');
-    assert(j.moveItem(b, j.tool('sling')) && j.bagLoad(left).used === 0, 'Pocket-to-bag transfer');
-    assert(j.moveItem(c, left) && j.equip(c) && j.bagLoad(left).used === 0, 'Axe did not leave the pocket');
+    assert(j.take(start, b.n) && b.bagId === bag.n, 'Selected pickup missed the bag');
+    equal(j.get(start).items.map((o) => o.n), [a.n, c.n], 'Pickup affected neighbours');
+    assert(!j.take(start, a.n) && !a.bagId && !j.item(a.n), 'Pickup overfilled a bag');
+    assert(!j.take(start, c.n) && !j.equipped('hand'), 'Automatic pickup wielded a weapon');
+    assert(j.drop(logs[0]) && j.drop(logs[1]) && j.take(start, c.n), 'Could not make room for axe');
+    assert(j.equip(c) && !c.bagId && j.bagLoad(bag).used === 2500, 'Equipped axe used space');
     verifyCarry(j);
     const loaded = restore(j);
-    equal(loaded.s.bag, j.s.bag, 'Slot assignments changed after save');
-    assert(loaded.drop(loaded.item(a.n)) && !loaded.get(start).items[0].bagId, 'Dropped pocket link');
+    equal(loaded.s.bag, j.s.bag, 'Equipment changed after save');
+    assert(loaded.drop(loaded.item(b.n)) && !loaded.get(start).items.at(-1).bagId, 'Dropped bag link');
     verifyCarry(loaded);
   });
 
-  test('A full pair of hands blocks clothing swaps until the old coat has a destination', () => {
-    const j = quiet();
-    j.s.bag = [];
-    j.s.kit = {};
+  test('A full bag blocks clothing swaps until the old coat has a destination', () => {
+    const j = quiet(),
+      bag = emptyKit(j);
     const coat = give(j, 'coat');
     assert(j.equip(coat) && !coat.bagId, 'Cannot put on coat');
     const poncho = give(j, 'poncho');
     give(j, 'cloth');
     const logs = supply(j, { wood: 3 });
-    const otherHand = j.item(logs.at(-2).bagId);
-    assert(otherHand.hand && j.item(logs.at(-1).bagId).hand, 'Both hands should be full');
     verifyCarry(j);
     const before = JSON.stringify(j.s.bag);
     assert(!j.equip(poncho) && j.equipped('body') === coat, 'Coat replaced without storage');
     equal(JSON.stringify(j.s.bag), before, 'Blocked change moved an item');
-    assert(j.drop(logs.at(-1)) && j.equip(poncho) && j.item(coat.bagId).hand, 'Coat not safely stowed');
-    assert(
-      j.drop(logs.at(-2)) && j.moveItem(poncho, otherHand) && !j.worn(poncho),
-      'Worn poncho remained equipped in hand'
-    );
+    assert(j.drop(logs.at(-1)) && j.equip(poncho) && coat.bagId === bag.n, 'Coat not safely stowed');
+    assert(j.moveItem(poncho, bag) && !j.worn(poncho), 'Stowed poncho remained equipped');
     verifyCarry(j);
   });
 
@@ -596,7 +579,7 @@
     );
   });
 
-  test('The starter oilskin leaks into clothing and pockets until mended, without changing load', () => {
+  test('The starter oilskin leaks into clothing until mended, without changing load', () => {
     const j = quiet(3);
     j.change(j.world.start + 1 - W, null);
     const storm = { ...j.climate(), weather: 'storm' };
@@ -605,13 +588,8 @@
       cloth = j.tool('cloth'),
       hood = give(j, 'hood'),
       hand = j.equipped('hand'),
-      pouch = give(j, 'sling'),
-      dry = give(j, 'drybag'),
-      damp = give(j, 'knife'),
-      safe = give(j, 'knife');
+      damp = give(j, 'knife');
     assert(j.equip(hood), 'Could not wear hood');
-    assert(j.moveItem(damp, pouch) && j.moveItem(pouch, j.item(-1)), 'Pouch in pocket');
-    assert(j.moveItem(safe, dry) && j.moveItem(dry, j.item(-2)), 'Dry bag in pocket');
     const c = j.conditions(),
       mass = j.load().kg;
     assert(c.leaky && !c.rainproof && c.soak > 0 && c.soak < c.rain && !c.hot, 'Starter seam exposure');
@@ -619,12 +597,15 @@
       j.itemEffects(coat).some((e) => e.id === 'leaky'),
       'Missing seam warning'
     );
-    for (const o of [coat, hood, damp, pouch])
+    for (const o of [coat, hood])
       assert(j.itemEnvironment(o, c).wet === c.soak, o.i + ' missed seepage');
-    assert(j.itemEnvironment(hand, c).wet === c.rain && !j.itemEnvironment(safe, c).wet, 'Outer exposure');
+    assert(
+      j.itemEnvironment(hand, c).wet === c.water && j.itemEnvironment(damp, c).wet === c.water,
+      'Outer exposure'
+    );
     j.advance(60, 'walk');
-    assert(j.s.damp > 0 && coat.w > 0 && hood.w > 0 && !safe.w && damp.w > 0 && damp.w < hand.w, 'Wet kit');
-    assert(coat.d < 42 && j.load().kg === mass, 'Seam wear or water weight');
+    assert(j.s.damp > 0 && coat.w > 0 && hood.w > 0 && damp.w > 0 && damp.w === hand.w, 'Wet kit');
+    assert(!coat.waterWear && j.load().kg === mass, 'Rain damage or water weight');
     const saved = restore(j);
     equal(saved.equipped('body'), coat, 'Loading altered the wet jacket');
     assert(saved.conditions().leaky && saved.repair(saved.equipped('body')), 'Could not mend starter jacket');
@@ -633,125 +614,97 @@
       'Repair erased skin dampness'
     );
     assert(
-      saved.bagShield(saved.item(-1)) &&
-        !saved.itemEffects(saved.equipped('body')).some((e) => e.id === 'leaky'),
-      'Repair did not seal pockets'
+      !saved.itemEffects(saved.equipped('body')).some((e) => e.id === 'leaky'),
+      'Repair did not seal seams'
     );
   });
 
-  test('A waterproof coat covers pockets in rain and waders protect them in shallows', () => {
-    const j = quiet();
-    const p = j.s.p,
-      coat = j.equipped('body');
-    coat.d = 97;
-    const cloth = give(j, 'cloth');
-    assert(j.moveItem(cloth, j.item(-1)), 'Cannot assign a pocket');
+  test('Rain shells and waders protect the wearer independently of the bag', () => {
+    const j = quiet(),
+      p = j.s.p,
+      cloth = j.tool('cloth');
+    j.equipped('body').d = 97;
+    j.change(p + 1 - W, null);
     const climate = { ...j.climate(), weather: 'rain' };
     j.climate = () => climate;
-    j.change(p + 1 - W, null);
-    function check(protectedPocket) {
-      const c = j.conditions(),
-        preview = j.itemWeather(cloth, c);
-      const expected = protectedPocket ? 0 : c.shallows && !c.waders ? 90 : c.rain;
-      assert(c.water > 0 && c.soak === expected, 'Unexpected body exposure');
-      assert(
-        j.bagShield(j.item(-1)) === protectedPocket && preview.shield === protectedPocket,
-        'Pocket disagrees with body protection'
-      );
-      assert((preview.wet === 0) === protectedPocket, 'Dry pocket forecast');
-    }
-    check(true);
+    assert(!j.conditions().soak && j.itemWeather(cloth).wet > 0, 'Coat covered the canvas bag');
     j.world.ground[p] = 'm';
     j.world.coastal.top[p] = -200;
-    check(false);
+    assert(j.conditions().soak === 90 && j.itemWeather(cloth).loss > 0, 'Missed wading exposure');
     assert(j.equip(give(j, 'waders')) && j.conditions().waders, 'Cannot use waders');
-    check(true);
-    assert(j.equip(coat) && !j.conditions().rainproof, 'Could not put the coat away');
-    check(false);
-    climate.weather = 'clear';
-    check(true);
-    assert(j.equip(j.equipped('feet')), 'Cannot remove waders');
-    check(false);
-    j.world.ground[p] = 'g';
-    climate.weather = 'rain';
-    check(false);
+    assert(!j.conditions().soak && j.itemWeather(cloth).loss > 0, 'Waders covered the canvas bag');
+    const dry = give(j, 'drybag');
+    assert(j.bagShield(dry) && !j.itemWeather(cloth).loss, 'Dry bag did not prevent damage');
+    assert(j.equip(j.equipped('feet')) && j.conditions().soak > 0, 'Waders remained active');
+    assert(!j.itemWeather(cloth).wet, 'Removed waders affected the dry bag');
   });
 
-  test('Pockets protect against rain and hands expose their contents to it', () => {
+  test('Rain wets exposed radios without damage and lost equipment leaves the bag equipped', () => {
     const j = quiet();
-    j.equipped('body').d = 97;
-    const a = give(j, 'radio');
-    const b = give(j, 'radio');
+    const radio = give(j, 'radio');
     j.change(j.world.start + 1 - W, null);
     const storm = { ...j.climate(), weather: 'storm' };
     j.climate = () => storm;
-    assert(j.moveItem(a, j.item(-1)) && j.moveItem(b, j.item(-3)), 'Cannot assign radios');
-    const sheltered = j.itemWeather(a);
-    const held = j.itemWeather(b);
-    assert(
-      sheltered.shield && !held.shield && !sheltered.wet && held.wet > 0,
-      'Pocket forecast ignores protection'
-    );
+    const exposed = j.itemWeather(radio);
+    assert(!exposed.shield && exposed.wet > 0 && !exposed.loss && !exposed.wear, 'Radio forecast');
     j.advance(60);
-    assert(!a.w && b.w > 0 && a.d > b.d, 'Coat did not keep the pocket dry');
-    const before = j.itemWeather(a).shield;
-    const pouch = give(j, 'sling');
-    assert(j.moveItem(a, pouch) && j.moveItem(pouch, j.item(-2)), 'Pocket nesting');
-    assert(j.itemWeather(a).shield === before, 'An unlined pouch blocked the pocket lining');
-    const wood = give(j, 'wood');
-    const owner = wood.bagId;
-    assert(!j.moveItem(wood, pouch) && wood.bagId === owner, 'Nested bag bypassed pocket capacity');
+    assert(radio.w > 0 && radio.d === 100 && !radio.waterWear, 'Rain damaged the radio');
+    const pack = give(j, 'satchel');
+    const second = give(j, 'radio');
+    j.advance(60);
+    assert(!second.w && j.itemWeather(second).shield && second.d === 100, 'Dry pack leaked');
     j.rescue();
     verifyCarry(j);
     const contents = j.get(j.world.start).items;
-    assert(
-      contents.every((o) => !o.bagId || o.bagId > 0),
-      'Lost equipment retained hand or pocket links'
-    );
-    assert(a.bagId === pouch.n && !pouch.bagId, 'Collapse broke the nested bag');
+    assert(contents.every((o) => !o.bagId), 'Lost equipment retained stale links');
+    assert(contents.includes(radio) && contents.includes(second) && j.equipped('bag') === pack, 'Lost bag');
   });
 
-  test('Bag-to-bag transfers honour exact volume and preserve total mass and item identity', () => {
-    const j = quiet();
+  test('Bag swaps honour exact volume and preserve total mass and item identity', () => {
+    const j = quiet(),
+      a = emptyKit(j),
+      p = j.world.start;
     const wood = supply(j, { wood: 4 }),
-      wire = give(j, 'wire');
-    const a = give(j, 'sling'),
-      b = give(j, 'sling');
-    const mass = j.load().kg;
-    for (const o of wood) assert(j.moveItem(o, a), 'Driftwood did not fit');
+      b = j.create('sling', 'Cache', 100, 100),
+      wire = j.create('wire', 'Cache', 100, 100);
+    wire.bagId = b.n;
+    j.spill([b, wire]);
+    const items = j.get(p).items;
+    const mass = j.grams([...items, ...j.s.bag]);
     assert(j.bagLoad(a).used === 5000 && j.bagLoad(a).capacity === 5000, 'Expected an exact 5 L fit');
-    assert(j.moveItem(wire, b) && !j.moveItem(wire, a), 'Overfilled a full bag');
-    equal(j.contents(b), [wire], 'Failed transfer removed wire');
-    assert(j.moveItem(wood[0], b) && j.moveItem(wire, a), 'Direct transfer failed');
-    assert(wire.bagId === a.n && wood[0].bagId === b.n && j.item(wire.n) === wire, 'Item identity changed');
-    assert(!j.moveItem(wire, null) && wire.bagId === a.n, 'Allowed unassigned wire');
-    assert(j.moveItem(wire, j.item(-1)) && wire.bagId === -1, 'Could not move wire into pocket');
-    assert(j.bagLoad(a).used === 3750 && j.bagLoad(b).used === 1250, 'Incorrect free space after transfer');
-    assert(j.load().kg === mass && j.load().maxKg === 20, 'Bags changed the carried weight or limit');
-    const knife = give(j, 'knife');
-    assert(
-      j.moveItem(knife, b) && j.equip(knife) && j.item(knife.bagId).hand,
-      'A wielded knife stayed in a bag'
-    );
-    assert(j.bagLoad(b).used === 1250 && !j.recycle(b), 'Equipped item used space or full bag stripped');
+    assert(!j.take(p, b.n) && !j.take(p, wire.n), 'Overfilled a full bag');
+    equal(j.contents(b, items), [wire], 'Failed transfer removed wire');
+    assert(j.drop(wood[0]) && j.take(p, b.n), 'Could not swap after freeing space');
+    assert(wire.bagId === b.n && wood[1].bagId === b.n && j.item(wire.n) === wire, 'Item identity changed');
+    assert(!j.moveItem(wire, null) && wire.bagId === b.n, 'Allowed unassigned wire');
+    assert(items.includes(a) && !j.bagLoad(a, items).used, 'Old bag not returned empty');
+    assert(j.bagLoad(b).used === 3750 + defs.wire.v, 'Incorrect free space after swap');
+    assert(!j.recycle(b), 'Recycled a loaded bag');
+    assert(j.grams([...items, ...j.s.bag]) === mass && j.load().maxKg === 20, 'Bag swap changed mass');
+    verifyCarry(restore(j));
   });
 
-  test('Nested bags charge outer space once, enforce every limit and reject cycles', () => {
-    const j = quiet();
-    const wood = supply(j, { wood: 4 });
-    const outer = give(j, 'sling'),
-      inner = give(j, 'sling');
-    assert(j.moveItem(inner, outer) && j.moveItem(wood[0], outer), 'Could not nest bags');
-    assert(j.moveItem(wood[1], inner) && j.moveItem(wood[2], inner), 'Could not pack nested bag');
+  test('Nested stored bags charge outer space once, enforce every limit and reject cycles', () => {
+    const j = quiet(),
+      p = j.world.start;
+    const wood = Array.from({ length: 4 }, () => j.create('wood', 'Cache'));
+    const outer = j.create('sling', 'Cache'),
+      inner = j.create('sling', 'Cache');
+    j.spill([outer, inner, ...wood]);
+    const items = j.get(p).items;
+    const move = (o, bag) => j.moveItem(o, bag, items, items);
+    assert(move(inner, outer) && move(wood[0], outer), 'Could not nest bags');
+    assert(move(wood[1], inner) && move(wood[2], inner), 'Could not pack nested bag');
     const used = defs.sling.v + 3 * defs.wood.v;
-    assert(j.bagLoad(outer).used === used, 'Wrong occupied volume in outer bag');
-    assert(j.moveItem(wood[0], inner) && j.bagLoad(outer).used === used, 'Same item counted twice');
-    const parent = wood[3].bagId;
-    assert(!j.moveItem(wood[3], inner) && wood[3].bagId === parent, 'Overfilled outer bag through inner bag');
-    assert(!j.moveItem(outer, inner) && !j.moveItem(outer, outer), 'Circular bag link accepted');
-    const loaded = restore(j);
-    equal(loaded.contents(loaded.item(outer.n)), [inner], 'Nested bag links changed on save');
-    assert(loaded.bagLoad(loaded.item(outer.n)).used === used, 'Volume changed after reload');
+    assert(j.bagLoad(outer, items).used === used, 'Wrong occupied volume in outer bag');
+    assert(move(wood[0], inner) && j.bagLoad(outer, items).used === used, 'Same item counted twice');
+    assert(!move(wood[3], inner) && !wood[3].bagId, 'Overfilled outer bag through inner bag');
+    assert(!move(outer, inner) && !move(outer, outer), 'Circular bag link accepted');
+    assert(!j.take(p, outer.n), 'Carried nested bags');
+    const loaded = restore(j),
+      saved = loaded.get(p).items;
+    equal(loaded.contents(outer, saved), [inner], 'Nested bag links changed on save');
+    assert(loaded.bagLoad(outer, saved).used === used, 'Volume changed after reload');
   });
 
   test('Rain never overloads a full pack or slows the next step', () => {
@@ -770,13 +723,13 @@
   });
 
   test('Hauling belts and overflow piles preserve unique serials and enforce the weight limit', () => {
-    const j = quiet(),
-      belt = give(j, 'harness');
+    const j = quiet();
+    emptyKit(j, 'satchel');
+    const belt = give(j, 'harness');
     assert(j.load().maxKg === 20 && j.equip(belt) && j.load().maxKg === 26, 'Hauling belt capacity');
     j.wear(belt, 100);
     assert(!j.worn(belt) && !belt.d && j.load().maxKg === 20, 'Broken belt still augments load');
     assert(!j.equip(belt), 'Broken belt equipped');
-    give(j, 'satchel');
     const overflow = j.create('wood', 'Overflow');
     let tries = 0;
     while (j.fits(overflow) && tries++ < 40) give(j, 'wood');
@@ -794,53 +747,44 @@
   });
 
   test('Dropping and retrieving loaded bags moves whole bundles or leaves them intact', () => {
-    const j = quiet();
-    j.s.bag = [];
-    j.s.kit = {};
-    const outer = give(j, 'pack'),
-      inner = give(j, 'sling'),
-      wood = give(j, 'wood');
-    assert(j.moveItem(wood, inner) && j.moveItem(inner, outer), 'Could not pack bundle');
+    const j = quiet(),
+      outer = emptyKit(j, 'pack');
+    const wood = supply(j, { wood: 3 });
     j.drop(outer);
-    assert(j.s.bag.length === 0 && j.get(j.world.start).items.length === 3, 'Drop split the bundle');
+    assert(j.s.bag.length === 0 && j.get(j.world.start).items.length === 4, 'Drop split the bundle');
     const loaded = restore(j);
-    give(loaded, 'pack');
-    supply(loaded, { ingot: 19, wood: 3, scrap: 1 });
+    const old = give(loaded, 'pack');
+    supply(loaded, { ingot: 20, scrap: 3 });
     verifyCarry(loaded);
-    // The empty pack or any one child would fit individually.
-    assert(
-      !loaded.take(j.world.start, outer.n) && !loaded.take(j.world.start),
-      'Overweight bundle partially collected'
-    );
-    assert(
-      loaded.get(j.world.start).items.length === 3 && loaded.s.bag.length === 24,
-      'Failed pickup mutated items'
-    );
-    loaded.drop(loaded.tool('wood'));
-    loaded.drop(loaded.tool('wood'));
+    assert(!loaded.take(j.world.start, outer.n) && !loaded.take(j.world.start), 'Overweight bundle taken');
+    assert(loaded.get(j.world.start).items.length === 4 && loaded.s.bag.length === 24, 'Partial pickup');
+    loaded.drop(loaded.tool('scrap'));
+    loaded.drop(loaded.tool('scrap'));
     assert(loaded.take(j.world.start, outer.n), 'Bundle left behind despite room');
-    assert(
-      loaded.item(inner.n)?.bagId === outer.n && loaded.item(wood.n)?.bagId === inner.n,
-      'Broken nesting'
-    );
-    assert(loaded.get(j.world.start).items.length === 2 && loaded.s.bag.length === 25, 'Wrong bundle size');
+    assert(wood.every((o) => loaded.item(o.n)?.bagId === outer.n), 'Broken bundle');
+    const pile = loaded.get(j.world.start).items;
+    assert(pile.includes(old) && pile.length === 3 && loaded.s.bag.length === 25, 'Wrong bundle size');
     equal(
       loaded.load().kg,
-      (19 * defs.ingot.m + defs.scrap.m + 2 * defs.wood.m + defs.sling.m + 2 * defs.pack.m) / 1000,
+      (20 * defs.ingot.m + defs.scrap.m + 3 * defs.wood.m + defs.pack.m) / 1000,
       'Bundle weight'
     );
+    verifyCarry(loaded);
   });
 
   test('Loot fits the selected bag, and storage and crafting preserve the remaining contents', () => {
     const j = quiet(),
       p = j.near('store')[0];
     assert(j.step(j.world.start + 1), 'Approach store');
-    const pack = give(j, 'pack'),
-      sling = give(j, 'sling');
+    emptyKit(j);
+    const pack = j.create('pack', 'Store'),
+      sling = j.create('sling', 'Store');
+    const items = (j.get(p).items ??= []);
+    items.push(pack, sling);
+    assert(j.moveItem(sling, pack, items, items), 'Could not nest stored bags');
     const wire = give(j, 'wire'),
       bottle = give(j, 'water');
-    assert(j.moveItem(sling, pack) && j.moveItem(wire, sling) && j.moveItem(bottle, sling), 'Could not pack');
-    assert(j.stash(p, pack) && !j.item(pack.n) && !j.item(wire.n) && !j.item(bottle.n), 'Incomplete stash');
+    assert(j.stash(p, wire, sling) && j.stash(p, bottle, sling), 'Incomplete stash');
     const loaded = restore(j);
     const stored = loaded.get(p);
     const savedSling = stored.items.find((o) => o.n === sling.n);
@@ -854,13 +798,14 @@
       loaded.bagLoad(savedSling, stored.items).used === defs.water.v,
       'Used ingredient did not free space'
     );
-    const target = give(loaded, 'sling');
+    for (const o of loaded.s.bag.filter((o) => o.i === 'hook')) assert(loaded.stash(p, o), 'Store hooks');
+    const target = loaded.equipped('bag');
     for (const wood of supply(loaded, { wood: 4 }))
       assert(loaded.moveItem(wood, target), 'Target did not fill');
     assert(!loaded.take(p, bottle.n, target) && !loaded.item(bottle.n), 'Take ignored destination volume');
     assert(loaded.contents(savedSling, stored.items)[0]?.n === bottle.n, 'Failed take unpacked the bottle');
     assert(
-      loaded.moveItem(loaded.contents(target)[0], loaded.item(-3)) && loaded.take(p, bottle.n, target),
+      loaded.drop(loaded.contents(target)[0]) && loaded.take(p, bottle.n, target),
       'Cannot take into bag'
     );
     assert(
@@ -869,28 +814,32 @@
     );
     assert(loaded.bagLoad(target).used === 3750, 'Used bottle still occupies space');
     // Only one of two logs in the stored satchel can fit in the carried one.
-    for (const wood of supply(loaded, { wood: 2 }))
-      assert(loaded.stash(p, wood, savedSling), 'Could not deposit directly into stored satchel');
+    for (let i = 0; i < 2; i++) {
+      const wood = loaded.create('wood', 'Store');
+      stored.items.push(wood);
+      assert(loaded.moveItem(wood, savedSling, stored.items, stored.items), 'Could not fill stored satchel');
+    }
     const [log, spare] = loaded.contents(savedSling, stored.items);
     assert(loaded.take(p, log.n, target) && !loaded.take(p, spare.n, target), 'Stored satchel volume');
     assert(
       loaded.bagLoad(target).used === 5000 && loaded.contents(savedSling, stored.items).length === 1,
       'Single item transfer took extra contents'
     );
-    assert(
-      loaded.take(p, pack.n) &&
-        loaded.item(sling.n)?.bagId === pack.n &&
-        loaded.bagLoad(savedSling).used === defs.wood.v,
-      'Failed to retrieve nested bags'
-    );
-    assert(!restore(loaded).get(p).items.length, 'Stored items resurrected');
+    assert(!loaded.take(p, pack.n), 'Equipped two bags');
+    assert(loaded.moveItem(savedSling, null, stored.items, stored.items), 'Unpack stored satchel');
+    assert(loaded.take(p, pack.n) && loaded.equipped('bag').n === pack.n, 'Failed to retrieve pack');
+    const saved = restore(loaded);
+    equal(saved.get(p).items, stored.items, 'Stored items changed after reload');
+    assert(saved.contents(savedSling, saved.get(p).items)[0].n === spare.n, 'Spare log lost');
+    verifyCarry(saved);
   });
 
   test('All recipes consume the exact inputs and produce traced, unique outputs', () => {
     const j = quiet();
     // This fixture tests item accounting independently of station placement and power draw.
     j.station = () => true;
-    j.powered = () => true;
+    j.stationTile = () => j.s.p;
+    j.drawPower = () => true;
     j.fireMinutes = () => Infinity;
     for (const [i, r] of plans.entries()) {
       j.s.bag = [];
@@ -903,8 +852,10 @@
       const inputs = supply(j, r.req);
       assert(j.craft(i), 'Craft failed for ' + r.i);
       verifyCarry(j);
-      const outputs = j.s.bag.filter((o) => o !== pack && o !== vessel);
-      assert(j.item(pack.n) && (!vessel || j.item(vessel.n)), 'Equipment consumed for ' + r.i);
+      // A spare crafted bag lands on the ground, or the old one does after a capacity upgrade.
+      const copies = [...j.s.bag, ...(j.get(j.s.p)?.items || [])];
+      const outputs = copies.filter((o) => j.s.lastCraft.ids.includes(o.n));
+      assert(copies.includes(pack) && (!vessel || j.item(vessel.n)), 'Equipment consumed for ' + r.i);
       assert(j.s.t === t + r.time && outputs.length === r.n, 'Wrong time or quantity for ' + r.i);
       assert(new Set(outputs.map((o) => o.n)).size === r.n, 'Duplicate serials for ' + r.i);
       for (const item of outputs) {
@@ -918,6 +869,7 @@
 
   test('A portable tool roll substitutes for the bench and wears down', () => {
     const j = quiet();
+    expandKit(j);
     j.s.p = j.world.home[1];
     const inputs = supply(j, { scrap: 2 }),
       idx = recipe('bar');
@@ -939,16 +891,31 @@
     assert(j.recycle(o) && !j.item(o.n) && j.ingredients({ scrap: 2 }), 'Stripping item');
   });
 
+  // Empty the work area in Home Quay's cottage. The roof, windows, outer
+  // walls and doorways are the real ones, including after a reload.
+  function indoorWorkshop(g) {
+    const lot = g.world.lots[9];
+    const p = Coast.id(lot.X + 3, lot.Y + 1);
+    for (const q of lot.tiles) if (g.get(q)) g.change(q, null);
+    g.s.p = p;
+    g.reveal();
+    assert(g.pass(p) && g.canAlter(p), 'Workshop floor occupied');
+    return p;
+  }
+
   test('Structures block travel, persist after reload and can be dismantled', () => {
-    let j = quiet();
-    const p = j.world.start + 1;
+    let j = quiet(3);
+    const start = indoorWorkshop(j);
     for (const [k, plan] of Object.entries(Stock.structures)) {
       j.s.bag = [];
       j.s.kit = {};
       give(j, 'frame');
       supply(j, plan[2]);
+      const p = j.buildSites(j.lotAt(), k)[0];
+      assert(p != null, 'No site for ' + k);
+      const wall = j.wallMount(p);
       assert(
-        !j.build(k, j.world.start) && j.ingredients(plan[2]),
+        !j.build(k, start) && j.ingredients(plan[2]),
         'Built on player or spent supplies on invalid site'
       );
       assert(j.build(k, p) && !j.pass(p) && j.get(p).built, 'Failed to place ' + k);
@@ -958,11 +925,11 @@
         j = restore(j);
         assert(j.get(p).built && j.take(p, spare.n), 'Player structure was not saved');
       }
-      assert(j.dismantle(p) && j.pass(p) && !j.get(p), 'Could not clear ' + k);
+      assert(j.dismantle(p) && (wall ? j.wallMount(p) : j.pass(p)) && !j.get(p), 'Could not clear ' + k);
     }
     const loaded = restore(j);
     assert(
-      !loaded.get(p) && loaded.s.built === Object.keys(Stock.structures).length,
+      !loaded.s.stations.length && loaded.s.built === Object.keys(Stock.structures).length,
       'Dismantled object returned'
     );
   });
@@ -1000,6 +967,7 @@
   test('Tides, waders, a coracle and an engine change travel', () => {
     const j = quiet(),
       p = j.world.start + 1;
+    expandKit(j);
     function cross(k, expected) {
       j.world.ground[p] = k;
       const t = j.s.t;
@@ -1036,8 +1004,7 @@
     const j = quiet(),
       p = j.world.start + 1;
     const store = j.near('store')[0];
-    // The knife already occupies one hand. Stow both boats in a real carrier.
-    give(j, 'frame');
+    const pack = expandKit(j);
     const hull = give(j, 'raft'),
       spare = give(j, 'raft');
     j.world.ground[p] = 'w';
@@ -1047,7 +1014,6 @@
     assert(!j.recycle(hull) && j.item(hull.n), 'Recycled last coracle');
     j.drop(hull);
     assert(j.item(hull.n) && !j.get(p), 'Dropped last coracle');
-    const pack = give(j, 'pack');
     assert(j.moveItem(hull, pack) && !j.stash(store, pack), 'Stashed packed hull at sea');
     j.drop(pack);
     assert(j.item(hull.n) && j.item(pack.n), 'Dropped packed hull at sea');
@@ -1111,6 +1077,7 @@
 
   test('A billhook supplies timber and pitch and wears with use', () => {
     const j = quiet();
+    expandKit(j);
     supply(j, plans[recipe('billhook')].req);
     assert(j.craft(recipe('billhook')), 'Billhook recipe failed at the quay bench');
     const hook = j.tool('billhook');
@@ -1198,6 +1165,7 @@
 
   test('A leaking cottage becomes a secure, warm and dry base, including its stored supplies', () => {
     const j = quiet(3, 3);
+    expandKit(j);
     const cottage = j.world.lots[9];
     const interior = (p) => j.lotAt(p) === cottage && !cottage.gates.includes(p) && j.pass(p);
     const leak = cottage.tiles.find(
@@ -1315,7 +1283,8 @@
   test('Base improvements persist and change workshop, storage and production rules', () => {
     for (const [k, upgrade] of Object.entries(Stock.improvements)) {
       let g = quiet();
-      const p = g.world.start + 1;
+      expandKit(g);
+      const p = k === 'battery' ? indoorWorkshop(g) - 1 : g.world.start + 1;
       supply(g, Stock.structures[k][2]);
       assert(g.build(k, p), 'Cannot build ' + k);
       supply(g, upgrade[1]);
@@ -1368,6 +1337,7 @@
   test('Storm exposure exceeds rain, shelter blocks it and a nearby fire dries clothes', () => {
     const j = quiet();
     const storm = { ...j.climate(), weather: 'storm', temp: 0, sun: false };
+    expandKit(j);
     const knit = give(j, 'jumper');
     assert(j.equip(knit), 'Could not swap the oilskin for a knit');
     knit.w = 40;
@@ -1400,11 +1370,10 @@
     const spare = give(j, 'knife');
     const sealed = give(j, 'knife');
     sealed.seal = j.s.t + 120;
-    const unlined = give(j, 'knife');
-    const ordinary = give(j, 'knife');
+    const unlined = j.create('knife', 'Chest', 100, 100);
+    const exposed = j.itemWeather(spare);
     const bag = give(j, 'drybag');
-    assert(j.moveItem(unlined, j.item(-3)), 'Cannot put second exposed knife in hand');
-    assert(j.moveItem(spare, bag) && j.moveItem(ordinary, j.tool('sling')), 'Could not stow knives');
+    assert(j.equipped('bag') === bag && spare.bagId === bag.n, 'Could not stow knives');
     const protection = j.conditions();
     const before = JSON.stringify(j.s);
     const packed = j.itemWeather(spare);
@@ -1418,8 +1387,8 @@
     );
     assert(stored.wet > 0 && worn.wet > 0 && !packed.wet && !packed.loss, 'Unexpected material exposure');
     assert(
-      j.itemWeather(unlined).wet === worn.wet && j.itemWeather(ordinary).wet === worn.wet,
-      'Liner leaked into other inventory'
+      exposed.wet === worn.wet && !exposed.shield && !exposed.loss && !stored.loss,
+      'Wrong exposure before changing bags'
     );
     assert(
       treated.sealed && treated.shield === true && !treated.wet && !treated.loss,
@@ -1429,7 +1398,7 @@
     j.advance(60);
     assert(held.w > 0 && !spare.w && !sealed.w && sealed.d === 100, 'Wrong item aged during storm');
     equal(j.load(), load, 'Rain altered carried mass');
-    assert(unlined.w === held.w && ordinary.w === unlined.w, 'A dry bag protected an unrelated knife');
+    assert(!held.waterWear && !unlined.w, 'Rain damage or preview mutated a stored knife');
     bag.d = 15;
     assert(j.itemWeather(spare).shield, 'Protection changed at low condition');
     bag.d = 0;
@@ -1440,22 +1409,23 @@
     bag.w = 60;
     assert(j.repair(bag) && j.itemWeather(spare).shield && !bag.w, 'Repair failed to restore bag protection');
     assert(
-      j.moveItem(unlined, bag) &&
-        j.moveItem(spare, j.item(-3)) &&
-        j.itemWeather(spare).shield === j.itemWeather(held).shield,
+      j.equip(spare) && !j.itemWeather(spare).shield && j.itemWeather(held).shield,
       'Liner persisted after unpacking'
     );
   });
 
   test('A waterproof outer bag protects a nested pouch even in damp storage', () => {
     const j = quiet();
-    const outer = give(j, 'drybag'),
-      pouch = give(j, 'sling'),
-      inner = give(j, 'cloth');
-    assert(j.moveItem(inner, pouch) && j.moveItem(pouch, outer), 'Could not pack the nested pouch');
-    assert(j.bagShield(pouch) && j.bagCover(inner), 'Water reached a nested pouch');
-    const box = { k: 'chest', wet: 90, items: [] };
-    assert(j.moveItem(outer, null, j.s.bag, box.items), 'Could not store a loaded dry bag');
+    const outer = j.create('drybag', 'Store'),
+      pouch = j.create('sling', 'Store'),
+      inner = j.create('cloth', 'Store');
+    const items = [outer, pouch, inner];
+    const box = { k: 'chest', wet: 90, items };
+    assert(
+      j.moveItem(inner, pouch, items, items) && j.moveItem(pouch, outer, items, items),
+      'Nesting failed'
+    );
+    assert(j.bagShield(pouch, items) && j.bagCover(inner, items), 'Water reached a nested pouch');
     assert(
       j.itemWeather(inner, null, box).shield && j.storedWet(inner, box) === 0,
       'Stored pouch lost outer protection'
@@ -1509,12 +1479,11 @@
 
   test('Dry bags keep protecting only their contents in a wet stash after reload', () => {
     const g = quiet();
-    const bag = give(g, 'drybag'),
-      exposed = give(g, 'radio'),
-      covered = give(g, 'radio');
-    assert(g.moveItem(covered, bag), 'Could not pack radio');
-    g.drop(bag);
-    g.drop(exposed);
+    const bag = g.create('drybag', 'Store'),
+      exposed = g.create('radio', 'Store', 100, 100),
+      covered = g.create('radio', 'Store', 100, 100);
+    covered.bagId = bag.n;
+    g.spill([bag, exposed, covered]);
     const j = restore(g);
     const pile = j.get(j.world.start);
     pile.wet = 95;
@@ -1522,11 +1491,12 @@
     j.freshen(pile);
     const radio = (n) => pile.items.find((o) => o.n === n);
     assert(
-      !radio(covered.n).w && radio(exposed.n).w > 0 && radio(covered.n).d > radio(exposed.n).d,
+      !radio(covered.n).w && radio(exposed.n).w > 0 &&
+        radio(covered.n).d === 100 && radio(exposed.n).d === 100,
       'Stored liner ignored'
     );
     assert(
-      j.take(j.world.start, covered.n, j.item(-2)) && j.item(covered.n).bagId === -2,
+      j.take(j.world.start, covered.n) && j.item(covered.n).bagId === j.equipped('bag').n,
       'Taking out a radio preserved a stale parent'
     );
     assert(pile.items.length === 2 && !j.item(bag.n), 'Taking out the radio also took its bag');
@@ -1552,25 +1522,23 @@
     const blade = give(j, 'knife'),
       spare = give(j, 'knife'),
       wire = give(j, 'wire'),
-      scrap = give(j, 'scrap'),
-      bag = give(j, 'drybag');
-    assert(j.moveItem(spare, bag), 'Dry bag fixture failed');
+      scrap = give(j, 'scrap');
     blade.w = spare.w = 35;
     wire.w = scrap.w = 80;
     const before = JSON.stringify(j.s);
-    const outside = active(j, blade),
-      packed = active(j, spare),
-      copper = active(j, wire);
-    assert(outside.has('wetting') && outside.has('rusting'), 'Wet steel missing a property');
-    assert(packed.has('drying') && packed.has('rusting'), 'Packed blade still gaining water');
-    assert(copper.has('corroding') && !copper.has('rusting'), 'Copper treated as iron');
-    assert(active(j, scrap).has('rusting'), 'Iron ignored moisture');
+    const outside = active(j, blade);
+    assert(outside.has('wetting') && !outside.has('rusting'), 'Storm rusted steel');
+    assert(!active(j, wire).has('corroding') && !active(j, scrap).has('rusting'), 'Storm damaged metal');
     assert(JSON.stringify(j.s) === before, 'Viewing properties changed the world');
     j.advance(30);
-    assert(
-      blade.w > 35 && spare.w < 35 && spare.d < 100 && wire.d < 100,
-      'Displayed trends disagreed with play'
-    );
+    assert(blade.w > 35 && blade.d === 100 && wire.d === 100, 'Storm preview disagreed with play');
+    j.world.ground[j.s.p] = 'm';
+    j.world.coastal.top[j.s.p] = -200;
+    const copper = active(j, wire);
+    assert(copper.has('corroding') && !copper.has('rusting'), 'Copper treated as iron');
+    assert(active(j, scrap).has('rusting') && active(j, blade).has('rusting'), 'Missed salt damage');
+    j.advance(30);
+    assert(blade.d < 100 && wire.d < 100, 'Wading preview disagreed with play');
     give(j, 'oil');
     assert(j.treat(blade), 'Could not protect knife');
     const treated = active(j, blade);
@@ -1585,12 +1553,12 @@
     const cache = { k: 'chest', wet: 95, items: [knife, fish] };
     const before = JSON.stringify(cache);
     const metal = active(j, knife, cache);
-    assert(metal.has('wetting') && metal.has('rusting'), 'Stored blade used the nearby fire');
+    assert(metal.has('wetting') && !metal.has('rusting'), 'Stored blade used the nearby fire');
     assert(active(j, fish, cache).has('spoiling'), 'Raw fish lost its spoilage property');
     assert(JSON.stringify(cache) === before, 'Property lookup aged stored supplies');
     j.advance(12 * 60 + 1, 'sleep');
     j.freshen(cache);
-    assert(knife.w > 40 && knife.d < 100, 'Stored blade did not age');
+    assert(knife.w > 40 && knife.d === 100, 'Wet storage damaged the blade');
     const rotten = active(j, fish, cache);
     assert(!fish.d && rotten.has('spoiled') && !rotten.has('spoiling'), 'Rotten fish still spoiling');
   });
@@ -1648,12 +1616,16 @@
     );
   });
 
-  test('Wet damage recorded on a copy survives drying, repair and a reload', () => {
+  test('Salt damage recorded on a copy survives drying, repair and a reload', () => {
     const j = quiet();
     const blade = give(j, 'knife', 100, 70);
     const twin = give(j, 'knife');
     blade.w = 80;
+    twin.seal = j.s.t + 60;
+    j.world.ground[j.s.p] = 'm';
+    j.world.coastal.top[j.s.p] = -200;
     j.advance(30);
+    j.world.ground[j.s.p] = 'g';
     const loss = blade.waterWear;
     assert(loss > 0 && Math.abs(70 - blade.d - loss) < 1e-8 && !twin.waterWear, 'Wrong wet wear ledger');
     give(j, 'oil');
@@ -1702,7 +1674,7 @@
     assert(torch.fuel === saved, 'Unlit torch consumed fuel');
     assert(j.ignite(torch) && j.equip(knife) && !torch.lit, 'Weapon swap left a flame');
     assert(j.ignite(torch) && j.moveItem(torch, j.tool('sling')) && !torch.lit, 'Flame packed in bag');
-    assert(j.moveItem(torch, j.item(-3)) && j.ignite(torch), 'Could not relight after unpacking');
+    assert(j.ignite(torch) && j.equipped('hand') === torch, 'Could not relight after unpacking');
     const before = JSON.stringify(j.s);
     assert(j.previewRest(1) && JSON.stringify(j.s) === before, 'Rest preview extinguished live torch');
     assert(j.sleep(1) && !torch.lit, 'Rest kept torch lit');
@@ -1724,10 +1696,9 @@
     assert(!torch.lit && !active(j, torch).has('burning'), 'Exposed torch survived storm');
     storm.weather = 'clear';
     const other = give(j, 'torch');
-    assert(!j.ignite(other), 'Replacement displaced an occupied hand');
-    assert(j.moveItem(torch, j.tool('sling')), 'Could not stow the extinguished torch');
-    assert(j.ignite(other), 'Could not light replacement');
+    assert(j.ignite(other) && torch.bagId === j.equipped('bag').n, 'Could not stow the old torch');
     j.world.ground[j.world.start] = 'm';
+    j.world.coastal.top[j.world.start] = -200;
     j.advance(1);
     assert(!other.lit && !j.burningTorch(), 'Wading left the torch lit');
   });
@@ -1744,6 +1715,7 @@
 
   test('Bunk, trail tent and short rest previews match play without advancing crops or wearing equipment', () => {
     const j = quiet();
+    expandKit(j);
     const p = j.world.start + W;
     supply(j, Stock.structures.garden[2]);
     assert(j.build('garden', p), 'Garden for preview');
@@ -1798,7 +1770,7 @@
     assert(!loaded.packTent(p), 'Retrieved a second copy');
   });
 
-  test('Cold exposure drains energy, shelter stops shivering and a torn fly ends sleep', () => {
+  test('Cold drains energy, shelter stops shivering and rain cannot tear a worn fly', () => {
     const g = quiet(3);
     const sky = { ...g.climate(), weather: 'storm', temp: 0, sun: false };
     g.climate = () => sky;
@@ -1812,9 +1784,11 @@
     roll.w = 95;
     roll.d = 0.0001;
     const preview = g.previewRest(4);
-    assert(preview.torn && roll.d === 0.0001, 'Missing tear warning or destructive preview');
+    assert(!preview.torn && roll.d === 0.0001, 'Rain predicted a tear or preview changed the tent');
     checkRest(g, 4);
-    assert(!roll.d && !g.conditions().sheltered && g.restMode() === 'sit');
+    assert(roll.d === 0.0001 && g.conditions().sheltered && g.restMode() === 'bivvy', 'Rain tore the tent');
+    roll.d = 0;
+    assert(!g.conditions().sheltered && g.restMode() === 'sit', 'Torn tent still sheltered the wearer');
     assert(g.packTent() && g.item(roll.n) === roll);
   });
 
@@ -1852,9 +1826,9 @@
     const oil = give(g, 'oil');
     assert(g.treat(knife) && !g.item(oil.n), 'Oil was not used');
     const condition = knife.d;
-    Stock.age(knife, knife.seal, 95);
+    ItemEffects.advance(knife, knife.seal, { wet: 95, saltwater: true });
     assert(knife.w === 0 && knife.d === condition, 'Protected blade rusted');
-    Stock.age(knife, knife.seal + 720, 95);
+    ItemEffects.advance(knife, knife.seal + 720, { wet: 95, saltwater: true });
     assert(knife.w > 50 && knife.d < condition, 'Seal never expired');
   });
 
@@ -1863,6 +1837,7 @@
       p = g.world.start + 1;
     g.change(p, { k: 'sofa', decor: true });
     assert(!g.salvage(p), 'Salvaged without a tool');
+    expandKit(g);
     const axe = give(g, 'axe');
     assert(g.salvage(p) && axe.d < 100 && g.tool('leather') && g.tool('spring'), 'Parts or wear missing');
     assert(!restore(g).get(p), 'Dismantled furniture returned');
@@ -1870,6 +1845,7 @@
 
   test('An offshore outpost can be discovered after obtaining a coracle', () => {
     const j = quiet();
+    expandKit(j);
     const island = j.world.remote.find((a) => a.island);
     // Automatic routes cannot enter flooded mud. Depart when the bank is
     // exposed, choosing an island without a tidal foot crossing.
@@ -1937,6 +1913,7 @@
       for (const i of devices) assert(drops.has(i), 'Missing outpost drop for ' + i + ' on v' + version);
     }
     const j = quiet(5);
+    expandKit(j);
     for (const i of devices) {
       const k = recipe(i);
       supply(j, plans[k].req);
@@ -2060,9 +2037,9 @@
 
   test('A typed reply keeps its thread, content and route after the paired device is left behind', () => {
     let g = quiet(11);
-    const r = give(g, 'radio'),
-      laptop = give(g, 'laptop'),
-      bag = give(g, 'drybag');
+    const bag = emptyKit(g, 'drybag'),
+      r = give(g, 'radio'),
+      laptop = give(g, 'laptop');
     assert(g.moveItem(r, bag) && g.moveItem(laptop, bag), 'Could not stow radio and laptop');
     assert(g.listen(), 'Packed radio did not receive a message');
     const original = g.s.messages[0];
@@ -2237,7 +2214,12 @@
       'Dead repeater forwarded a packet'
     );
     g.get(base).up = true;
-    assert(via(2).hop >= 2, 'Solar relay did not bring link back');
+    const clock = g.s.t;
+    g.s.t = (Math.floor(clock / 1440) + 1) * 1440;
+    assert(!g.radioOn(base), 'Flat solar relay sent at midnight');
+    g.s.t = clock;
+    while (g.s.t < clock + 7 * 1440 && !Almanac.sunny(g.climate())) g.s.t += 30;
+    assert(Almanac.sunny(g.climate()) && via(2).hop >= 2, 'Sun did not bring the relay back');
     g.radio().battery = 0;
     assert(!via(0).hop, 'Flat handset can transmit');
     give(g, 'cell');
@@ -2245,17 +2227,24 @@
   });
 
   test('Bringing up a local grid powers milling and charging with finite capacity', () => {
-    const g = quiet(7);
-    give(g, 'frame');
-    for (const [i, k] of ['battery', 'windmill', 'mill'].entries()) {
-      const p = [g.world.start - 1, g.world.start + 1, g.world.start + W][i];
+    const g = quiet(3);
+    const start = indoorWorkshop(g);
+    const forecast = g.climate.bind(g);
+    let wind = 0;
+    g.climate = (t) => ({ ...forecast(t), wind });
+    expandKit(g);
+    const turbine = g.buildSites(g.lotAt(), 'windmill')[0];
+    for (const [k, p] of [['battery', start - 1], ['windmill', turbine], ['mill', start + 1]]) {
       supply(g, Stock.structures[k][2]);
       assert(g.build(k, p), 'Placement ' + k);
     }
     const plan = recipe('plank');
     supply(g, plans[plan].req);
     assert(!g.craft(plan) && g.ingredients(plans[plan].req), 'Mill ran before bank charged');
+    wind = 2;
+    assert(g.powered('Mill'), 'Live wind did not power machine');
     g.advance(480, 'sleep');
+    wind = 0;
     const startCharge = g.bank().charge;
     assert(g.craft(plan) && g.bank().charge < startCharge && g.tool('plank'), 'Mill did not draw energy');
     g.advance(480, 'sleep');
@@ -2290,6 +2279,7 @@
   test('Planted beds respond to frost, shelter and soil moisture while away', () => {
     let g = quiet(4);
     const p = g.world.start - 1;
+    expandKit(g);
     supply(g, Stock.structures.garden[2]);
     assert(g.build('garden', p), 'Kitchen plot');
     give(g, 'seeds');
@@ -2317,10 +2307,12 @@
   });
 
   test('A winter plot needs live heat each step even if the heater was installed later', () => {
-    const g = quiet(33);
-    const plot = g.world.start - 1,
-      heater = g.world.start + 1,
-      bank = g.world.start + W;
+    const g = quiet(3);
+    const p = indoorWorkshop(g);
+    expandKit(g);
+    const plot = p - 1,
+      heater = p + 1,
+      bank = p + W;
     for (const [k, p] of [
       ['garden', plot],
       ['heater', heater],

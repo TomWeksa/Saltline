@@ -48,7 +48,7 @@ const TestHome = {
     place(7, 1, 'still');
     place(1, 3, 'fire', { fireUntil: s.t + 6 * 60 });
     place(1, 5, 'bench');
-    const bank = g.get(place(1, 6, 'battery', { up: true }));
+    const bank = g.get(place(1, 6, 'battery', { up: true, expanded: true }));
     bank.charge = Almanac.bankCapacity(bank);
     place(7, 3, 'heater', { active: true });
     s.homeBunk = place(5, 5, 'bed');
@@ -59,6 +59,12 @@ const TestHome = {
       up: true,
     });
 
+    const walls = lot.tiles.filter((p) => g.wallMount(p) && !g.get(p));
+    const mount = walls.find((p) =>
+      Coast.neighbours(p).some((q) => g.lotAt(q) === lot && g.pass(q, false))
+    ) ?? walls[0];
+    if (mount == null) throw new Error('Missing workshop wall for solar power.');
+    place(Coast.x(mount) - lot.X, Coast.y(mount) - lot.Y, 'solar');
     g.reveal();
     return stash;
   },
@@ -106,8 +112,11 @@ function equip(g) {
   frame.nickname = 'Workshop';
   frame.bonuses = { litres: 500 - Stock.defs.frame.stats.litres };
   s.bag.unshift(frame);
+  s.kit.bag = frame.n;
   for (const o of s.bag) {
-    if (g.isBag(o)) continue;
+    if (o === frame) continue;
+    // Test-only bag samples are inert cargo, never extra capacity.
+    if (g.isBag(o)) o.folded = true;
     if (o.i === 'coat') s.kit.body = o.n;
     else o.bagId = frame.n;
     if (o.i === 'mug') Object.assign(o, { liquid: 'tea', waterMl: 350, hotUntil: s.t + 75 });

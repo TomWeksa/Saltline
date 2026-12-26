@@ -43,7 +43,7 @@ Three worlds autosave in this browser. Each browser, profile and local file path
 
 ## Your first morning
 
-1. Search the wooden chest just left of the fire. Select a piece of twine, choose **Take into…** and put it in your left pocket. Take copper wire and driftwood too. The other chest is for your supplies.
+1. Search the wooden chest just left of the fire. Double-click or double-tap the twine, copper wire and driftwood to put them into your canvas satchel. Keep the rest nearby for crafting.
 2. Open crafting and make a barbed hook using wire. Make a sea rod with a hook, driftwood and twine. Dig worms on soft ground before heading south onto the pier.
 3. Walk down either edge of the pier. Cast with worms. Watch the change in tension beside each action. Land your catch with tension between 0 and 99. Giving line buys some slack, but a fish more than 65 metres away escapes.
 4. Return to the fire. Smoke the catch before it spoils. Check the rain barrel or boil runoff. Keep an eye on your warmth after wading.
@@ -54,7 +54,7 @@ Three worlds autosave in this browser. Each browser, profile and local file path
 
 At first Mae judges the hour by the light. **≈ Morning**, **≈ Late afternoon** and **≈ Dusk** are estimates. Sunrise and sunset shift with the seasons, and darkness or bad weather can throw the estimate off by nearly an hour. The tides, crops and other timers keep their normal schedules. Press **Q** to check how Mae is telling the time.
 
-For an exact reading, search the **Luggage** in the cottage northeast of the Home Quay fire. Carry the mechanical **Wristwatch** in a pocket, hand or bag. It needs no battery. The case is waterproof. Use plate scrap to repair it. Other unopened luggage and writing desks can also hold watches.
+For an exact reading, search the **Luggage** in the cottage northeast of the Home Quay fire. Keep the mechanical **Wristwatch** in your equipped bag. It needs no battery. The case is waterproof. Use plate scrap to repair it. Other unopened luggage and writing desks can also hold watches.
 
 A charged **Mesh transceiver** shows the time even outside radio coverage. If the radio runs flat, Mae uses a working watch if she has one. Leave both in storage and she goes back to judging the light. Journal entries made by eye keep their original estimates.
 
@@ -65,7 +65,7 @@ A charged **Mesh transceiver** shows the time even outside radio coverage. If th
 - **Press and hold** a tile to inspect it. Slide to compare squares. Lifting your finger hides the details and leaves action buttons above the toolbar. Use **×** to clear the selection. Inspecting costs no game time. The optional live clock keeps running.
 - **Double-tap the same tile** to walk, approach a distant object or use something nearby. A single tap brings up the same actions without a time limit. Tap the world to stop an ongoing walk. When a pile or other object occupies passable ground, **Walk here** lets you stand on it. Use **Attack** to strike an animal in reach.
 - **View** opens zoom, markers and quiet movement. Tap **−** or **+** to zoom and the percentage to reset. Turn on **Walk pad** for precise steps. Hold a direction to keep moving and release it to stop. The centre button hides the pad. The separate **Map** has one-finger pan, zoom and **Fit** controls.
-- **Take into…** and **Move** let you select a container without dragging. Inspect a fitting and choose **Move** to arrange it. Tap a building site to preview it, then choose **Build here** or **Place here**. You can also confirm with a second quick tap.
+- Double-tap a stored item to take it. Double-tap a packed item to put it into the open container or drop it on the ground if no store is open. Inspect a fitting and choose **Move** to arrange it. Tap a building site to preview it, then choose **Build here** or **Place here**. You can also confirm with a second quick tap.
 - If your display reports taps as mouse clicks, enable **Settings → Use touch controls with a mouse**. A stylus uses touch controls automatically.
 
 ### Mouse and keyboard
@@ -132,35 +132,32 @@ Without a **folding coracle**, selecting deep water beside a reachable bank brin
 
 ## Carrying and packing
 
-Mae can carry **20 kg**, or **26 kg** with the hauling belt equipped. Clothing, bags and their contents all count. Rain and wading never add weight. Bottled water, the liquid in a mug and the size of each fish still affect your load.
+Mae carries **one equipped bag**. Its capacity limits the volume of supplies. Everything you carry, including the bag itself, clothing and your active weapon, counts towards **20 kg** or **26 kg** with the hauling belt. Water in a mug and the size of your catch affect weight. Dampness adds no weight.
 
-With storage open, **double-click or double-tap** a carried item to put it in that store, including a bag open inside it. Double-click a stored item to choose a destination. Click again in place to accept the first choice. Your open carried bag takes priority, followed by the largest bag you carry separately. If it is full, check the other bags, hands and pockets in the menu.
+| Double-click or double-tap | Result |
+| --- | --- |
+| An item in a cupboard, pile or stored bag | Take it straight into the equipped bag. |
+| A packed item with storage open | Move it to the open container, including a bag you opened inside the store. |
+| A packed item in inventory alone | Drop it at your feet. |
+| A replacement bag in storage | Equip it and transfer your supplies. The old bag stays in the store. Both loads must fit. |
 
-Drag an item from the list or its picture onto a bag, pocket or hand. On a touch screen, hold it briefly before dragging. To reach more containers, hold the item at either end of the top row. Green highlights show where it fits. Hover over a target to see remaining volume, the change in carried weight and the resulting total against your limit. The preview includes nested bags and their contents. Moving goods between two of your own bags leaves the carried weight unchanged. Release elsewhere or press **Escape** to cancel.
+You can also drag a row or picture onto your bag or the named **Drop to store** target. On a touchscreen, hold briefly before dragging. The preview shows the change in weight and remaining volume. Release elsewhere or press **Escape** to cancel. Use **Rename** to add a label to a bag or store.
 
-Point at a scrollable list and use the mouse wheel, arrow keys or Page Up and Page Down. On touchscreens, swipe to scroll or hold a row first to drag an item. The open container stays at the top of the list while you scroll. Select **Rename** or the pencil to give a bag, pocket, hand or storage container a secondary name of up to 24 characters. Leave it blank to clear the name. The original type stays visible, and the label follows the container when moved or saved.
+Choose **Sort** to put the heaviest, bulkiest or soonest-to-spoil items first. The store and your own supplies stay separate. Spoiled items come first under **Spoil first**. Select **Destroy spoiled item** to discard one serving, or keep it for compost. Protected items must be unprotected first.
 
-Drag a carried item onto **Drop to store** to leave it in the chest or pile named on the target. You can also drag it straight into a bag inside the chest. If a bag is full or too heavy to carry, open it and take individual items.
-
-For tap controls, select **Take into…** and choose a destination, or open a bag, pocket or hand first to keep using it. The destination list shows the space that would remain, whether the contents stay dry and the change to carried weight. Select **Move** to repack.
-
-| Place | Capacity | Protection from water |
+| Bag | Capacity | Protection from water |
 | --- | --- | --- |
-| Each hand | 4 L | One exposed item per hand. A loaded bag counts as one item, subject to the volume limit. |
-| Each pocket | 1.5 L | Protected by waterproof outerwear in rain and by waders in the shallows. |
 | Canvas satchel | 5 L | Not waterproof |
 | Roll-top dry bag | 10 L | Waterproof |
 | Rigger pack | 13 L | Not waterproof |
 | Expedition frame | 23 L | Not waterproof |
 | Longshore pack | 37 L | Waterproof |
 
-Try carrying a radio in a roll-top dry bag inside a rigger pack. The radio stays dry even when the pack gets soaked. A waterproof bag protects every item inside it, including other bags. Repair a broken bag to restore its protection.
+A larger crafted bag replaces the equipped one if it can take the load. Find the old bag on the ground. A smaller spare stays where you crafted it. **Store bag** and **Drop bag** keep the contents together. Open a bag in storage to retrieve individual items. In the test save, the Workshop bag carries spare bag samples folded flat. They add no capacity.
 
-Press **I** to inspect a container and **Add items** to select individual supplies. Use **Move** to repack. **All carried** shows every item, including clothing and the active weapon. Selecting **Lower** leaves the weapon in your hand. **Move** it into a bag or pocket to free up hand space.
+**All carried** includes your worn clothes, bag and wielded weapon. **Lower** or **Remove** needs enough room to stow the item. A waterproof bag keeps the radio and other supplies inside dry. Tools, food, medicine and crafting materials are usable straight from the bag.
 
-Bags travel by their straps without an equip step. They can also go inside other containers if the bag and its contents fit at every level. Choose **C → Bags** to make one. Drop or store a packed bag to leave everything inside together. You can open it there and remove individual items. Empty a bag before stripping it for parts.
-
-Tools, food, medicine, radios and crafting materials work from inside containers. Crafted goods, catches and purchases go into the first available bag, pocket or hand. If something is too heavy or has nowhere to fit, check the ground. Older saves automatically repack unassigned items. Overflow stays in a nearby pile with its coordinates in the journal.
+Older saves keep the largest bag equipped. Supplies move into it and any excess or spare bags go into a nearby pile. Check the location in your log.
 
 ## Meals for the road
 
@@ -181,7 +178,7 @@ The latest meal or drink bonus lasts until sleep. Only one can be active. A quic
 
 **Bring a workshop home.** A salvaged fitting with an upgrade can use the same improvement as its crafted equivalent. Try moving a workbench into your base and checking **L**. At a market, twelve everyday trades take two pieces for one in return, with no daily limit. Each trader also has rotating offers and a trust reward.
 
-**Look for the anchor blanket** in the cottage luggage near Home Quay. Fit it to a bunk, sofa or pitched tent from Rest. The stripe and anchor identify it on the furniture. It insulates best when dry. A fire on an adjoining tile warms the tent, and a lit lamp at the entrance lights the area. Remove your furnishings before packing the tent. At night, light spills through the windows of an occupied room. Curtains dim it.
+**Look for the anchor blanket** in the cottage luggage near Home Quay. Fit it to a bunk, sofa or pitched tent from Rest. The stripe and anchor identify it on the furniture. It insulates best when dry. A fire on an adjoining tile warms the tent, and a lit lamp at the entrance lights the area. Packing the tent takes down the blanket and lantern together. The lantern switches off and keeps its remaining charge. Nearby fires and furniture stay where they are. At night, light spills through the windows of an occupied room. Curtains dim it.
 
 Away from buildings, press **L** or choose **Build → Find a base** to see nearby vacant buildings on your chart. Select one to locate it and use **Walk here** to reach the door. On a new map, seven market keepers have homes of their own. You can claim any of the other 189 buildings, including workshops, ruined stores and island lofts. Older worlds keep all their buildings available.
 
@@ -211,13 +208,17 @@ Confirm **Craft** or pick a valid building site to begin. Mae works at the stati
 
 Search a generator in a substation or machine shop. Choose **Move or repair**. Repair it with one gear set, two copper wires and one machine oil in 30 minutes. You can also build a charcoal generator from scratch.
 
-Place a battery bank within nine tiles of the generator. One charcoal and 15 minutes sends up to six units to the bank with the most space. A turbine can supply continuous power. Place a saw mill, forge, still or heater within nine tiles of a bank. Stand within three tiles of the machine to craft. The bank supplies the machine even if you are standing beyond the bank’s range.
+Stand beside a solid outer wall. In **Craft → Structures** or **Base → Fittings**, choose **Solar array** or **Wind turbine** and pick a highlighted wall tile. Keep windows, the flue and doorways clear. Arrays generate two units per hour in clear daylight. Turbines stop in calm air and give their strongest output in storms. Inspect a unit to see its current output.
+
+Every room and wall of a building shares one power supply. Running sources can power equipment directly. Install **Battery banks** indoors to collect the surplus. Each holds 60 units, or 120 after expansion. Multiple banks share the load and can cover one batch together. A charcoal generator supplies up to six units in 15 minutes to the bank with the most space. Outdoor equipment still uses short cable runs of up to nine tiles.
+
+Stand within three tiles of a machine to craft. On batteries, a saw mill takes four units per batch, a forge six and a distillery two. Older combined solar banks retain their expanded capacity and charge. Their panels move to a free wall. Where there is no suitable wall, collect the array parts from the bank and install them yourself.
 
 Hold on a highlighted square during placement to inspect the connections. Green dots indicate working links. Amber dots indicate a linked device that needs attention. Inspect the equipment for charge, fuel and other requirements.
 
 ### Heat and drying
 
-A space heater needs a powered battery bank within nine tiles. It uses one unit per hour. It normally heats up to five tiles away on the same side of the exterior walls.
+A space heater draws one unit per hour, using live generation first and stored energy to cover any shortfall. It normally heats up to five tiles away on the same side of the exterior walls.
 
 To heat a whole building, claim it and **Bar the doors**. This also boards gaps around the walls. Repair any roof leaks and shut both windows in **Household → Room**. The heater panel shows its current reach. A working heater now warms both bays, keeps winter crops growing and speeds drying in your pack, in storage and on display. Open a window to return to local heat. Gear dries on its own in dry conditions. Older saves retain items on former clothes rails as displays on shelves.
 
@@ -241,7 +242,7 @@ Use the project list to check materials. Larger buildings take more timber and s
 
 Press **K** or select **Effects** in inventory. Pick a property to see its cause, what to do and which carried items it affects. The inactive list doubles as a field guide. Select a piece of gear for its own details. Items in a chest or on the ground show their effects when inspected there.
 
-A knife can be **drying out** and **rusting** at the same time. Rust continues while there is still moisture on the steel. Check **Total wet wear** for the condition lost over time. A repair restores condition and keeps the item’s history.
+Rain can soak clothing and equipment without costing condition. Gear dries under cover and faster near heat. Salt water can damage exposed items while wading. **Total wet wear** records condition already lost, even after a repair. Food continues to spoil over time.
 
 Craft a **pitch torch** under **C → Tools** with driftwood, a canvas strip and pine pitch. Stand within two tiles of a campfire or working stove, open the torch in inventory and select **Light torch**. If the torch is too wet to light, let it dry first. Lighting takes the weapon hand and adds four tiles of survey range for up to two game hours. The flame beside the health bars shows the fuel remaining. Select it to inspect or snuff the torch. Rest, putting it away, wading and exposed storms extinguish it. A spent handle can be stripped for wood.
 
@@ -257,7 +258,7 @@ The preview accounts for quality, condition and wetness. Illness risks are rolle
 
 Tap the survival bars or open **Journal → Overview** to see what walking and working cost per game hour at your current load and temperature. Each strike costs extra. Leave energy for the trip home with a heavier pack.
 
-- Your first 35% of carrying capacity costs the same to walk with as empty pockets. Above that, every extra kilo increases the cost. Being warm and dry cuts the walking cost by 15%. Shivering adds 3.9 energy per hour, even during a rest.
+- Your first 35% of carrying capacity costs the same to walk with as an empty pack. Above that, every extra kilo increases the cost. Being warm and dry cuts the walking cost by 15%. Shivering adds 3.9 energy per hour, even during a rest.
 - In solo play a normal step takes one game minute. Moving quietly or hauling furniture adds a minute each. Wading without waders takes three minutes before those additions. In co-op everyone spends energy on the shared clock.
 - With a half-full weight allowance, warm and dry, 100 ordinary solo steps cost about 6 energy. At the weight limit the same walk costs about 9.6. At 36% illness those figures rise to about 8.3 and 13.3.
 - At 20 energy you get a warning. Below 7, the base damage of your attacks drops by 30%. At zero, exhaustion costs 3 health per hour. Food and tea can help on the move. Use **R** to rest. A seat and table improve a short break. Sleeping in a bunk or tent gives better recovery.
@@ -290,8 +291,8 @@ Craft a **Trail tent** from three canvas strips, rope and wood, or use the alter
 
 1. Choose a clear tile on firm ground. Open **Rest** with **R**, or choose a specific tent in Items. The panel explains the spot before you spend six minutes pitching. Keep exits clear and stay off tidal flats, bridges, hazardous ground and other people’s property.
 2. Pitch beside a standing maritime pine for a windbreak. A roofed tile inside an unowned building gives more warmth and keeps the canvas dry. A tent can also protect you under a roof gap. It leaves the leak itself in place.
-3. Step onto the tent to stay dry while you work or sleep. The canvas takes the weather and wears over time. A tent offers no defence against animals. Secure a building for that.
-4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside, choose a bag or hand and select **Pack up** to take it with you. Packing takes three minutes. The same tent keeps its condition, qualities and moisture.
+3. Step onto the tent to stay dry while you work or sleep. Rain wets the canvas without damaging it. A tent offers no defence against animals. Secure a building for that.
+4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside and select **Pack up** to put the tent and all attached furnishings in your equipped bag. Rest shows their combined weight and volume. If the whole load will not fit, **Bundle here** leaves everything together on the same tile for you to collect. Packing takes three minutes. The same tent keeps its qualities and moisture.
 
 ## Changing clothes and drying gear
 
@@ -324,9 +325,9 @@ Walking while comfortable and dry saves 15% of the energy you would otherwise sp
 - **No cover** means rain or snow can reach this square, even through a roof gap. **Under cover** means the roof keeps it off you.
 - **Kit · Drying** and **Kit · Getting wetter** refer to the gear you carry. Different items can change in opposite directions at once. Press **K** to check which ones. Each item’s state runs from **Dry** through **Damp** and **Wet** to **Soaked**.
 
-New games start with a worn **Oilskin**. Its seams leak, especially in a storm. Water seeps into your clothing and pockets. In **Items**, select the oilskin and **Repair seams**. The starting canvas strip is enough to fix it in 15 minutes. That strip can also become a dressing, so check what else you have before using it.
+New games start with a worn **Oilskin**. Its seams leak, especially in a storm. Water seeps into your clothing. In **Items**, select the oilskin and **Repair seams**. The starting canvas strip is enough to fix it in 15 minutes. That strip can also become a dressing, so check what else you have before using it.
 
-Oilskins and rain ponchos keep rain out at 60% condition or above. Below that, the more worn the seams, the more they leak. Wet travel wears them down slowly. Chest waders and marsh gaiters still protect against shallow water until broken. Hands and ordinary bags stay exposed. Wet gear adds no carrying weight.
+Oilskins and rain ponchos keep rain out at 60% condition or above. Below that, the more worn the seams, the more they leak. Chest waders and marsh gaiters still protect against shallow water until broken. Ordinary bags stay exposed. Wet gear adds no carrying weight.
 
 - **Shivering** costs extra energy when you are cold or wet through in the open. Get under cover or beside heat. If your outdoor bunk is exposed, you can lose part of the night’s healing.
 - **Sealed room** means the doors, windows, walls and roof keep out draughts. Carried gear dries faster, and the room loses less warmth overnight. Check **Q → Show home on map** when deciding whether to turn back.
@@ -407,17 +408,17 @@ The six residents live on coasts generated from version 5 onwards. Open an atten
 
 **Scavenge and repair.** New maps have 28 established towns, 84 smaller sites and 21 northern destinations on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Danger rises inland and reaches its highest level across the Far North. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.
 
-**Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Wet components deteriorate according to their material. Condition, grade and wetness can change how well clothing insulates and weapons perform. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
+**Inspect individual objects.** Two pieces of the same equipment can have different origins, grades, age, condition, repair histories and moisture. Salt water affects each material differently. Condition, grade and wetness can change how well clothing insulates and weapons perform. Better ingredients improve crafted gear. Equip weapons and clothing to use them.
 
 **Work the shore.** Water type, season, weather, light, bait and tide affect your chances. Try inland water for perch, tidal flats for crabs and deeper water for cod. Eels feed at night. A casting spoon lasts for multiple casts. For a snare, craft a kit from wire, a coil spring and twine. Place it from Build and bait it. Try carrots near woodland, potatoes for boar or worms near water for crabs. Check after 12 hours, or six with a trap line. Meat starts ageing when the trap is due.
 
 **Grow food.** Build a kitchen plot with two pieces of driftwood and nails. Sow a seed packet as kale, carrots, potatoes, onions or wheat. Watch moisture and fertility. Rain waters outdoor plots. A watering can lets you irrigate several plots at once. Compost spoiled food, bone or sea nettles. Save seeds from the harvest. Each season lasts 21 days. Kale grows through winter. A glasshouse or nearby powered heater keeps other crops growing through the frost.
 
-**Power a settlement.** Place a wind turbine within nine squares of a battery bank. Storms charge it faster. Add solar generation and use stored power for a mill, forge, distillery or heater. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
+**Power a settlement.** Mount a turbine and solar array on the outer walls. Indoor battery banks keep a mill, forge, distillery or heater running in calm, dark weather. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
 
-**Take risks.** Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your bags, pocket contents and other supplies where you fell. Worn gear and your active weapon stay with you. Look for a red cross on the map to recover the pack.
+**Take risks.** Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your packed supplies where you fell. Your equipped bag, worn gear and active weapon stay with you. Look for a red cross on the map to recover the pack.
 
-Open your lost pack and choose **Recover all**. Bags keep their contents. Loose items return to their previous hand or pocket where possible. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
+Open your lost pack and choose **Recover all**. Recovered items go into your equipped bag. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
 
 ## Shore mesh
 
@@ -441,10 +442,16 @@ Carry either a **mobile phone** or a **field laptop** with the radio. A working 
 ### Extend coverage
 
 - Build repeaters along your route before losing contact. Both ends need sufficient range. Trees, walls and storms weaken the link. Packets can travel up to seven hops. Check the coverage map for live routes.
-- A basic repeater lasts ten days per cell. Recharge a handset or repeater with a dry cell or six stored power units. The solar upgrade extends range and keeps a repeater on.
-- Place a repeater within twelve squares of your equipment. With a paired device, request a report on crops, trap timers, storage and power while away. Market operators send current offers. Trading happens in person.
+- A repeater charge lasts ten days. Recharge a handset or repeater with a dry cell, a live power supply or six stored units from the connected battery banks. The high-gain upgrade extends range and can keep a repeater running in direct sunshine. A wall unit without a live supply automatically draws six units from connected banks when its charge runs out.
+- Request a report on crops, traps, storage and power within twelve squares of a repeater. A wall repeater covers the whole building too. Market operators send current offers. Trading happens in person.
 
-This is an offline, single-player simulation inspired by Meshtastic. Messages stay in the game and its save files. It does not connect to physical radio hardware, online services or other players.
+### North Run
+
+Mount a **mesh repeater** on the outside wall of an unowned building. Bring a charged handset and a phone or laptop. Select the wall repeater in **Stations** to see the route from your handset, then open **North Run** and **Check in**.
+
+Kit Vale replies with a bearing for a dispatch box. **Map pin** shows where to look without surveying the road for you. Look for the two orange straps. Collect the whole delivery. After three game days you can call for another. Each run goes farther inland before the route loops back. In co-op, the crew shares the same box and departure time.
+
+The simulated radio network is inspired by Meshtastic. Messages stay in the game and its save files. It does not connect to physical radio hardware, online services or other players.
 
 ## Display and sound
 

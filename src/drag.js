@@ -7,14 +7,16 @@ function packingHint(loot) {
   const touch = document.body.classList.contains('touch-play');
   const f = loot ? G.get(lootP) : null,
     inside = openStashBag(f);
-  let instruction = loot ? 'Double-click to store or choose a pack' : 'Drag items to a bag, hand or pocket';
-  if (touch) {
-    if (packingPanel)
-      instruction = packingPanel === 'additems' ? 'Tap an item to add it' : 'Tap a destination';
-    else instruction = loot ? 'Double-tap to store or pack' : 'Tap Move or hold and drag';
-  }
+  const twice = touch ? 'Double-tap' : 'Double-click';
+  const instruction = packingPanel
+    ? packingPanel === 'additems' ? 'Choose an item to add' : 'Choose a destination'
+    : loot ? twice + ' to take or store' : twice + ' a packed item to drop it';
+  const sort = packingPanel ? '' :
+    '<label class="inventory-sort">Sort<select id="inventorySort" aria-label="Sort items">' +
+    '<option value="default">Default</option><option value="weight">Weight ↓</option>' +
+    '<option value="volume">Volume ↓</option><option value="spoil">Spoil first</option></select></label>';
   return (
-    '<div class="packing-hint"><span>' +
+    '<div class="packing-hint">' + sort + '<span>' +
     instruction +
     '</span>' +
     (loot
@@ -34,7 +36,8 @@ function packingHint(loot) {
 // so the preview and the carry limit agree at the last gram.
 function carryProjection(o, from, to) {
   const grams = G.grams(G.bundle(o, from));
-  const delta = from === to ? 0 : to === S.bag ? grams : -grams;
+  const replaced = from !== to && to === S.bag && G.isBag(o) && G.equipped('bag');
+  const delta = from === to ? 0 : to === S.bag ? grams - (replaced ? Stock.mass(replaced) : 0) : -grams;
   const current = G.grams(S.bag);
   // Packing or storing an equipped hauling belt also removes its bonus.
   const limit = G.maxKg - (G.worn(o) ? effective(o, 'kg') : 0);
@@ -152,7 +155,7 @@ function beginPackingDrag(start, row, panel, rail) {
       if (!move || chip === row) continue;
       const { dest, to, unchanged } = move;
       const error = unchanged ? 'Already here.' : G.moveError(o, dest, from, to);
-      let name = dest ? bagName(dest, to) : id === 'store' ? storeName(G.get(lootP)) : 'Sling by strap';
+      let name = dest ? bagName(dest, to) : id === 'store' ? storeName(G.get(lootP)) : G.isBag(o) ? 'Equip bag' : 'Equipped bag';
       name = plainName(name);
       if (!error && dest) {
         const { after, capacity } = bagProjection(dest, to, size, parents);
@@ -198,7 +201,7 @@ function beginPackingDrag(start, row, panel, rail) {
     const below = onRail ? edge.bottom + 8 : y + 22;
     ghost.style.top = min(above < 6 ? below : above, innerHeight - ghost.offsetHeight - 6) + 'px';
 
-    // Reach the off-screen pockets without releasing the item on a phone.
+    // Reach stored bags without releasing the item on a phone.
     const step = x < edge.left + 24 ? -5 : x > edge.right - 24 ? 5 : 0;
     cancelAnimationFrame(frame);
     if (step && onRail && x >= edge.left && x <= edge.right) {

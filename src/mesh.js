@@ -85,6 +85,78 @@ const Exchange = (() => {
   ];
   return { goods, rare, basics };
 })();
+// The relay's answering service passes on a single location to the crew.
+// The cargo itself lives in the world. The record only tracks its serials.
+const NorthRun = (() => {
+  const loads = [
+    ['Solar spares', 'panel', 'circuit', 'cell'],
+    ['Workshop kit', 'bearings', 'ingot', 'cable', 'manual'],
+    ['Field medicine', 'tonic', 'pills', 'filter', 'salve'],
+    ['Turbine parts', 'dynamo', 'rotor', 'cable'],
+  ];
+  const name = 'Kit Vale · North Run';
+  function pending(g) {
+    const run = g.s.northRun;
+    if (!run) return false;
+    // A lost pack can temporarily cover a dispatch box.
+    for (let f = g.get(run.p); f; f = f.under)
+      if (f.northRun === run.number) return f.items.some((o) => run.serials.includes(o.n));
+    return false;
+  }
+  function spot(g, centre) {
+    // Follow the roads from a guaranteed junction. Never place goods on
+    // top of a fixture, another parcel, a survivor or a restoration project.
+    const road = new Set([centre]);
+    for (const p of road) {
+      const d = Coast.range(p, centre);
+      if (d > 10) continue;
+      if (
+        d >= 3 &&
+        !g.get(p) &&
+        !g.beast(p) &&
+        !g.s.coast.parcels[p] &&
+        p !== g.s.p &&
+        !g.otherSurvivorAt?.(p) &&
+        !Restoration.occupies(g, p)
+      )
+        return p;
+      for (const q of Coast.neighbours(p)) {
+        if (road.has(q) || g.lotAt(q) || !g.autoPass(q, false)) continue;
+        if ('rdbc'.includes(g.world.ground[q])) road.add(q);
+      }
+    }
+    return null;
+  }
+  function dispatch(g, relay) {
+    const { s, world } = g;
+    if (!relay.baseRelay) return g.fail('Use a repeater on an outer wall.');
+    if (pending(g)) return g.fail('Collect the current North Run box first.');
+    if (s.northRun?.next > s.t) return g.fail('The next North Run has not left yet.');
+    const index = s.northRun?.number || 0;
+    const [label, ...cargo] = loads[index % loads.length];
+    const band = world.landmarks ? index % 4 : 0;
+    const district = world.site(relay.p) >> 2;
+    for (let offset = 0; offset < 7; offset++) {
+      // Start at the works. Later runs travel into the hills, one belt at
+      // a time. Shorter legacy coasts still have seven working junctions.
+      const z = (district + (world.landmarks ? Math.floor(index / 4) : index) + offset) % 7;
+      const landmark = band && world.landmarks[(band - 1) * 7 + z];
+      const centre = landmark ? landmark.p : world.home[4 * z];
+      if (Coast.range(centre, relay.p) < 30) continue;
+      const p = spot(g, centre);
+      if (p == null) continue;
+      const place = landmark ? landmark.name : Tales.sites[4 * z][0];
+      const number = index + 1;
+      const items = cargo.map((i) => g.create(i, 'North Run · ' + place, 115, 100));
+      g.change(p, { k: 'pile', items, northRun: number, wet: 0 });
+      s.northRun = { number, label, place, p, next: s.t + 3 * 1440, serials: items.map((o) => o.n) };
+      return s.northRun;
+    }
+    return g.fail('No clear roadside stop. Try again later.');
+  }
+  return { name, pending, dispatch };
+})();
+
 Object.assign(Journey.prototype, {
   merchant(z) {
     return Tales.sites[z * 4 + 2][1];
@@ -168,7 +240,7 @@ Object.assign(Journey.prototype, {
   },
   // Older saves have the operator's name but no address.
   operator(m) {
-    if (!m || m.channel === 'farm' || m.channel === 'crew') return -1;
+    if (!m || ['farm', 'crew', 'dispatch'].includes(m.channel)) return -1;
     if (Number.isInteger(m.z) && m.z >= 0 && m.z < 7) return m.z;
     return Tales.districts.findIndex((_, z) => this.merchant(z) === m.from);
   },
@@ -236,21 +308,31 @@ Object.assign(Journey.prototype, {
   recharge(p = null) {
     const portable = p == null,
       set = portable ? this.radio() : this.get(p);
-    if (!set || (!portable && (set.k !== 'relay' || set.up || Coast.range(p, this.s.p) > 1))) return false;
-    const cell = this.ingredients({ cell: 1 }),
-      bank = this.bank();
-    if (bank && bank.charge >= 6) bank.charge -= 6;
-    else if (cell) this.remove(cell[0]);
-    else return this.fail('Need one dry cell or six units from a battery bank.');
+    if (!set || (!portable && (set.k !== 'relay' || Coast.range(p, this.s.p) > 1))) return false;
+    if (!portable && set.powerUntil > this.s.t + 9 * 1440) return this.fail('That repeater is charged.');
+    if (!this.drawPower(p ?? this.s.p, 6)) {
+      const cell = this.ingredients({ cell: 1 });
+      if (!cell) return this.fail('Use a dry cell, live power or six stored units.');
+      this.remove(cell[0]);
+    }
     if (portable) set.battery = 100;
     else set.powerUntil = this.s.t + 14400;
     this.advance(5);
     this.emit('repair');
     return true;
   },
+  // Wall units can refill once from the connected banks. Read-only route
+  // previews and the chart never spend a cell or debit stored power.
+  backupRelay(p, f, climate) {
+    if (!this.wallMount(p) || (f.up && Almanac.sunny(climate)) || this.gridLive(p)) return;
+    if (Almanac.discharge(this.gridBanks(p), 6)) f.powerUntil = Math.max(this.s.t, f.powerUntil || 0) + 14400;
+  },
   radioOn(p) {
     const f = this.get(p);
-    return f?.k === 'relay' && (f.up || f.powerUntil > this.s.t);
+    return (
+      f?.k === 'relay' &&
+      (f.powerUntil > this.s.t || (f.up && Almanac.sunny(this.climate())) || this.gridLive(p))
+    );
   },
   loss(a, b) {
     const dx = Coast.x(a) - Coast.x(b),
@@ -289,13 +371,16 @@ Object.assign(Journey.prototype, {
     const r = this.handsetRange();
     const nodes = [{ p: s.p, r, hop: 0, parent: null, name: 'Your handset' }];
     const relays = this.structures('relay');
-    for (const p of relays)
+    for (const p of relays) {
+      const baseRelay = this.wallMount(p);
       nodes.push({
         p,
         r: this.radioOn(p) ? (this.get(p).up ? 150 : 101) + (this.get(p).bonuses?.relayRange || 0) : 0,
-        name: 'Relay ' + Coast.x(p) + ' / ' + Coast.y(p),
+        name: (baseRelay ? 'Wall repeater ' : 'Relay ') + Coast.x(p) + ' / ' + Coast.y(p),
         relay: true,
+        baseRelay,
       });
+    }
     // The public repeater forwards packets even when the counter is closed.
     // It has no player-owned battery or equipment reporting endpoint.
     if (this.world.services?.net && Landmarks.online(this, 'net'))
@@ -342,7 +427,7 @@ Object.assign(Journey.prototype, {
     if (!terminal) return this.fail('Receive only. Carry a working phone or laptop to transmit.');
     if (channel === 'delivery' && this.world.version < 3) return false;
     if (
-      !['report', 'trade', 'weather', 'roads', 'delivery', 'farm', 'message'].includes(channel) ||
+      !['report', 'trade', 'weather', 'roads', 'delivery', 'farm', 'dispatch', 'message'].includes(channel) ||
       !Number.isInteger(key)
     )
       return false;
@@ -350,12 +435,13 @@ Object.assign(Journey.prototype, {
     if (r.battery < cost) return this.fail('Recharge your handset.');
     const net = this.links(),
       n =
-        channel === 'farm'
+        channel === 'farm' || channel === 'dispatch'
           ? net.find((a) => a.p === key && a.relay && !a.service)
           : net.find((a) => a.z === key);
     if (!n?.hop) return this.fail('Out of range. Try higher quality gear or install a relay.');
     let outgoing = {
       farm: 'Send the latest equipment readings.',
+      dispatch: s.northRun ? 'Ready for the next North Run.' : 'Wall station calling. Anyone running inland?',
       trade: 'What are you trading today?',
       report: 'Any leads on salvage?',
       roads: 'Any wildlife up by the works?',
@@ -380,9 +466,23 @@ Object.assign(Journey.prototype, {
     }
     let copy = '',
       pin = n.p;
-    if (channel === 'farm') {
+    if (channel === 'dispatch') {
+      const run = NorthRun.dispatch(this, n);
+      if (!run) return false;
+      pin = run.p;
+      copy =
+        (run.number === 1
+          ? 'Kit here. Heard you through the wall set. You’re on the North Run. '
+          : 'Kit here. Box ' + run.number + ' is down. ') +
+        run.label + ' at ' + run.place + '. Look for two orange straps. Bearing attached.';
+    } else if (channel === 'farm') {
       const pieces = s.stations
-        .filter((p) => p !== key && Coast.range(p, key) <= 12 && this.get(p)?.k !== 'fence')
+        .filter(
+          (p) =>
+            p !== key &&
+            (Coast.range(p, key) <= 12 || (n.baseRelay && this.lotAt(p) === this.lotAt(key))) &&
+            this.get(p)?.k !== 'fence'
+        )
         .map((p) => {
           const f = this.get(p);
           return Stock.structures[f.k][0] + ' ' + this.status(p);
@@ -486,7 +586,8 @@ Object.assign(Journey.prototype, {
     }
     const sent = this.remember(n, kind, outgoing, n.p, true, parent);
     this.spendTransmission(r, terminal, cost);
-    this.remember(n, channel, copy, pin, false, sent.id);
+    const from = channel === 'dispatch' ? { ...n, name: NorthRun.name } : n;
+    this.remember(from, channel, copy, pin, false, sent.id);
     this.emit('radio');
     return true;
   },
@@ -504,13 +605,13 @@ Object.assign(Journey.prototype, {
           ? 'Check trap'
           : Math.ceil((f.trap.due - this.s.t) / 60) + ' h left'
         : 'Needs bait';
+    if (f.k === 'solar' || f.k === 'windmill') return this.powerInfo(f.k, p, f).label;
     if (f.k === 'battery') return f.charge.toFixed(1) + ' / ' + Almanac.bankCapacity(f) + ' units';
-    if (f.k === 'relay')
-      return this.radioOn(p)
-        ? f.up
-          ? 'Solar · on'
-          : Math.ceil((f.powerUntil - this.s.t) / 60) + ' h left'
-        : 'No power';
+    if (f.k === 'relay') {
+      if (f.up && Almanac.sunny(this.climate())) return 'Solar · on';
+      if (this.gridLive(p)) return 'Grid · on';
+      return f.powerUntil > this.s.t ? Math.ceil((f.powerUntil - this.s.t) / 60) + ' h left' : 'No power';
+    }
     if (this.isHearth(f)) {
       const left = this.fireRemaining(p);
       return left ? Math.floor(left / 60) + ' h ' + (left % 60) + ' min of fuel' : 'Cold · add fuel';

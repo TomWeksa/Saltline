@@ -103,7 +103,7 @@ function announceWeather(c) {
     tone = 'safe';
     alert = 'Shivering stopped' + (warming ? ' · warming up.' : '.');
   } else if (next.wading && !was.wading && !c.waders) {
-    alert = 'Wading · clothes and pockets getting wet.';
+    alert = 'Wading · clothes getting wet.';
   } else if (was.hot && !next.hot && was.game === G && was.position === S.p) {
     alert = 'Heat has faded. Check your fuel or power.';
   } else if (next.snug && !was.snug && next.wet === was.wet) {
@@ -151,7 +151,7 @@ function announceWeather(c) {
 function weatherBar(time, { c, counts }) {
   const gap = roofExposure(c);
   const protection =
-    c.leaky && (!c.shallows || (c.rain && c.waders)) ? 'Leaky seams' : waterproofLabel(c.pockets);
+    c.leaky && (!c.shallows || (c.rain && c.waders)) ? 'Leaky seams' : waterproofLabel(c.layersCovered);
   const env = $('#env');
   env.classList.toggle('exposed', !c.sheltered || c.heatRate < 0 || !!counts.wetting);
   env.classList.toggle('roof-gap', !!gap);
@@ -211,7 +211,7 @@ function weatherConsequences(c) {
     notes.push(
       c.waders
         ? 'Waders keep out shallow water.'
-        : 'Wear waders to cross the shallows without soaking your clothes and pockets.'
+        : 'Wear waders to cross the shallows without soaking your clothes.'
     );
   if (G.ground === 't')
     notes.push(
@@ -342,7 +342,7 @@ function weatherPanel() {
         : '') +
     line('Rain gear', c.leaky ? 'Leaky seams' : waterproofLabel(c.rainproof)) +
     (c.leaky
-      ? text('Worn and damaged seams let rain through to clothes and pockets. A storm pushes more through.') +
+      ? text('Worn and damaged seams let rain through to clothes. A storm pushes more through.') +
         btn('gear:' + S.kit.body, 'Inspect seams · Repair with a canvas strip', 'small')
       : '') +
     (c.shivering
@@ -378,9 +378,9 @@ function weatherPanel() {
       : '') +
     line('Survey radius', G.visibility + ' tiles') +
     section(
-      'Bags, pockets & hands',
+      'Equipped bag',
       text(
-        'A waterproof coat keeps rain off worn clothes and pockets. Waders do the same in shallow water. Hands are exposed. Bags need their own waterproofing.'
+        'Rain makes gear wet without damaging it. A waterproof bag keeps supplies dry and protects them from salt water while wading.'
       ) + bags.map(weatherBag).join('')
     ) +
     btn('wear', 'Browse clothing', 'small');
@@ -435,7 +435,7 @@ function itemProtection(o, f) {
   if (G.isBag(o)) details.push(G.bagShield(o, items) ? 'Contents protected' : 'Contents exposed');
   if (f && f === G.get(lootP) && G.roofGap(lootP)) details.push('Stored under a roof gap');
   if (o.w >= 0.5 && m.wetWear && !a.sealed && !Stock.waterproof(o)) {
-    if (d.slot) details.push('Wears faster while wet');
+    if (a.wear) details.push('Salt water damages exposed gear');
     if (effective(o, 'damage') < effective({ ...o, w: 0 }, 'damage')) details.push('Weaker strike');
   }
   if (Stock.leaky(o)) details.push('Patch the seams with a canvas strip to restore waterproofing.');
@@ -487,37 +487,21 @@ function tentControls(roll) {
     ItemStatus.condition(o) + ' · ' + ItemStatus.moisture(o) + (o.bonuses?.bedding ? ' · Insulated' : '');
   const caution = !f
     ? G.pitchError(roll)
-    : f.items?.length
-      ? 'Take the furnishings out before packing your tent.'
-      : !o.d
-        ? 'Torn canvas. Pack it and repair it to restore cover.'
-        : '';
+    : !o.d
+      ? 'Torn canvas. Pack it and repair it to restore cover.'
+      : '';
   let controls;
   if (f) {
-    const targets = G.containers().filter((b) => !G.moveError(o, b, [o]));
-    const options = targets
-      .map(
-        (b) =>
-          '<option value="' +
-          b.n +
-          '"' +
-          (b.n === f.parent ? ' selected' : '') +
-          '>' +
-          bagName(b) +
-          '</option>'
-      )
-      .join('');
-    controls = targets.length
-      ? '<div class="tent-pack"><select aria-label="Pack tent into" id="tentDestination">' +
-        options +
-        '</select>' +
-        btn('packtent:' + S.p, 'Pack up · 3 min', '', !!G.threat || !!f.items?.length) +
-        '</div>'
-      : text(
-          G.fits(o, [o])
-            ? 'Make room in a bag before packing up.'
-            : 'Too heavy to pack. Leave some other gear here.'
-        );
+    const { bag, items, grams, ml, reason } = G.tentBundle(f);
+    const names = items.map((piece) => Stock.defs[piece.i].name).join(' + ');
+    const destination = reason
+      ? '<p class="warn">' + reason + ' Packing leaves one tent bundle on this tile.</p>'
+      : text('Into ' + bagName(bag));
+    const label = reason ? 'Bundle here' : 'Pack up';
+    controls =
+      text(names + ' · ' + grams / 1000 + ' kg · ' + volume(ml)) +
+      destination +
+      row(btn('packtent:' + S.p + ':' + o.n, label + ' · 3 min', '', !!G.threat));
   } else controls = row(mainBtn('pitch:' + o.n, 'Pitch here · 6 min', !!caution), locate);
   return (
     '<section class="trail-camp"><div>' +

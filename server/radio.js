@@ -63,7 +63,7 @@ function radio(g, c, context) {
     case 'crew':
       return crewPacket(g, c, context);
     case 'request':
-      if (!['trade', 'report', 'weather', 'roads', 'delivery', 'farm'].includes(c.channel)) return false;
+      if (!['trade', 'report', 'weather', 'roads', 'delivery', 'farm', 'dispatch'].includes(c.channel)) return false;
       return g.packet(c.channel, c.key);
     case 'write': {
       if (c.parent == null) return g.packet('message', c.key, c.body);

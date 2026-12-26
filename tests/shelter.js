@@ -74,7 +74,7 @@ function enter(g, lot) {
   assert(!place(lamp, 1));
   assert(!g.stash(p, cover));
   assert(place(cover, 1) && place(lamp, 2));
-  assert(!place(cover, 1) && !g.packTent());
+  assert(!place(cover, 1));
   assert(g.conditions('bivvy').blanket > 0);
   assert(g.conditions('bivvy').fireByTent);
   g.change(fire, null);
@@ -88,9 +88,61 @@ function enter(g, lot) {
   assert.equal(JSON.stringify(a.get(p)), before);
   assert(execute(a, { op: 'hmlight', p, n: lamp.n }));
   assert(!a.campAt().items.find((o) => o.n === lamp.n).lanternUntil);
-  for (const { n } of [lamp, cover]) assert(execute(a, { op: 'hmtake', p, n }));
-  assert(a.packTent());
-  for (const { n } of [lamp, cover, roll]) assert.equal(a.s.bag.filter((o) => o.n === n).length, 1);
+  assert(execute(a, { op: 'hmlight', p, n: lamp.n }));
+  const charge = a.campAt().items.find((o) => o.n === lamp.n).lanternUntil - a.s.t;
+  const pack = { op: 'packtent', n: p, roll: roll.n };
+  assert(!execute(a, { ...pack, roll: lamp.n }) && a.campAt().items.length === 2);
+  assert(execute(a, pack));
+  assert(!execute(a, pack));
+  assert(!a.get(p) && !a.camps.has(p) && !a.displayed.has(p));
+  assert.equal(a.item(lamp.n).remainingLight, charge);
+  assert(!a.item(lamp.n).lanternUntil);
+  for (const { n } of [lamp, cover, roll]) {
+    assert.equal(a.s.bag.filter((o) => o.n === n).length, 1);
+    assert.equal(a.item(n).bagId, a.equipped('bag').n);
+    assert(!a.item(n).displaySlot);
+  }
+}
+
+// Each component fits on its own, but the loaded camp exceeds a small bag.
+// Keep one recoverable bundle, without moving adjacent furniture or creating a bag.
+{
+  const g = new Journey(3);
+  quiet(g);
+  g.s.bag = [];
+  g.s.kit = {};
+  const bag = give(g, 'sling');
+  const { p } = g.s;
+  const roll = give(g, 'tent');
+  assert(g.pitchTent(roll));
+  const lamp = give(g, 'handlamp');
+  const cover = give(g, 'blanket');
+  assert(HomeLife.place(g, p, cover.n, 1) && HomeLife.place(g, p, lamp.n, 2));
+  const chair = { k: 'chair', decor: true };
+  g.change(p + 1, chair);
+  const t = g.s.t;
+  // Leave enough room for the roll alone even if the starter bag grows.
+  const { ml } = g.tentBundle(g.campAt());
+  const { used, capacity } = g.bagLoad(bag);
+  const needed = Math.floor((capacity - used - ml) / Stock.defs.cloth.v) + 1;
+  for (let i = 0; i < needed; i++) give(g, 'cloth');
+  assert(g.tentBundle(g.campAt()).reason && g.bagLoad(bag).used + ml > capacity);
+  assert(g.packTent());
+  assert.equal(g.s.t - t, 3);
+  assert.equal(g.get(p + 1), chair);
+  assert(!g.camps.has(p) && !g.displayed.has(p) && !g.lostPack(p));
+  const a = new Journey(g.s.seed, copy(g.snapshot()));
+  const bundle = a.openStorage(p);
+  assert.equal(bundle.nickname, 'Tent bundle');
+  assert.equal(bundle.items.length, 3);
+  for (const { n } of [lamp, cover, roll]) {
+    assert(!a.item(n));
+    const o = bundle.items.find((piece) => piece.n === n);
+    assert(o && !o.bagId && !o.displaySlot && !o.lanternUntil);
+  }
+  assert(a.take(p, roll.n) && a.item(roll.n).bagId === bag.n);
+  assert.equal(a.openStorage(p).items.length, 2);
+  assert(!a.packTent(p));
 }
 
 // A light pulled off the table stops lighting the windows. Closed curtains
