@@ -30,6 +30,32 @@
     'ward',
     'dorm',
   ];
+  function traderWalk(g) {
+    const { s, world } = g;
+    const { t, serial, random } = s;
+    const before = North.trader(g);
+    const visited = new Set();
+    assert(before && before.hand.i === 'radio' && before.hand.battery > 0);
+    for (let minutes = 0; minutes < 24 * 60; minutes += 3) {
+      s.t = t + minutes;
+      const { p, hand } = North.trader(g);
+      assert.equal(hand.i, 'radio');
+      assert(y(p) < world.height / 2 && !g.lotAt(p), 'Trader entered the south or a building');
+      assert(g.autoPass(p, false) && !g.get(p) && !g.beast(p) && !Restoration.occupies(g, p));
+      visited.add(p);
+    }
+    assert(visited.size > 50, 'Trader stuck in a small area');
+    s.t = t;
+    assert.deepEqual(North.trader(g), before);
+    const { p } = before;
+    world.objects[p] = { k: 'fence' };
+    assert.notEqual(North.trader(g).p, p);
+    delete world.objects[p];
+    assert.deepEqual(North.trader(g), before);
+    assert.equal(s.serial, serial);
+    assert.equal(s.random, random);
+  }
+
   function dimensions(g, version) {
     const { world: w } = g;
     const height = version >= 4 ? 584 : 368;
@@ -288,6 +314,7 @@
   for (const version of [1, 2, 3]) {
     const g = new Journey(3, null, undefined, version);
     dimensions(g, version);
+    traderWalk(g);
     // The last packed bit lies beyond all buildings and survives migration.
     g.seen[g.seen.length - 1] = 1;
     const data = JSON.parse(JSON.stringify(g.snapshot()));
@@ -306,6 +333,7 @@
   for (const seed of [3, 47, 0xffffffff]) {
     const g = new Journey(seed, null, undefined, 4);
     dimensions(g, 4);
+    traderWalk(g);
     g.s.beasts = [];
     geography(g);
     layouts.add(g.world.landmarks.map((a) => a.name).join('|'));
@@ -317,6 +345,7 @@
   for (const seed of [3, 47, 0xffffffff]) {
     const g = new Journey(seed);
     dimensions(g, 5);
+    traderWalk(g);
     g.s.beasts = [];
     geography(g);
     stops.add(
@@ -328,6 +357,7 @@
     if (seed === 3) {
       const saved = reload(g);
       dimensions(saved, 5);
+      assert.deepEqual(North.trader(saved), North.trader(g));
       assert.deepEqual(saved.world.services, g.world.services);
       assert.deepEqual(saved.world.trim, g.world.trim);
       assert.deepEqual(saved.world.ground, g.world.ground);

@@ -22,6 +22,68 @@ const North = (() => {
     return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round((angle * 4) / Math.PI) + 8) % 8];
   }
 
+  // The trader carries his own set. It is outside the survivor's inventory
+  // and does not announce a gateway or issue a serial from the shared stock.
+  const radio = Object.freeze({ i: 'radio', battery: 100 });
+  const routes = new WeakMap();
+  function traderRoute(world, seed) {
+    const { ground, landmarks, home, buildings } = world;
+    const limit = W * Math.floor(world.height / 2);
+    // Trace both halves of the walk from an upland junction. On the older,
+    // shorter coasts the junction is in the northern row of towns.
+    const column = 2 + (hash(seed ^ 0x418e) % 3);
+    const junction = landmarks ? landmarks[14 + column].p : home[4 * column];
+    const west = landmarks ? landmarks[0].p : home[0];
+    const east = landmarks ? landmarks[6].p : home[24];
+    const parent = new Int32Array(limit);
+    const queue = new Int32Array(limit);
+    queue[0] = parent[junction] = junction;
+    let left = junction,
+      right = junction,
+      count = 1;
+    // Use only the permanent street layout. Moving a crate or encountering
+    // wildlife must not re-roll the rest of the trip on the next load.
+    for (let head = 0; head < count; head++) {
+      const p = queue[head];
+      if (Coast.dist(p, west) < Coast.dist(left, west)) left = p;
+      if (Coast.dist(p, east) < Coast.dist(right, east)) right = p;
+      if (left === west && right === east) break;
+      for (const d of Coast.directions) {
+        const q = p + d;
+        if (q <= 0 || q >= limit || parent[q] || Math.abs(x(q) - x(p)) > 1) continue;
+        if (buildings[q] != null || !'rdbc'.includes(ground[q])) continue;
+        parent[q] = p;
+        queue[count++] = q;
+      }
+    }
+    const leg = (p) => {
+      const tiles = [];
+      for (; p !== junction; p = parent[p]) tiles.push(p);
+      return tiles;
+    };
+    const road = [...leg(left), junction, ...leg(right).reverse()];
+    return road.concat(road.slice(1, -1).reverse());
+  }
+
+  function trader(g) {
+    const { world, s } = g;
+    let route = routes.get(world);
+    if (!route) {
+      route = traderRoute(world, s.seed);
+      routes.set(world, route);
+    }
+    // One tile per three game minutes. Sleep and co-op time jumps use the
+    // same clock as walking, without having to replay any intervening steps.
+    const step = Math.floor(s.t / 3) + hash(s.seed ^ 0x715e);
+    for (let i = 0; i < route.length; i++) {
+      const p = route[(step + i) % route.length];
+      if (world.buildings[p] != null || g.get(p) || !g.autoPass(p, false)) continue;
+      if (g.beast(p) || Restoration.occupies(g, p)) continue;
+      return { p, hand: radio };
+    }
+    return null;
+  }
+
   // Each record describes a walkable compound, its approach, and the actual
   // buildings on the site. The first entry is the largest building.
   const sites = [
@@ -818,6 +880,7 @@ const North = (() => {
     return Stock.defs[i].name + ' · ' + traits.map(Traits.label).join(' · ');
   }
   return {
+    trader,
     supplies,
     cargoLabel,
     survey,

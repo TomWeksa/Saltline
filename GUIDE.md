@@ -401,6 +401,8 @@ The six residents live on coasts generated from version 5 onwards. Open an atten
 
 **Choose a destination.** Past the houses, hard roads lead to the works. Look for bearings and billet steel near the machines, circuits in control rooms and medical supplies in clinics. Bring a key, picks or a bar. Lockers and locked stores on higher ground carry extra supplies. Look out for spills and sharp scrap in the yards. The risk label describes the area. The separate Danger alert means an animal is close.
 
+**Watch for a green glint.** A hooded black-market trader walks the northern roads. Hold a click or touch on his tile to see what he carries. He keeps his goods to himself for now.
+
 ## Life on the coast
 
 **Scavenge and repair.** New maps have 28 established towns, 84 smaller sites and 21 northern destinations on one continuous map. Reach seven offshore sites by folding coracle or restored dinghy. Two are also accessible at low tide. Danger rises inland and reaches its highest level across the Far North. Try a mask, boots and a longer weapon. Use a wrecking bar or axe to strip abandoned furniture. Some outdoor salvage washes back after three days. Building interiors stay looted. Local markets rotate offers every two days. Complete four trades with one operator to unlock their rare offer.

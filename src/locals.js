@@ -30,6 +30,29 @@ const Locals = (() => {
   };
   // Skin in four values, two hair colours, then coat and enamel.
   const crew = {
+    trader: {
+      colours: ['#44272b', '#925239', '#d78350', '#ffbb76', '#10121c', '#1d2130', '#32384a', '#535d72'],
+      head: [
+        '......#######.....',
+        '....##VPTTTtt##...',
+        '...#VPTTttttttH#..',
+        '..#PTTttttHHtttH#.',
+        '.#PTttHHHHHhtttH#.',
+        '.#TttHhhhhhhHtttH#',
+        '#PTtHhhhhhhhhHttH#',
+        '#TtHhhhhhhhhhhHtH#',
+        '#TtHhdddhhdddhHtH#',
+        '#ttHhsw#dsw#dhHtH#',
+        '#ttHhdssSFssdhHtH#',
+        '#tHHhddsSSsdhhHtH#',
+        '#tHhHtttttHHhhHtH#',
+        '#HhHHTTTttttHHhHH#',
+        '.#HhttHHHHtttthH#.',
+        '..#HHhhtttHHhhH#..',
+        '...###HHhhhh###...',
+        '......######......',
+      ],
+    },
     diner: {
       colours: ['#753934', '#b56040', '#eb965f', '#ffc989', '#694039', '#bfc0a7', '#166661', '#4db5a2'],
       head: [
@@ -510,6 +533,87 @@ const Locals = (() => {
     cache.set(key, cv);
     return cv;
   }
+
+  // Lift one boot in transit. At rest the radio rises with his breath.
+  function trader(c, u, v, time, step) {
+    const frame = Math.floor(time * 6) % 24;
+    const lift = step ? 1 : Number(frame >= 7 && frame < 16);
+    const glint = frame === 18 || frame === 20;
+    const image = frameImage(['trader', lift, glint, step].join('/'), (ctx) => {
+      const { box, stamp } = brush(ctx, 'trader');
+      box(12, 39, 24, 5, '#0611194d');
+      box(14, 40, 20, 3, '#06111961');
+      const boots = [
+        '..######..######..',
+        '..#tHHh#..#tHHh#..',
+        '..#TtHh#..#TtHh#..',
+        '..#kHHh#..#kHHh#..',
+        '..#aAAa#..#aAAa#..',
+        '.#ttHHh#..#ttHHh#.',
+        '#vTtHHh#..#vTttHh#',
+        '#ttHHhh#..#ttHHhh#',
+        '########..########',
+      ];
+      stamp(15, step < 0 ? 31 : 33, boots.map((row) => row.slice(0, 8)));
+      stamp(25, step > 0 ? 31 : 33, boots.map((row) => row.slice(10)));
+      // Waxed coat and cross-body strap.
+      stamp(12, 18 - lift, [
+        '.....##############.....',
+        '...##TttttHHHHHtTAA##...',
+        '..#PTttHHHHHHHtABAttT#..',
+        '.#PTtttttHHHHtABAhttTT#.',
+        '.#TttHHtttHHtABAhHHttt#.',
+        '#TttHHhttHhtABAhHHhHttH#',
+        '#TtHHhhtTtABBAhHtHhHttH#',
+        '#ttHHhhttABYAhHttHhHttH#',
+        '#tHHhhhtABAhtHHttHhhHtH#',
+        '#HHhhhtABAhtHHHttHhhHHH#',
+        '#TttthABAhtHhHHttHhhttT#',
+        '#HHhhHhhTttHhHHttHhhHHh#',
+        '#hTthHhtTttHhHHttHhhTth#',
+        '.#Hhh#htTttHhHHtttH#hh#.',
+        '..###HttTttHhHHtttHH##..',
+        '...#HtttttHhhHHHtttHH#..',
+        '..#HttHHHHh##hhHHHttH#..',
+        '..#########..#########..',
+      ]);
+      stamp(15, 4 - lift, crew.trader.head);
+      stamp(11, 27 - lift, [
+        '.##########.',
+        '#ABBAAAAAAa#',
+        '#AAaaaaaaAa#',
+        '#aaaaYYaaaa#',
+        '#haaaByaaah#',
+        '#A###aa###a#',
+        '#AaAAaaAAaa#',
+        '#aaaaaaaadh#',
+        '.##########.',
+      ]);
+      // The aerial clears the hood so the set reads even at a distance.
+      box(35, 11 - lift, 2, 10, '#');
+      box(35, 11 - lift, 1, 8, 'v');
+      stamp(29, 19 - lift, [
+        '.###..##.',
+        '.#v#..#k.',
+        '#########',
+        '#Vvvvvvk#',
+        '#TgLLLgk#',
+        '#TGLLLGk#',
+        '#Tgggggk#',
+        '#kVkkVkk#',
+        '#kkkkkkk#',
+        '#THTTTtH#',
+        '.#HHHHh#.',
+        '..#####..',
+      ]);
+      if (glint) {
+        box(31, 22 - lift, 1, 1, 'L');
+        box(32, 23 - lift, 3, 1, 'w');
+      }
+    });
+    c.drawImage(image, Math.round(u) - 24, Math.round(v) - 33);
+  }
+
   function fitting(c, k, u, v, powered) {
     const image = frameImage(k + (powered ? '-on' : ''), (ctx) => {
       const b = brush(ctx, 'net'),
@@ -583,5 +687,5 @@ const Locals = (() => {
     draw(c, id, 24, 33, present, online, t);
   }
 
-  return { draw, portrait, fitting };
+  return { draw, portrait, fitting, trader };
 })();

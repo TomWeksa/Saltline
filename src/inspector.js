@@ -113,7 +113,10 @@ const TileInspector = (() => {
       f = G.get(p),
       lot = G.lotAt(p);
     const stove = G.baseAt(p)?.stove && lot?.flue === p;
-    const title = b || f ? Paint.here(G, p) : stove ? 'Flue stove' : Coast.labels[k] || ground;
+    const trader = !b && !f && y(p) < G.world.height / 2 ? North.trader(G) : null;
+    const passing = trader?.p === p;
+    const terrain = stove ? 'Flue stove' : Coast.labels[k] || ground;
+    const title = passing ? 'Black-market trader' : b || f ? Paint.here(G, p) : terrain;
     const name = !b && containerLabel(f);
     const c = G.conditions('walk', G.climate(), undefined, p);
     const leak = roofExposure(c, p),
@@ -121,12 +124,15 @@ const TileInspector = (() => {
     let facts = place ? datum('Landmark', place.name, 'find') : region ? datum('Region', region) : '',
       hint = '',
       warning = false;
-    if (b) {
+    if (passing) {
+      facts += datum('In hand', Stock.defs[trader.hand.i].name, 'find');
+      hint = 'He pulls his hood low as the screen lights up.';
+    } else if (b) {
       const state = b.scared ? 'Fleeing' : b.anger ? 'Alert' : b.type === 'dog' ? 'Roaming' : 'Foraging';
       facts +=
         datum('Health', b.hp + ' / ' + b.max) + datum('Behaviour', state, b.anger && !b.scared ? 'warn' : '');
     } else if (f) facts += contents(p, f);
-    if (b || f || stove) facts += datum('Ground', ground);
+    if (passing || b || f || stove) facts += datum('Ground', ground);
 
     if (lot) {
       const occupancy =

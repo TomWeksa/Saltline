@@ -1733,7 +1733,9 @@ const Paint = (() => {
           const chunk = terrainChunk(this.fields, g, i, j, stride, season, sight);
           if (chunk) chunks.push(chunk);
         }
+      const trader = jmin < world.height / 2 ? North.trader(g) : null;
       const actors = new Set([s.p, ...s.beasts.map((b) => b.p), ...g.wetTracks.map((a) => a.p)]);
+      if (trader) actors.add(trader.p);
       if (typeof Coop !== 'undefined' && Coop.active) for (const a of Coop.players) actors.add(a.p);
       for (const a of Object.values(s.restorations.sites)) actors.add(a.p);
       const rainy = weather === 'rain' || weather === 'storm';
@@ -1792,6 +1794,7 @@ const Paint = (() => {
         surfaces,
         kerbs,
         props,
+        trader,
         trees,
         sky,
         revision: sight.revision,
@@ -1875,7 +1878,7 @@ const Paint = (() => {
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
-        { sky, chunks, surfaces, props, trees, kerbs } = this.viewport(
+        { sky, chunks, surfaces, props, trader, trees, kerbs } = this.viewport(
           u0,
           v0,
           u1,
@@ -2176,6 +2179,14 @@ const Paint = (() => {
             rect(c, '#142021', X - 12, Y - 23, 24, 4);
             rect(c, '#ec714c', X - 11, Y - 22, Math.ceil((22 * b.hp) / b.max), 2);
           }
+        }
+        if (q === trader?.p) {
+          const r = (this.traderPose ??= {});
+          this.smooth(r, q, t, reduced ? 0.001 : 0.21);
+          const offset = q === p || crew.has(q) ? -11 : 0;
+          const foot = (i + j) % 2 ? 1 : -1;
+          const step = !reduced && r.moving && r.dir >= 0 ? foot : 0;
+          Locals.trader(c, r.u * tile + 16 - L + offset, r.v * tile + 16 - T, time, step);
         }
         if (crew.has(q)) {
           const { a, r } = crew.get(q);

@@ -4,6 +4,11 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Roaming black-market trader
+
+- [ ] Run `node tests/north.js` on short and extended coasts. Check a full day's route, occupied tiles, mesh equipment, reload and unchanged item serials and random state. Compare a host and guest after sleeping and reconnecting.
+- [ ] Approach from fog, hold to inspect on desktop and touch, then let him pass. Check his hood, satchel, alternating steps, radio glint, reduced motion and visibility at different zoom levels. Check that the player can cross his tile, see no unearned chart marks or messages and access no new trades.
+
 ### Bundled workshop save
 
 - [ ] Check both doors and the home bunk. Drag the full locker, save and reload twice. Try the title and reset controls with all three regular slots occupied and with co-op enabled.
