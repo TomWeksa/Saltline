@@ -665,6 +665,8 @@ function execute(g, c, context) {
       s.stealth = !s.stealth;
       g.emit('info', s.stealth ? 'Moving quietly' : 'Walking normally');
       return true;
+    case 'chart':
+      return g.chartEdit(c);
     case 'pin':
       if (p !== null && !tile(g, p)) return false;
       s.pin = p;

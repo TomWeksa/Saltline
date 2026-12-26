@@ -2465,9 +2465,191 @@ const Paint = (() => {
       }
     if (!terrainOnly) atlasMarks(c, g, local, X, Y);
   }
+  // At street scale use survey symbols contained in a single square. World
+  // textures can borrow colour from adjacent tiles, including unseen ones,
+  // so the chart has its own transparent, tile-local screen of ink.
+  function chartHatch(k, variant) {
+    const key = 'atlas:' + k + variant;
+    if (sprites.has(key)) return sprites.get(key);
+    const image = makeCanvas(32, 32),
+      c = image.getContext('2d');
+    const dark = '#18333552',
+      light = '#ffedba4d';
+    const rng = rand(hash(k.charCodeAt(0) * 97 + variant));
+    const roll = (n) => Math.floor(rng() * n);
+    if (wet(k)) {
+      for (let n = 0; n < (k === 'm' ? 4 : 2); n++) {
+        const i = roll(20) + 2,
+          j = n * 7 + roll(4) + 3;
+        rect(c, k === 'm' ? '#b1ece1a6' : '#85c9c766', i, j, 7, 1);
+        rect(c, '#112e3b66', i + 3, j + 2, 7, 1);
+      }
+    } else if (k === 'b' || k === 'f' || k === 'h') {
+      for (let j = 0; j < 32; j += 8) {
+        rect(c, dark, 0, j, 32, 1);
+        rect(c, light, 0, j + 1, 32, 1);
+        if (k === 'h') {
+          const off = j % 16 ? 8 : 0;
+          for (let i = off; i < 32; i += 16) rect(c, dark, i, j, 1, 8);
+        } else if (k === 'b') {
+          for (const i of [3, 27]) rect(c, '#3b3329a1', i, j + 3, 2, 2);
+        } else rect(c, '#43271836', roll(27), j + 4, 5, 1);
+      }
+    } else if (k === 'j' || k === 't') {
+      const ink = k === 'j' ? '#ffae64' : '#dcf18a';
+      rect(c, '#222d3388', 0, 0, 32, 32);
+      for (let j = -24; j < 32; j += 8) line(c, ink + '55', j, 32, j + 32, 0, 2);
+      c.beginPath();
+      c.moveTo(16, 5);
+      c.lineTo(28, 26);
+      c.lineTo(4, 26);
+      c.closePath();
+      c.fillStyle = '#253030';
+      c.fill();
+      c.strokeStyle = ink;
+      c.lineWidth = 2;
+      c.stroke();
+      rect(c, ink, 15, 13, 3, 6);
+      rect(c, ink, 15, 21, 3, 3);
+    } else {
+      for (let n = 0; n < 10; n++) rect(c, n & 1 ? light : dark, roll(30), roll(32), 1 + roll(3), 1);
+      if (k === 'g' || k === 'a') {
+        for (let n = 0; n < (k === 'a' ? 4 : 1); n++) {
+          const i = 4 + roll(23),
+            j = 3 + roll(26);
+          line(c, dark, i - 2, j - 2, i, j);
+          line(c, dark, i, j, i + 2, j - 2);
+          rect(c, light, i, j - 3, 1, 2);
+        }
+      }
+    }
+    sprites.set(key, image);
+    return image;
+  }
+  function chartFixture(c, g, p, f, u, v, scale) {
+    const k = f.k,
+      a = hash(p);
+    if (k === 'tree' && (!f.last || g.s.t - f.last >= 5760)) {
+      c.drawImage(natural(k, canopy(g.world, p, a)), u, v, scale, scale);
+      return;
+    }
+    if (k === 'rock' || k === 'bush') {
+      const variant = f.last && g.s.t - f.last < 2160 ? 6 : a % 6;
+      c.drawImage(natural(k, variant), 26, 62, 44, 44, u, v, scale, scale);
+      return;
+    }
+    c.save();
+    c.beginPath();
+    c.rect(u, v, scale, scale);
+    c.clip();
+    const size = ['windmill', 'relay', 'lamp', 'turbine'].includes(k) ? 80 : 48;
+    c.translate(u + scale / 2, v + scale * (1 - 16 / size));
+    c.scale(scale / size, scale / size);
+    if (k === 'creel' || k === 'tidepost') CoastLife.gearArt(c, k, 0, -4, 0, f.due <= g.s.t);
+    else if (k === 'service')
+      Locals.draw(c, f.place, 0, 0, Landmarks.present(g, f.place), Landmarks.online(g, f.place), 0);
+    else if (k === 'terminal' || k === 'logs') {
+      const site = g.lotAt(p)?.service;
+      Locals.fitting(c, k, 0, 0, k === 'terminal' && site && Landmarks.online(g, site));
+    } else if (k === 'tree') Props.draw(c, 'post', 0, 0, a);
+    else if (k === 'trader') Props.draw(c, k, 0, 0, f.s >> 2);
+    else if (k === 'pile' || k === 'bag' || k === 'corpse')
+      Icons.draw(c, k === 'bag' ? 'pack' : k === 'corpse' ? 'bone' : f.items?.[0] || 'scrap', -16, -24);
+    else fixture(c, f, 0, 0, a, 0, g.s.t);
+    c.restore();
+  }
+
+  // Retain one transparent viewport per open chart, never a magnified
+  // copy of the whole world. Pencil strokes can redraw without surveying
+  // the same tiles again. Closing the chart releases its backing store.
+  const detailLayers = new WeakMap();
+  function atlasDetail(ctx, g, left, top, scale, width, height) {
+    if (scale < 7) return;
+    const cv = ctx.canvas;
+    const key = [left, top, scale, width, height, g.sight().revision, g.objectRevision, g.s.t].join('/');
+    let layer = detailLayers.get(cv);
+    if (!layer || layer.image.width !== cv.width || layer.image.height !== cv.height) {
+      layer = { image: makeCanvas(cv.width, cv.height) };
+      detailLayers.set(cv, layer);
+    }
+    if (layer.key !== key) {
+      const c = layer.image.getContext('2d');
+      c.setTransform(cv.width / width, 0, 0, cv.height / height, 0, 0);
+      c.clearRect(0, 0, width, height);
+      c.imageSmoothingEnabled = scale < 32;
+      const mask = g.sight().mask;
+      const large = scale >= 18;
+      const x0 = Math.max(0, Math.floor(-left / scale)),
+        x1 = Math.min(W, Math.ceil((width - left) / scale));
+      const y0 = Math.max(0, Math.floor(-top / scale)),
+        y1 = Math.min(g.world.height, Math.ceil((height - top) / scale));
+      for (let j = y0; j < y1; j++)
+        for (let i = x0; i < x1; i++) {
+          const p = id(i, j);
+          if (!mask[p]) continue;
+          const k = g.groundAt(p),
+            f = g.get(p);
+          const u = left + i * scale,
+            v = top + j * scale;
+          if (large && f?.k === 'tree') {
+            c.fillStyle = palette(g.world, p)[k];
+            c.fillRect(u, v, scale, scale);
+          }
+          if (large || k === 'j' || k === 't' || k === 'm' || k === 'b')
+            c.drawImage(chartHatch(k, hash(p) & 3), u, v, scale, scale);
+          if (k === 'r') {
+            const lanes = g.world.roadLines?.[p];
+            c.fillStyle = '#f9e9b9';
+            if (lanes & 1) c.fillRect(u + scale * 0.18, v + scale * 0.46, scale * 0.64, scale * 0.08);
+            if (lanes & 2) c.fillRect(u + scale * 0.46, v + scale * 0.18, scale * 0.08, scale * 0.64);
+          }
+          const lot = g.lotAt(p);
+          if (lot?.gates.includes(p) && k !== 'h') {
+            const side = i === lot.X || i === lot.X + lot.width - 1;
+            c.fillStyle = '#132e31';
+            for (const edge of [0, 0.78])
+              c.fillRect(
+                u + scale * (side ? 0.08 : edge),
+                v + scale * (side ? edge : 0.08),
+                scale * (side ? 0.84 : 0.22),
+                scale * (side ? 0.22 : 0.84)
+              );
+          }
+          if (large) {
+            c.fillStyle = '#0b202c42';
+            c.fillRect(u, v, scale, 1);
+            c.fillRect(u, v, 1, scale);
+            if (f) chartFixture(c, g, p, f, u, v, scale);
+            else if (g.s.coast.pots[p])
+              chartFixture(c, g, p, { k: 'creel', due: g.s.coast.pots[p].due }, u, v, scale);
+            else if (g.s.coast.posts[p]) chartFixture(c, g, p, { k: 'tidepost' }, u, v, scale);
+            else if (g.world.trim[p] === 'pallet') chartFixture(c, g, p, { k: 'pallet' }, u, v, scale);
+          } else if (f && !['tree', 'rock', 'bush'].includes(f.k)) {
+            const tone = f.lock ? '#ed8e66' : f.pool ? '#ffc975' : f.action ? '#8ecfc9' : '#25383a';
+            badge(c, u + scale / 2, v + scale / 2, tone, Math.floor(scale / 4), '');
+          }
+        }
+      layer.key = key;
+    }
+    ctx.drawImage(layer.image, 0, 0, width, height);
+  }
   // The chart can scale its cached terrain without enlarging every symbol.
   function atlasMarks(c, g, local, X, Y) {
     const s = g.s;
+    if (local) {
+      for (const mark of s.chartInk?.marks || []) {
+        const u = X(mark.p),
+          v = Y(mark.p);
+        if (u < 0 || v < 0 || u > c.canvas.width || v > c.canvas.height) continue;
+        c.beginPath();
+        c.arc(u, v, 3, 0, Math.PI * 2);
+        c.fillStyle = ChartInk.colors[mark.color];
+        c.fill();
+        c.strokeStyle = '#10252b';
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+    }
     g.world.marks.forEach((p) => {
       if (g.known(p)) badge(c, X(p), Y(p), '#ff9348', local ? 4 : 10, 'cross');
     });
@@ -2483,8 +2665,17 @@ const Paint = (() => {
         );
     }
     if (!local && g.radio()) {
-      for (const n of g.links())
-        if (n.hop && n.parent != null) line(c, '#78e3cc', X(n.p), Y(n.p), X(n.parent), Y(n.parent), 3);
+      // A radio hop can span tens of thousands of pixels at street scale.
+      // Batch the paths and let the canvas clip them to the viewport.
+      c.beginPath();
+      for (const n of g.links()) {
+        if (!n.hop || n.parent == null) continue;
+        c.moveTo(X(n.p), Y(n.p));
+        c.lineTo(X(n.parent), Y(n.parent));
+      }
+      c.strokeStyle = '#78e3cc';
+      c.lineWidth = 3;
+      c.stroke();
     }
     if (!local) for (const note of s.archive.notes) badge(c, X(note.p), Y(note.p), '#f5d7a6', 6, 'key');
     for (const p of s.stations)
@@ -2509,5 +2700,5 @@ const Paint = (() => {
     c.fillStyle = '#fff8e4';
     c.fill();
   }
-  return { Camera, here, atlas, atlasMarks, interactive };
+  return { Camera, here, atlas, atlasDetail, atlasMarks, interactive };
 })();

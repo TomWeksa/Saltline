@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Personal chart
+
+- [ ] Run the chart cases in `tests/fieldwork.js`, `tests/coop-model.js` and `tests/play.py`. Confirm saved and imported marks, drawings, unknown bearings, private co-op charts, safe label punctuation and editing after reconnect. Check full capacity and interrupted writes.
+- [ ] Use mouse, stylus, single-touch, pinch and keyboard across portrait and landscape sizes. Check zoom to 96×, Fit, Centre on me, first and last tiles, map edges, rotation, pinch during a stroke, pen dots, drawing over fog, erasure and restoration, undo and keyboard entry. Check nearby labelled marks, search, minimap and pin text. Clear the navigation pin and verify saved marks stay.
+- [ ] Inspect surveyed and unseen tiles at close zoom including doors, stores, fishing gear, water, windmills, hazards, bases and map edges. Compare on older coasts. Confirm no unexplored interior or resource appears. Check map scrolling and drawing responsiveness with a busy harbour and a full notebook of strokes.
+
 ### Removing boards and keepsakes
 
 - [ ] Run `node tests/logic.js`, `node tests/north.js`, `node tests/districts.js`, `node tests/coastlife.js`, `node tests/landmarks.js` and `node tests/coop-model.js`. Compare new and previous seeds, including map positions, passable tiles, public board removal, inhabited sites, café menus and harbour radio coverage.
@@ -175,7 +181,7 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 
 ### Sight, radio and navigation
 
-- [ ] Check the world at 15%, 30%, 100% and 200% and the chart at Fit and 12×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
+- [ ] Check the world at 15%, 30%, 100% and 200% and the chart at Fit, 12× and 96×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
 - [ ] Check sight across walls and closed corners during day, night and fog. Enter a workshop, ruin and cottage through a door or breach. Only the first step inside should reveal the entire building. Check the base list, work sites, loot, occupants, leaks and floor plan before and after entry. Walk away, save and reload. Try an older save with a claimed room, a searched cupboard and an unentered room glimpsed through a door.
 - [ ] Change a distant fixture, tide or animal on explored ground and verify it stays fully visible and current on the map, in the inspector and on approach. Test known obstructions, a route across an unknown gap, a destination behind a surveyed doorway and walking to deep water.
 - [ ] Pick up a powered mesh transceiver. All seven stations should give distances and chart bearings, including beyond range. Test pinning, moving, discharge and reloading. Terrain stays dark around a remote station. Send, reply, receive tide forecasts, check the unread OLED and compare a shortwave recording. Surveying must never overwrite a radio packet.

@@ -588,7 +588,7 @@ function guide() {
     ],
     [
       'Go further',
-      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. Automatic travel avoids broken scrap, poison mist and flooded shallows. Use the movement keys or touch pad to cross deliberately. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Inland works have broken scrap, fumes and better salvage.',
+      'M opens the map. Use + and −, the mouse wheel or a pinch to zoom. Drag the map to pan. Press 0 to fit the coast. Dark ground is uncharted. Explored ground stays visible, including animals and objects. Step into a doorway to reveal the whole building permanently. Zoom out to 15% to look back across explored land. Pin a bearing anywhere or walk a surveyed route. Select a tile and choose Mark to save a named symbol. My marks centres the map on a saved place. Draw circles or paths in coloured ink, tap a line with Erase to remove it and choose Done to pan again. Your markings stay private in co-op. Automatic travel avoids broken scrap, poison mist and flooded shallows. Use the movement keys or touch pad to cross deliberately. A powered mesh set puts all seven stations on the chart. Cross the mainland on foot. Use a coracle or restored boat offshore. Two tidal banks open at low water. Inland works have broken scrap, fumes and better salvage.',
     ],
     [
       'Move furniture',
@@ -833,6 +833,7 @@ function paintHud() {
     else if (S.steps < 8) guide.textContent = 'Hold to inspect · Double-tap to walk';
   }
   const a = S.pin;
+  const marked = a == null ? null : ChartInk.at(a);
   const here = G.lotAt();
   const counter = here?.service && !route.length ? G.near('service', 1)?.[0] : null;
   const counterButton =
@@ -857,12 +858,16 @@ function paintHud() {
       : btn(
           'unpin',
           svg('pin') +
-            (G.seen[a]
-              ? chartedLandmark(a)?.name ||
-                (G.world.landmarks && y(a) < 216 ? North.region(G.world, a) : Tales.sites[G.world.site(a)][0])
-              : G.stationBearing(a) != null
-                ? Tales.sites[G.stationBearing(a)][0]
-                : 'Bearing') +
+            (marked
+              ? '<span class="pin-label">' + escapedText(ChartInk.name(marked)) + '</span>'
+              : G.seen[a]
+                ? chartedLandmark(a)?.name ||
+                  (G.world.landmarks && y(a) < 216
+                    ? North.region(G.world, a)
+                    : Tales.sites[G.world.site(a)][0])
+                : G.stationBearing(a) != null
+                  ? Tales.sites[G.stationBearing(a)][0]
+                  : 'Bearing') +
             ' · ' +
             Coast.dist(S.p, a) +
             svg('close'),
@@ -1964,6 +1969,12 @@ function importSave() {
           typeof v === 'string' &&
           !savedText.has(k) &&
           !(k === 'name' && this.key === 'cutter') &&
+          !(
+            k === 'label' &&
+            Number.isInteger(this.p) &&
+            Number.isInteger(this.icon) &&
+            Number.isInteger(this.color)
+          ) &&
           /[<>"']/u.test(v)
         )
           throw Error();

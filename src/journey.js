@@ -11,6 +11,7 @@ const CarrySlots = Object.freeze(
 
 // Everything that costs time lives here. UI and audio react to emitted events.
 class Journey {
+  static chartLimit = 256;
   static playerState(start) {
     return {
       p: start,
@@ -82,6 +83,7 @@ class Journey {
   }
   restoreSight() {
     const s = this.s;
+    this.restoreChartInk();
     this.seen = new Uint8Array(this.world.ground.length);
     s.landmarks ??= [];
     if (s.seen) {
@@ -90,6 +92,87 @@ class Journey {
         for (let b = 0; b < 6; b++) this.seen[j * 6 + b] = (a >> b) & 1;
       }
     }
+  }
+  // Coordinates are absolute across all zoom levels. A drawing can cross
+  // uncharted water, so validation never inspects terrain or extends sight.
+  chartEntry(kind, entry) {
+    if (!entry || !Number.isInteger(entry.color) || entry.color < 0 || entry.color > 4) return null;
+    const { color } = entry;
+    if (kind === 'mark') {
+      const { p, icon, label } = entry;
+      if (!Number.isInteger(p) || p < 0 || p >= this.world.ground.length) return null;
+      if (!Number.isInteger(icon) || icon < 0 || icon > 5) return null;
+      if (
+        typeof label !== 'string' ||
+        label.length > 44 ||
+        /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/u.test(label)
+      )
+        return null;
+      return { p, icon, color, label: label.trim() };
+    }
+    const a = entry.points;
+    if (kind !== 'draw' || !Array.isArray(a) || !a.length || a.length % 2 || a.length > 512) return null;
+    const points = [];
+    for (let i = 0; i < a.length; i++) {
+      const n = a[i];
+      if (!Number.isFinite(n) || n < 0 || n > (i % 2 ? this.world.height : Coast.W)) return null;
+      points.push(Math.round(n * 16) / 16);
+    }
+    return { color, points };
+  }
+  // Each survivor restores a separate chart. Keeping the latest serial
+  // prevents a delayed erasure targeting a newer stroke after a reload.
+  restoreChartInk() {
+    const old = this.s.chartInk;
+    const ink = (this.s.chartInk = { marks: [], strokes: [], serial: 0 });
+    if (!old) return;
+    if (Number.isSafeInteger(old.serial) && old.serial > 0) ink.serial = old.serial;
+    if (Array.isArray(old.marks)) {
+      for (const saved of old.marks.slice(0, Journey.chartLimit)) {
+        const mark = this.chartEntry('mark', saved);
+        if (mark && !ink.marks.some((m) => m.p === mark.p)) ink.marks.push(mark);
+      }
+    }
+    if (Array.isArray(old.strokes)) {
+      for (const saved of old.strokes.slice(0, Journey.chartLimit)) {
+        const id = saved?.id;
+        if (!Number.isSafeInteger(id) || id < 1 || ink.strokes.some((s) => s.id === id)) continue;
+        const stroke = this.chartEntry('draw', saved);
+        if (!stroke) continue;
+        ink.strokes.push({ ...stroke, id });
+        ink.serial = Math.max(ink.serial, id);
+      }
+    }
+  }
+  chartEdit(command) {
+    if (command?.op !== 'chart') return this.fail('Unknown chart action.');
+    const ink = this.s.chartInk;
+    const { task, p, id } = command;
+    if (task === 'mark') {
+      const mark = this.chartEntry(task, command);
+      if (!mark) return this.fail('Choose a valid symbol and a label of up to 44 characters.');
+      const index = ink.marks.findIndex((m) => m.p === p);
+      if (index >= 0) ink.marks[index] = mark;
+      else {
+        if (ink.marks.length >= Journey.chartLimit) return this.fail('Remove a mark to make room.');
+        ink.marks.push(mark);
+      }
+    } else if (task === 'remove') {
+      const index = ink.marks.findIndex((m) => m.p === p);
+      if (index < 0) return this.fail('No mark at that spot.');
+      ink.marks.splice(index, 1);
+    } else if (task === 'draw') {
+      const stroke = this.chartEntry(task, command);
+      if (!stroke) return this.fail('Use up to 256 points within the chart.');
+      if (ink.strokes.length >= Journey.chartLimit || ink.serial >= Number.MAX_SAFE_INTEGER)
+        return this.fail('Erase a stroke to make room.');
+      ink.strokes.push({ ...stroke, id: ++ink.serial });
+    } else if (task === 'erase') {
+      const index = ink.strokes.findIndex((s) => s.id === id);
+      if (index < 0) return this.fail('That stroke has already been erased.');
+      ink.strokes.splice(index, 1);
+    } else return this.fail('Unknown chart action.');
+    return true;
   }
   constructor(seed, old, emit = () => {}, generator = Coast.generator, worldOnly = false) {
     this.emit = emit;
@@ -200,6 +283,8 @@ class Journey {
     const previous = this.s.t;
     for (const key of removedKeys) delete this.s[key];
     Object.assign(this.s, patch);
+    if (!patch.seen && (Object.hasOwn(patch, 'chartInk') || removedKeys.includes('chartInk')))
+      this.restoreChartInk();
     if (patch.changes) {
       this.objectRevision++;
       this.storedAt.clear();

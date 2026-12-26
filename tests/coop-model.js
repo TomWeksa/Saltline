@@ -56,6 +56,59 @@ assert(!a.s.coast.posts[start]);
 assert.equal(world.time, initial);
 console.log('PASS · Shared tide gear, personal notebooks and receiver settings');
 
+// Only the authenticated survivor's chart is editable, even at an uncharted
+// coordinate. Crafting serials, active pins and the shared clock are separate.
+{
+  const execute = require('../server/commands');
+  const p = a.seen.indexOf(0);
+  const mark = { op: 'chart', task: 'mark', p, label: 'Salvage', icon: 2, color: 3 };
+  const draw = { op: 'chart', task: 'draw', color: 2, points: [0, 0, 8.5, 7] };
+  const serial = a.s.serial;
+  assert(execute(a, mark));
+  assert(execute(a, draw));
+  patch();
+  assert.equal(client.s.chartInk.marks[0].label, mark.label);
+  assert.equal(client.s.chartInk.strokes[0].points[2], 8.5);
+  assert(!a.visible(p) && !client.visible(p));
+  assert.equal(a.s.serial, serial);
+  assert.equal(a.s.pin, null);
+  assert.equal(world.time, initial);
+  assert(!execute(b, { op: 'chart', task: 'remove', p }));
+  assert(!execute(b, { op: 'chart', task: 'erase', id: 1 }));
+  assert.equal(b.s.chartInk.marks.length + b.s.chartInk.strokes.length, 0);
+  const original = JSON.stringify(a.s.chartInk);
+  for (const fields of [
+    { p: -1 },
+    { p: a.world.ground.length },
+    { p: 1.5 },
+    { color: 5 },
+    { icon: -1 },
+    { icon: 6 },
+    { label: null },
+    { label: 'a\nb' },
+    { label: 'a\u202eb' },
+    { label: 'x'.repeat(45) },
+    { task: 'other' },
+  ])
+    assert(!execute(a, { ...mark, ...fields }));
+  for (const points of [
+    [],
+    [1],
+    [1, 2, 3],
+    [0, NaN],
+    [1, Infinity],
+    [2, '0'],
+    [2, -1],
+    [Coast.W + 1, 0],
+    [1, a.world.height + 1],
+    new Array(514).fill(0),
+  ]) {
+    assert(!execute(a, { ...draw, points }));
+  }
+  assert.equal(JSON.stringify(a.s.chartInk), original);
+}
+console.log('PASS · Private chart edits and invalid mark or stroke requests');
+
 // Passing an object through a real container cannot duplicate it.
 const box = start + 1;
 a.change(box, { k: 'chest', action: 'store', items: [], wet: 0 });
@@ -135,6 +188,8 @@ const saved = JSON.parse(JSON.stringify(world.dump()));
 assert.equal(saved.shared.changes[box], null);
 assert(!Object.hasOwn(saved.players.A, 'changes'));
 assert(!Object.hasOwn(saved.shared, 'bag'));
+assert(!Object.hasOwn(saved.shared, 'chartInk'));
+delete saved.players.B.chartInk; // Existing crew saves have no chart layer.
 const next = new World({ saved });
 next.join('B');
 next.join('A');
@@ -143,6 +198,9 @@ const b2 = next.run('B', (g) => g);
 assert.equal(a2.s.haul.object.items[0].n, bandage.n);
 assert.equal(a2.s.slotNames[-3], 'Supplies');
 assert.equal(a2.s.archive.notes[0].copy, 'Home quay');
+assert.equal(a2.s.chartInk.marks[0].label, 'Salvage');
+assert.equal(a2.s.chartInk.strokes[0].id, 1);
+assert.equal(b2.s.chartInk.marks.length + b2.s.chartInk.strokes.length, 0);
 assert.equal(a2.s.coast.notes[0].copy, 'The gulls returned');
 assert.equal(a2.s.restorations.air.frequency, 6150);
 assert.equal(b2.s.coast.notes.length, 0);

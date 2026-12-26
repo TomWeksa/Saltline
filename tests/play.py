@@ -1163,7 +1163,131 @@ def chart_zoom(browser, touch=False):
     assert js("S.pin") == target
     assert js("G.snapshot().seen") == survey
     print(f"{'Touch' if touch else 'Mouse'} chart zoom, pan, fit and pin passed.", flush=True)
+    chart_marks(p, target)
+    assert js("G.snapshot().seen") == survey, "Making marks revealed terrain"
+    assert js("[S.p,S.t]") == position, "Making marks moved the survivor or advanced time"
     page.close()
+
+
+def chart_marks(p, target):
+    # Start on the unsurveyed bearing pinned in chart_zoom. Drawing on empty
+    # chart space must never reveal the destination or make it walkable.
+    page, js = p.page, p.js
+    atlas = page.locator("#atlas")
+    dialog = page.locator("#ink-dialog")
+    label = dialog.locator("#ink-label")
+
+    def press(button):
+        button.tap() if p.touch else button.click()
+
+    def tool(name):
+        press(page.locator(f'.ink-tools [data-ink="{name}"]:visible'))
+
+    def save():
+        press(dialog.locator('button[type="submit"]'))
+        dialog.wait_for(state="hidden")
+        p.mode("map")
+
+    def jump():
+        tool("list")
+        entry = dialog.locator(f'[data-jump="{target}"]')
+        assert name in entry.text_content() and not dialog.locator("pier").count()
+        press(entry)
+        assert js("mapSpot") == target and not p.button("go").count()
+        assert js("""() => {
+            const a = document.querySelector('#atlas');
+            return Number(a.dataset.zoom) * Math.min(a.clientWidth/Coast.W, a.clientHeight/G.world.height);
+        }""") >= 9.99
+
+    p.click("map")
+    zoom_in = page.locator('.chart-zoom [aria-label="Zoom in"]')
+    for _ in range(20):
+        if zoom_in.is_disabled():
+            break
+        press(zoom_in)
+    assert float(atlas.get_attribute("data-zoom")) == 96 and zoom_in.is_disabled()
+    assert js("mapSpot") == target
+    tool("mark")
+    label.fill("Cache")
+    press(dialog.locator('[data-icon="5"]'))
+    press(dialog.locator('[data-color="4"]'))
+    save()
+    assert js("S.chartInk.marks.length") == 1
+    tool("mark")
+    assert label.input_value() == "Cache"
+    name = """Mae's <pier> "A&B" 10"""
+    label.fill(name[:-1])
+    label.press("0")
+    label.press("ArrowLeft")
+    assert label.input_value() == name and float(atlas.get_attribute("data-zoom")) == 96
+    save()
+    assert js("S.chartInk.marks.map(m => [m.p,m.label,m.icon,m.color])") == [[target, name, 5, 4]]
+    tool("mark")
+    label.fill("Discard this edit")
+    label.press("Escape")
+    dialog.wait_for(state="hidden")
+    p.mode("map")
+    assert js("S.chartInk.marks[0].label") == name
+    p.click("unpin")
+    assert js("S.pin == null && mapSpot === S.p")
+    press(page.get_by_role("button", name="Fit", exact=True))
+    jump()
+
+    tool("draw")
+    press(page.locator('.ink-tools [data-color="1"]'))
+    r = atlas.bounding_box()
+    x = round(r["x"] + r["width"] / 2)
+    y = round(r["y"] + r["height"] / 2)
+
+    def stroke(offset):
+        points = [(x - 60, y + offset), (x, y + offset - 10), (x + 60, y + offset)]
+        if p.touch:
+            session = page.context.new_cdp_session(page)
+            for i, (u, v) in enumerate(points):
+                session.send("Input.dispatchTouchEvent", {
+                    "type": "touchMove" if i else "touchStart",
+                    "touchPoints": [{"x": u, "y": v, "id": 0}],
+                })
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+            session.detach()
+        else:
+            page.mouse.move(*points[0])
+            page.mouse.down()
+            for u, v in points[1:]:
+                page.mouse.move(u, v, steps=5)
+            page.mouse.up()
+        assert js("mapSpot") == target
+
+    stroke(-16)
+    first = js("S.chartInk.strokes")
+    assert len(first) == 1 and first[0]["color"] == 1 and len(first[0]["points"]) >= 4
+    stroke(24)
+    assert js("S.chartInk.strokes.length") == 2
+    tool("undo")
+    assert js("S.chartInk.strokes") == first
+    stroke(24)
+    tool("erase")
+    tap = page.touchscreen.tap if p.touch else page.mouse.click
+    tap(x + 60, y + 24)
+    assert js("S.chartInk.strokes") == first, "Eraser missed the chosen stroke or removed both"
+    tool("done")
+
+    ink = js("S.chartInk")
+    p.click("close")
+    p.click("pause")
+    file = p.export_save()
+    page.reload()
+    p.import_save(file, 2)
+    assert js("S.chartInk") == ink
+    p.click("map")
+    jump()
+    tool("mark")
+    press(dialog.locator('[data-ink="remove"]'))
+    press(dialog.locator('[data-ink="confirm"]'))
+    assert js("!S.chartInk.marks.length && S.pin == null")
+    assert js("S.chartInk.strokes") == first
+    p.mode("map")
+    print("Map detail, named marks, pencil, eraser and save import passed.", flush=True)
 
 
 if __name__ == "__main__":

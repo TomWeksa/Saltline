@@ -15,6 +15,15 @@ function chartBearing(p) {
 // Keep the two detail lines and the navigation row even on unvisited
 // ground. Changing the layout would shift the chart under the pointer.
 function chartDestination(p) {
+  const marked = ChartInk.at(p);
+  const caption = (title) =>
+    marked
+      ? '<span class="ink-caption" style="color:' +
+        ChartInk.colors[marked.color] +
+        '">' +
+        escapedText(ChartInk.name(marked)) +
+        '</span>'
+      : escapedText(title);
   if (!G.visible(p)) {
     const gate = G.entrance(p);
     const station = G.stationBearing(p);
@@ -32,10 +41,10 @@ function chartDestination(p) {
             : 'Uncharted';
     return (
       '<div class="sub"><div><strong>' +
-      title +
+      caption(title) +
       '</strong>' +
       tag(x(p) + ' / ' + y(p) + ' · ' + chartBearing(p)) +
-      tag('Explore on foot or by boat') +
+      tag(marked ? escapedText(title) : 'Explore on foot or by boat') +
       '</div>' +
       row(btn('pin', 'Pin bearing'), gate != null ? mainBtn('go', 'Walk to door') : '') +
       '</div>' +
@@ -49,11 +58,16 @@ function chartDestination(p) {
   const dest = place?.name || (near ? G.outName(near.n) : region || Tales.sites[n][0]);
   return (
     '<div class="sub"><div><strong>' +
-    escapedText(dest) +
+    caption(dest) +
     (S.archive.notes.some((a) => a.p === p) ? ' · Field note' : '') +
     '</strong>' +
     tag((place && region ? region : Tales.districts[n >> 2]) + ' · ' + chartBearing(p)) +
-    tag(Districts.district(G.world, p) + ' · ' + Districts.risk(G.world, p) + ' risk') +
+    tag(
+      escapedText(Paint.here(G, p) || Districts.district(G.world, p)) +
+        ' · ' +
+        Districts.risk(G.world, p) +
+        ' risk'
+    ) +
     '</div>' +
     row(
       !place && n % 4 === 2 && G.known(G.world.marks[n]) ? btn('find:' + n, 'Trader') : '',
@@ -151,7 +165,8 @@ function map(p = S.pin ?? S.p) {
       '<button title="Show the whole coast (0)">Fit</button></div>' +
       closeBtn() +
       '</header>' +
-      '<div class="chart-view"><div class="district-names" aria-hidden="true">' +
+      '<div class="chart-view"><div class="ink-tools" role="group" aria-label="Chart tools"></div>' +
+      '<div class="district-names" aria-hidden="true">' +
       Tales.districts.map((d) => '<span>' + d + '</span>').join('') +
       '</div>' +
       '<canvas id="atlas" tabindex="0" aria-label="Coastal map. Select a point to set a destination. Zoom with plus and minus, pan with the arrow keys, press zero to fit."></canvas></div>' +
@@ -165,7 +180,7 @@ function map(p = S.pin ?? S.p) {
       landmarkIndex(places) +
       '</div><div id="destination" aria-live="polite">' +
       chartDestination(p) +
-      '</div></div>',
+      '</div></div><dialog id="ink-dialog" aria-labelledby="ink-heading"></dialog>',
     'chart'
   );
 
@@ -179,7 +194,7 @@ function map(p = S.pin ?? S.p) {
   const readout = $('.chart-zoom output');
   const index = $('#landmarks');
   const districts = $$('.district-names span');
-  const maxZoom = 12;
+  const maxZoom = 96;
   const centre = { x: x(p) + 0.5, y: y(p) + 0.5 };
   const clamp = (v, lo, hi) => max(lo, min(hi, v));
   let width,
@@ -189,6 +204,10 @@ function map(p = S.pin ?? S.p) {
     top,
     follow = true;
 
+  const ink = ChartInk.attach(atlas, render, (q) => {
+    select(q);
+    step(max(1, 12 / scale));
+  });
   function render() {
     scale = min(width / W, height / H) * zoom;
     const rx = min(W / 2, width / (2 * scale)),
@@ -199,10 +218,26 @@ function map(p = S.pin ?? S.p) {
     top = height / 2 - centre.y * scale;
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = scale < 2;
-    ctx.drawImage(source, left, top, W * scale, H * scale);
+    // The full coast at 96× can span over 100,000 screen pixels. Crop the
+    // cached image to the viewport before scaling, with a one-tile bleed.
+    const x0 = max(0, floor(-left / scale) - 1),
+      y0 = max(0, floor(-top / scale) - 1),
+      w = min(W, ceil((width - left) / scale) + 1) - x0,
+      h = min(H, ceil((height - top) / scale) + 1) - y0;
+    ctx.drawImage(
+      source,
+      x0 * 2,
+      y0 * 2,
+      w * 2,
+      h * 2,
+      left + x0 * scale,
+      top + y0 * scale,
+      w * scale,
+      h * scale
+    );
     ctx.save();
     ctx.beginPath();
-    ctx.rect(left, top, W * scale, H * scale);
+    ctx.rect(max(left, 0), max(top, 0), min(width, W * scale), min(height, H * scale));
     ctx.clip();
     const district = Coast.SX * scale;
     districts.forEach((label, i) => {
@@ -215,7 +250,10 @@ function map(p = S.pin ?? S.p) {
     const X = (q) => left + (x(q) + 0.5) * scale,
       Y = (q) => top + (y(q) + 0.5) * scale;
     const symbol = clamp(scale / 2, 0.45, 1);
+    Paint.atlasDetail(ctx, G, left, top, scale, width, height);
+    ink.lines(left, top, scale, x0, y0, x0 + w, y0 + h);
     chartLandmarks(ctx, places, X, Y, scale);
+    ctx.save();
     ctx.scale(symbol, symbol);
     Paint.atlasMarks(
       ctx,
@@ -225,9 +263,12 @@ function map(p = S.pin ?? S.p) {
       (q) => Y(q) / symbol
     );
     ctx.restore();
+    ChartInk.markers(ctx, X, Y, scale, width, height);
+    ctx.restore();
     // Keep the selection legible even on top of a marker.
     ctx.beginPath();
-    ctx.arc(X(mapSpot), Y(mapSpot), max(9, 16 * symbol), 0, 2 * Math.PI);
+    if (scale >= 34) ctx.rect(X(mapSpot) - scale / 2, Y(mapSpot) - scale / 2, scale, scale);
+    else ctx.arc(X(mapSpot), Y(mapSpot), max(9, 16 * symbol), 0, 2 * Math.PI);
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#101e20';
     ctx.stroke();
@@ -240,10 +281,11 @@ function map(p = S.pin ?? S.p) {
     const focused = document.activeElement;
     out.disabled = fit.disabled = zoom <= 1;
     into.disabled = zoom >= maxZoom;
-    if (focused.disabled && focused.closest('.chart-zoom')) atlas.focus({ preventScroll: true });
+    if (focused?.disabled && focused.closest('.chart-zoom')) atlas.focus({ preventScroll: true });
   }
 
   function resize() {
+    ink.cancel();
     width = atlas.clientWidth;
     height = atlas.clientHeight;
     if (!width || !height) return;
@@ -271,6 +313,7 @@ function map(p = S.pin ?? S.p) {
   // Move the tile under the pointer to its new screen position. Two fingers
   // can translate and scale the chart in the same gesture.
   function move(anchor, pos, desired) {
+    ink.cancel();
     follow = false;
     zoom = clamp(desired, 1, maxZoom);
     const next = min(width / W, height / H) * zoom;
@@ -279,6 +322,7 @@ function map(p = S.pin ?? S.p) {
     render();
   }
   function step(factor) {
+    ink.cancel();
     // Zoom about the selected destination unless the player has panned away.
     if (zoom === 1 || follow) {
       follow = true;
@@ -295,6 +339,7 @@ function map(p = S.pin ?? S.p) {
     follow = true;
     mapSpot = q;
     $('#destination').innerHTML = chartDestination(q);
+    ink.toolbar();
   }
   if (index) {
     index.onchange = () => {
@@ -308,8 +353,22 @@ function map(p = S.pin ?? S.p) {
     };
   }
   $('.chart').addEventListener('keydown', (e) => {
+    if (e.target.closest('dialog,input,textarea,select')) return;
+    if (e.key === 'Escape' && ink.exit()) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && ink.drawing()) {
+      e.preventDefault();
+      if (!e.repeat) ink.undo();
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key.startsWith('Arrow')) follow = false;
+    if (e.key.startsWith('Arrow')) {
+      ink.cancel();
+      follow = false;
+    }
     switch (e.key) {
       case '+':
       case '=':
@@ -355,7 +414,16 @@ function map(p = S.pin ?? S.p) {
 
   const touches = new Map();
   let origin,
-    moved = false;
+    moved = false,
+    sketch = false,
+    frame = 0;
+  function preview() {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (atlas.isConnected) render();
+      });
+  }
   function gesture() {
     const [a, b] = touches.values();
     if (!b) return { ...a, span: 1 };
@@ -367,11 +435,25 @@ function map(p = S.pin ?? S.p) {
     touches.set(e.pointerId, point(e));
     moved = touches.size > 1;
     origin = gesture();
+    sketch = !moved && ink.drawing();
+    if (sketch) {
+      ink.begin(worldPoint(origin), scale);
+      preview();
+    } else if (moved) {
+      // A second finger converts a draft into a pinch without saving it.
+      ink.cancel();
+      preview();
+    }
   });
   atlas.addEventListener('pointermove', (e) => {
     if (!touches.has(e.pointerId)) return;
     touches.set(e.pointerId, point(e));
     const pos = gesture();
+    if (sketch) {
+      ink.extend(worldPoint(pos), scale);
+      preview();
+      return;
+    }
     if (!moved && Math.hypot(pos.x - origin.x, pos.y - origin.y) < 5) return;
     moved = true;
     atlas.classList.add('panning');
@@ -385,6 +467,15 @@ function map(p = S.pin ?? S.p) {
       return;
     }
     atlas.classList.remove('panning');
+    if (sketch) {
+      sketch = false;
+      if (e.type === 'pointerup') ink.release(worldPoint(point(e)), scale);
+      else {
+        ink.cancel();
+        preview();
+      }
+      return;
+    }
     if (moved || e.type !== 'pointerup') return;
     const at = worldPoint(point(e));
     if (at.x < 0 || at.y < 0 || at.x >= W || at.y >= H) return;
@@ -392,7 +483,7 @@ function map(p = S.pin ?? S.p) {
     // to the centre of a star there, keeping precise selection when zoomed.
     const marker =
       scale < 2 && places.find(({ p }) => Math.hypot(x(p) + 0.5 - at.x, y(p) + 0.5 - at.y) * scale < 5);
-    select(marker?.p ?? id(floor(at.x), floor(at.y)));
+    select(ChartInk.nearest(at, scale)?.p ?? marker?.p ?? id(floor(at.x), floor(at.y)));
     render();
   }
   atlas.addEventListener('pointerup', release);

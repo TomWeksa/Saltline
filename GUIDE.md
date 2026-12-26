@@ -100,7 +100,13 @@ If the tide cuts off a walk, Mae looks for another surveyed route. If none remai
 
 Select a surveyed container to walk up to that particular container. A threat that interrupts travel has red corner marks. **Resume walk** lets you pass that animal while it stays aggressive. Another threat or an actual hit may stop you again. Low needs stay beside the affected bar so you can reach shelter even as a meter runs down.
 
-Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 12×. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Pin a bearing anywhere. Choose **Walk here** on explored ground to follow a surveyed route. Panning and zooming leave the destination in place.
+Open **M** to chart a route. Use **+** and **−**, the scroll wheel or a two-finger pinch to zoom up to 96×. At close range the chart shows doorways, furniture, fishing gear and hazards on surveyed ground. Drag or use the arrow keys to pan. **Fit** or **0** brings the whole coast back into view. Pin a bearing anywhere. Choose **Walk here** on explored ground to follow a surveyed route. Panning and zooming leave the destination in place. Use the crosshair to centre the chart on yourself.
+
+**Mark a place to return to.** Tap a tile, choose **Mark**, then pick a symbol and ink colour. Add a name if you like. **My marks** lists places by distance. Choose one to zoom in, then use **Pin** for a bearing or **Walk here** for a surveyed route. Select **Edit mark** to change or remove it. You can mark uncharted ground without revealing it. Clearing a pin leaves your marks intact.
+
+**Draw on the chart.** Choose **Draw** and drag with a mouse, pen or one finger. Change colour with a swatch. Tap a line with **Erase** to remove it. **Undo** takes back the last stroke or restores the last line you erased. Choose **Done** to pan again. A pinch cancels an unfinished stroke and zooms the map.
+
+Each survivor can keep 256 named or unnamed marks and 256 freehand strokes per world. They travel with the save and are private in co-op.
 
 When walking, use **+**, **−**, the wheel or a pinch to adjust the view from 15% to 200%. **0** resets this view. The walking camera and chart have separate scales.
 

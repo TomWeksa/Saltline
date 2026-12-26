@@ -24,6 +24,58 @@ function reload(g) {
   return new Journey(state.seed, state);
 }
 
+test('Private map ink survives saves without moving a pin, surveying ground or advancing time', () => {
+  const g = fresh();
+  delete g.s.chartInk;
+  const old = reload(g);
+  const p = old.seen.indexOf(0);
+  assert(p >= 0);
+  old.s.pin = old.s.p;
+  const before = old.snapshot();
+  const { t, steps, pin, seen } = before;
+  const mark = { op: 'chart', task: 'mark', p, label: '  East <cove> & "jetty"  ', icon: 5, color: 4 };
+  const draw = { op: 'chart', task: 'draw', color: 0, points: [0, 0.09, Coast.W, old.world.height] };
+  assert(old.chartEdit(mark));
+  assert(old.chartEdit(draw));
+  draw.points[0] = 80;
+  assert.equal(old.snapshot().seen, seen);
+  assert.deepEqual([old.s.t, old.s.steps, old.s.pin], [t, steps, pin]);
+  const loaded = reload(old);
+  const ink = loaded.s.chartInk;
+  assert.deepEqual(ink.marks, [{ p, label: 'East <cove> & "jetty"', icon: 5, color: 4 }]);
+  assert.deepEqual(ink.strokes[0].points, [0, 1 / 16, Coast.W, loaded.world.height]);
+  assert(!loaded.visible(p));
+  assert(loaded.chartEdit({ ...mark, label: '', icon: 1 }));
+  assert.deepEqual(ink.marks, [{ p, label: '', icon: 1, color: 4 }]);
+  const erase = { op: 'chart', task: 'erase', id: ink.strokes[0].id };
+  assert(loaded.chartEdit(erase));
+  const again = reload(loaded);
+  assert(again.chartEdit(draw));
+  assert(!again.chartEdit(erase), 'Stale erasure removed a newer stroke');
+  assert(again.s.chartInk.strokes[0].id > erase.id);
+  assert(again.chartEdit({ op: 'chart', task: 'remove', p }));
+  assert.equal(again.s.chartInk.marks.length, 0);
+  assert.equal(again.s.pin, pin);
+});
+
+test('Full charts allow corrections and erasing without silently dropping older entries', () => {
+  const g = fresh();
+  const mark = { op: 'chart', task: 'mark', label: '', icon: 0, color: 1 };
+  const dot = { op: 'chart', task: 'draw', points: [1, 2], color: 4 };
+  for (let p = 0; p < 256; p++) {
+    assert(g.chartEdit({ ...mark, p }));
+    assert(g.chartEdit(dot));
+  }
+  assert(!g.chartEdit({ ...mark, p: 256 }));
+  assert(!g.chartEdit(dot));
+  assert(g.chartEdit({ ...mark, p: 0, label: 'Retained' }));
+  assert.equal(g.s.chartInk.marks[0].label, 'Retained');
+  assert(g.chartEdit({ op: 'chart', task: 'erase', id: 1 }));
+  assert(g.chartEdit(dot));
+  assert.equal(g.s.chartInk.strokes.length, 256);
+  assert.equal(g.s.chartInk.strokes.at(-1).id, 257);
+});
+
 function plan(output, ...parts) {
   const matches = Stock.plans.filter(
     (r) => r.i === output && Object.keys(r.req).length === parts.length && parts.every((i) => r.req[i] === 1)
