@@ -1031,7 +1031,7 @@ class Journey {
     return items.reduce((sum, o) => sum + (o.virtual ? 0 : Stock.mass(o)), 0);
   }
   get maxKg() {
-    return 20 + this.stat('kg');
+    return (this.s.testKit ? 500 : 20) + this.stat('kg');
   }
   load() {
     const kg = this.grams(this.s.bag) / 1000,
@@ -1068,6 +1068,9 @@ class Journey {
   moveItem(o, dest, from = this.s.bag, to = this.s.bag) {
     const error = this.moveError(o, dest, from, to);
     if (error) return this.fail(error);
+    // A moved or filled sample is now an individual inventory row.
+    if (o.testSupply) delete o.testSupply;
+    if (dest?.testSupply) delete dest.testSupply;
     if (!dest?.hand || Stock.defs[o.i].slot !== 'hand') {
       if (o.lit) this.extinguish(o);
       if (this.worn(o)) delete this.s.kit[Stock.defs[o.i].slot];

@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Bundled workshop save
+
+- [ ] Run `node tests/workshop-save.js` in the next simulation phase. Check the fresh catalogue, distinct meal effects, actual ingredient serials, normal station, power and fuel checks, storage consumption and reload. Check both doors, vault visibility, the home bunk and station reach from the starting spot.
+- [ ] Try the title and reset controls on desktop and single touch with no worlds and with three existing worlds. Confirm Continue, co-op, ordinary weight and bag limits are unchanged. Test cancellation, reset, pause, export, import and a second reload after dragging the loaded locker.
+- [ ] Search for a dish, change category inside the locker, use two portions, move a bag, protect or inscribe a single item, put items inside a stored bag, change clothes, and try the last piece from a group. Compare the actual quantities and weights to the grouped rows. Measure menu, craft picker, drag and autosave responsiveness on a phone.
+
 ### Personal chart
 
 - [ ] Run the chart cases in `tests/fieldwork.js`, `tests/coop-model.js` and `tests/play.py`. Confirm saved and imported marks, drawings, unknown bearings, private co-op charts, safe label punctuation and editing after reconnect. Check full capacity and interrupted writes.

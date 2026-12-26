@@ -219,6 +219,7 @@ class Wardrobe {
       if (p !== -1) {
         const f = fresh.stores.get(p);
         f.items.splice(f.items.indexOf(o), 1);
+        if (o.testSupply) delete o.testSupply;
         delete o.deposited;
         g.s.bag.push(o);
         changed.add(p);

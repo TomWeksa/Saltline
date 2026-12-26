@@ -1,0 +1,33 @@
+/* Keep the test save's search alongside the scrollable category tabs. */
+.inventory .tabs:has(#supplyQuery:not([hidden])) {
+  --search-width: clamp(108px, 30vw, 182px);
+  scroll-padding-inline-start: calc(var(--search-width) + 6px);
+}
+#supplyQuery {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: 0 0 var(--search-width);
+  width: var(--search-width);
+  min-width: 0;
+  align-self: stretch;
+  padding: 4px 9px;
+  font:
+    16px Barlow,
+    sans-serif;
+  color: var(--paper);
+  background: var(--deep);
+  border: 1px solid var(--rule);
+  border-radius: 4px 8px 0 0;
+  user-select: text;
+}
+#supplyQuery::placeholder {
+  color: #b8c9bb;
+}
+#supplyQuery:focus {
+  border-color: var(--gold);
+}
+.supply-count {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}

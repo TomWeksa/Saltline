@@ -93,6 +93,7 @@ function renameContainer(id, place = lootP, afterRename = null) {
     // The same physical object can move between the pack and world storage.
     const target = o.virtual ? (S.slotNames ??= {}) : o;
     const key = o.virtual ? o.n : 'nickname';
+    if (o.testSupply && name !== containerLabel(o)) delete o.testSupply;
     if (name) target[key] = name;
     else delete target[key];
     if (stored) G.change(place, f);
@@ -190,6 +191,20 @@ function bagSummary(bag, items = S.bag) {
     '</div>'
   );
 }
+// Keep one real, individually transferable piece at the front of each test
+// stack. Player deposits and contents of stored bags are always independent.
+function groupedSupply(o) {
+  return o.testSupply && !o.bagId && !o.protected && !o.personal && !o.studied && !o.nickname;
+}
+function supplyRows(items, f, counts = new Map()) {
+  if (!f?.testStash || items !== f.items) return items;
+  return items.filter((o) => {
+    if (!groupedSupply(o)) return true;
+    const count = counts.get(o.i) || 0;
+    counts.set(o.i, count + 1);
+    return !count;
+  });
+}
 function bagRail(f) {
   const choice = (id, title, info, icon = '') =>
     btn(
@@ -217,7 +232,7 @@ function bagRail(f) {
     choice(0, 'All carried', itemCount(S.bag.length)) +
     bags(S.bag) +
     slots +
-    (f ? bags(f.items) : '') +
+    (f ? bags(supplyRows(f.items, f)) : '') +
     '</nav>'
   );
 }
@@ -243,7 +258,7 @@ function qualitiesPanel(o) {
 function inventoryColour(o) {
   return Stock.colourRelevant(o) ? colourTag(o) : '';
 }
-function itemRow(o, items) {
+function itemRow(o, items, count = 0) {
   const bag = G.isBag(o);
   const info = [];
   const allCarried = items === S.bag && !G.item(openBagId);
@@ -259,6 +274,7 @@ function itemRow(o, items) {
     'inspect:' + o.n,
     picture(o.lit ? 'litTorch' : o) +
       '<span>' +
+      (count ? '<b class="supply-count">×' + count + '</b> ' : '') +
       itemName(o, items) +
       inventoryColour(o) +
       (o.traits?.length ? '<span class="material-mark">' + traitNames(o) + '</span>' : '') +
@@ -547,7 +563,7 @@ function installItemSelection(pool, f) {
 function packingOptions(o, items, f) {
   const adding = packingPanel === 'additems';
   const group = (list) => {
-    const source = !adding && list === S.bag ? G.containers() : list;
+    const source = !adding && list === S.bag ? G.containers() : supplyRows(list, f);
     const candidates = source.filter((a) => {
       if (a === o) return false;
       if (adding) return a.bagId !== o.n && !G.worn(a) && !G.parents(o, items).includes(a);
@@ -721,7 +737,15 @@ function inventoryDetail(o, f, picker) {
   );
 }
 
-function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? openBagId : 0, picker = '') {
+function inventory(
+  n = 0,
+  p = -1,
+  filter = 'All',
+  keep = false,
+  scope = keep ? openBagId : 0,
+  picker = '',
+  typing = false
+) {
   const loot = p !== -1,
     f = loot ? G.get(p) : null;
   if (loot && (!f?.items || f.cargo)) return play();
@@ -736,11 +760,24 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
   const continueAdding = picker === 'additems' && packingPanel === picker;
   packingPanel = picker;
 
+  const searchable = S.testKit && (!loot || f.testStash);
+  const search = searchable && (keep || typing) ? $('#supplyQuery')?.value || '' : '';
+  const query = search.trim().toLowerCase();
+  const matches = (a) => {
+    if (filter !== 'All' && filter !== defs[a.i].cat) return false;
+    return (
+      !query ||
+      [defs[a.i].name, a.dish, a.nickname, Landmarks.itemName(a)].some(
+        (name) => typeof name === 'string' && name.toLowerCase().includes(query)
+      )
+    );
+  };
+
   // Worn clothing belongs to Mae, never to the open bag. Keep these
   // exact pieces selectable after the equip action clears their bagId.
   const wearing = [];
   const carried = S.bag.filter((a) => {
-    if (filter !== 'All' && filter !== defs[a.i].cat) return false;
+    if (!matches(a)) return false;
     if (defs[a.i].cat === 'Wear' && G.worn(a)) {
       wearing.push(a);
       return false;
@@ -748,14 +785,21 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     if (bag && !stored) return a.bagId === bag.n;
     return true;
   });
-  const outside = !loot ? [] : stored ? G.contents(bag, f.items) : f.items.filter((a) => !a.bagId);
+  const counts = new Map();
+  let outside = !loot
+    ? []
+    : stored
+      ? G.contents(bag, f.items)
+      : supplyRows(f.items, f, counts).filter((a) => !a.bagId);
+  if (f?.testStash)
+    outside = outside.filter(matches).sort((a, b) => defs[a.i].name.localeCompare(defs[b.i].name));
   const carriedFirst = bag && !stored;
   const pool = carriedFirst ? [...carried, ...outside] : [...outside, ...carried];
   const wornFirst = filter === 'Wear' && !loot;
   if (wornFirst) pool.unshift(...wearing);
   else pool.push(...wearing);
   const first = stored ? outside[0] : carriedFirst && filter === 'All' ? carried[0] || outside[0] : pool[0];
-  const o = (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || first || bag;
+  const o = (bag && n === bag.n ? bag : pool.find((a) => a.n === n)) || first || (query ? pool[0] : bag);
   selected = o?.n || 0;
   // The open container stays above the scrolling rows, even in filtered views.
   const lost = f?.k === 'bag' && G.lostPack(p);
@@ -792,7 +836,7 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
         storeName(f) +
         '</b>' +
         tag(
-          itemCount(lost ? f.items.length : outside.length) +
+          itemCount(f.testStash || lost ? f.items.length : outside.length) +
             ' · ' +
             G.grams(f.items) / 1000 +
             ' kg · ' +
@@ -811,10 +855,16 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
           )
         : '') +
       (bag && !stored ? '<div class="sub">' + tag(storeName(f) + ' · ' + outside.length) + '</div>' : '') +
-      outside.map((a) => itemRow(a, f.items)).join('') +
+      outside.map((a) => itemRow(a, f.items, groupedSupply(a) ? counts.get(a.i) : 0)).join('') +
       (outside.length
         ? ''
-        : text(stored ? 'This bag is empty.' : 'Empty. Leave items here to pick up later.'));
+        : text(
+            query || filter !== 'All'
+              ? 'No matching supplies here.'
+              : stored
+                ? 'This bag is empty.'
+                : 'Empty. Leave items here to pick up later.'
+          ));
   const wornList = wearing.length
     ? '<div class="wearing-now"><div class="sub">' +
       tag('Wearing now · ' + wearing.length) +
@@ -831,22 +881,31 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
       : '') +
     (carried.map((a) => itemRow(a, S.bag)).join('') ||
       text(
-        filter !== 'All'
-          ? wearing.length
-            ? 'No spare clothing here.'
-            : 'No items in this category.'
-          : bag
-            ? 'Empty. Choose Add items to put something here.'
-            : 'Nothing carried.'
+        query
+          ? 'No matching items carried.'
+          : filter !== 'All'
+            ? wearing.length
+              ? 'No spare clothing here.'
+              : 'No items in this category.'
+            : bag
+              ? 'Empty. Choose Add items to put something here.'
+              : 'Nothing carried.'
       ));
-  const list =
-    summary +
-    '<div class="scroll item-list">' +
-    (!loot && filter === 'Aid'
+  const rows =
+    (!loot && !query && filter === 'Aid'
       ? btn('aid', 'First aid · ' + round(S.hp) + ' health ' + svg('next'), 'entry')
       : '') +
-    (wornFirst ? wornList + ownList : (carriedFirst ? ownList + lootList : lootList + ownList) + wornList) +
-    '</div>';
+    (wornFirst ? wornList + ownList : (carriedFirst ? ownList + lootList : lootList + ownList) + wornList);
+  const list = summary + '<div class="scroll item-list">' + rows + '</div>';
+  if (typing) {
+    // Keep the input, caret and phone keyboard mounted while the list changes.
+    const pane = $('.item-list');
+    pane.innerHTML = rows;
+    pane.scrollTop = 0;
+    for (const row of pane.querySelectorAll('.bag-row')) row.dataset.drop = row.dataset.a.split(':')[1];
+    $('.inventory .right').innerHTML = inventoryDetail(o, f, '');
+    return;
+  }
   const title = loot ? Paint.here(G, p) : 'Inventory';
   const header =
     '<header>' +
@@ -862,13 +921,14 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     btn('effects', svg('effects') + 'Effects' + key('K'), 'effect-link', false, 'Effects (K)') +
     closeBtn() +
     '</header>';
-  const tabs = !loot
-    ? tabList(
-        catList.map((k) => [k, k]),
-        'invtab',
-        filter
-      )
-    : '';
+  const tabs =
+    !loot || f.testStash
+      ? tabList(
+          catList.map((k) => [k, k]),
+          'invtab',
+          filter
+        )
+      : '';
   const scroll = keep ? $('.bag-rail')?.scrollLeft : null;
   show(
     loot ? 'loot' : 'pack',
@@ -877,7 +937,22 @@ function inventory(n = 0, p = -1, filter = 'All', keep = false, scope = keep ? o
     keep
   );
   installPackingDrag();
-  if (!picker) installItemSelection(pool, f);
+  if (searchable) {
+    const field = document.createElement('input');
+    field.type = 'search';
+    field.id = 'supplyQuery';
+    field.placeholder = 'Find item';
+    field.setAttribute('aria-label', loot ? 'Find carried or stored items' : 'Find carried items');
+    field.value = search;
+    field.hidden = !!picker;
+    field.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && field.value) e.stopPropagation();
+    });
+    field.addEventListener('input', () => inventory(0, p, filter, false, scope, '', true));
+    $('.inventory .tabs').prepend(field);
+  }
+  // A search can reveal any item in the active category on the next keypress.
+  if (!picker) installItemSelection(searchable ? [...S.bag, ...(f?.items || [])] : pool, f);
   const rail = $('.bag-rail');
   rail.addEventListener(
     'wheel',

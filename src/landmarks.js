@@ -1004,5 +1004,7 @@ const Landmarks = (() => {
     massFactor,
     wetFactor,
     woodName,
+    specials,
+    prepare,
   };
 })();

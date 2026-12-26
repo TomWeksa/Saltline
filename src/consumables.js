@@ -98,6 +98,7 @@ function useSupply(n, firstAid, redraw, action = (firstAid ? 'heal:' : 'use:') +
   const control = ui.querySelector('[data-a="' + action + '"]');
   if (!control || control.disabled) return;
   const o = G.usableItem(n, p);
+  const stack = o && groupedSupply(o) ? o.i : null;
   const place = lootP,
     original = G.get(place)?.k,
     bag = openBagId,
@@ -108,6 +109,8 @@ function useSupply(n, firstAid, redraw, action = (firstAid ? 'heal:' : 'use:') +
     // Finishing a loose pile can uncover another container. Return to the
     // pack instead of silently opening the new fixture underneath it.
     const here = original && G.openStorage(place)?.k === original ? place : -1;
+    if (stack && here === p)
+      selected = G.get(here)?.items?.find((a) => a.i === stack && groupedSupply(a))?.n ?? selected;
     inventory(selected, here, filter, true, bag);
   }
   if (!o || (firstAid && defs[o.i].use !== 'Treat')) {

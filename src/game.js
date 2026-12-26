@@ -165,10 +165,11 @@ function info(n) {
 }
 function save() {
   if (!G || Coop.active) return;
-  const good = write('save' + slot, G.snapshot());
+  const id = S.testKit ? 'test' : slot;
+  const good = write('save' + id, TestKit.save(G.snapshot()));
   if (good) {
-    write('last', slot);
-    write('info' + slot, {
+    if (!S.testKit) write('last', slot);
+    write('info' + id, {
       t: S.t,
       site: G.site,
       place: G.location(),
@@ -312,9 +313,8 @@ function title() {
       light +
       '<span>THE WASH</span></div>' +
       '<h1>Saltline</h1><nav><div class="solo-actions">' +
-      (slotInfo
-        ? nav('continue', 'Continue', 'play', 'hot') + nav('worlds', 'Worlds', 'book')
-        : nav('new', 'New world', 'play', 'hot')) +
+      (slotInfo ? nav('continue', 'Continue', 'play', 'hot') : nav('new', 'New world', 'play', 'hot')) +
+      nav('testPlay', 'Test save', 'tools') +
       '</div>' +
       nav('lobbyAddress', 'Join by address', 'mail') +
       nav('browserHost:host', 'Host a world', 'radio') +
@@ -360,7 +360,16 @@ function slots() {
       btn((v ? 'load:' : 'make:') + n, v ? 'Play' : 'New', 'primary') +
       '</div>';
   }
+  const test = info('test');
   html +=
+    '<div class="save workshop-save">' +
+    svg('tools') +
+    '<div><strong>Test save</strong>' +
+    tag(test ? 'Day ' + day(test.t) + ' · ' + escapedText(test.place) : 'Home Quay · 100 of each item') +
+    '</div>' +
+    (test ? btn('testReset', 'Reset', 'plain') : '') +
+    btn('testPlay', test ? 'Resume' : 'Play', 'primary') +
+    '</div>' +
     text('Worlds save automatically in this browser. You can also export a copy from the pause menu.') +
     btn('import', 'Import a save');
   show('worlds', html);
@@ -391,7 +400,7 @@ function setup(n = slotChoice, reset = false) {
   $('#worldSeed').value = seed;
 }
 function enter(n, old, seed = old?.seed ?? floor(Math.random() * 2147483647)) {
-  slot = n;
+  if (!old?.testKit) slot = n;
   G = new Journey(seed, old, effect);
   S = G.s;
   if (!old) S.rules = { ...draft };
@@ -424,7 +433,9 @@ function pause() {
     heading('Paused', 'Day ' + G.day + ' · ' + (S.worldVersion === 1 ? 'Original coast' : 'Seed ' + S.seed)) +
       text(
         canSave
-          ? 'Progress saved to slot 0' + slot + '.'
+          ? S.testKit
+            ? 'Test save updated. Reset it in Manage saves.'
+            : 'Progress saved to slot 0' + slot + '.'
           : 'Local storage unavailable. Export your save before leaving.'
       ) +
       '<nav class="stack">' +
@@ -1990,11 +2001,20 @@ function importSave() {
         data.s.p >= Coast.W * Coast.heightFor(data.s.worldVersion)
       )
         throw Error();
+      data.s = TestKit.load(data.s);
       const test = new Journey(data.s.seed, data.s);
       test.load();
       test.stock();
       test.snapshot();
       other = data.s;
+      if (other.testKit)
+        return show(
+          'import',
+          heading('Import test save', 'Home Quay workshop') +
+            text('This will replace only your test save.') +
+            row(btn('worlds', 'Cancel'), mainBtn('restoreTest', 'Import test save')),
+          'compact'
+        );
       show(
         'import',
         heading('Import world', 'Day ' + test.day + ' · ' + test.location()) +
@@ -2041,6 +2061,38 @@ function respond(a) {
   )
     return;
   switch (k) {
+    case 'testPlay': {
+      const data = read('savetest');
+      if (!data && !info('test')) return enter(slot, TestKit.fresh());
+      let restored;
+      try {
+        if (data?.testKit === true) restored = TestKit.load(data);
+      } catch {
+        // Invalid storage must never fall through to a regular save slot.
+      }
+      if (!restored) return note('Test save unavailable. Reset it in Manage saves.', 'warn');
+      enter(slot, restored);
+      break;
+    }
+    case 'testReset':
+      show(
+        'replace',
+        heading('Reset test save?', 'Home Quay workshop') +
+          text(
+            'Replace your test progress with a fresh workshop, every crafted item and 100 of each supply. Your three regular worlds stay as they are.'
+          ) +
+          row(btn('worlds', 'Cancel'), mainBtn('testFresh', 'Reset and play')),
+        'compact'
+      );
+      break;
+    case 'testFresh':
+      enter(slot, TestKit.fresh());
+      break;
+    case 'restoreTest':
+      if (!other?.testKit) return;
+      enter(slot, other);
+      other = null;
+      break;
     case 'new':
       setup(slot, true);
       break;
@@ -2082,11 +2134,13 @@ function respond(a) {
       break;
     case 'export': {
       const url = URL.createObjectURL(
-        new Blob([JSON.stringify({ format: 'saltline-1', s: G.snapshot() })], { type: 'application/json' })
+        new Blob([JSON.stringify({ format: 'saltline-1', s: TestKit.save(G.snapshot()) })], {
+          type: 'application/json',
+        })
       );
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'Saltline-' + S.seed + '-day-' + G.day + '.json';
+      link.download = (S.testKit ? 'Saltline-test-' : 'Saltline-') + S.seed + '-day-' + G.day + '.json';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       break;
@@ -2228,7 +2282,7 @@ function respond(a) {
       if (innerWidth < 680) $('.right')?.scrollIntoView({ block: 'nearest' });
       break;
     case 'invtab':
-      inventory(0, -1, v, false, openBagId);
+      inventory(0, mode === 'loot' ? lootP : -1, v, false, openBagId);
       break;
     case 'strip':
       selected = n;

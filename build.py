@@ -2,6 +2,8 @@
 import base64
 from pathlib import Path
 import re
+from shutil import which
+import subprocess
 from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
@@ -58,7 +60,22 @@ def standalone():
     return page
 
 
+def workshop_save():
+    """Refresh the checked-in solo fixture when the local Node runtime is available."""
+    output = ROOT / "src" / "testSave.js"
+    node = which("node")
+    if not node and output.exists():
+        print("Using the bundled test save. Install Node to regenerate it after catalogue changes.")
+        return
+    if not node:
+        raise RuntimeError("Node is needed to create the first workshop save")
+    saved = subprocess.check_output([node, "launch/test-save.cjs"], cwd=ROOT)
+    if not output.exists() or output.read_bytes() != saved:
+        output.write_bytes(saved)
+
+
 def build():
+    workshop_save()
     runtime = ROOT / "src" / "hostBundle.js"
     bundle = host_bundle()
     if not runtime.exists() or runtime.read_text(encoding="utf-8") != bundle:

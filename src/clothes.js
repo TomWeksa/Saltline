@@ -154,10 +154,15 @@ const Clothes = (() => {
       if (!hanging)
         body += choice(0, '<i>' + svg('clothes') + '</i><span><b>' + empty[picker] + '</b></span>');
       let count = 0;
+      const shown = new Set();
       for (const piece of wardrobe.pieces.values()) {
         const { o, p } = piece,
           slot = defs[o.i].slot;
         if (hanging ? p === rack : slot !== picker || wardrobe.stores.get(p)?.k === 'clothesRack') continue;
+        if (groupedSupply(o)) {
+          if (shown.has(o.i)) continue;
+          shown.add(o.i);
+        }
         count++;
         const stats = [];
         const warm = BodyReading.insulation(o);

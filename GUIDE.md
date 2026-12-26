@@ -4,6 +4,14 @@ On a fictional stretch of the Wash, the sea has broken through the bank and forc
 
 Choose a life here. Try to feed the quay through winter, chart the offshore workshops, build a radio route between the seven harbours or live out of your pack. There is no final day or extraction mission.
 
+## Test save
+
+Choose **Test save** on the title screen. Mae starts inside the Home Quay cottage. Her **Workshop** bag holds examples of every crafted product, including the different meals and drinks. The cold locker directly north, **Test supplies**, starts with 100 of each collectible item. Search the inventory by name or choose a category. Each transfer or use takes one piece.
+
+Open **Craft** at the starting spot. The bench, fire and powered machinery are in reach. Crafting uses the same selection, ingredients, time, fuel and power as a regular world. To keep a particular sample, use **Protect** or **Choose components**. The dedicated carrier holds 500 L and the test character can carry 500 kg. The ordinary bags and gear keep their normal ratings.
+
+The button resumes your local test save. To start again with the current build’s stock, use **Manage saves → Test save → Reset → Reset and play**. This leaves all three ordinary slots and co-op worlds alone.
+
 ## Playing together
 
 The [web edition](https://saltline.cabledknot9.chatgpt.site/) and its **Download HTML** file have the same starting options. Choose **Join by address** for a server address or a private browser invitation. Choose **Host a world** to play alongside your guests or keep a spare device running without a survivor. Open **Crew → Manage & invite → Create invite** and share the same link with everyone you want to join. Select **List in search** to show your world name and player count to others sharing your internet connection. **Join by address → Search for games** finds listed worlds. Joining a browser world still requires its link. Keep the hosting tab open. For an unattended server, use **Saltline-Dedicated**. The [co-op guide](COOP.md) covers QR invitations, home networks and backups. Your survivor and the shared coast save on the host. Single-player slots stay separate.
