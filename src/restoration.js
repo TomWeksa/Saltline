@@ -27,8 +27,8 @@ const Restoration = (() => {
       icon: 'bearings',
       region: 'Ropewalk · Lampwick',
       site: 1,
-      hint: 'A postie left a black roadster near the middle of Ropewalk. There’s a brass bell under all that rust.',
-      note: 'The post office number has been filed off, but you can still see a bright streak where the delivery bag rubbed.',
+      hint: 'Look for a black roadster near the middle of Ropewalk. The brass bell shows through the rust.',
+      note: 'The chain is rusted solid and both tyres are flat. A working bicycle saves energy on the road.',
       ready: 2,
       parts: [
         ['Free the chain', 'The links have set hard around the cog.', { oil: 1, chain: 1 }, 30, 'turn'],
@@ -60,8 +60,8 @@ const Restoration = (() => {
       icon: 'dynamo',
       region: 'Jubilee Row · Glasshaven',
       site: 5,
-      hint: 'The beachcomber at Bell Sands mentions a barrel polisher. A neighbour remembers the noise near the middle of Jubilee Row.',
-      note: 'There’s a scrap of paper under the rubber feet. “Ruth likes the green ones from Bottle Works. Go down to Bell Sands after a blow.”',
+      hint: 'Look for the barrel polisher near the centre of Jubilee Row. It takes sea glass from the strand.',
+      note: 'Fine green grit coats the bottom of the drum. Try the strand at Bell Sands for bottle glass.',
       ready: 2,
       parts: [
         [
@@ -93,7 +93,7 @@ const Restoration = (() => {
       region: 'Breakers Quay · Herringby',
       site: 18,
       hint: 'A fourteen-foot clinker dinghy lies on the nearest strand to the centre of Breakers Quay. There’s red paint under the tar.',
-      note: 'An old hull under two coats of pitch. On the inside of the transom, someone has picked out the name Nell in brass tacks.',
+      note: 'Two coats of pitch cover the planks. Check the seams before launching from Breakers Quay.',
       ready: 3,
       parts: [
         [
@@ -146,8 +146,8 @@ const Restoration = (() => {
       region: 'Lantern House · Last Light',
       site: 26,
       remote: 79,
-      hint: 'Find Lantern House near East Pier. Sid Coates still describes every stair from memory.',
-      note: 'There are two sets of footprints worn into the gallery. One runs right up to the lens. The other stops beside the kettle.',
+      hint: 'Find Lantern House near East Pier, on the Last Light coast.',
+      note: 'Salt crusts the lens housing. The gallery has a clear view over the approach to East Pier.',
       ready: 4,
       parts: [
         [
@@ -247,7 +247,7 @@ const Restoration = (() => {
     }
     const boat = world.sites.cutter;
     boat.hull ??= { i: 'raft', d: 100, q: 110, w: 0, uses: 0 };
-    boat.name ??= 'Nell';
+    boat.name ??= 'Redwing';
     world.sites.light.reserve ??= 0;
     world.air ??= { frequency: 6030, log: [] };
   }

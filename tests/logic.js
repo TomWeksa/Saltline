@@ -155,13 +155,10 @@
       'cod',
       'eel',
       'crab',
-      // Wrack, tide pools and household keepsakes, outside the loot tables.
+      // Wrack, tide pools and numbered keys, outside the loot tables.
       'strandfloat',
       'seaglass',
       'seashell',
-      'postcard',
-      'blankfilm',
-      'negative',
       'cutkey',
     ]);
     for (const [i, d] of Object.entries(defs)) {
@@ -177,11 +174,9 @@
     do {
       prev = available.size;
       for (const r of plans) if (Object.keys(r.req).every((i) => available.has(i))) available.add(r.i);
-      // Restoration, the darkroom and the quay use their own work menus.
+      // Restoration and the quay use their own work menus.
       if (available.has('seaglass')) available.add('cabochon');
       if (available.has('cabochon') && available.has('wire')) available.add('pendant');
-      if (available.has('negative') && available.has('water') && available.has('charcoal'))
-        available.add('print');
       if (['wood', 'cable', 'nails', 'lamp', 'circuit', 'fuse'].every((i) => available.has(i)))
         available.add('pennant');
     } while (prev !== available.size);
@@ -266,7 +261,12 @@
       const where = ' (v' + version + ', seed ' + seed + ')';
       const size = W * (version === 3 ? 368 : 584);
       assert(world.ground.length === size && world.height * W === size, 'Ground dimensions' + where);
-      assert(new Set(world.marks).size === 28, 'Missing or duplicate marker' + where);
+      const markets = world.marks.filter(Number.isInteger);
+      assert(markets.length === 7 && new Set(markets).size === 7, 'Missing or duplicate market' + where);
+      assert(
+        !Object.values(world.objects).some((f) => f?.k === 'sign' || f?.action === 'log'),
+        'Unexpected board' + where
+      );
       assert(new Set(j.s.beasts.map((b) => b.p)).size === j.s.beasts.length, 'Animals share a tile' + where);
       for (const b of j.s.beasts) assert(j.pass(b.p, false), 'Blocked animal spawn' + where);
       // Independent 4-way flood ignores mobile wildlife but no static obstacles.
@@ -285,15 +285,14 @@
         }
       }
       for (let s = 0; s < 28; s++) {
+        assert(reached[world.home[s]], 'Inaccessible site ' + s + where);
+        if (s % 4 !== 2) continue;
         const p = world.marks[s],
           f = j.get(p);
+        assert(world.site(p) === s && f?.s === s && f.action === 'trade', 'Wrong market ' + s + where);
         assert(
-          world.site(p) === s && f?.s === s && f.action === (s % 4 === 2 ? 'trade' : 'log'),
-          'Wrong marker ' + s + where
-        );
-        assert(
-          reached[world.home[s]] && neighbours(p).some((q) => reached[q]),
-          'Inaccessible site ' + s + where
+          neighbours(p).some((q) => reached[q]),
+          'Inaccessible market ' + s + where
         );
       }
       for (const lot of Object.values(world.lots)) {
@@ -358,21 +357,22 @@
     equal(loaded.random(), a.random(), 'Random stream diverged');
   });
 
-  test('A trip from the quay to Ropewalk records a notebook only once across reloads', () => {
+  test('A trip to Ropewalk keeps the survey and drops obsolete notebook data across reloads', () => {
     const j = quiet(3);
     const first = j.world.start - W - 1;
     assert(j.search(first) && collect(j, first) && j.craft(recipe('rope')), 'Open, loot and braid');
-    const book = j.world.marks[1];
-    walk(j, book, true);
-    assert(j.site === 1 && j.get(book).action === 'log', 'Wrong destination');
-    const before = j.s.t;
-    j.record(book);
-    assert(j.s.t > before && j.s.notes.length === 1, 'Reading the notebook took no time or left no record');
+    const square = j.world.home[1];
+    walk(j, square);
+    assert(j.site === 1 && j.visible(square), 'Wrong destination');
+    j.s.notes = [1];
+    j.s.journal.push({ text: 'Copied notes at Ropewalk.', t: j.s.t });
     const loaded = restore(j);
-    loaded.record(book);
-    equal(loaded.s.notes, [1], 'Lost or duplicate notebook');
-    equal(loaded.s.t, j.s.t, 'Reading a known entry cost time');
-    assert(!('skills' in loaded.s), 'Rereading a note restored legacy skills');
+    assert(loaded.visible(square) && loaded.s.visited.includes(1), 'Lost surveyed centre');
+    assert(
+      !('notes' in loaded.s) && !loaded.s.journal.some((a) => a.text === 'Copied notes at Ropewalk.'),
+      'Restored notebook'
+    );
+    equal(loaded.s.t, j.s.t, 'Reload cost time');
     const quay = loaded.world.marks[2];
     walk(loaded, quay, true);
     assert(loaded.site === 2 && loaded.get(quay).action === 'trade', 'Failed to reach the quay stall');

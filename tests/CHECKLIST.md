@@ -4,6 +4,11 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Removing boards and keepsakes
+
+- [ ] Run `node tests/logic.js`, `node tests/north.js`, `node tests/districts.js`, `node tests/coastlife.js`, `node tests/landmarks.js` and `node tests/coop-model.js`. Compare new and previous seeds, including map positions, passable tiles, public board removal, inhabited sites, café menus and harbour radio coverage.
+- [ ] Import a world with an offline crew member, a lost pack, a furnished house, nested containers and written notes. Verify old bulletin posts, stories, photo equipment and scrapbook entries are gone. Save, reconnect and reload twice. Check all seven traders and surveyed town centres on the chart and in Journal → Coast, including mouse and touch.
+
 ### Safe automatic travel
 
 - [ ] Run `node tests/fieldwork.js` and `node tests/coop-model.js`. Check a detour around scrap, mist and live shallows, a blocked route, an exposed bank, a cleared floor, bridges and boats. Verify that protective clothing never authorises an automatic crossing and manual controls still work.
@@ -18,12 +23,12 @@ Add new checks here during development. Wait for the player to request a simulat
 - [ ] Approach one of several adjacent pallets or cupboards from the map and world. Check touch, keyboard, chart, full storage, empty fixtures, farms, base equipment and crew. Walk with depleted bars, then try a hound, red warning, resume, another hit, a second animal, de-aggro, loss of connection, a displaced target and a blocked route.
 - [ ] Search wrack, exposed rock pools, tide-marked cargo, drift and a wreck from their actual tiles. Verify a deployed pot at high and low water, catch sprite, retrieval, bait and the fishing kit with and without gear. Verify the old shore menu cannot bypass range, visibility or tide checks.
 - [ ] Move salvaged stations in and out of a building and upgrade each eligible type. Compare full, empty, wet and pre-upgraded furniture, inaccessible and lit units, charge, storage, ownership and one extra energy per tile. Fit the striped anchor blanket to bed, sofa and tent, compare insulation, place a fire and lamp beside the tent, close curtains on a lit room and watch night lighting. Listen for rain, wind, thunder, dog and boar cues under cover and with effects muted.
-- [ ] Compare home and remote markets. Test two-for-one stock past the fourth trade and after a save. Open an attended counter, verify private contact details and note persistence, meet a second person, visit after hours and confirm a reported bearing never creates a contact. Check signed pages and public board in both co-op modes.
+- [ ] Compare home and remote markets. Test two-for-one stock past the fourth trade and after a save. Open an attended counter, verify private contact details and note persistence, meet a second person, visit after hours and confirm a reported bearing never creates a contact. Check private pages and verify the absence of public boards in both co-op modes.
 
 ### Six staffed stops and deliveries
 
-- [ ] Run `node tests/landmarks.js`, `node tests/north.js` and the v3 through v5 generation and route sweep in `tests/logic.js`. Open one save from each previous version. Check all six signs, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
-- [ ] Walk from Home Quay using only the sign. Compare desktop keys and single-finger input at small and wide sizes. Try the intro, Life, Road contacts, counter portraits, staff coming on and off duty, ingredient lists and scrolling. Copy bearings from Nell and the café. Verify reported chart labels, no revealed terrain before approach and no visible interior before entry.
+- [ ] Run `node tests/landmarks.js`, `node tests/north.js` and the v3 through v5 generation and route sweep in `tests/logic.js`. Open one save from each previous version. Check all six staffed locations, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
+- [ ] Walk from Home Quay using only the roads. Compare desktop keys and single-finger input at small and wide sizes. Try the intro, Life, Road contacts, counter portraits, staff coming on and off duty, ingredient lists and scrolling. Copy bearings from Nell and the café. Verify reported chart labels, no revealed terrain before approach and no visible interior before entry.
 - [ ] Compare emergency and restored ward care, the stove and hut when soaked, weather mast output at three-hour intervals against actual conditions and every special item against a standard one. Watch every work animation. Try with a full pack, protected materials and a hostile nearby.
 - [ ] Bring each of five species plus driftwood to the saw. Compare cutting, kiln drying, treatment, wet wear, weight, quality, colour and ash handles after save and reload. Check that the displayed species is the only log spent.
 - [ ] Complete the daily trades along the whole route, including the return to Nell. Check duplicate deliveries, day rollover, spoiled and protected cargo, substitutes that lack the required trait, depleted and restocked shelves, one gift per traveller, and no duplicates after reconnect.
@@ -32,9 +37,9 @@ Add new checks here during development. Wait for the player to request a simulat
 ### The road north
 
 - [ ] Run `node tests/north.js`, the v3/v4 connection sweep in `tests/logic.js`, legacy district and wildlife checks and the save round trips. Confirm travel on foot from the seven works into all three bands, working gates, reachable supplies, road furniture, title slot location and survey lengths.
-- [ ] Start fresh with three seeds. From Home Quay read the road sign with one finger, mouse and keyboard. Confirm the bearing matches the world, side roads and cross-country hints are distinct, and reading a board never reveals fog, pins or interiors. Walk to the junction and use the chart selector to return. Check at minimum zoom, on a phone, in rain and at night.
-- [ ] Visit all 21 sites. Compare crests, gates, trees, regional palettes, parking bays, basins, runway, wiring and tracks. Inspect locked and unlocked manifests. Search, re-open, move the store and reload. Check origins, quality and absence of duplicate stock. Inspect the 33 refitted outposts, their original strongboxes and the first cottage roof.
-- [ ] With a dedicated host and a browser host, compare terrain and signs for two clients. Share one shipment, keep individual discoveries separate, claim a northern home and reconnect. Export and import both a 368-row save and a 584-row save with a player and dropped items in the southernmost quarter. Measure generation, memory and frame times on mobile.
+- [ ] Travel north on each of three seeds using roads, junctions, radio bearings and the chart. Keep unseen areas hidden. Check navigation on a phone, in rain and at night.
+- [ ] Visit all 21 sites. Compare crests, gates, trees, regional palettes, parking bays, basins, runway, wiring and tracks. Inspect locked and unlocked shipments. Search, re-open, move the store and reload. Check origins, quality and absence of duplicate stock. Inspect the 33 refitted outposts, their original strongboxes and the first cottage roof.
+- [ ] With a dedicated host and a browser host, compare terrain and junctions for two clients. Share one shipment, keep individual discoveries separate, claim a northern home and reconnect. Export and import both a 368-row save and a 584-row save with a player and dropped items in the southernmost quarter. Measure generation, memory and frame times on mobile.
 
 ### Clothing and ingredient colours
 
@@ -128,11 +133,11 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 - [ ] Follow **Wet through → Damp → Dry** and **Cold → Snuggly**, including cold wet socks, protective outerwear, wading, sleep and getting dry while gear in the pack stays wet. Compare the tile readout, clothes panel, weather, kit effects and actual garment moisture under a leak, outdoors, across a wall, by a fire and with limited heater power. Check drying while off screen and in tow.
 - [ ] Check Mae’s clothes, tool grip, wet colours, walk, work, hurt and hauling poses in each direction. Inspect the four hanging pieces, boots and water drops at every zoom. Check the minimap status, active radio and touch controls together in a storm.
 
-### Settlement geography, history and inland travel
+### Settlement geography and inland travel
 
 - [ ] Compare non-intersecting footprints, walking access, loading yards, industrial spills, paired and linear terraces, harbours, scrub corridors, 84 named outposts and seven island channels. Measure map creation and patrol cost, including in rain, during sleep and at minimum zoom.
 - [ ] Verify v1 and v2 saves retain terrain, settlements, explored interiors, loot and stored gear. Check the seed 3 cottage, loft and initial supplies and repeat in a fresh random world.
-- [ ] On mouse and touch, inspect exterior signs and first entry at every kind of premises. Confirm the map and cursor keep unseen interiors hidden. Try each door, shift a cabinet and build in a small room. Check notebook access, household and restoration objects, ochre shelters, trader awnings, ownership, first-entry notices and the book under the minimap. Compare **J → Coast** before and after reloading. Verify an active pin, radio, weather and the building button fit together at narrow widths.
+- [ ] On mouse and touch, inspect exterior signs and first entry at every kind of premises. Confirm the map and cursor keep unseen interiors hidden. Try each door, shift a cabinet and build in a small room. Check household and restoration objects, ochre shelters, trader awnings and ownership. No automatic history page should appear. Compare **J → Coast** before and after reloading. Verify an active pin, radio, weather and the building button fit together at narrow widths.
 - [ ] Follow a road from Home Quay through housing to a high-risk works site in each district. Compare available routes, difficulty, wildlife and the quality and type of salvage. Test locked reserves and hunting rewards. Try cuts, spills, stealth, long actions, barred bases, flares, peaceful play and an interrupted return walk. Ask a station about roads and deliveries. Confirm the bearings agree with the report without revealing terrain. Confirm deliveries never replace a deposit and stop on moving the chest.
 
 ### Waterproofing, warmth and carrying weight
@@ -162,10 +167,10 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 
 - [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. Focus on the remaining hands-on scenarios and compare with the automated checks in [coastlife.js](coastlife.js).
 - [ ] Import a pre-expansion save, revisit a claimed room and an emptied cupboard, then export and reload twice. Check serials, seen tiles, carried furniture, power, fish, active jobs, mail and weather. Include quotes, angle brackets and apostrophes in a nickname, pocket label, inscription, note and boat name.
-- [ ] Read both copies of a photograph. Compare the negative, household and caption across changes in search order, moving furniture and reloading. Verify supplies match the household. Try a numbered key at the right and wrong lockers.
-- [ ] Follow the Jubilee Row and White Marsh accounts. Examine both heirlooms, copy the markings, repair the upright, play it and move it. Check that emptying, moving or salvaging it never duplicates a keepsake.
+- [ ] Check ordinary cabinet supplies and numbered keys at the correct and incorrect lockers. Check keys and tools have practical origins and no former resident names.
+- [ ] Repair the upright, play it and move it. Verify no obsolete interactions remain on the piano or doors.
 - [ ] Protect one part, a nested bag and a display. Check recipe previews, repair, barter, bait and fuel against inventory and storage. Compare personal notes before and after moving an object to a shelf or vessel.
-- [ ] Photograph a room, the shore, dry land and a night scene. Try development with a leaking roof, at noon, at a bench and with a toolkit. Try a full bag, interruption and protection. Compare the resulting print after moving the photographed furniture. Check old film and scrapbook entries persist.
+- [ ] Confirm that protected and displayed obsolete items, clips and camera parts disappear after migration. Check saved inscriptions under Field notes and recheck unmodified personal notes, radios and collection entries.
 - [ ] Complete all three market upgrades with one and two banks, including at the nine-tile limit. Check first light, standing, pennant, 40-tile radio gain, night use, solar reserve and a visit after days away. Compare repeated short steps with one long rest.
 
 ### Sight, radio and navigation
@@ -178,7 +183,7 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 ### Weather and publication
 
 - [ ] Compare median, 95th percentile and worst frame times in clear weather, rain, fog, snow and storms at each zoom level. Repeat stationary and walking through a heavily explored town and along the shore on a physical phone and desktop with real input. Check transitions at roof repairs, leaks, time changes, resize and zoom. Verify rain avoids intact roofs and unexplored ground, with no seams, jumping actors or stale furniture.
-- [ ] Check the intro, generated stories and both new and legacy photo captions for setting dates. Verify player notes, time of day, elapsed days and seasons survive.
+- [ ] Check the intro and journal for setting dates. Verify player notes, time of day, elapsed days and seasons survive.
 
 ### Inventory and storage
 

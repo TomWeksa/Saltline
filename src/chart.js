@@ -56,7 +56,7 @@ function chartDestination(p) {
     tag(Districts.district(G.world, p) + ' · ' + Districts.risk(G.world, p) + ' risk') +
     '</div>' +
     row(
-      !place && G.known(G.world.marks[n]) ? btn('find:' + n, n % 4 === 2 ? 'Trader' : 'Notebook') : '',
+      !place && n % 4 === 2 && G.known(G.world.marks[n]) ? btn('find:' + n, 'Trader') : '',
       btn('pin', 'Pin'),
       mainBtn('go', G.travelHazard(p) ? 'Approach' : 'Walk here', p === S.p)
     ) +
@@ -157,7 +157,6 @@ function map(p = S.pin ?? S.p) {
       '<canvas id="atlas" tabindex="0" aria-label="Coastal map. Select a point to set a destination. Zoom with plus and minus, pan with the arrow keys, press zero to fit."></canvas></div>' +
       '<div class="chart-info"><div class="legend">' +
       tag('● You') +
-      tag('■ Notebook') +
       tag('✚ Market') +
       tag('■ Visited') +
       tag('✚ Lost pack') +

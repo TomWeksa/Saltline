@@ -1,157 +1,26 @@
 'use strict';
 
-// Profiles are regenerated from the survey. Only handled objects, read
-// letters, the player's own writing and the two movable heirlooms persist.
+// The fieldbook holds personal notes and the state of the quay lights.
 const HistoryBook = (() => {
-  const { hash, range, x, y } = Coast;
+  const { hash, range } = Coast;
   const { defs } = Stock;
-  const relics = [
-    ['postcard', 'Postcard', 'paper', 7, 5, 'A faint rectangle marks the spot where the stamp was.'],
-    [
-      'print',
-      'Photograph',
-      'paper',
-      10,
-      6,
-      'Cotton paper, deckled on two edges. Turn it over for the inscription.',
-    ],
-    [
-      'negative',
-      'Exposed film',
-      'polymer',
-      26,
-      34,
-      'Develop in a dark, dry workshop. A packet of charcoal makes a lightproof sleeve.',
-    ],
-    [
-      'boxcamera',
-      'Box camera',
-      'electrical',
-      460,
-      770,
-      'A little brown camera with a cloudy finder. A fresh strip of film fits behind the rear flap.',
-    ],
-    ['blankfilm', 'Roll film', 'polymer', 36, 40, 'One roll records a contact print of a place you visit.'],
+  const fittings = [
     ['cutkey', 'Numbered brass key', 'copper', 23, 14, 'The cut matches one particular lock on this coast.'],
-    [
-      'pennant',
-      'Quay pennant',
-      'cotton',
-      81,
-      123,
-      'The market keeper stitched this from the lining of an old mailbag.',
-    ],
+    ['pennant', 'Quay pennant', 'cotton', 81, 123, 'A double-stitched cotton flag in harbour colours.'],
   ];
-  for (const [i, name, material, m, v, desc] of relics)
-    defs[i] = {
-      i,
-      name,
-      material,
-      m,
-      v,
-      desc,
-      cat: i === 'boxcamera' ? 'Tools' : 'Salvage',
-      ...(i === 'boxcamera' ? { slot: 'tool', recycle: ['glass', 'parts'] } : {}),
-    };
-  Stock.plans.push({ i: 'boxcamera', req: { lens: 1, parts: 1, leather: 1 }, time: 42, at: 'Bench', n: 1 });
+  for (const [i, name, material, m, v, desc] of fittings)
+    defs[i] = { i, name, material, m, v, desc, cat: 'Salvage' };
   Stock.fittings.piano = ['wood', 'wire', 'bearings', 'plank'];
   Coast.names.piano = 'Upright piano';
-  const first = [
-    'Sylvia',
-    'George',
-    'Arthur',
-    'Ida',
-    'Frank',
-    'Betty',
-    'Ray',
-    'Joyce',
-    'Irene',
-    'Douglas',
-    'Suki',
-    'Olive',
-    'Tariq',
-    'Rosa',
-    'Ruth',
-    'Alf',
-  ];
-  const last = [
-    'Cole',
-    'Atkinson',
-    'Rook',
-    'Bray',
-    'Webb',
-    'Dunn',
-    'Hall',
-    'Ali',
-    'Sato',
-    'Sands',
-    'Reeve',
-    'Fox',
-    'Bell',
-    'Curtis',
-    'Price',
-    'Shore',
-    'Reed',
-  ];
-  const trades = {
-    nets: [
-      'net maker',
-      'hook cord lure',
-      'Never sat with their back to the window. Could mend a net in the dark.',
-      'I’ll send the float back when you’ve finished painting the boat.',
-    ],
-    wireless: [
-      'radio enthusiast',
-      'wireless wire reelTape',
-      'Kept a list of every ship they heard. The kettle shared a plug with the set.',
-      'Try the receiver after dark. The voices carry better over water.',
-    ],
-    nurse: [
-      'district nurse',
-      'bandage herb spirit',
-      'Marked the children’s heights on the pantry door. Kept an emergency tin by the stairs.',
-      'Leave the unmade beds for me. The surgery is staying open late.',
-    ],
-    photos: [
-      'amateur photographer',
-      'boxcamera blankfilm negative',
-      'Dark cloth over the window, little rectangles clipped along the washing line.',
-      'I made two prints. Your copy is in with the letters.',
-    ],
-    grower: [
-      'allotment keeper',
-      'seeds carrot mug',
-      'Kept seed envelopes folded from old racing slips.',
-      'This year’s onions will grow to the size of a fist if the water stays down.',
-    ],
-    machinist: [
-      'turner',
-      'bearings parts oil',
-      'Saved the useful ends of every bit of wire and kept them in a tobacco tin.',
-      'I left the small pulley on the windowsill. The machine runs a little fast.',
-    ],
-    singer: [
-      'chapel singer',
-      'reelTape mug linen',
-      'The good cups came out only after choir practice on Thursdays.',
-      'We are one voice short for the service. Bring your copy of the music.',
-    ],
-    inn: [
-      'publican',
-      'mug tea oats',
-      'Kept a little room upstairs for the stranded postman.',
-      'Put the evening takings in the biscuit tin and mind the loose stair.',
-    ],
-  };
-  const occupations = {
-    house: ['nets', 'wireless', 'photos', 'grower', 'singer'],
-    clinic: ['nurse'],
-    lab: ['wireless', 'machinist'],
-    works: ['machinist', 'wireless'],
-    boat: ['nets', 'machinist'],
-    inn: ['inn', 'singer'],
-    store: ['grower', 'inn'],
-    shed: ['machinist', 'photos'],
+  const supplies = {
+    house: ['hook', 'cord', 'lure', 'wireless', 'wire', 'reelTape', 'seeds', 'carrot', 'mug', 'linen'],
+    clinic: ['bandage', 'herb', 'spirit'],
+    lab: ['wireless', 'wire', 'reelTape', 'bearings', 'parts', 'oil'],
+    works: ['bearings', 'parts', 'oil', 'wireless', 'wire', 'reelTape'],
+    boat: ['hook', 'cord', 'lure', 'bearings', 'parts', 'oil'],
+    inn: ['mug', 'tea', 'oats', 'reelTape', 'linen'],
+    store: ['seeds', 'carrot', 'mug', 'tea', 'oats'],
+    shed: ['bearings', 'parts', 'oil'],
   };
   const makers = {
     steel: ['Humber Enamel Co.', 'Rudd & Co.', 'Tideway Works'],
@@ -177,71 +46,127 @@ const HistoryBook = (() => {
   ];
   const pick = (list, n) => list[n % list.length];
   const code = (seed, n) => hash((seed ^ Math.imul(n + 237, 2654435761)) >>> 0) >>> 0;
-  const profile = (g, key) => {
-    const lot = g.world.lots[key],
-      n = code(g.s.seed, key),
-      jobs = occupations[lot.kind] || occupations.house;
-    const trade =
-      key === 9 ? 'photos' : key === 20 ? 'machinist' : key === 96 ? 'wireless' : pick(jobs, n >>> 3);
-    const name = pick(first, n >>> 6) + ' ' + pick(last, n >>> 11);
-    const job = trades[trade];
-    return {
-      name,
-      trade,
-      job: job[0],
-      supplies: job[1].split(' '),
-      habit: job[2],
-      letter: job[3],
-      family: pick(
-        ['Lived alone', 'Two generations', 'Shared with a lodger', 'A family of four', 'A couple'],
-        n >>> 16
-      ),
-      resources: pick(['Reused what came to hand', 'Kept spares', 'Bought for life'], n >>> 13),
-    };
-  };
-  const doorRubbing = 'Susan, no shoes. Half an inch taller since spring. Number ten, Jubilee Row.';
-  // Only revise the old generated captions. Field notes, radio messages and
-  // personal inscriptions stay exactly as the player wrote them.
-  function updateCaptions(s) {
-    const records = [
-      s.bag,
-      s.changes,
-      s.haul,
-      s.restorations,
-      s.coast.parcels,
-      s.archive.clippings,
-      s.houseBook,
-    ];
-    while (records.length) {
-      const o = records.pop();
-      if (!o || typeof o !== 'object') continue;
-      if (o.i) {
-        if (typeof o.marking === 'string') {
-          o.marking = o.marking.replace(/ · 19\d{2}$/, '');
-          if (o.marking === 'G · WKS / 86') o.marking = 'G · WKS / B6';
-        }
-        if (o.i === 'print' && o.resident != null && typeof o.copy === 'string')
-          o.copy = o.copy.replace(/ · 19\d{2} · Print /, ' · Print ');
-        if (o.i === 'postcard' && o.h === 'Lookout Row · traced in soft pencil') o.copy = doorRubbing;
-      }
-      for (const value of Object.values(o)) if (value && typeof value === 'object') records.push(value);
+  // Called before inventory packing, including on the separate personal
+  // records of offline co-op survivors. Never renumber retained possessions.
+  const retired = new Set(['postcard', 'print', 'negative', 'boxcamera', 'blankfilm']);
+  const places = new Set([...Tales.sites.map(([name]) => name), ...Tales.outposts.flat()]);
+  function cleanMark(value) {
+    if (value === 'G · WKS / 86') return 'G · WKS / B6';
+    return CoastLife.clearedMark(value);
+  }
+  function migrate(s) {
+    const air = s.restorations?.air;
+    Airwaves.refreshRecording(air?.last);
+    for (const entry of air?.log || []) Airwaves.refreshRecording(entry);
+    const removed = new Set();
+    const notes = s.archive?.notes;
+    const saved = new Set();
+    function preserve(o, copy) {
+      if (!notes || !copy || saved.has(o.n + '-' + copy)) return;
+      saved.add(o.n + '-' + copy);
+      notes.push({ copy, p: o.p ?? s.p, t: o.t ?? s.t ?? 0, place: 'Saved inscription' });
     }
-    const glass = s.coast.glossary;
-    for (const [key, entry] of Object.entries(glass)) {
-      if (entry.mark !== 'G · WKS / 86') continue;
-      delete glass[key];
-      entry.mark = 'G · WKS / B6';
-      glass[entry.i + '-' + entry.colour + '-' + entry.mark] = entry;
+    function keep(o) {
+      if (o.recording) Airwaves.refreshRecording(o.recording);
+      if (retired.has(o.i)) {
+        removed.add(o.n);
+        preserve(o, o.personal);
+        preserve(o, o.note);
+        return false;
+      }
+      // Only generated origin and maker fields contained the assigned names.
+      // Player inscriptions, notes and bag labels are independent.
+      if (o.resident != null) {
+        delete o.resident;
+        o.cabinetStock = true;
+        o.h = o.h?.split(' · ').slice(1).join(' · ') || 'Cabinet';
+        if (o.i !== 'cutkey') delete o.marking;
+      }
+      // Display records kept only a source string, including for spare
+      // materials without an engraving. Preserve normal place-based sources.
+      if (o.found && s.archive?.clippings) {
+        const [source, place, detail] = o.found.split(' · ');
+        if (
+          place &&
+          !detail &&
+          !places.has(source) &&
+          (source === o.marking || /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(source))
+        ) {
+          o.found = place;
+          if (source === o.marking) delete o.marking;
+        }
+      }
+      if (typeof o.marking === 'string') {
+        if (o.marking.startsWith('Scratched initials · ')) delete o.marking;
+        else o.marking = cleanMark(o.marking.replace(/ · 19\d{2}$/, ''));
+      }
+      return true;
+    }
+    function clean(f) {
+      if (!f) return f;
+      if (f.under) f.under = clean(f.under);
+      if (f.cargo) clean(f.cargo.object);
+      if (f.heirloom) {
+        delete f.examined;
+        if (f.heirloom === 'door') delete f.heirloom;
+      }
+      if (f.items?.length) {
+        f.items = f.items.filter(keep);
+        if (f.returnSlots)
+          for (const n of Object.keys(f.returnSlots)) if (removed.has(+n)) delete f.returnSlots[n];
+        if (!f.items.length && !f.cargo && ['pile', 'bag', 'corpse'].includes(f.k)) return f.under || null;
+      }
+      return f;
+    }
+    if (s.bag) s.bag = s.bag.filter(keep);
+    if (s.houseBook) s.houseBook = s.houseBook.filter(keep);
+    if (s.archive) {
+      for (const item of s.archive.clippings || []) if (retired.has(item.i)) preserve(item, item.personal);
+      delete s.archive.clippings;
+      delete s.archive.filed;
+    }
+    clean(s.haul?.object);
+    for (const [p, f] of Object.entries(s.changes || {})) {
+      const next = clean(f);
+      if (next === f) continue;
+      s.changes[p] = next;
+      if (next?.k !== 'bag' && s.piles) {
+        s.piles = s.piles.filter((q) => q !== +p);
+        if (f.k === 'bag' && s.pin === +p) s.pin = null;
+      }
+    }
+    for (const f of Object.values(s.restorations?.sites || {})) clean(f);
+    for (const [p, parcel] of Object.entries(s.coast?.parcels || {})) {
+      clean(parcel);
+      if (parcel.items?.length === 0) delete s.coast.parcels[p];
+    }
+    for (const [slot, n] of Object.entries(s.kit || {})) if (removed.has(n)) delete s.kit[slot];
+    if (s.lastCraft?.ids?.some((n) => removed.has(n))) delete s.lastCraft;
+    if (s.journal)
+      s.journal = s.journal.filter(
+        ({ text }) =>
+          !/^(The shutter clicked\.|A print emerges\.)|\b(Postcard|Photograph|Box camera|Exposed film|Roll film)\b/.test(
+            text
+          )
+      );
+    const glossary = s.coast?.glossary;
+    for (const [key, entry] of Object.entries(glossary || {})) {
+      const mark = cleanMark(entry.mark);
+      if (mark === entry.mark) continue;
+      delete glossary[key];
+      entry.mark = mark;
+      const name = entry.i + '-' + entry.colour + '-' + mark;
+      if (glossary[name]) glossary[name].n += entry.n;
+      else glossary[name] = entry;
     }
   }
   function init(g) {
-    const s = g.s,
-      lots = Object.values(g.world.lots);
-    if (s.archive && !s.archive.undated) updateCaptions(s);
-    s.archive ??= { clippings: [], notes: [], grid: {}, filed: [] };
+    const s = g.s;
+    s.archive ??= {};
+    s.archive.notes ??= [];
+    s.archive.grid ??= {};
     s.archive.undated = true;
     s.archive.found ??= {};
-    const households = [];
     g.numberedLocks = new Map();
     for (const [key, f] of Object.entries(g.world.objects)) {
       const point = Number(key);
@@ -250,45 +175,25 @@ const HistoryBook = (() => {
       if (!g.numberedLocks.has(site)) g.numberedLocks.set(site, []);
       g.numberedLocks.get(site).push(point);
     }
-    g.households = new Map();
-    for (const lot of lots) {
-      const who = profile(g, lot.key);
+    g.supplyCabinets = new Map();
+    for (const lot of Object.values(g.world.lots)) {
+      if (lot.owner) continue;
       const containers = lot.tiles.filter((q) => g.get(q)?.pool && !g.get(q).renew);
-      who.cabinet =
+      const cabinet =
         containers.find((q) => ['desk', 'suitcase', 'shelf', 'cupboard', 'toolbox'].includes(g.get(q).k)) ??
         containers[0];
-      g.households.set(lot.key, who);
-      if (!lot.owner) households.push(lot.key);
-    }
-    // Links are reciprocal. Both halves of a shared photo carry the same
-    // image number and names even if discovered many seasons apart.
-    households.sort((a, b) => code(s.seed, a + 790) - code(s.seed, b + 790));
-    for (let j = 0; j + 1 < households.length; j += 2) {
-      const a = households[j],
-        b = households[j + 1];
-      g.households.get(a).friend = b;
-      g.households.get(b).friend = a;
+      if (cabinet != null) g.supplyCabinets.set(lot.key, cabinet);
     }
     if (!s.archive.installed) {
       s.archive.installed = true;
-      install(g, 21, 'piano');
-      install(g, 25, 'door');
+      installPiano(g);
     }
     g.harbourPositions = new Map(g.world.marks.map((p, j) => [p, j]).filter(([, j]) => j % 4 === 2));
   }
-  function install(g, site, kind) {
+  function installPiano(g) {
     const lots = Object.values(g.world.lots).filter(
-      (l) => !l.owner && !g.s.bases[l.key] && Math.floor(l.key / 4) === site
+      (l) => !l.owner && !g.s.bases[l.key] && Math.floor(l.key / 4) === 21
     );
-    for (const lot of lots) {
-      const table = lot.tiles.find(
-        (p) => g.get(p)?.k === 'table' && g.get(p)?.decor && !Object.hasOwn(g.s.changes, p)
-      );
-      if (kind === 'door' && table != null) {
-        g.change(table, { ...g.get(table), heirloom: kind });
-        return;
-      }
-    }
     for (const lot of lots) {
       const p = lot.tiles.find(
         (q) =>
@@ -307,7 +212,7 @@ const HistoryBook = (() => {
           !g.blocksExit(q)
       );
       if (p != null) {
-        g.change(p, { k: kind === 'piano' ? 'piano' : 'table', decor: true, heirloom: kind });
+        g.change(p, { k: 'piano', decor: true, heirloom: 'piano' });
         return;
       }
     }
@@ -318,9 +223,7 @@ const HistoryBook = (() => {
     if (!d) return;
     if (
       d.slot ||
-      ['mug', 'pot', 'wireless', 'handlamp', 'boxcamera', 'watch', 'pan', 'knife', 'belt', 'bottle'].includes(
-        o.i
-      )
+      ['mug', 'pot', 'wireless', 'handlamp', 'watch', 'pan', 'knife', 'belt', 'bottle'].includes(o.i)
     ) {
       const choices = makers[d.material];
       if (choices) o.make = pick(choices, n >>> 9);
@@ -331,69 +234,30 @@ const HistoryBook = (() => {
       } else if (o.i === 'mug') o.make = 'Marsh & Barlow No. 4';
       else if (o.i === 'watch') o.make = 'East Pier · mechanical';
     }
-    if (o.i === 'negative') o.plate = n;
   }
   function find(g, p, f) {
-    const lot = g.lotAt(p),
-      who = g.households.get(lot?.key);
-    if (!who || f.opened || lot.owner || f.renew) return;
-    for (const o of f.items) {
-      if (o.make && !o.marking)
-        o.marking =
-          'Scratched initials · ' +
-          who.name
-            .split(' ')
-            .map((a) => a[0])
-            .join('.');
-    }
-    if (who.cabinet !== p || g.s.archive.found[lot.key]) return;
-    // Moving the searched cabinet must never reroll its owner's belongings.
+    const lot = g.lotAt(p);
+    if (!lot || f.opened || f.renew || g.supplyCabinets.get(lot.key) !== p || g.s.archive.found[lot.key])
+      return;
+    // A searched cabinet can be moved. Its stock must never reroll.
     g.s.archive.found[lot.key] = true;
-    const n = code(g.s.seed, lot.key),
-      source = who.name + ' · ' + lot.label;
+    const n = code(g.s.seed, lot.key);
     const add = (i) => {
       const o = g.create(
         i,
-        source,
-        who.resources === 'Bought for life' ? 114 : 78 + (n % 22),
+        lot.label,
+        n % 3 === 2 ? 114 : 78 + (n % 22),
         72 + (n % 25),
         Math.min(25, f.wet ?? 5)
       );
-      o.resident = lot.key;
+      o.cabinetStock = true;
       f.items.push(o);
       return o;
     };
-    const tool = add(pick(who.supplies, n >>> 8));
-    tool.marking = who.name;
-    if (who.trade === 'photos') {
-      if (tool.i !== 'blankfilm') add('blankfilm');
-      if (tool.i !== 'negative') add('negative');
-    }
-    if (who.trade === 'wireless' && tool.i !== 'wireless' && n % 3 === 0) add('wireless');
-    if (who.resources === 'Kept spares') add('wire');
-    if (lot.key === 9 || who.trade === 'inn') add('mug').marking = who.name;
-    const friend = g.households.get(who.friend);
-    const stamp = friend ? Math.min(lot.key, who.friend) : lot.key;
-    const letter = add('postcard');
-    letter.copy =
-      (friend
-        ? friend.name +
-          ' · ' +
-          g.world.lots[who.friend].label +
-          ' near ' +
-          Tales.sites[g.world.site(g.world.lots[who.friend].tiles[0])][0]
-        : 'Dear ' + who.name) +
-      ' — ' +
-      (friend?.letter || who.letter);
-    if (Math.floor(lot.key / 4) === 5)
-      letter.copy +=
-        ' Ruth wants the pale green necks from Bell Sands. Bring them to the machine here at Jubilee Row.';
-    const photo = add('print');
-    photo.plate = code(g.s.seed, stamp);
-    photo.copy =
-      [who.name, friend?.name].filter(Boolean).sort().join(' and ') +
-      ' · Print ' +
-      ((photo.plate % 943) + 17);
+    const stock = supplies[lot.kind] || supplies.house;
+    const item = add(pick(stock, n >>> 8));
+    if (n % 3 === 1) add('wire');
+    if ((lot.key === 9 || lot.kind === 'inn') && item.i !== 'mug') add('mug');
     // A distinctive key works only on its named lock and is not consumed.
     const lock = g.numberedLocks.get(g.world.site(p))?.find((q) => q !== p && g.get(q)?.lock);
     if (lock != null && n % 3 === 0) {
@@ -424,32 +288,21 @@ const HistoryBook = (() => {
   function heirloom(p) {
     const f = G.get(p);
     if (!f?.heirloom || !G.visible(p) || range(p, S.p) > 1) return '';
-    if (f.heirloom === 'door')
-      return (
-        section(
-          'The cutting table',
-          text(
-            'This is a kitchen door laid across two trestles. Pencil lines climb one edge. The last reads “Susan, no shoes”. A removals docket at Jubilee Row mentions a door like this.'
-          )
-        ) + btn('archiveRub:' + p, 'Copy the markings', 'small')
-      );
     const stage = f.tuned || 0,
       task = pianoSteps[stage];
     return (
       section(
-        'Herringby upright',
+        'Upright piano',
         text(
-          'A customs seal hangs from the lower panel. A crane hook scored the back. One key is ' +
-            (stage === 3 ? 'a paler colour than the rest.' : 'missing.')
+          stage === 3
+            ? 'The action moves freely and all keys sound.'
+            : 'The action needs work and a key is missing.'
         )
       ) +
-      (f.examined
-        ? text('Empty tobacco tins. A chalk arrow points at the name of the chapel.')
-        : row(btn('archivePanel:' + p, 'Open lower panel'))) +
       (task
         ? needs(task[2]) +
           row(btn('piano:' + p, task[0] + ' · ' + task[3] + ' min', '', !G.ingredients(task[2])))
-        : row(btn('piano:' + p, 'Play the chapel tune')))
+        : row(btn('piano:' + p, 'Play piano')))
     );
   }
   const onMains = (g, z) => g.world.services?.power?.column === Number(z) && Landmarks.online(g, 'power');
@@ -520,9 +373,9 @@ const HistoryBook = (() => {
         text(
           onMains(G, z)
             ? 'Trent Power Station lights this quay and extends the harbour radio by 40 tiles. The quay lights draw no charge from your local reserve or battery bank.'
-            : 'Bring power to the market. A live board lights the quay at night and extends the harbour radio by 40 tiles. One bank unit within nine tiles supplies four hours after dark. A solar roof adds an independent daylight supply.'
+            : 'Bring power to the market. A working switchboard lights the quay at night and extends the harbour radio by 40 tiles. One bank unit within nine tiles supplies four hours after dark. A solar roof adds an independent daylight supply.'
         ) +
-        line('Local board', stage + ' / 3 stages') +
+        line('Switchboard', stage + ' / 3 stages') +
         (a?.bonuses ? fittingBenefit(a) : '') +
         (part
           ? section(part[0], needs(part[1])) +
@@ -576,21 +429,7 @@ const HistoryBook = (() => {
     if (o.finishColour) rows.push(line('Finish', escapedText(o.finishColour)));
     if (o.marking && !o.catchGrams && (!o.colour || Stock.shade(o)))
       rows.push(line('Marking', escapedText(o.marking)));
-    if (o.copy) rows.push('<p class="pencil">' + escapedText(o.copy) + '</p>');
     const actions = [];
-    const carried = !f && G.item(o.n) === o;
-    if (o.i === 'boxcamera' && carried)
-      actions.push(
-        btn('expose:' + o.n, 'Expose roll · 4 min', 'small', !G.ingredients({ blankfilm: 1 }) || !o.d)
-      );
-    if (o.i === 'negative' && carried) {
-      rows.push(
-        text(
-          'Develop under a sound roof after dark. Keep clean water and charcoal close to a bench or tool roll.'
-        )
-      );
-      actions.push(btn('film:' + o.n, 'Develop · 35 min', 'small', !darkroom(o)));
-    }
     if (CoastLife.canDrift(G, o)) actions.push(btn('drift:' + o.n, 'Release to current…', 'small'));
     if (o.personal) rows.push(text('Your inscription · ' + escapedText(o.personal)));
     actions.push(btn('inscribe:' + o.n, 'Add inscription', 'small'));
@@ -606,10 +445,7 @@ const HistoryBook = (() => {
         false,
         'Keep out of crafting and trade'
       ) +
-      (o.copy || o.resident != null
-        ? btn('studycopy:' + o.n, o.i === 'print' ? 'View print' : 'Read markings', 'small')
-        : '') +
-      (o.i === 'negative' || o.i === 'boxcamera' || o.i === 'mug' || o.i === 'wireless' || o.i === 'handlamp'
+      (o.i === 'mug' || o.i === 'wireless' || o.i === 'handlamp'
         ? btn('showUse', 'Object controls', 'small')
         : '') +
       '</div>'
@@ -620,223 +456,6 @@ const HistoryBook = (() => {
   }
   function again(n) {
     inventory(n, lootP, currentTab, true);
-  }
-  function darkroom(o, game = G) {
-    return (
-      game.inside &&
-      !game.roofGap() &&
-      game.night &&
-      game.station('Bench') &&
-      !!game.ingredients({ water: 1, charcoal: 1 }) &&
-      !game.reserved(o)
-    );
-  }
-  function takePhoto(G, camera) {
-    const S = G.s;
-    const film = G.ingredients({ blankfilm: 1 })?.[0];
-    if (!film || camera?.i !== 'boxcamera' || !camera.d) return;
-    const p = S.p;
-    const plate = code(S.seed, p + S.t);
-    const surroundings = G.sight().tiles;
-    const f = G.nearby(4).find(([q]) => G.visible(q));
-    const shot = {
-      p,
-      time: S.t,
-      weather: G.weather,
-      night: G.night,
-      inside: G.inside,
-      shore: surroundings.some((q) => 'wm'.includes(G.groundAt(q))),
-      scene: f?.[1]?.k || '',
-    };
-    G.remove(film);
-    G.wear(camera, 1);
-    G.advance(4);
-    const negative = G.create('negative', 'Exposed at ' + G.location(), camera.q, 100);
-    Object.assign(negative, {
-      shot,
-      plate,
-      marking: G.location() + ' · Day ' + (Math.floor(shot.time / 1440) + 1),
-    });
-    G.give(negative);
-    G.log('The shutter clicked. Develop the film indoors after dark.', 'craft');
-    return negative;
-  }
-  function contactPrint(G, o) {
-    const parts = G.ingredients({ water: 1, charcoal: 1 });
-    if (!parts) return false;
-    parts.forEach((a) => G.remove(a));
-    G.remove(o);
-    G.advance(35);
-    const photo = G.create('print', 'Developed by Mae', o.q, 100);
-    photo.plate = o.plate;
-    photo.shot = o.shot;
-    photo.copy = o.shot
-      ? o.marking + ' · ' + o.shot.weather
-      : 'The old flood wall. Someone has written “Before the breach” on the sleeve.';
-    photo.resident = o.resident;
-    photo.from = 'Film #' + o.n;
-    G.give(photo);
-    G.log('A print emerges.', 'craft');
-    return photo;
-  }
-  function develop(o, command) {
-    if (o?.i !== 'negative' || !darkroom(o)) return;
-    const p = G.stationTile('Bench') ?? S.p;
-    const job = { name: 'Develop contact print', p, site: 'Darkroom', icon: 'print', kind: 'stir' };
-    const after = () => {
-      const photo = S.bag.find((a) => a.from === 'Film #' + o.n);
-      if (photo) read(photo, !!command);
-      else play();
-    };
-    if (command) return Work.shared(job, command, after);
-    Work.custom(job, () => !!contactPrint(G, o), after);
-  }
-  // A tiny contact print records the scene at exposure, never the later state
-  // of the world. Paired household prints share the exact same negative.
-  function print(canvas, o) {
-    const c = canvas.getContext('2d'),
-      roll = Coast.rand(o.plate || 1),
-      r = (n) => Math.floor(roll() * n);
-    const shade = ['#19191a', '#4a413a', '#776859', '#a89273', '#d3be99', '#faedcc'];
-    const px = (i, u, v, w = 1, h = 1) => {
-      c.fillStyle = shade[i];
-      c.fillRect(u, v, w, h);
-    };
-    const shot = o.shot;
-    px(shot?.night ? 1 : 4, 0, 0, 160, 88);
-    if (shot?.inside) {
-      px(1, 0, 0, 160, 88);
-      for (let i = 0; i < 160; i += 8) px(2, i, 0, 7, 65);
-      px(0, 50, 8, 60, 42);
-      for (let i = 0; i < 3; i++)
-        for (let j = 0; j < 2; j++) px(shot.night ? 1 : 5, 53 + 19 * i, 11 + 18 * j, 16, 16);
-      px(3, 33, 61, 110, 5);
-      px(4, 53, 50, 9, 11);
-      px(0, 54, 50, 7, 1);
-      px(0, 39, 66, 6, 22);
-      px(0, 131, 66, 6, 22);
-      px(3, 113, 42, 18, 18);
-      px(0, 117, 46, 9, 9);
-    } else {
-      for (let i = 0; i < 23; i++) px(shot?.night ? 3 : 5, r(160), r(30), r(17) + 1, 1 + r(3));
-      for (let i = 0; i < 160; i += 2) px(2 + r(2), i, 34 + r(4), 2, 11);
-      for (let j = 0; j < 7; j++) {
-        const left = r(150),
-          top = 26 + r(11),
-          w = 8 + r(14);
-        px(3, left, top, w, 43 - top);
-        px(1, left - 1, top - 2, w + 2, 3);
-        for (let i = 0; i < w - 3; i += 5) px(1, left + 1 + i, top + 2, 2, 4);
-      }
-      px(shot && !shot.shore ? 2 : 3, 0, 42, 160, 46);
-      for (let i = 0; i < 170; i++) px(2 + r(3), r(160), 42 + r(43), 1 + r(11));
-      if (!shot || shot.shore) {
-        const dx = 12 + r(32);
-        px(0, dx, 9, 7, 33);
-        px(5, dx + 1, 10, 3, 31);
-        px(1, dx - 2, 6, 11, 6);
-        px(5, dx, 7, 7, 3);
-        for (let i = 0; i < 5; i++) px(1, 75 + i, 48 + i, 48 - 2 * i);
-        px(0, 93, 15, 1, 35);
-        for (let i = 0; i < 28; i++) px(5, 95, 17 + i, 1 + Math.floor(i * 0.64));
-      }
-      if (!shot)
-        for (let i = 0; i < 2; i++) {
-          const u = 85 + r(4) + i * 21,
-            v = 42 + r(10);
-          px(0, u + 1, v, 9, 11);
-          px(3, u + 2, v + 4, 7, 7);
-          px(1, u - 2, v + 11, 15, 30);
-          px(0, u - 3, v + 14, 3, 24);
-          px(0, u + 8, v + 12, 4, 24);
-        }
-    }
-    if (shot?.scene && !shot.inside) Props.draw(c, shot.scene, 52, 75, 2);
-    const photo = c.getImageData(0, 0, 160, 88);
-    for (let i = 0; i < photo.data.length; i += 4) {
-      const d = photo.data,
-        l = d[i] * 0.31 + d[i + 1] * 0.6 + d[i + 2] * 0.09 + r(18) - 9;
-      d[i] = l * 1.12;
-      d[i + 1] = l;
-      d[i + 2] = l * 0.83;
-    }
-    c.putImageData(photo, 0, 0);
-  }
-  function fileClipping(book, o) {
-    if (book.clippings.some((a) => a.n === o.n)) return;
-    book.clippings.unshift({
-      i: o.i,
-      n: o.n,
-      copy: o.copy,
-      plate: o.plate,
-      marking: o.marking,
-      shot: o.shot,
-      resident: o.resident,
-      h: o.h,
-      personal: o.personal,
-    });
-  }
-  function read(o, fromFile = false) {
-    const book = S.archive;
-    if (!o) return;
-    if (!fromFile && !book.clippings.some((a) => a.n === o.n)) {
-      fileClipping(book, o);
-      queueSave();
-    }
-    const who = G.households.get(o.resident);
-    const match = o.plate && book.clippings.find((a) => a.n !== o.n && a.plate === o.plate);
-    show(
-      'archive',
-      heading(defs[o.i].name, 'From ' + escapedText(o.h), o.i) +
-        '<div class="scroll">' +
-        (o.i === 'print' ? '<canvas id="contact" width="160" height="88"></canvas>' : '') +
-        '<div class="pencil">' +
-        escapedText(o.copy || o.marking || o.h) +
-        '</div>' +
-        (who
-          ? section(
-              who.name,
-              line('Occupation', who.job) +
-                line('Household', who.family) +
-                line('Buying habits', who.resources) +
-                text(who.habit)
-            )
-          : '') +
-        (match ? text('Same negative as the photograph from ' + escapedText(match.h) + '.') : '') +
-        (o.shot ? btn('point:' + o.shot.p, 'Locate photograph') : '') +
-        '</div>' +
-        row(btn('archive', 'Scrapbook'), btn('fieldbook', 'Fieldbook')),
-      'guide'
-    );
-    if (o.i === 'print') print($('#contact'), o);
-  }
-  function scrapbook() {
-    const entries = S.archive.clippings
-      .map((o) =>
-        btn(
-          'clipping:' + o.n,
-          picture(o) +
-            '<span>' +
-            escapedText(o.h) +
-            tag(escapedText(o.marking || defs[o.i].name)) +
-            '</span>' +
-            svg('next'),
-          'entry'
-        )
-      )
-      .join('');
-    show(
-      'archive',
-      heading('Scrapbook', 'Copies kept by Mae', 'print') +
-        '<div class="scroll">' +
-        (entries ||
-          text(
-            'Read a letter or turn over a photograph in inventory. Mae keeps a copy here, even after the original changes hands.'
-          )) +
-        '</div>' +
-        row(btn('fieldbook', 'Fieldbook')),
-      'guide'
-    );
   }
   function notebook() {
     const old = S.archive.notes
@@ -895,27 +514,11 @@ const HistoryBook = (() => {
         card('swRadio', 'wireless', 'Shortwave', 'Tune, listen and record') +
         card('powerBook', 'lamp', 'Quayside lighting', 'Connect the markets') +
         card('hmbook', 'pennant', 'Collection', 'Objects put on display') +
-        card('archive', 'print', 'Scrapbook', 'Photographs and letters') +
-        card('notesHere', 'postcard', 'Field notes', 'Write on your chart') +
+        card('notesHere', 'fieldbook', 'Field notes', 'Write on your chart') +
         '</div></div>' +
         row(btn('book', 'Journal'), btn('map', 'Chart'), btn('radio', 'Shore mesh')),
       'life-panel'
     );
-  }
-  function examine(G, n, f) {
-    const page = G.create(
-      'postcard',
-      f.heirloom === 'door' ? 'Lookout Row · traced in soft pencil' : 'White Marsh · customs ticket'
-    );
-    page.copy =
-      f.heirloom === 'door'
-        ? doorRubbing
-        : 'Herringby upright. Deliver to the chapel at Lye Reach. Thirty-six tins retained at Customs. Key still missing.';
-    G.give(page);
-    f.examined = true;
-    G.change(n, f);
-    G.advance(3);
-    return page;
   }
   function tune(G, n, f, task) {
     const parts = G.ingredients(task[2]);
@@ -924,10 +527,10 @@ const HistoryBook = (() => {
     f.tuned = (f.tuned || 0) + 1;
     G.change(n, f);
     G.advance(task[3]);
-    G.log(task[0] + ' · Herringby upright', 'craft');
+    G.log(task[0] + ' · Upright piano', 'craft');
     return true;
   }
-  // Only the host resolves materials, camera scene and physical discoveries.
+  // Only the host resolves materials.
   // Include the displayed project stage to reject two attempts at the same step.
   function action(G, c) {
     const { task, n, stage, text } = c,
@@ -941,16 +544,6 @@ const HistoryBook = (() => {
           return false;
         S.archive.notes.splice(n, 1);
         return true;
-      case 'studycopy': {
-        const p = c.store;
-        const near =
-          Number.isInteger(p) && p >= 0 && p < G.world.ground.length && range(p, S.p) <= 1 && G.visible(p);
-        const f = near && G.get(p);
-        const o = G.item(n) || (f && !f.lock && f.items?.find((a) => a.n === n));
-        if (!o || o.virtual || !(o.copy || o.resident != null)) return false;
-        fileClipping(S.archive, o);
-        return true;
-      }
       case 'powerQuay': {
         const z = G.zone;
         if (
@@ -963,31 +556,16 @@ const HistoryBook = (() => {
           return false;
         return improveQuay(G, z, lighting[stage]);
       }
-      case 'archiveRub':
-      case 'archivePanel':
       case 'piano': {
         const f = G.get(n);
-        if (!f?.heirloom || range(n, S.p) > 1 || !G.visible(n)) return false;
-        if (task === 'piano')
-          return (
-            f.heirloom === 'piano' &&
-            stage === (f.tuned || 0) &&
-            !!pianoSteps[stage] &&
-            tune(G, n, f, pianoSteps[stage])
-          );
-        if (f.examined) return false;
-        fileClipping(S.archive, examine(G, n, f));
-        return true;
-      }
-      case 'expose':
-        return !!takePhoto(G, G.item(n));
-      case 'film': {
-        const o = G.item(n);
-        if (o?.i !== 'negative' || !darkroom(o, G)) return false;
-        const photo = contactPrint(G, o);
-        if (!photo) return false;
-        fileClipping(S.archive, photo);
-        return true;
+        return (
+          f?.heirloom === 'piano' &&
+          range(n, S.p) <= 1 &&
+          G.visible(n) &&
+          stage === (f.tuned || 0) &&
+          !!pianoSteps[stage] &&
+          tune(G, n, f, pianoSteps[stage])
+        );
       }
       default:
         return false;
@@ -999,9 +577,6 @@ const HistoryBook = (() => {
       case 'fieldbook':
         fieldbook();
         break;
-      case 'archive':
-        scrapbook();
-        break;
       case 'notesHere':
         notebook();
         break;
@@ -1011,17 +586,6 @@ const HistoryBook = (() => {
       case 'powerQuay':
         power(command);
         break;
-      case 'archiveRub':
-      case 'archivePanel': {
-        const f = G.get(n);
-        if (!f?.heirloom || !G.visible(n) || range(n, S.p) > 1) break;
-        if (!f.examined) {
-          if (command) return CrewCoast.send(command, () => read(S.archive.clippings[0], true));
-          const page = examine(G, n, f);
-          if (!finish()) read(page);
-        } else scrapbook();
-        break;
-      }
       case 'piano': {
         const f = G.get(n);
         if (f?.heirloom !== 'piano' || range(n, S.p) > 1 || !G.visible(n)) break;
@@ -1032,7 +596,7 @@ const HistoryBook = (() => {
           if (!finish()) layoutPanel(n);
           break;
         }
-        const job = { p: n, site: 'Herringby upright', name: task[0], kind: task[4], icon: task[1] };
+        const job = { p: n, site: 'Upright piano', name: task[0], kind: task[4], icon: task[1] };
         if (command) Work.shared(job, { ...command, stage: f.tuned || 0 }, () => layoutPanel(n));
         else
           Work.custom(
@@ -1040,36 +604,6 @@ const HistoryBook = (() => {
             () => tune(G, n, f, task),
             () => layoutPanel(n)
           );
-        break;
-      }
-      case 'studycopy':
-        if (command)
-          return CrewCoast.send({ ...command, store: lootP }, () =>
-            read(
-              S.archive.clippings.find((a) => a.n === n),
-              true
-            )
-          );
-        read(local(n));
-        break;
-      case 'clipping':
-        read(
-          S.archive.clippings.find((a) => a.n === n),
-          true
-        );
-        break;
-      case 'film':
-        develop(G.item(n), command);
-        break;
-      case 'expose': {
-        if (command) {
-          const prior = S.serial;
-          return CrewCoast.send(command, () =>
-            again(S.bag.find((o) => o.n > prior && o.i === 'negative')?.n || n)
-          );
-        }
-        const negative = takePhoto(G, G.item(n));
-        if (negative && !finish()) again(negative.n);
         break;
       }
       case 'showUse':
@@ -1183,6 +717,7 @@ const HistoryBook = (() => {
   }
   return {
     init,
+    migrate,
     identify,
     action,
     find,

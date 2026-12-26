@@ -19,7 +19,6 @@ class Journey {
       dir: 2,
       bag: [],
       kit: {},
-      notes: [],
       explored: [],
       landmarks: [],
       barter: {},
@@ -48,6 +47,15 @@ class Journey {
       meal: '',
       stealth: false,
     };
+  }
+  // Only the generated notebook index and its automatic notices are
+  // obsolete. A player's field notes, chart annotations and messages stay.
+  static clearLegacyNotes(s) {
+    delete s.notes;
+    if (!Array.isArray(s.journal)) return;
+    const copied = /^(Copied notes at |Note left on the public board\.)/;
+    const discovery = / · (Signs of a recent stay|Left behind) · Journal updated$/;
+    s.journal = s.journal.filter((entry) => !copied.test(entry?.text) && !discovery.test(entry?.text));
   }
   provision() {
     const s = this.s;
@@ -110,7 +118,19 @@ class Journey {
     const s = this.s;
     if (!old && !worldOnly) this.provision();
     if (old) {
+      Journey.clearLegacyNotes(s);
+      HistoryBook.migrate(s);
+      // A dropped pile can cover a defunct sign in an older save. Keep
+      // every item on top and remove the obsolete fixture underneath it.
+      const restore = (f) => {
+        if (!f) return null;
+        if (f.under) f.under = restore(f.under);
+        if (f.k === 'sign' || f.action === 'wayfinding' || f.action === 'log') return f.under || null;
+        if (f.k === 'grave') f.k = 'post';
+        return f;
+      };
       for (const k in s.changes) {
+        s.changes[k] = restore(s.changes[k]);
         if (s.changes[k]) this.world.objects[k] = s.changes[k];
         else delete this.world.objects[k];
       }
@@ -1690,14 +1710,6 @@ class Journey {
     return true;
   }
 
-  record(p) {
-    const f = this.get(p);
-    if (!this.s.notes.includes(f.s)) {
-      this.s.notes.push(f.s);
-      this.advance(12);
-      this.log('Copied notes at ' + Tales.sites[f.s][0] + '.', 'discovery');
-    }
-  }
   deliveryWait(f) {
     return Math.max(0, f.opened + 4320 - this.s.t);
   }

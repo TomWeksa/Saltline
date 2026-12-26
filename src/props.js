@@ -1025,28 +1025,6 @@ const Props = (() => {
         halo(16, 13, 22 + (v % 3), '#ff8b2266');
         break;
       }
-      case 'sign': {
-        shade(4, 17, 24, 7, 29);
-        post(5, -4, 28, pine);
-        post(22, -4, 28, pine);
-        box(2, -6, 28, 20, 3, wood);
-        r(4, -2, 24, 14, pine[0]);
-        planks(5, -1, 22, 12, wood);
-        for (const [x, y, w, h] of [
-          [6, 0, 8, 8],
-          [18, 1, 8, 9],
-          [12, 3, 7, 8],
-        ]) {
-          r(x + 1, y + 1, w, h, oak[0]);
-          r(x, y, w, h, salt[3]);
-          r(x + 1, y + 1, w - 2, 1, v === 0 ? red[2] : iron[2]);
-          for (let i = 3; i < h - 1; i += 2) r(x + 1, y + i, w - 2 - rand(3), 1, salt[1]);
-          dot(x + 2, y, red[1]);
-        }
-        box(1, -9, 30, 7, 4, sea);
-        chips(3, -8, 25, 3, 4);
-        break;
-      }
       case 'buoy': {
         shade(6, 14, 20, 10, 24);
         for (let i = 0; i < 2; i++) {
@@ -1242,22 +1220,6 @@ const Props = (() => {
         r(3, -31, 7, 2, amber);
         r(4, -31, 4, 1, paper);
         halo(6, -30, 18, '#ffdb6166');
-        break;
-      }
-      case 'grave': {
-        shade(5, 11, 22, 13, 21);
-        box(5, 14, 22, 10, 6, iron);
-        box(8, 1, 16, 19, 4, iron);
-        oval(8, -3, 16, 10, iron[0]);
-        oval(9, -2, 14, 8, iron[3]);
-        oval(9, 0, 14, 8, iron[2]);
-        r(15, 1, 2, 8, iron[0]);
-        r(13, 3, 6, 2, iron[0]);
-        vents(11, 11, 10, 2, iron);
-        chips(6, 17, 18, 5, 6, moss);
-        r(20, 16, 4, 3, moss[2]);
-        dot(20, 15, paper);
-        dot(23, 14, paper);
         break;
       }
       case 'bollard': {

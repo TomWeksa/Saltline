@@ -51,8 +51,6 @@ const TileInspector = (() => {
       const local = Landmarks.info(f.place);
       return datum(local.role, local.person) + datum('Counter', Landmarks.hours(f.place));
     }
-    if (f.action === 'wayfinding') return datum('Road sign', 'Read nearby for bearings');
-    if (f.action === 'log') return datum('Notebook', S.notes.includes(f.s) ? 'Copied' : 'Unread');
     if (f.items?.length || f.action === 'store' || f.pool) {
       if (f.shipment && !f.opened)
         return (

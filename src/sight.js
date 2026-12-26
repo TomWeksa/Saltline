@@ -54,7 +54,7 @@ Object.assign(Journey.prototype, {
         }
       }
     }
-    this._sight = { p: -1, r: -1, mask: seen, tiles: [], revision: 0 };
+    this._sight = { p: -1, r: -1, mask: seen, revision: 0 };
   },
   sight() {
     return this._sight;
@@ -91,6 +91,7 @@ Object.assign(Journey.prototype, {
     return site != null && (this.s.stationDirectory || this.radio()?.battery > 0) ? site : null;
   },
   known(p) {
+    if (!Number.isInteger(p) || p < 0 || p >= this.world.ground.length) return false;
     return (
       !!this.seen[p] ||
       this.stationBearing(p) != null ||
@@ -115,36 +116,26 @@ Object.assign(Journey.prototype, {
     if (lot && !s.entered[lot.key]) {
       s.entered[lot.key] = true;
       Landmarks.visit(this, lot);
-      if (lot.phase && s.steps)
-        this.emit(
-          'discovery',
-          lot.label +
-            ' · ' +
-            (lot.phase === 'refuge' ? 'Signs of a recent stay' : lot.owner || 'Left behind') +
-            ' · Journal updated'
-        );
+      if (lot.phase && s.steps) this.emit('discovery', lot.label + ' · ' + (lot.owner || 'Unoccupied'));
       for (const q of lot.tiles) {
         seen[q] = 1;
         this.hiddenIndoor[q] = 0;
       }
       changed = true;
     }
-    const tiles = [],
-      cx = x(p),
+    const cx = x(p),
       cy = y(p);
     for (let j = Math.max(cy - r, 0); j <= Math.min(cy + r, H - 1); j++) {
       for (let i = Math.max(cx - r, 0); i <= Math.min(cx + r, W - 1); i++) {
         const q = id(i, j);
         if ((i - cx) ** 2 + (j - cy) ** 2 > r * r || this.hiddenIndoor[q]) continue;
-        tiles.push(q);
         if (!seen[q]) {
           seen[q] = 1;
           changed = true;
         }
       }
     }
-    // Keep local samples for the camera item, separately from world visibility.
-    this._sight = { p, r, tiles, mask: seen, revision: previous.revision + Number(changed) };
+    this._sight = { p, r, mask: seen, revision: previous.revision + Number(changed) };
     return seen;
   },
 });

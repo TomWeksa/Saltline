@@ -6,15 +6,20 @@
   const { W, id, x, y, neighbours, range, danger } = Coast;
   const reload = (g) => new Journey(g.s.seed, JSON.parse(JSON.stringify(g.snapshot())));
   const point = (lot) => id(lot.X + Math.floor(lot.width / 2), lot.Y + Math.floor(lot.height / 2));
-  const trace = (g, lot) => ShoreStories.trace(g.s.seed, lot.key, lot.kind, lot.phase);
 
   function geography(g) {
     const w = g.world;
     assert.equal(w.version, 3);
+    assert.equal(w.marks.filter(Number.isInteger).length, 7);
+    for (const f of Object.values(w.objects))
+      assert(f.k && f.k !== 'sign' && f.action !== 'log' && f.action !== 'wayfinding');
     assert.equal(danger(w, w.start), 0);
     for (let z = 0; z < 7; z++) {
       const [mill, homes, quay, flats] = w.home.slice(z * 4, z * 4 + 4);
       assert(y(mill) < y(homes) && y(homes) < y(quay) && y(quay) < y(flats), 'District order ' + z);
+      const market = w.marks[z * 4 + 2];
+      assert.equal(g.get(market)?.action, 'trade');
+      assert.equal(g.get(market).s, z * 4 + 2);
       const uses = [mill, homes, quay, flats].map((p) => Districts.district(w, p));
       assert.deepEqual(uses, ['Industrial', 'Residential', 'Quayside', 'Salt marsh']);
       const buildings = Array.from({ length: 16 }, (_, i) => w.lots[z * 16 + i]);
@@ -104,9 +109,10 @@
       assert.equal(!!locker.lock, outpost.n % 3 !== 0, where);
       assert(locker.bonus.includes(Districts.outpost(outpost.n).specialty), where);
     }
-    const story = trace(g, lot);
-    for (const part of [story.before, story.after]) assert(typeof part === 'string' && part.trim(), where);
-    assert.notEqual(story.before, story.after, where);
+    assert(!Object.hasOwn(lot, 'notebook'), where);
+    const cabinet = g.supplyCabinets.get(lot.key);
+    if (lot.owner) assert.equal(cabinet, undefined, where);
+    else assert(lot.tiles.includes(cabinet) && g.get(cabinet).pool && !g.get(cabinet).renew, where);
   }
 
   function wildlife(g) {
@@ -177,7 +183,7 @@
       g.s.p = site.p;
       g.reveal();
       assert(g.search(p));
-      const loot = f.items.filter((o) => o.resident == null);
+      const loot = f.items.filter((o) => !o.cabinetStock);
       assert.equal(loot.length, ordinary + extra, 'Wrong reserve at tier ' + tier);
       const expected = Coast.rand(Coast.hash(g.s.seed ^ p ^ 0x8335));
       for (const o of loot.slice(ordinary)) assert.equal(o.i, Districts.windfall(site.code, expected));
@@ -209,12 +215,11 @@
     assert.deepEqual(saved.s.beasts, g.s.beasts);
     assert.deepEqual(layouts(saved), rooms);
     assert.deepEqual(saved.world.landUse, g.world.landUse);
-    for (const lot of Object.values(g.world.lots))
-      assert.deepEqual(trace(saved, saved.world.lots[lot.key]), trace(g, lot));
+    assert.deepEqual(saved.supplyCabinets, g.supplyCabinets);
     saved.s.beasts = [];
     reserves(saved, bands);
     if (seed === 3) delivery(saved);
-    console.log('ok · districts, rooms, evidence and roaming on seed ' + seed);
+    console.log('ok · districts, rooms, cabinet stock and roaming on seed ' + seed);
   }
   assert.equal(arrangements.size, 3);
   assert.deepEqual([...bands].sort(), [0, 1, 2]);

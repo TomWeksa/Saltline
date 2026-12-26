@@ -1,7 +1,7 @@
 'use strict';
 
 // The generated sites hold positions, never the changing state of a shift.
-// Repairs, stores and notices belong to the world. Trust and directions
+// Repairs and stores belong to the world. Trust and directions
 // belong to the traveller, including on the playerless host.
 const Landmarks = (() => {
   const people = {
@@ -11,9 +11,8 @@ const Landmarks = (() => {
       role: 'Cook',
       hours: [6, 22],
       icon: 'stew',
-      hello:
-        'If you see a mug upside down, that seat’s taken. Half the drivers never turn up, but I keep their places.',
-      familiar: 'I kept you the end seat. Best view of the road and the stove’s right under your feet.',
+      hello: 'Pick a seat by the stove. Bring me a tin of fish and I’ll make you some chowder.',
+      familiar: 'End seat’s yours. Best view of the road and the stove’s right under your feet.',
     },
     net: {
       name: 'Byte Back',
@@ -21,8 +20,8 @@ const Landmarks = (() => {
       role: 'Network keeper',
       hours: [9, 21],
       icon: 'laptop',
-      hello: 'Used to charge by the hour. All anyone wants now is five minutes with the old road survey.',
-      familiar: 'I’ve left your terminal on. Something came through the dead line again last night.',
+      hello: 'Need directions? Terminal three has the road survey. Bring a phone or a laptop.',
+      familiar: 'Your terminal’s on. Try the uplink while the repeater’s running.',
     },
     mill: {
       name: 'Rookery Timber',
@@ -61,7 +60,7 @@ const Landmarks = (() => {
       hours: null,
       icon: 'compass',
       hello: 'You can see the sea from up here on a clear morning. I haven’t had one of those in a while.',
-      familiar: 'I’ve marked the way back on the board. Come in and get warm before you set out.',
+      familiar: 'Come in and get warm. I can show you the route back down to the hospital.',
     },
   };
   const ids = Object.keys(people);
@@ -187,6 +186,7 @@ const Landmarks = (() => {
     const s = g.s;
     s.places ??= {};
     s.contacts ??= {};
+    if (s.places.net) delete s.places.net.notes;
     if (!g.world.services) return;
     for (const id of ids) {
       const roll = Coast.hash(s.seed ^ g.world.services[id].p);
@@ -194,7 +194,6 @@ const Landmarks = (() => {
       // The hall can be intact, short of a fuse, or wholly stripped.
       // A different repair is needed first on different journeys.
       if (state.condition == null) state.condition = roll % 3;
-      if (id === 'net') state.notes ??= [];
     }
   }
   const contact = (g, id) => g.s.contacts?.[id] || {};
@@ -374,16 +373,7 @@ const Landmarks = (() => {
   }
   const staffOnly = 'Come back during opening hours.';
   const closed = 'Restore the equipment first.';
-  const messageOnly = new Set([
-    'post',
-    'routes',
-    'report',
-    'gift',
-    'download',
-    'listen',
-    'meet',
-    'addressNote',
-  ]);
+  const messageOnly = new Set(['routes', 'report', 'gift', 'download', 'listen', 'meet', 'addressNote']);
   function animated(key) {
     return !messageOnly.has(key);
   }
@@ -539,7 +529,7 @@ const Landmarks = (() => {
     if (id === 'net') {
       if (active) {
         fact('Local network', 'Mesh relay · 145 tiles');
-        fact('Archive', mine.downloaded ? 'Saved to the chart' : 'Available at terminal 3');
+        fact('Road survey', mine.downloaded ? 'Saved to the chart' : 'Available at terminal 3');
       }
       add(
         'download',
@@ -555,7 +545,7 @@ const Landmarks = (() => {
           return 'Six bearings saved on your chart. Look under Landmarks.';
         },
         done || (!g.terminal() ? 'Pair a phone or laptop.' : mine.downloaded ? 'Survey already copied.' : ''),
-        'Archive',
+        'Terminal',
         false
       );
       add(
@@ -578,26 +568,26 @@ const Landmarks = (() => {
       add(
         'listen',
         'Check the failed uplink',
-        'Read the most recent packet cached on the server.',
+        'Check the latest harbour readings.',
         {},
         1,
         'wireless',
         null,
         () => {
           s.contacts.net.heard = g.day;
-          return 'Recovered a packet from the old line.';
+          return 'Harbour readings received.';
         },
         done || (mine.heard === g.day ? 'No newer traffic.' : ''),
-        'Archive',
+        'Terminal',
         false
       );
       if (mine.heard)
         fact(
-          'Cached packet',
+          'Harbour readings',
           [
-            'REYKJAVÍK · Harbour empty again. Tide clock still says high.',
+            'REYKJAVÍK · High tide. Visibility low in the harbour.',
             'KOBE · All cranes facing inland. No power on the quay.',
-            'CAPE TOWN · Same three tones at every tide gauge. Can anyone confirm?',
+            'CAPE TOWN · Tide gauges offline. West pier on battery power.',
           ][(mine.heard + s.seed) % 3]
         );
     }
@@ -918,27 +908,6 @@ const Landmarks = (() => {
         false
       );
     } else fact('Received', specials[id][0]);
-    const board = id === 'diner' || (id === 'net' && active);
-    if (board)
-      add(
-        'post',
-        'Leave a note',
-        'Public at The Last Turn and the restored internet café.',
-        {},
-        0,
-        'postcard',
-        null,
-        (copy, author) => {
-          const notes = s.places.net.notes;
-          notes.unshift({ copy, author, t: s.t });
-          notes.splice(20);
-          return 'Note left on the public board.';
-        },
-        '',
-        'Public board',
-        false
-      );
-    const notes = board ? s.places.net.notes.map(({ copy, author, t }) => ({ text: copy, author, t })) : null;
     const person = people[id];
     const status = active
       ? {
@@ -973,7 +942,6 @@ const Landmarks = (() => {
       status,
       trust: familiar,
       facts,
-      notes,
       actions,
     };
   }
@@ -987,7 +955,7 @@ const Landmarks = (() => {
     }));
     return result;
   }
-  function perform(g, c, context) {
+  function perform(g, c) {
     if (c.key === 'addressNote') return annotate(g, c.id, c.value);
     const id = access(g, c.p);
     if (!id || g.s.line) return g.fail('Step up to the counter first.');
@@ -995,9 +963,6 @@ const Landmarks = (() => {
     const a = options(g, c.p, id).actions.find((o) => o.key === c.key);
     if (!a || a.version !== c.version) return g.fail('The offer has changed. Check the counter again.');
     if (a.block) return g.fail(a.block);
-    const value = typeof c.value === 'string' ? c.value.replace(/\s+/g, ' ').trim() : '';
-    if (c.key === 'post' && (!value || value.length > 100 || /[\u0000-\u001f\u007f]/.test(value)))
-      return g.fail('Write a short public note first.');
     if (
       a.items.length &&
       (!Array.isArray(c.parts) ||
@@ -1008,11 +973,10 @@ const Landmarks = (() => {
     const mine = (g.s.contacts[id] ??= {});
     if (present(g, id)) meet(g, id);
     for (const item of a.items) g.remove(item);
-    const result = a.run(value, context?.sender?.name || 'Mae');
+    const result = a.run();
     const earned = a.credit && trust(g, id) < 3;
     if (earned) mine.trust = trust(g, id) + 1;
     g.s.places[id].rev++;
-    if (c.key === 'post') g.s.places[id === 'diner' ? 'net' : 'diner'].rev++;
     if (a.minutes) g.advance(a.minutes);
     g.log(result + (earned ? ' · Trust ' + mine.trust + '/3' : ''), a.kind ? 'craft' : 'discovery');
     return true;

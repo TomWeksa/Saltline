@@ -70,8 +70,8 @@
     release();
     install(new Journey(3, null, undefined, version));
     const lot = g.world.lots[9];
-    const cupboard = g.households.get(lot.key).cabinet;
-    const other = g.households.get(g.households.get(lot.key).friend).cabinet;
+    const cupboard = g.supplyCabinets.get(lot.key);
+    const other = [...g.supplyCabinets.values()].find((q) => !g.visible(q) && q !== cupboard);
     assert(cupboard && other);
     go(g.world.start);
     // Simulate a save predating the shore, archival and restoration systems.
@@ -113,7 +113,7 @@
         .filter((f) => f.heirloom)
         .map((f) => f.heirloom)
         .sort(),
-      ['door', 'piano']
+      ['piano']
     );
     const directory = g.world.marks.filter((_, idx) => idx % 4 === 2);
     const seen = new Uint8Array(g.seen);
@@ -142,36 +142,49 @@
       () => upgrade(v)
     );
 
-  test('Matching household photographs survive opening the two cabinets on opposite sides of a save', () => {
-    const who = [...g.households.values()].find(
-      (w) =>
-        w.cabinet &&
-        g.get(w.cabinet)?.pool &&
-        !g.get(w.cabinet).opened &&
-        !g.get(w.cabinet).lock &&
-        g.households.get(w.friend)?.cabinet &&
-        !g.get(g.households.get(w.friend).cabinet).lock &&
-        !g.get(g.households.get(w.friend).cabinet).opened
+  test('Cabinet stock has a place of origin and survives migration without rerolling', () => {
+    const [key, p] = [...g.supplyCabinets].find(([, at]) => {
+      const f = g.get(at);
+      return (
+        !f.lock && !f.opened && neighbours(at).some((q) => g.pass(q, false) && g.lotAt(q) === g.lotAt(at))
+      );
+    });
+    go(neighbours(p).find((q) => g.pass(q, false) && g.lotAt(q) === g.lotAt(p)));
+    assert(g.search(p));
+    const original = g.get(p).items;
+    const extra = original.find((o) => o.cabinetStock && o.i !== 'cutkey');
+    assert(extra && extra.h === g.world.lots[key].label && !('resident' in extra));
+    const ids = original.map((o) => o.n);
+    const state = save();
+    const items = state.changes[p].items;
+    const old = items.find((o) => o.n === extra.n);
+    delete old.cabinetStock;
+    Object.assign(old, { resident: key, marking: 'Test owner', h: 'Test owner · ' + extra.h });
+    const relic = (i) => ({ n: ++state.serial, i, d: 100, copy: 'Generated text' });
+    const card = { ...relic('postcard'), personal: caption };
+    const image = relic('print');
+    items.push(image, relic('negative'));
+    state.bag.push(card, relic('blankfilm'), relic('boxcamera'));
+    state.archive.clippings = [clone(card), clone(image)];
+    state.archive.filed = [image.n];
+    state.houseBook.push(clone(image));
+    const serial = state.serial;
+    reload(state);
+    assert.equal(g.s.serial, serial);
+    const kept = g.get(p).items.find((o) => o.n === extra.n);
+    assert.equal(kept.h, extra.h);
+    assert(kept.cabinetStock && !kept.resident && !kept.marking);
+    assert(!g.s.archive.clippings && !g.s.archive.filed);
+    assert(!g.s.houseBook.some((o) => o.n === image.n));
+    assert(g.s.bag.every((o) => Stock.defs[o.i]));
+    assert(g.search(p));
+    assert.deepEqual(
+      g.get(p).items.map((o) => o.n),
+      ids
     );
-    const peer = g.households.get(who.friend);
-    assert.equal(g.households.get(peer.friend), who);
-    const find = (at) => {
-      beside(at);
-      assert(g.search(at));
-      const print = g.get(at).items.find((o) => o.i === 'print');
-      assert(print);
-      return print;
-    };
-    const first = find(who.cabinet);
-    assert(!g.visible(peer.cabinet));
     reload();
-    const second = find(peer.cabinet);
-    assert.equal(first.copy, second.copy);
-    assert.equal(first.plate, second.plate);
-    assert.notEqual(first.n, second.n);
-    assert(!/\b19[0-9]{2}\b/.test(first.copy));
-    assert(g.visible(who.cabinet));
-    assert.equal(g.get(who.cabinet).items.find((o) => o.n === first.n).plate, first.plate);
+    assert.equal(g.s.archive.notes.filter((entry) => entry.copy === caption).length, 1);
+    assert(!g.s.archive.notes.some((entry) => entry.copy === card.copy));
   });
 
   test('A shortwave broadcast survives a reload, station closure and independent mesh activity', () => {
@@ -308,14 +321,14 @@
     assert(!CoastLife.hasGauge(g));
     CoastLife.handle('coastFit', q, 'buoyreader');
     assert(CoastLife.hasGauge(g));
-    go(g.world.marks[0]);
+    go(g.world.home[0]);
     assert(!CoastLife.hasGauge(g));
     const radio = gear('radio');
     assert(CoastLife.hasGauge(g));
     go(g.world.marks[6]);
     assert(!CoastLife.hasGauge(g));
     radio.battery = 0;
-    go(g.world.marks[0]);
+    go(g.world.home[0]);
     assert(!CoastLife.hasGauge(g));
     go(q);
     CoastLife.handle('coastTake', q);
@@ -372,16 +385,10 @@
     }
   });
 
-  test('Heirlooms provide distinct keepsakes and all three stages of piano restoration survive reloading', () => {
+  test('All three stages of piano restoration survive reloading', () => {
     clearPack();
-    const heir = (key) => +Object.entries(g.world.objects).find(([, f]) => f?.heirloom === key)[0];
-    const door = heir('door'),
-      p = heir('piano');
-    beside(door);
-    HistoryBook.handle('archiveRub', door);
+    const p = +Object.entries(g.world.objects).find(([, f]) => f?.heirloom === 'piano')[0];
     beside(p);
-    HistoryBook.handle('archivePanel', p);
-    assert.equal(new Set(g.s.bag.filter((o) => o.i === 'postcard').map((o) => o.copy)).size, 2);
     for (const supplies of [
       { wood: 2, cloth: 1 },
       { wire: 3, parts: 1 },
@@ -391,7 +398,6 @@
       HistoryBook.handle('piano', p);
     }
     reload();
-    assert(g.get(door).examined && g.get(p).examined);
     assert.equal(g.get(p).tuned, 3);
     const before = g.s.t;
     HistoryBook.handle('piano', p);
@@ -401,44 +407,6 @@
   const hour = (h) => {
     g.s.t = 1440 * (Math.floor(g.s.t / 1440) + 1) + 60 * h;
   };
-  test('Film can only be developed indoors at night while dry and unprotected, preserving exposure metadata', () => {
-    clearPack();
-    hour(12);
-    go(g.world.start);
-    const camera = gear('boxcamera');
-    gear('blankfilm');
-    HistoryBook.handle('expose', camera.n);
-    const film = g.s.bag.find((o) => o.i === 'negative');
-    assert.equal(film.shot.p, g.world.start);
-    assert(!film.shot.night);
-    const shot = clone(film.shot);
-    stock({ toolkit: 1, charcoal: 1, water: 1 });
-    const tiles = Object.values(g.world.lots)
-      .flatMap((l) => l.tiles)
-      .filter((p) => g.pass(p, false));
-    const room = tiles.find((p) => g.world.roofs[p] != null);
-    const leak = tiles.find((p) => g.roofGap(p));
-    const tryFilm = () => {
-      HistoryBook.handle('film', film.n);
-      assert(g.item(film.n));
-    };
-    go(room);
-    tryFilm();
-    hour(22);
-    go(leak);
-    tryFilm();
-    go(room);
-    film.protected = true;
-    tryFilm();
-    film.protected = false;
-    HistoryBook.handle('film', film.n);
-    assert(!g.item(film.n));
-    const print = g.s.bag.find((o) => o.i === 'print');
-    assert.deepEqual(print.shot, shot);
-    assert.equal(print.plate, film.plate);
-    assert.equal(print.from, 'Film #' + film.n);
-  });
-
   test('Displayed lantern carries its longer runtime and switches off without wasting the rest', () => {
     clearPack();
     go(g.world.start);

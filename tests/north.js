@@ -201,7 +201,7 @@
       const [item, ...traits] = a.shipment.split(' ');
       assert(Stock.defs[item] && traits.every((t) => Traits.pools[item].includes(t)), where);
       assert.equal(traits.length, n >= 14 ? 2 : 1);
-      assert.equal(g.get(a.p - 2 + 2 * W).action, 'wayfinding');
+      assert.notEqual(g.get(a.p - 2 + 2 * W)?.k, 'sign');
       assert(Coast.danger(w, a.p) >= (a.band === 2 ? 6 : a.band + 3), where);
       assert((n < 14 ? main : roads).has(a.p), 'No road to ' + where);
       assert(a.buildings.length >= 3 && a.buildings.length <= 4, where);

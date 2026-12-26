@@ -52,7 +52,7 @@ function execute(g, c, context) {
   if (s.line && op !== 'reel') return g.fail('Bring in the line first.');
   switch (op) {
     case 'service':
-      return Landmarks.perform(g, c, context);
+      return Landmarks.perform(g, c);
     case 'restore':
       return restore(g, c, context);
     case 'coast':
@@ -108,7 +108,6 @@ function execute(g, c, context) {
     case 'deal':
       return Number.isInteger(n) && n >= 0 && n < 7 && Number.isInteger(c.offer) && g.barter(n, c.offer);
     case 'open':
-    case 'record':
     case 'recover':
     case 'haul':
     case 'salvage':
@@ -140,10 +139,6 @@ function execute(g, c, context) {
       }
       if (f.pool || ['pile', 'corpse', 'bag'].includes(f.k)) return g.search(p);
       return g.harvest(p);
-    case 'record':
-      if (f.action !== 'log') return false;
-      g.record(p);
-      return true;
     case 'recover':
       return !!f.cargo && g.recoverCart(p);
     case 'haul':
@@ -187,8 +182,7 @@ execute.animated = (c) => {
     return ['rstFix', 'rstGlass', 'rstWire', 'rstStrip', 'rstHull', 'rstFill', 'swInstall'].includes(
       c.action
     );
-  if (c.op === 'coast')
-    return ['coastOpen', 'coastComb', 'coastFit', 'powerQuay', 'film', 'piano'].includes(c.task);
+  if (c.op === 'coast') return ['coastOpen', 'coastComb', 'coastFit', 'powerQuay', 'piano'].includes(c.task);
   if (c.op !== 'work') return ['hmheat', 'hmbrew'].includes(c.op);
   if (c.task === 'base') return !['claim', 'stoke'].includes(c.key);
   if (c.task === 'room') return ['curtain', 'rug', 'screen', 'quilt', 'pendant'].includes(c.key);

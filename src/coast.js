@@ -114,7 +114,6 @@ const Coast = (() => {
     logs: 'Stacked logs',
     relay: 'Mesh repeater',
     fire: 'Fire pit',
-    sign: 'Field notes',
     buoy: 'Mooring',
     tree: 'Maritime pine',
     tent: 'Trail tent',
@@ -461,6 +460,16 @@ const Coast = (() => {
       objects[p] = { k, ...extra };
       mask[p] = k === 'tree' || k === 'bush' || k === 'rock' ? brush : solid;
     }
+    // Keep the same clearances when rebuilding a seed. During generation
+    // these small gaps divert roads, clutter and spills as before. Nothing
+    // occupies them once the final terrain and buildings have settled.
+    const gaps = [],
+      clearance = {};
+    function reserve(p) {
+      mask[p] = solid;
+      objects[p] = clearance;
+      gaps.push(p);
+    }
     function roof(p, key) {
       roofs[p] = key;
       mask[p] = cover;
@@ -574,7 +583,7 @@ const Coast = (() => {
         }
       }
       // Different sizes, doorways and footprints leave pockets of woodland and alleys.
-      let record = s % 4 === 2 ? -1 : int(4);
+      const openCorner = s % 4 === 2 ? -1 : int(4);
       for (let b = 0; b < 4; b++) {
         const dx = modern ? Math.sign(block[b].X - x(c)) : b % 2 ? 1 : -1,
           dy = modern ? Math.sign(block[b].Y - y(c)) : b > 1 ? 1 : -1;
@@ -628,7 +637,7 @@ const Coast = (() => {
             Blueprints.furnish({ lot, key, put, ground, trim, seed });
             continue;
           }
-          const marker = Interiors.furnish({
+          Interiors.furnish({
             lot,
             key,
             put,
@@ -636,10 +645,9 @@ const Coast = (() => {
             trim,
             seed,
             tier: tierAt(c),
-            notebook: lot.notebook,
+            reserve,
             bonus: b === 0 ? priority[z] : '',
           });
-          if (marker != null) marks[s] = marker;
           continue;
         }
         const positions = [
@@ -660,10 +668,8 @@ const Coast = (() => {
           if (s === 2 && b === 3 && t === 1) bonus = 'file handle';
           put(positions[t], k, { pool, lock, bonus });
         }
-        if (record === b) {
-          marks[s] = positions[3];
-          put(marks[s], 'sign', { action: 'log', s });
-        } else if (b === 0 || b === 3)
+        if (openCorner === b) reserve(positions[3]);
+        else if (b === 0 || b === 3)
           put(positions[3], b === 0 ? 'bed' : 'stove', { action: b === 0 ? 'bed' : 'fire' });
         else put(positions[3], pick(decor.split(' ')), { decor: true });
         put(id(X + 2, Y + 1), pick(decor.split(' ')), { decor: true });
@@ -722,9 +728,7 @@ const Coast = (() => {
           }
         put(c + 3 + 3 * W, 'dinghy', { pool: 'boat', bonus: 'sheet kelp' });
       }
-      if (north && (row === 0 || row === 2)) {
-        put(c + 1 + W, 'sign', { action: 'wayfinding', column: z, band: row === 2 ? -2 : -1 });
-      }
+      if (north && (row === 0 || row === 2)) reserve(c + 1 + W);
       if (modern) {
         home.push(c);
         continue;
@@ -767,7 +771,7 @@ const Coast = (() => {
               'pallet',
               'bollard',
               'pipe',
-              'grave',
+              'post',
               'fence',
               'anchor',
               'wheel',
@@ -970,7 +974,7 @@ const Coast = (() => {
     }
 
     if (plan) {
-      if (north) North.build(north, { seed, ground, trim, lots, style, roof, put, pave });
+      if (north) North.build(north, { seed, ground, trim, lots, style, roof, put, pave, reserve });
       buildRoads(seed, home, remote, ground, mask, roadLines, lane, north?.landmarks);
       if (north) North.finish(north, { seed, ground, trim, objects, roofs, roadLines, put });
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) ground[spawn + i + j * W] = 'd';
@@ -1087,6 +1091,7 @@ const Coast = (() => {
     };
     if (north?.services) world.services = north.services;
     if (modern) Districts.settle(world, seed, put);
+    for (const p of gaps) if (objects[p] === clearance) delete objects[p];
     return world;
   }
   return {

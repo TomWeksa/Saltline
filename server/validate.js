@@ -99,7 +99,6 @@ function validate(value) {
         record(p.restorations) &&
         Array.isArray(p.messages) &&
         Array.isArray(p.journal) &&
-        Array.isArray(p.notes) &&
         typeof p.seen === 'string' &&
         ['hp', 'hunger', 'water', 'energy', 'heat'].every((key) => Number.isFinite(p[key])),
       'Incomplete survivor record.'

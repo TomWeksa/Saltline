@@ -29,6 +29,16 @@ const Airwaves = (() => {
     { i: 'reelTape', req: { rubber: 1, wire: 1, tape: 1 }, time: 9, at: 'Bench', n: 2 }
   );
   const aerialReq = { wire: 3, pipe: 1, cable: 1 };
+  const shoreWatch = [
+    'Post going out from Ropewalk. The old roadster is still there if anyone has a chain to spare.',
+    'Last bag down to the quay at dusk. Deliveries beyond the causeway depend on the tide.',
+    'Home Quay market open. Bring dry supplies to trade.',
+  ];
+  const sunday = [
+    'The chapel singers crowd round a single microphone. A chair scrapes. The applause goes on for ages.',
+    '“Keep the channel clear for the harbour forecast.” The wind rattles the aerial.',
+    '“Today’s winner of the longest onion is Sid Coates, East Pier. Forty inches, tip to root.”',
+  ];
   const stations = [
     {
       khz: 5290,
@@ -37,12 +47,7 @@ const Airwaves = (() => {
       schedule: 'First light to dusk',
       notes: [261, 329, 261],
       open: (g) => !g.night,
-      copy: (g) =>
-        [
-          'Post going out from Ropewalk. The old roadster is still there if anyone has a chain to spare.',
-          'Last bag down to the quay at dusk. Deliveries beyond the causeway depend on the tide.',
-          'Two letters returned to sender. One marked “house with blue windows”. Anyone know it?',
-        ][g.day % 3],
+      copy: (g) => shoreWatch[g.day % 3],
     },
     {
       khz: 5740,
@@ -123,14 +128,20 @@ const Airwaves = (() => {
       schedule: 'Every seventh day, 18–23',
       notes: [294, 370, 440, 494, 440],
       open: (g) => g.day % 7 === 0 && g.hour >= 18 && g.hour < 23,
-      copy: (g) =>
-        [
-          'The chapel singers, recorded on a single microphone balanced on the harmonium. A chair scrapes. The applause goes on for ages.',
-          '“Our next listener wants to hear the old works hooter again. Arif, I’m afraid you sold it.” Laughter rises above the whine.',
-          '“Today’s winner of the longest onion is Sid Coates, East Pier. Longest letter too. We’ve time for the first two pages.”',
-        ][Math.floor(g.day / 7) % 3],
+      copy: (g) => sunday[Math.floor(g.day / 7) % 3],
     },
   ];
+  // Replace only superseded broadcasts on a stored tape or in a radio log.
+  function refreshRecording(entry) {
+    if (typeof entry?.copy !== 'string') return;
+    if (entry.khz === 5290 && entry.copy.startsWith('Two letters returned')) entry.copy = shoreWatch[2];
+    if (entry.khz === 7610) {
+      const index = ['The chapel singers,', '“Our next listener', '“Today’s winner'].findIndex((prefix) =>
+        entry.copy.startsWith(prefix)
+      );
+      if (index >= 0) entry.copy = sunday[index];
+    }
+  }
   // Shared worlds keep the same clock during actions.
   function duration(minutes) {
     return S.rules?.coop ? '' : ' · ' + minutes + ' min';
@@ -501,5 +512,5 @@ const Airwaves = (() => {
     }
     return true;
   }
-  return { button, handle, item, perform, present, receiver, aerialJob, duration };
+  return { button, handle, item, perform, present, receiver, aerialJob, duration, refreshRecording };
 })();

@@ -213,7 +213,7 @@ const Districts = (() => {
         [kinds[0], kinds[b]] = [kinds[b], kinds[0]];
       }
     }
-    const notebook =
+    const openWall =
       row === 2 ? -1 : row === 0 ? kinds.indexOf(z === 6 ? 'lab' : 'works') : row === 1 ? 2 : int(4);
     const shelter = row === 2 ? -1 : int(4);
     const frontage = 3 + int(3),
@@ -245,7 +245,7 @@ const Districts = (() => {
         label,
         colour: colour[kind],
         phase,
-        notebook: b === notebook ? s : null,
+        wallGap: b === openWall,
       };
       // Some streets follow a single continuous high street, others
       // run down the hill, leaving the far side open for allotments.

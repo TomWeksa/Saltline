@@ -56,7 +56,7 @@ const Interiors = (() => {
     11: ['crates:timber pallet', 'shelf:works', 'bin:dump tyre', 'stove'],
   };
 
-  function furnish({ lot, key, put, ground, trim, seed, tier, notebook, bonus, island }) {
+  function furnish({ lot, key, put, ground, trim, seed, tier, reserve, bonus, island }) {
     const { X, Y, width, height, kind, phase } = lot;
     const { id, W } = Coast;
     const cx = X + Math.floor(width / 2),
@@ -67,8 +67,6 @@ const Interiors = (() => {
     const rnd = Coast.rand(Coast.hash(seed ^ Math.imul(2197, key + 1)));
     const fixed = quay[key];
     const walls = [...(fixed || plan.walls)];
-    const hasBook = Number.isInteger(notebook) && notebook >= 0;
-    let mark;
 
     // A workshop can do duty as a dormitory. The rear machinery stays in
     // place, the public end takes a bunk, a relief box and a runner of rugs.
@@ -91,10 +89,7 @@ const Interiors = (() => {
     let lockPending = !remote && !fixed && phase !== 'working' && rnd() < 0.15 + tier * 0.055;
     function fixture(p, spec, bay) {
       const [k, pool] = spec.split(':');
-      if (k === 'sign') {
-        mark = p;
-        put(p, k, { action: 'log', s: notebook });
-      } else if (pool) {
+      if (pool) {
         const f = { pool };
         if (bonus) {
           f.bonus = bonus;
@@ -122,7 +117,7 @@ const Interiors = (() => {
     const north = !fixed && (remote ? rnd() < 0.5 : ground[id(cx, Y)] !== 'h');
     const west = !fixed && (remote ? rnd() < 0.5 : ground[id(X, cy)] !== 'h');
     // Leave both the relief chest and its bunk in even the smallest refuge.
-    const bookBay = phase === 'refuge' || ['clinic', 'lab', 'store'].includes(kind) ? 2 : 3;
+    const openBay = phase === 'refuge' || ['clinic', 'lab', 'store'].includes(kind) ? 2 : 3;
     for (let bay = 0; bay < 4; bay++) {
       const left = (bay % 2 === 0) !== west;
       const top = (bay === 0 || bay === 1) !== north;
@@ -135,12 +130,16 @@ const Interiors = (() => {
       // A straight run against one wall leaves every fitting an approach
       // from the open cross aisle, even in the shallowest two-tile bay.
       const run = walls[bay].split(' ');
-      if (hasBook && bay === bookBay) run.splice(1, 0, 'sign');
+      if (lot.wallGap && bay === openBay) run.splice(1, 0, null);
       const vertical = !fixed && !remote && h >= 2 && rnd() < 0.4;
       const span = vertical ? h : w;
       const start = fixed ? 0 : Math.floor(rnd() * (Math.max(0, span - run.length) + 1));
       const tile = (i, j) => (vertical ? at(j, start + i) : at(start + i, j));
-      for (let i = 0; i < Math.min(run.length, span); i++) fixture(tile(i, 0), run[i], bay);
+      for (let i = 0; i < Math.min(run.length, span); i++) {
+        const p = tile(i, 0);
+        if (run[i] == null) reserve(p);
+        else fixture(p, run[i], bay);
+      }
 
       // Furnish the larger bays in rows with a full walking lane between
       // them. Leave a further clear column beside the outpost strongbox.
@@ -168,7 +167,6 @@ const Interiors = (() => {
         else if (['boat', 'works', 'shed'].includes(kind) && bay === 0) trim[tile(0, 1)] = 'plank';
       }
     }
-    return mark;
   }
   return { furnish };
 })();

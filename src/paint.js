@@ -1384,7 +1384,7 @@ const Paint = (() => {
     if (a?.up) return g.fixtureName(a);
     if (a?.cargo) return 'Recover ' + g.fixtureName(a.cargo.object);
     if (a?.decor && Stock.fittings[a.k]) return g.fixtureName(a);
-    if (a?.action === 'store' || a?.action === 'wayfinding') return g.fixtureName(a);
+    if (a?.action === 'store') return g.fixtureName(a);
     if (a) return (Coast.names[a.k] || a.k) + (a.lock ? ' · Locked' : '');
   }
   function leakFloor(c, u, v, rainy, snow, daylight) {
@@ -2104,12 +2104,10 @@ const Paint = (() => {
             lights.push([u, v - (f.k === 'lamp' ? 41 : 9), lit]);
           if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
           if (interactive(f) && (!f.decor || hints || q === inspected)) {
-            const done =
-              (f.action === 'log' && s.notes.includes(f.s)) ||
-              (f.action === 'trade' && s.standing[f.s >> 2] > 0);
+            const done = f.action === 'trade' && s.standing[f.s >> 2] > 0;
             let col = done
               ? '#9edf77'
-              : f.action === 'trade' || f.action === 'log' || f.k === 'bag'
+              : f.action === 'trade' || f.k === 'bag'
                 ? '#ff8240'
                 : f.action
                   ? '#94ded4'
@@ -2122,14 +2120,12 @@ const Paint = (() => {
                 q === inspected ||
                 range(p, q) <= 1 ||
                 (f.first && !f.items) ||
-                f.action === 'log' ||
-                f.action === 'wayfinding' ||
                 f.action === 'trade' ||
                 f.action === 'service' ||
                 f.k === 'bag') &&
               (!['tree', 'rock'].includes(f.k) || hints || q === inspected)
             ) {
-              const big = f.lock || f.action === 'log' || f.action === 'trade' || (f.first && !f.items);
+              const big = f.lock || f.action === 'trade' || (f.first && !f.items);
               marks.push([
                 u + (f.k === 'service' ? 13 : 10),
                 v -
@@ -2472,18 +2468,8 @@ const Paint = (() => {
   // The chart can scale its cached terrain without enlarging every symbol.
   function atlasMarks(c, g, local, X, Y) {
     const s = g.s;
-    g.world.marks.forEach((p, i) => {
-      if (!g.known(p) && !s.notes.includes(i)) return;
-      const signal = i % 4 === 2,
-        done = signal ? false : s.notes.includes(i);
-      badge(
-        c,
-        X(p),
-        Y(p),
-        done ? '#83e5ba' : signal ? '#ff9348' : '#ffc76e',
-        local ? 4 : signal ? 10 : 7,
-        signal ? 'cross' : 'dot'
-      );
+    g.world.marks.forEach((p) => {
+      if (g.known(p)) badge(c, X(p), Y(p), '#ff9348', local ? 4 : 10, 'cross');
     });
     for (const a of g.world.remote) {
       if (g.known(a.p) || s.explored.includes(a.n))

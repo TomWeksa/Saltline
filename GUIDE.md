@@ -15,7 +15,7 @@ Time passes in menus. Propose a rest from **R** or the tent button. Everyone onl
 Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the shore almanac, household, restoration projects, broadcasts, collections and your own notes. All of these activities are optional. There is no deadline.
 
 - **Try a morning walk.** Press **O** to read the tide table. Visit marked pools, wrack, washed-up parcels and exposed wrecks on foot. Double-tap a target or use its nearby action. A high tide can put a site underwater again. Two low-water crossings lead from Bell Sands to Chapel Buoy and from Chain Bank to Anchor Spit. Check the time of the returning flood before setting off.
-- **Keep a favourite object.** Look inside a desk or suitcase for the previous occupant’s letters, photographs and equipment. Read a postcard to keep a copy in the scrapbook. Some households shared a negative. Use **Protect** on an object or a whole bag to exclude it from automatic recipe and trade selection. Add your own inscription. A box camera uses one roll of film. Develop it inside after dark, under a sound roof with a workbench or toolkit, clean water and charcoal.
+- **Keep a favourite object.** Open its details to add an inscription. Use **Protect** on a tool or a whole bag to exclude it from automatic recipe and trade selection. Use **Y → Field notes** to write on the chart.
 - **Make a home.** Claim an empty house with **L**, then open **Y → Household**. The two sides of the room respond to heat, draughts, curtains, wet clothes and open windows. Leave a wet jumper on a shelf to dry, put a storm lantern on a table or leave a mug out in the rain and boil the water. Displayed objects stay on their furniture when you drag it. The collection keeps a record even after you move them.
 - **Take up angling.** Press **F** or use **Fishing kit** on the toolbar. Bring a working rod and bait or a usable lure to fish at the water. Choose a float or weighted rig, dig for worms, compare records and revisit a big fish that slipped the hook. Craft a crab pot and select **Set crab pot**. Choose a highlighted water tile, bait the pot and return after high tide. Check the float and catch on the map, then interact with that pot to collect the catch or pick the pot up.
 - **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
@@ -77,7 +77,7 @@ Hold the left mouse button to inspect a tile. Release to hide the details. Doubl
 | L | Find a vacant building, claim it or work on your base |
 | G | Drag furniture or choose where to place it |
 | F | Check fishing kit, set a crab pot, cast or dig bait |
-| Y | Open the Life fieldbook, household, scrapbook and notes |
+| Y | Open the Life fieldbook, household and personal field notes |
 | O | Open the tide table, catches and wildlife records |
 | U | Check restoration projects and vehicle cargo |
 | V | Open the shore mesh or switch to shortwave |
@@ -348,21 +348,21 @@ Automatic selection uses ordinary stock first, then the pieces with the fewest s
 
 ## The road north
 
-Select **Worlds → New** in an empty slot. Read **Road sign** beside the Home Quay fire. The first board gives a compass bearing and a rough distance to the local works and the next major destination. It also lists a shipment worth looking for. Road signs leave unexplored terrain hidden.
+Follow the roads inland from Home Quay. Cross the works to reach the industrial belt, then head north for the Exclusion Zone and the Far North. Watch for junctions and check the map for your position.
 
 Beyond the quays, the Lowlands have hedgerows, pasture and furrows. The Midlands have high streets and old housing. Watch for railway goods sheds, field hospitals, mill yards and glasshouses as you travel through the Industrial Belt. Beyond the checkpoints of the Exclusion Zone, broad roads give way to tracks in the Far North. Cross-country travel is always possible. You can take a different route home.
 
-Each new seed places all 21 destinations. They change neighbours and approaches. At a central junction, read the sign for side roads, the way back and the **Freight manifest**. It names a building, a container and the material it originally held. Hold on the container to check the label. Pack lock picks, a service key or a wrecking bar for a locked store. Northern shipments can carry two useful qualities on one piece, such as a precise, clear lens. The supplies are physical objects. A friend may already have taken them.
+Each new seed places all 21 destinations. They change neighbours and approaches. Look for marked freight containers inside workshops and warehouses. Pack lock picks, a service key or a wrecking bar for a locked store. Northern shipments can carry two useful qualities on one piece, such as a precise, clear lens. The supplies are physical objects. A friend may already have taken them.
 
 Once you survey a central junction, open **Map** and select its star or use the landmark list to return to it. You still need to step inside each building to survey the interior. A remote bunk, a dry room and a local water source can make a good base for the next journey.
 
 ### Meet the people on the road
 
-The six residents live on coasts generated from version 5 onwards. Open an attended counter to meet its resident and add a page to **Journal → Address book**. Signposts and reports give you bearings. Each signed page has a portrait, opening hours, trust, the local order and space for a private note. In an older version 5 save, visit again to start the page. Earlier worlds keep their original layouts.
+The six residents live on coasts generated from version 5 onwards. Open an attended counter to meet its resident and add a page to **Journal → Address book**. Ask at the counter for local bearings. Each signed page has a portrait, opening hours, trust, the local order and space for a private note. In an older version 5 save, visit again to start the page. Earlier worlds keep their original layouts.
 
 | Stop | What to bring | What you can do there |
 | --- | --- | --- |
-| The Last Turn | Tinned sprats, sea nettles or a log | Nell serves chowder and strong tea to go. Get warm by the stove, ask where to find the mill, or leave a note for the next traveller. |
+| The Last Turn | Tinned sprats, sea nettles or a log | Nell serves chowder and strong tea to go. Get warm by the stove and ask where to find the mill. |
 | Byte Back | A phone or laptop | Restore Ivo’s server and standby power. Save all six bearings, charge a radio and check for traffic from overseas. The café also extends mesh coverage by acting as a repeater. |
 | Rookery Timber | A log, plus charcoal or resin | Help Ruth get the machinery running. Cut two planks, kiln dry one for a higher grade, or treat one for wet weather. |
 | St Aldwyn’s Hospital | Canvas, nettles and clean water | Saira can stop bleeding even in a blackout. Repair the ward to treat illness and make sterile dressings. Dry off before taking a bed. |
@@ -371,17 +371,17 @@ The six residents live on coasts generated from version 5 onwards. Open an atten
 
 **Take something with you.** Each counter accepts one delivery a day across the whole world. Check the daily trade in each contact’s page before you set off. For example, take a treated plank to Kit for a long-burning flare. You can keep it for the walk down or deliver it to Len for insulated cable. Saira can use the cable in the ward. You can join in at any point.
 
-**Look after the crew.** Repairs stay fixed for everyone. Meals, ward supplies and flares are shared and replenish daily. The public board at The Last Turn also appears at Byte Back when its network is working. Visitors can read the last 20 notes. Trust is personal. Earn three points at a counter and return while the resident is on duty to collect their gift once. A full pack leaves the item at your feet or on a neighbouring tile.
+**Look after the crew.** Repairs stay fixed for everyone. Meals, ward supplies and flares are shared and replenish daily. Each player keeps their own address book and field notes.
 
 **Pick your timber.** Hold over a tree to identify the wood. Pine is light, oak is strong, ash makes springy handles and birch gives straight boards. Cedar loses condition half as fast in the wet. A treated board takes a fifth of normal wet wear. Protect a piece in your inventory to keep it out of other recipes.
 
 ## Reading a settlement
 
-**Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the original trade. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.
+**Start at the water.** Look for net lofts beside the landings and timber sheds behind them. A striped awning marks a trader’s premises. The little enamel plates on the walls show the type of building. The boat, anvil and lightning bolt mark a net loft, workshop and electrical building.
 
 **Follow the old high street.** North of each market there are terraces, a clinic and an inn or shop. A flag marks the neighbourhood chest in the square. A delivery of water, food and a household supply becomes available three days after the last one if the box is empty. Anything you leave there stays put. You can haul the box away, which ends deliveries there.
 
-**Look for ochre cloth.** Someone has adapted the room as a shelter. Look for a bunk, rugs and supplies. Check the roof and doors yourself. An empty shelter can become a base. Press the book beside the minimap inside any building to compare what it was used for before the flood with the traces left since. **J → Coast** keeps those observations under the relevant district, including after a move or renovation.
+**Look for ochre cloth.** These rooms often have a bunk, rugs and supplies. Check the roof and doors yourself. An empty shelter can become a base. **Journal → Coast** links surveyed places and working markets to the map.
 
 **Head inland prepared.** Read the local risk beside the place name or select surveyed ground on the chart. With a powered mesh set and a phone or laptop, ask a harbour trader about **roads** for sightings near the works or **deliveries** for news of the neighbourhood chest. Hounds patrol roads. Hares and boar favour rough ground and scrub. Wildlife moves while you travel, work and rest. A clear return route can change by the time you reach it. At high risk, expect animals to hear you farther off and give chase for longer. Bring food, dressings and a quiet weapon. An inland boar can yield more meat and a hound more hide.
 

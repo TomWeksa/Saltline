@@ -230,24 +230,25 @@ function crew() {
   assert(Landmarks.online(host, 'net') && !Landmarks.posted(host, 'net'));
   assert(Landmarks.trust(guest, 'net') > 0 && !Landmarks.trust(host, 'net'));
   assert(!host.visible(host.world.services.net.p));
-  const stale = prepare(host, 'post');
-  const c = prepare(guest, 'post');
-  reject(guest, { ...c, value: '   ' });
-  reject(guest, { ...c, value: 'x'.repeat(101) });
-  const command = { ...c, value: '  Dry   boards at the mill. ', author: 'Someone else' };
-  assert(world.run('guest', (g) => execute(g, command, { sender: { name: 'Kit' } })));
-  assert.equal(menu(host).notes[0].text, 'Dry boards at the mill.');
-  assert.equal(menu(host).notes[0].author, 'Kit');
-  reject(host, { ...stale, value: 'Old page' });
-  assert.equal(menu(guest).notes.length, 1);
+  for (const g of [host, guest]) {
+    const panel = menu(g);
+    assert(!Object.hasOwn(panel, 'notes') && !panel.actions.some((a) => a.key === 'post'));
+    reject(g, { op: 'service', key: 'post', version: panel.actions[0].version, p: panel.p, value: 'Test' });
+  }
+  const privateNote = { op: 'service', key: 'addressNote', id: 'net', value: 'Bring a laptop' };
+  assert(world.run('guest', (g) => execute(g, privateNote)));
+  reject(host, privateNote);
   const saved = copy(world.dump());
   assert(!Object.hasOwn(saved.shared, 'contacts') && !Object.hasOwn(saved.players.guest, 'places'));
+  // A legacy shared entry is retired without disturbing private notes.
+  saved.shared.places.net.notes = [{ copy: 'Legacy', author: 'Kit', t: world.time }];
   const next = new World({ saved });
   next.join('guest');
   next.join('host');
   const a = next.view('host'),
     b = next.view('guest');
-  assert.equal(a.places.net.notes[0].author, 'Kit');
+  assert(!Object.hasOwn(a.places.net, 'notes'));
+  assert.equal(b.contacts.net.personal, privateNote.value);
   assert.deepEqual(a.places, b.places);
   assert(!a.contacts.net && b.contacts.net.visited && b.contacts.net.trust > 0);
   const sameDay = next.run('host', (g) => {
@@ -268,7 +269,7 @@ function crew() {
     assert.equal(tomorrow.parts[0], sameDay.parts[0]);
     assert.equal(g.s.places.net.delivery, g.day);
   });
-  console.log('PASS · Shared repairs and public notes, independent contacts and trust after reconnect');
+  console.log('PASS · Shared repairs, private address book and independent trust after reconnect');
 }
 
 journey();

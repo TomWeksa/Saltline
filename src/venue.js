@@ -91,73 +91,20 @@ const Venue = (() => {
         (a.block ? '<span class="venue-block">' + escapedText(a.block) + '</span>' : '') +
         '</span>' +
         svg('next'),
-      'venue-offer' + (a.key === 'post' ? ' venue-post' : ''),
+      'venue-offer',
       !!a.block
-    );
-  }
-
-  function board(v, post) {
-    const notes = v.notes
-      .map(
-        ({ author, text, t }) =>
-          '<li><div>' +
-          escapedText(author) +
-          '<time>Day ' +
-          day(t) +
-          ' · ' +
-          when(t) +
-          '</time></div>' +
-          escapedText(text) +
-          '</li>'
-      )
-      .join('');
-    return (
-      '<section class="venue-board"><h3>Public board</h3>' +
-      (post
-        ? '<label for="venue-message">Public message<output></output></label>' +
-          '<input id="venue-message" maxlength="100" autocomplete="off" enterkeyhint="send"' +
-          ' placeholder="Leave a note for other survivors">' +
-          offer(v.p, post)
-        : '') +
-      (notes ? '<ul>' + notes + '</ul>' : '<p>No messages yet.</p>') +
-      '</section>'
     );
   }
 
   function offers(v) {
     const groups = new Map();
     for (const a of v.actions) {
-      if (a.key === 'post') continue;
       if (!groups.has(a.group)) groups.set(a.group, []);
       groups.get(a.group).push(offer(v.p, a));
     }
     let html = '';
     for (const [name, items] of groups) html += section(escapedText(name || 'Services'), items.join(''));
-    if (Array.isArray(v.notes))
-      html += board(
-        v,
-        v.actions.find((a) => a.key === 'post')
-      );
     return html;
-  }
-
-  function compose(field, draft) {
-    const send = $('.venue-post');
-    const blocked = send.disabled;
-    const counter = $('.venue-board output');
-    field.value = draft;
-    const update = () => {
-      counter.textContent = field.value.length + ' / ' + field.maxLength;
-      send.disabled = blocked || !field.value.trim();
-    };
-    update();
-    field.addEventListener('input', update);
-    field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing && !e.repeat) {
-        e.preventDefault();
-        send.click();
-      }
-    });
   }
 
   function open(p, retain = false) {
@@ -169,7 +116,6 @@ const Venue = (() => {
       else if (Landmarks.perform(G, cmd)) queueSave();
     }
     const same = retain && mode === 'venue' && $('.venue-panel')?.dataset.p === String(p);
-    const draft = same ? $('#venue-message')?.value : '';
     const expanded =
       (same ? $('.venue-panel details')?.open : null) ??
       matchMedia('(min-width: 720px) and (min-height: 540px)').matches;
@@ -193,8 +139,6 @@ const Venue = (() => {
     $('.venue-panel').dataset.p = p;
     offersShown.set($('.venue-panel'), v.actions);
     Locals.portrait($('.venue-profile canvas'), v.id, v.present, v.online);
-    const field = $('#venue-message');
-    if (field) compose(field, draft || '');
   }
 
   function act(k, p, packed) {
@@ -212,10 +156,6 @@ const Venue = (() => {
       return note(a?.block || 'The offer has changed. Check the new terms.', 'warn');
     }
     const cmd = { op: 'service', p, key, parts: a.parts, version: a.version };
-    if (key === 'post') {
-      cmd.value = $('#venue-message')?.value.trim();
-      if (!cmd.value) return;
-    }
     const job = a.kind
       ? {
           p,
@@ -229,7 +169,6 @@ const Venue = (() => {
       : null;
     const back = () => {
       if (mode !== 'venue' || !panel.isConnected) return;
-      if (key === 'post') $('#venue-message').value = '';
       open(p, true);
       // A recovered packet or a route report can otherwise land above the
       // visible actions inside a folded section on a phone.

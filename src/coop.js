@@ -223,12 +223,9 @@ const Coop = (() => {
       if (mode === 'play') done(ok && S.p === p);
     });
   }
-  function open(p, record = false) {
-    const before = G.get(p);
-    return send({ op: record ? 'record' : 'open', p }, (ok) => {
-      if (!ok || mode !== 'play') return;
-      if (record) story(before.s);
-      else if (G.get(p)?.items) inventory(0, p);
+  function open(p) {
+    return send({ op: 'open', p }, (ok) => {
+      if (ok && mode === 'play' && G.get(p)?.items) inventory(0, p);
     });
   }
   function handle(k, v, u) {

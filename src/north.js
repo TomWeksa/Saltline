@@ -52,7 +52,7 @@ const North = (() => {
         'bearings precise',
         'rail',
         'rail',
-        'The old freight line crosses the passenger platforms. Tools and bearings went through the sheds.',
+        'The freight line crosses the passenger platforms. Check the sheds for tools and bearings.',
         'rail:Booking hall',
         'depot:Goods shed',
         'workshop:Carriage shop',
@@ -136,7 +136,7 @@ const North = (() => {
         'linen fluffy',
         'tent',
         'camp',
-        'The evacuation centre spread into the livestock sheds. There are bunks under cover.',
+        'The livestock sheds shelter a row of bunks beside a field hospital.',
         'refuge:Registration shed',
         'ward:Field hospital',
         'dorm:Overnight shelter',
@@ -147,7 +147,7 @@ const North = (() => {
         'circuit precise',
         'flask',
         'hospital',
-        'The science block took over the college. There is a workshop behind the labs.',
+        'There is a workshop behind the labs and a dormitory across the yard.',
         'lab:Materials lab',
         'workshop:Prototype shop',
         'dorm:Student hall',
@@ -157,7 +157,7 @@ const North = (() => {
         'ingot pure',
         'rail',
         'rail',
-        'The tracks end at a fenced transfer yard. The freight office overlooked the army stores.',
+        'The tracks end at a fenced transfer yard. The freight office overlooks the army stores.',
         'rail:Transfer shed',
         'barracks:Escort quarters',
         'vault:Bonded stores',
@@ -189,7 +189,7 @@ const North = (() => {
         'sheet light tough',
         'grain',
         'guard',
-        'Seeds in the glasshouse. The heavy stores beyond it were kept under lock.',
+        'Seeds in the glasshouse. The heavy stores beyond it are locked.',
         'glasshouse:Growing house',
         'vault:Reserve vault',
         'farm:Seed cleaning room',
@@ -266,7 +266,10 @@ const North = (() => {
       });
       return choice;
     };
-    const diner = choose((s) => s === 1 || s === 2, (p) => Coast.dist(plan.towns[2], p));
+    const diner = choose(
+      (s) => s === 1 || s === 2,
+      (p) => Coast.dist(plan.towns[2], p)
+    );
     const net = choose((s) => s > 1 && s % 4 === 1, Coast.dist);
     const mill = choose((s) => s % 4 === 0, y);
     const shops = {
@@ -336,11 +339,13 @@ const North = (() => {
     } else if (a.name === 'Trent Relay Works') {
       a.name = 'Trent Power Station';
       a.service = 'power';
-      a.description = 'Cable trenches lead to the main turbine house. The control desk faces the central aisle.';
+      a.description =
+        'Cable trenches lead to the main turbine house. The control desk faces the central aisle.';
     } else if (a.name === 'White Tor Airstrip') {
       a.service = 'rescue';
       a.buildings[2] = 'rescue:White Tor Rescue';
-      a.description = 'The rescue team keeps watch across the runway from the hangar. Flight stores are locked.';
+      a.description =
+        'The rescue team keeps watch across the runway from the hangar. Flight stores are locked.';
     }
   }
 
@@ -469,7 +474,7 @@ const North = (() => {
   };
   const colours = { works: 3, lab: 1, house: 0, inn: 2, store: 2, shed: 3, clinic: 1 };
   // Several local high streets and existing works also receive a specialised
-  // business. Keep the notebook, the occupied port and restoration addresses.
+  // business. Preserve the street layout and restoration addresses.
   const industries = [
     ['kiln', 'workshop', 'depot', 'stores'],
     ['flask', 'workshop', 'lab', 'stores'],
@@ -493,9 +498,7 @@ const North = (() => {
         continue;
       }
       lot.emblem = badge;
-      if (lot.notebook != null || s * 4 + b === 96) continue;
-      // These fittings replace the old refuge. Do not report a bunk or
-      // a notebook from the previous use of this address.
+      if (lot.wallGap || s * 4 + b === 96) continue;
       delete lot.phase;
       const plan = specials.shift();
       // Expand outwards from the original street edge. The reserved town
@@ -618,7 +621,7 @@ const North = (() => {
     power: 'terraces',
     field: 'terraces',
   };
-  function build(north, { seed, ground, trim, lots, style, roof, put, pave }) {
+  function build(north, { seed, ground, trim, lots, style, roof, put, pave, reserve }) {
     for (const a of north.landmarks) {
       const form = a.buildings.length === 4 ? 'wings' : layout[a.yard] || 'plaza';
       const footprints = layouts[form];
@@ -678,8 +681,8 @@ const North = (() => {
           put(locker.p, locker.k, { ...locker.f, shipment: a.shipment });
         }
       });
-      // The sign is beside the road rather than on the marker or entrance.
-      put(a.p - 2 + 2 * W, 'sign', { action: 'wayfinding', column: a.column, band: a.band });
+      // Keep road generation identical on existing seeds and leave the square clear.
+      reserve(a.p - 2 + 2 * W);
       put(a.p + 2 - 2 * W, 'lamp', { decor: true });
     }
   }

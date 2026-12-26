@@ -374,7 +374,7 @@ function setup(n = slotChoice, reset = false) {
     'setup',
     heading('New world', 'Slot 0' + n + '  /  Sandbox') +
       text(
-        'Start at Home Quay. Read the road sign for a route north to the works, the Exclusion Zone and the Far North. Leave the seed blank to shuffle the destinations.'
+        'Start at Home Quay. Follow the roads north to the works, the Exclusion Zone and the Far North. Leave the seed blank to shuffle the destinations.'
       ) +
       line(
         '<label for="worldSeed">World seed</label>',
@@ -480,7 +480,7 @@ function guide() {
   const a = [
     [
       'Life on the Wash',
-      'Press Y for your fieldbook. O opens the tide table and U opens restoration projects. Explore near the strand at low water, follow leads from old letters and keep a personal record. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
+      'Press Y for your fieldbook. O opens the tide table and U opens restoration projects. Explore the strand at low water and add your own notes to the chart. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
     ],
     [
       'Explore',
@@ -500,7 +500,7 @@ function guide() {
     ],
     [
       'Carry and loot',
-      'Gold marks are salvage, blue marks are facilities, orange crosses are markets or notebooks. Press I for inventory. Carry up to 20 kg, or 26 kg with a hauling belt. Rain and wading leave your carried weight unchanged. Tools work anywhere you carry them. Equip clothing and weapons to use them.',
+      'Gold marks are salvage, blue marks are facilities, orange crosses are markets. Press I for inventory. Carry up to 20 kg, or 26 kg with a hauling belt. Rain and wading leave your carried weight unchanged. Tools work anywhere you carry them. Equip clothing and weapons to use them.',
     ],
     [
       'Where to put things',
@@ -600,11 +600,11 @@ function guide() {
     ],
     [
       'Inland roads',
-      'In new worlds, read the road sign at any quay for the next works and an inland destination. At the works, follow the roads to the industrial belt. The Exclusion Zone and the Far North lie beyond. Reach the central junction to chart a place. You can then select it on the map. The signs give approximate distances. Bridges, detours and bad weather can add hours.',
+      'The roads inland from the quays lead to the works and the industrial belt. The Exclusion Zone and the Far North lie beyond. Reach the central junction to chart a place. You can then select it on the map. Bridges, detours and bad weather can add hours.',
     ],
     [
       'Inland risks',
-      'Follow the roads north from a quay. The risk beside your minimap reflects the country around you. Hounds follow roads and boar forage in scrub. Moving quietly helps you slip past. Inland, search machine shops for bearings and control rooms for electronics. Choose the book beside the minimap inside a building to read its history. Find it again under Journal → Coast.',
+      'Follow the roads north from a quay. The risk beside your minimap reflects the country around you. Hounds follow roads and boar forage in scrub. Moving quietly helps you slip past. Inland, search machine shops for bearings and control rooms for electronics. Check Journal → Coast for places you have explored.',
     ],
     [
       'Living on the coast',
@@ -834,9 +834,8 @@ function paintHud() {
   }
   const a = S.pin;
   const here = G.lotAt();
-  const board = G.world.landmarks && !building && !route.length ? G.near('wayfinding', 1)?.[0] : null;
   const counter = here?.service && !route.length ? G.near('service', 1)?.[0] : null;
-  const signs =
+  const counterButton =
     counter != null
       ? btn(
           'act:' + counter,
@@ -847,22 +846,12 @@ function paintHud() {
               : 'Use counter') +
             '</span>' +
             svg('next'),
-          'pin trace-button'
+          'pin counter-button'
         )
-      : board != null
-        ? btn('act:' + board, svg('pin') + '<span>Road sign</span>' + svg('next'), 'pin trace-button')
-        : here?.phase && S.entered[here.key]
-          ? btn(
-              'traces:' + here.key,
-              svg('book') + '<span>' + here.label + '</span>' + svg('next'),
-              'pin trace-button',
-              false,
-              'Read building history'
-            )
-          : '';
+      : '';
   $('#hint').innerHTML =
     Trail.button() +
-    signs +
+    counterButton +
     (a == null
       ? ''
       : btn(
@@ -1534,81 +1523,6 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
     'guide'
   );
 }
-function story(n) {
-  const [place, title, copy] = Tales.sites[n];
-  show(
-    'note',
-    tag(place + '   /   Notebook') +
-      '<h2>' +
-      title +
-      '</h2><blockquote>' +
-      copy +
-      '</blockquote>' +
-      text('Copied into your journal. Each new notebook adds experience.') +
-      row(mainBtn('play', 'Keep exploring'), btn('journal:' + (n >> 2), 'District log')),
-    'story'
-  );
-}
-// Entry records are already persistent survey data. Keep the original
-// observation available even after the furniture is gone or the lot rebuilt.
-function tracePlace(lot) {
-  if (lot.landmark != null) return G.world.landmarks[lot.landmark].name;
-  return lot.key >= 200 ? G.outName(lot.key - 200) : Tales.sites[Math.floor(lot.key / 4)][0];
-}
-function traceStatus(lot) {
-  return lot.phase === 'refuge' ? 'Recent shelter' : lot.phase === 'working' ? 'Still in use' : 'Left behind';
-}
-function tracePage(id) {
-  const lot = G.world.lots[id];
-  if (!lot?.phase || !S.entered[id]) return;
-  const trace = ShoreStories.trace(S.seed, id, lot.kind, lot.phase);
-  const z = id >= 200 ? Math.floor((id - 200) / 12) : Math.floor(id / 16);
-  const p = lot.gates[0];
-  show(
-    'note',
-    tag(Tales.districts[z] + ' / ' + tracePlace(lot)) +
-      '<h2>' +
-      lot.label +
-      '</h2>' +
-      '<div class="trace-copy">' +
-      section('Before the flood', text(escapedText(trace.before))) +
-      section('After the flood', text(escapedText(trace.after))) +
-      '</div>' +
-      line('On arrival', traceStatus(lot)) +
-      row(
-        mainBtn('play', 'Keep exploring'),
-        btn('journal:' + z, 'District log'),
-        btn('point:' + p, svg('pin') + ' Map')
-      ),
-    'story'
-  );
-}
-function tracesIn(z) {
-  const lots = Object.values(G.world.lots).filter(
-    (lot) =>
-      lot.phase &&
-      S.entered[lot.key] &&
-      (lot.key >= 200 ? Math.floor((lot.key - 200) / 12) : Math.floor(lot.key / 16)) === z
-  );
-  if (!lots.length) return '';
-  return section(
-    'Buildings visited',
-    lots
-      .map((lot) =>
-        btn(
-          'traces:' + lot.key,
-          svg('book') +
-            '<span>' +
-            lot.label +
-            tag(tracePlace(lot) + ' · ' + traceStatus(lot)) +
-            '</span>' +
-            svg('next'),
-          'entry logline'
-        )
-      )
-      .join('')
-  );
-}
 function coastList(z) {
   const head = Tales.districts[z];
   return (
@@ -1618,9 +1532,10 @@ function coastList(z) {
     '</h3>' +
     Array.from({ length: 4 }, (_, j) => {
       const n = z * 4 + j,
-        read = S.notes.includes(n),
+        market = j === 2,
+        p = market ? G.world.marks[n] : G.world.home[n],
         place = Tales.sites[n][0];
-      if (!G.known(G.world.marks[n]) && !read)
+      if (!G.known(p))
         return (
           '<div class="unmapped">' +
           svg('pin') +
@@ -1629,20 +1544,17 @@ function coastList(z) {
           tag('Location uncharted') +
           '</span></div>'
         );
-      return (
-        btn(
-          'find:' + n,
-          (j === 2 ? picture('sling') : picture('log')) +
-            '<span>' +
-            place +
-            tag(j === 2 ? 'Trader · ' + G.merchant(z) : read ? 'Recorded' : 'Local notebook') +
-            '</span>' +
-            svg('pin'),
-          'entry'
-        ) + (read ? btn('read:' + n, Tales.sites[n][1] + ' · Read', 'small') : '')
+      return btn(
+        market ? 'find:' + n : 'point:' + p,
+        (market ? picture('sling') : svg('pin')) +
+          '<span>' +
+          place +
+          tag(market ? 'Trader · ' + G.merchant(z) : 'Town centre') +
+          '</span>' +
+          svg('next'),
+        'entry'
       );
     }).join('') +
-    tracesIn(z) +
     section(
       'Backcountry',
       G.world.remote
@@ -1862,13 +1774,6 @@ function interact(p, direct = p === Trail.arrived()) {
   if (f.action === 'bench') return recipeList(false, null, 'All');
   if (f.action === 'trade') return trade(f.s >> 2);
   if (f.action === 'service') return Venue.open(p);
-  if (f.action === 'wayfinding') return showWayfinding(p);
-  if (f.action === 'log') {
-    if (Coop.active) return Coop.open(p, true);
-    G.record(p);
-    if (!finish()) story(f.s);
-    return;
-  }
   if (Coop.active) return Coop.open(p);
   if (f.action === 'store') {
     G.freshen(f);
@@ -2018,18 +1923,14 @@ function showIntro() {
   show(
     'intro',
     tag('Lampwick  /  Home Quay') +
-      '<h2>The bank broke</h2>' +
+      '<h2>On the Wash</h2>' +
       para(Tales.intro) +
       (G.world.services
         ? text(
-            'Follow the road sign by the quay to The Last Turn. Trade supplies for hot food at the counter. Meet people at their counters to add them to your journal.'
+            'Follow the roads inland to The Last Turn. Trade supplies for hot food at the counter. Meet people at their counters to add them to your journal.'
           )
         : G.world.landmarks
-          ? text(
-              'The road sign by the quay points inland. Beyond the works lies ' +
-                G.world.landmarks[0].name +
-                '.'
-            )
+          ? text('Head inland. Beyond the works lies ' + G.world.landmarks[0].name + '.')
           : '') +
       text(
         'Live here for as many seasons as you like. ' +
@@ -2497,14 +2398,8 @@ function respond(a) {
     case 'tab':
       journal(v, area);
       break;
-    case 'traces':
-      tracePage(n);
-      break;
     case 'journal':
       journal('coast', n);
-      break;
-    case 'read':
-      story(n);
       break;
     case 'craftBack': {
       const page = craftPages.pop();

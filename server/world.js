@@ -70,6 +70,11 @@ class World {
     const { shared, players } = saved ? structuredClone(saved) : { players: {} };
     this.active = new Map();
     this.away = new Map(Object.entries(players));
+    // Disconnected players can be saved again without ever rejoining.
+    for (const s of this.away.values()) {
+      Journey.clearLegacyNotes(s);
+      HistoryBook.migrate(s);
+    }
     this.onEvent = () => {};
     this.coast = new Journey(shared?.seed ?? seed, shared, undefined, Coast.generator, true);
     this.coast.s.rules ??= { peace: false, slow: false, keep: false, live: false };

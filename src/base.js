@@ -32,7 +32,6 @@ Object.assign(Journey.prototype, {
   },
   fixtureName(f) {
     if (f.action === 'service') return Landmarks.info(f.place).name + ' counter';
-    if (f.action === 'wayfinding') return 'Road sign';
     if (f.up) return Stock.improvements[this.fittingKind(f)][0];
     if (f.built) return Stock.structures[f.k][0];
     if (f.k === 'chest' && f.action === 'store') return 'Supply chest';

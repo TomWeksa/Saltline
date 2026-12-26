@@ -175,14 +175,14 @@ const Traits = (() => {
   const wear = 'boots waders jumper coat vest hood poncho cardigan socks oilcoat snowboots';
   const packs = 'sling pack frame satchel drybag';
   const tools =
-    'pick saw rod tent raft motor toolkit lamp mask watering mug handlamp boxcamera phone laptop radio wireless reelTape tidepost buoyreader creel';
+    'pick saw rod tent raft motor toolkit lamp mask watering mug handlamp phone laptop radio wireless reelTape tidepost buoyreader creel';
   use(arms, 'hard sharp dense springy', 'damage', 3);
   use('spear staff pike bow repeater catapult', 'straight precise balanced', 'damage', 2);
   use('nailbat', 'balanced', 'damage', 2);
   use('flail', 'smooth', 'damage', 2);
   use('pike maul billhook flail repeater cleaver', 'light', 'handling', 1);
   use(arms + ' ' + tools, 'tough strong resilient adhesive', 'durability', 14);
-  use('pick saw toolkit watering mug motor boxcamera', 'hard precise smooth pure', 'durability', 15);
+  use('pick saw toolkit watering mug motor', 'hard precise smooth pure', 'durability', 15);
   use('bolt pellet', 'hard precise straight dense smooth', 'ammo', 3);
   use('torch', 'dense waxy adhesive', 'fuel', 25);
   use('flare', 'pure waxy fine', 'scare', 8);

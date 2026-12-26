@@ -259,49 +259,6 @@ body[data-mode='venue'] .veil {
   margin-top: 5px;
   color: var(--warn);
 }
-.venue-board {
-  margin-top: 18px;
-}
-.venue-board label,
-.venue-board li div {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 5px;
-  color: var(--ink);
-  font:
-    12px/1.4 Mono,
-    monospace;
-}
-.venue-board input {
-  width: 100%;
-  height: 46px;
-  margin: 6px 0;
-  padding: 0 12px;
-  color: #efffcd;
-  background: #0b1e1d;
-  border: 1px solid #71988a;
-  cursor: text;
-  user-select: text;
-  -webkit-user-select: text;
-}
-.venue-board ul {
-  list-style: none;
-  padding: 0;
-  margin: 10px 0 0;
-}
-.venue-board li {
-  border-top: 1px solid #89d7ce40;
-  padding: 10px;
-  background: #102525;
-  color: #d1e5cb;
-  user-select: text;
-  -webkit-user-select: text;
-  line-height: 1.35;
-}
-.venue-board li div {
-  margin-bottom: 4px;
-}
 .venue-foot {
   flex: none;
   display: flex;

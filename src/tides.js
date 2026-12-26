@@ -349,10 +349,19 @@ const CoastLife = (() => {
   }
   const species = ['Common whelk', 'Dog cockle', 'Razor shell', 'Scallop', 'Periwinkle'];
   const col = ['Bottle green', 'Honey amber', 'Cobalt blue', 'Milk white'];
+  const floatCodes = ['HQ / 01', 'MW / 06', 'RED / 7', 'BELL / WK', 'EP / 4', 'L / 12'];
+  // Keep colour collections and their counts on old saves.
+  const legacyMarks = new Map(
+    ['J.F.', 'LEN F.', 'A.M. / 7', 'BELL / WK', 'SID C.', 'K.P.'].map((v, i) => [v, floatCodes[i]])
+  );
+  legacyMarks.set('Herringby & Sons', 'Herringby Glass');
+  function clearedMark(mark) {
+    return legacyMarks.get(mark) ?? mark;
+  }
   function identify(g, o, s, z) {
     if (o.i === 'seaglass') {
       o.colour = z === 1 ? 'Bottle green' : col[s % 4];
-      o.marking = ['G · WKS / B6', 'Herringby & Sons', 'Lemonade · 6d', 'No deposit', 'Mill Wharf / 11'][
+      o.marking = ['G · WKS / B6', 'Herringby Glass', 'Lemonade · 6d', 'No deposit', 'Mill Wharf / 11'][
         s % 5
       ];
       o.patina = ['Frosted', 'Cut edge', 'Surf worn', 'Milk rim'][s % 4];
@@ -361,7 +370,7 @@ const CoastLife = (() => {
       o.colour = ['Rose band', 'Ivory', 'Ochre', 'Slate'][s % 4];
       o.patina = 10 + (s % 88) + ' mm';
     } else if (o.i === 'strandfloat') {
-      o.marking = ['J.F.', 'LEN F.', 'A.M. / 7', 'BELL / WK', 'SID C.', 'K.P.'][s % 6];
+      o.marking = floatCodes[s % floatCodes.length];
       o.colour = ['Vermilion', 'Amber', 'Faded blue', 'Cream'][s % 4];
       o.patina = 'Painted cork';
     }
@@ -1674,6 +1683,7 @@ const CoastLife = (() => {
   return {
     init,
     tide,
+    clearedMark,
     terrain,
     level,
     advance,

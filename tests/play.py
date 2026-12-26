@@ -301,7 +301,7 @@ def desktop(browser):
     key("j")
     p.mode("book")
     click("tab:coast")
-    assert not p.button("find:0").count(), "Remote notebook visible before exploration"
+    assert not p.button("point:" + str(p.js("G.world.home[0]"))).count(), "Remote location visible before exploration"
     click("find:2")
     p.mode("map")
     click("pin")

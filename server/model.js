@@ -39,6 +39,6 @@ for (const name of [
 module.exports = runInContext(
   `({ Journey, Coast, North, Stock, Almanac, CarrySlots, ItemEffects, Exchange, CoastLife,
       HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves, Landmarks, Meals,
-      Tales, ShoreStories, Districts, Interiors, ignitionBlock })`,
+      Tales, Districts, Interiors, ignitionBlock })`,
   model
 );

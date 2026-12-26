@@ -88,14 +88,6 @@
     sans-serif;
   color: var(--paper);
 }
-#contact {
-  display: block;
-  width: min(100%, 440px);
-  margin: 0 auto 15px;
-  border: 10px solid #ece1c7;
-  border-bottom-width: 24px;
-  box-shadow: 2px 5px 10px #0007;
-}
 #scribble {
   width: 100%;
   box-sizing: border-box;
@@ -126,7 +118,6 @@
   min-height: 31px;
   padding: 3px 9px;
 }
-.keepsake,
 .history-tools .protected {
   color: var(--gold);
 }
