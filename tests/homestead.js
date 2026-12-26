@@ -27,7 +27,7 @@
     .nearby(11)
     .filter(([p, f]) => game.seen[p] && f.k === 'bush')
     .map(([p]) => p);
-  const tree = game.nearby(11).find(([p, f]) => game.seen[p] && f.k === 'tree')[0];
+  const hearth = start - W;
   const catches = new Set();
   const crops = new Set();
   const seasons = [];
@@ -42,6 +42,10 @@
     smoked: 0,
     trades: 0,
     repairs: 0,
+    trees: 0,
+    logs: 0,
+    clothTrades: 0,
+    dressings: 0,
     harvests: 0,
     feeds: 0,
     irrigations: 0,
@@ -53,10 +57,21 @@
     if (game.s.falls) throw new Error('Unexpected collapse');
   };
 
+  function defend() {
+    if (!standard) return;
+    const enemy = game.s.beasts.find((b) => game.dangerous(b) && range(game.s.p, b.p) <= 1);
+    if (enemy && game.equipped('hand')) check(game.attack(enemy), 'Repel wildlife');
+    if (game.s.bleed && game.tool('bandage')) {
+      check(game.use(game.tool('bandage')), 'Dress wound');
+      stats.dressings++;
+    }
+  }
+
   function walk(target, near = false) {
     // Try a direct step in the open. Use the game's pathfinder to go
     // around obstacles or animals. Never walk into a moving animal.
     for (let n = 0; n < 65; n++) {
+      defend();
       const p = game.s.p;
       if (range(p, target) <= Number(near)) return;
       const closer = neighbours(p).find(
@@ -65,6 +80,7 @@
       const route = closer != null ? [closer] : game.path(target, near);
       check(route?.length, 'No path to ' + target);
       for (const q of route) {
+        defend();
         if (game.beast(q)) break;
         check(
           dist(game.s.p, q) === 1 && game.step(q) && game.s.p === q,
@@ -75,8 +91,19 @@
     throw new Error('Stalled approaching ' + target);
   }
 
+  function stoke() {
+    walk(start);
+    if (!game.ingredients({ wood: 1 })) fell();
+    const fuel = game.ingredients({ wood: 1 })?.[0];
+    check(fuel && game.stokeFire(hearth, fuel.n), 'Failed to light fire');
+    stats.logs++;
+  }
+
   function make(id, from) {
     const recipe = Stock.plans.findIndex((r) => r.i === id && (!from || r.req[from]));
+    if (Stock.plans[recipe]?.at === 'Fire' && game.fireMinutes(start, 3) < Stock.plans[recipe].time) {
+      stoke();
+    }
     check(recipe >= 0 && game.craft(recipe), 'Cannot make ' + id + ' from ' + from);
   }
 
@@ -90,6 +117,25 @@
     check(game.harvest(p) && collect(p) && game.get(p).items.length === 0, 'Failed to gather at ' + p);
   }
 
+  function fell() {
+    const axe = game.tool('axe');
+    if (axe.d < 16) {
+      if (!game.ingredients({ scrap: 1 })) {
+        const rock = game.nearby(28, start).find(([, f]) => f.k === 'rock' && !game.harvestWait(f));
+        check(rock, 'No stone for axe repair');
+        gather(rock[0]);
+        walk(start);
+      }
+      check(game.repair(axe), 'Axe repair failed');
+      stats.repairs++;
+    }
+    const tree = game.nearby(32, start).find(([, f]) => f.k === 'tree' && !game.harvestWait(f));
+    check(tree, 'No ripe trees in reach');
+    gather(tree[0]);
+    stats.trees++;
+    walk(start);
+  }
+
   function opening() {
     check(
       game.s.p === start && game.day === 1 && !game.s.steps && !game.s.searches,
@@ -97,6 +143,11 @@
     );
     check(bushes.length >= 2 && game.station('Bench') && game.station('Fire'), 'Home facilities missing');
     check(game.search(chest) && collect(chest), 'Could not loot the starter chest');
+    // The bunk is three tiles from the original fire, just outside its warmth.
+    check(
+      game.haulFixture(game.near('fire')[0]) && game.setDown(hearth),
+      'Move the fire within reach of the bunk'
+    );
     make('pack');
     const sling = game.tool('sling');
     const pack = game.tool('pack');
@@ -105,11 +156,13 @@
     for (const item of supplies) check(game.moveItem(item, pack), 'Could not repack ' + item.i);
     check(game.recycle(sling) && supplies.every((o) => game.contents(pack).includes(o)), 'Pack upgrade');
     make('cord');
+    // Use the steel in the starter knife if this chest yields just one scrap.
+    if (!game.ingredients({ scrap: 2 })) check(game.recycle(game.tool('knife')), 'Strip starter knife');
     make('axe');
+    if (standard) check(game.equip(game.tool('axe')), 'Wield axe for foraging trips');
     make('hook', 'wire');
     make('rod');
-    gather(tree);
-    walk(start);
+    fell();
     check(game.build('garden', garden), 'Failed to build kitchen plot');
     check(game.farm(garden, 'plant', 'kale'), 'Could not sow the first crop');
   }
@@ -136,6 +189,17 @@
     check(pack, 'Lost the rigger pack');
     if (pack.d < 20) {
       walk(start);
+      if (!game.ingredients({ cloth: 1 })) {
+        // A log yields the two pieces of charcoal needed for a canvas strip.
+        if (game.fireMinutes(start, 3) < 18) stoke();
+        if (!game.ingredients({ wood: 1 })) fell();
+        make('charcoal');
+        const cloth = game.offers(0).find((offer) => offer.i === 'charcoal' && offer.a === 'cloth');
+        walk(merchant, true);
+        check(cloth && game.barter(0, cloth.key), 'Trade charcoal for canvas');
+        stats.clothTrades++;
+        walk(start);
+      }
       check(game.repair(pack), 'No canvas for the pack');
       stats.repairs++;
     }
@@ -187,10 +251,7 @@
     const rod = game.tool('rod');
     check(rod, 'Lost the sea rod');
     if (rod.d < 38) {
-      if (!game.ingredients({ wood: 1 })) {
-        gather(tree);
-        walk(start);
-      }
+      if (!game.ingredients({ wood: 1 })) fell();
       check(game.repair(rod), 'Rod repair failed');
       stats.repairs++;
     }
@@ -205,11 +266,11 @@
     const packed = new Set(game.s.bag.map((o) => o.n));
     for (let n = 0; game.s.line; n++) {
       check(n < 60, 'Fish never resolved');
-      // The fishing panel shows both the pull and the change for each
-      // action. Take the largest safe gain, even for a trophy catch.
+      // Keep a margin for the next pull. After ninety game minutes of
+      // fighting a fish, commit to hauling it in and risk snapping the line.
       const { strain, force } = game.s.line;
       const pull = strain + force;
-      const action = pull + 24 < 100 ? 'reel' : pull - 10 < 100 ? 'hold' : 'ease';
+      const action = n >= 45 || pull + 24 < 100 ? 'reel' : pull < 100 ? 'hold' : 'ease';
       game.reel(action);
     }
     const fish = game.s.bag.find((o) => !packed.has(o.n));
@@ -224,7 +285,7 @@
   }
 
   function visitMarket() {
-    if (game.s.standing[0] >= 4) return;
+    if (stats.trades >= 4) return;
     const offer = game.offers(0).find((deal) => deal.i === 'bait' && deal.a === 'hook' && deal.left);
     if (!offer) return;
     walk(start);
@@ -234,7 +295,7 @@
     check(game.barter(0, offer.key), 'Could not trade at Home Quay');
     stats.trades++;
     check(
-      count('hook') === hooks + offer.m && game.s.standing[0] === stats.trades,
+      count('hook') === hooks + offer.m && game.s.standing[0] === stats.trades + stats.clothTrades,
       'Trade payment or standing'
     );
   }
@@ -264,10 +325,14 @@
   }
 
   function waitAtFire(until) {
-    walk(start);
-    // One-hour rests in the open, the same option as the rest menu.
+    // Rest by the bunk, tending the fire again if the weather turns cold.
     while (game.s.t < until) {
-      check(!game.near('bed', 1) && game.sleep(1), 'Unable to rest by the fire');
+      walk(bunk, true);
+      if (game.s.heat < 50 && game.fireRemaining(hearth) < 60) {
+        stoke();
+        walk(bunk, true);
+      }
+      check(game.sleep(1), 'Unable to rest');
       provisions();
     }
   }
@@ -291,12 +356,17 @@
     tend();
     provisions();
     putAway();
-    waitAtFire(midnight + 17 * 60);
+    // Smoke the second catch over the same fire before it burns out.
     if (standard || !count('smoked')) fish();
     provisions();
     putAway();
     waitAtFire(midnight + 22 * 60);
+    // The starter bunk is exposed. Check the eight-hour forecast before sleeping.
     walk(bunk, true);
+    if (game.previewRest(8)?.heat < 30) {
+      stoke();
+      walk(bunk, true);
+    }
     check(game.sleep(8) && game.day === dawn + 1, 'Night did not roll into the next day');
     stats.nights++;
     check(game.s.hp > 0 && game.s.water > 0 && game.s.hunger > 0 && !game.s.sick, 'A need ran out');

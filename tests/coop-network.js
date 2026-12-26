@@ -15,6 +15,12 @@ class Counter {
     this.clients.set(id, {
       s: { p: 1 },
       equipped() {},
+      appearance() {
+        return { packColour: null };
+      },
+      moisture() {
+        return 'Dry';
+      },
       handsetRange() {
         return 0;
       },
@@ -173,6 +179,7 @@ test('HTTP serves the co-op client, validates origins and keeps world files priv
     reply.players.map((p) => p.name),
     ['Pat', 'Sam']
   );
+  assert(reply.players.every((p) => p.packColour === null && p.moisture === 'Dry' && !p.ill));
   assert.ok(!JSON.stringify(reply).includes(b.secret));
   assert.equal((await post('leave', { id: a.id, ticket: a.ticket })).status, 200);
 });

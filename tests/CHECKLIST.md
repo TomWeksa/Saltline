@@ -6,29 +6,28 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Bundled workshop save
 
-- [ ] Run `node tests/workshop-save.js` in the next simulation phase. Check the fresh catalogue, distinct meal effects, actual ingredient serials, normal station, power and fuel checks, storage consumption and reload. Check both doors, vault visibility, the home bunk and station reach from the starting spot.
-- [ ] Try the title and reset controls on desktop and single touch with no worlds and with three existing worlds. Confirm Continue, co-op, ordinary weight and bag limits are unchanged. Test cancellation, reset, pause, export, import and a second reload after dragging the loaded locker.
-- [ ] Search for a dish, change category inside the locker, use two portions, move a bag, protect or inscribe a single item, put items inside a stored bag, change clothes, and try the last piece from a group. Compare the actual quantities and weights to the grouped rows. Measure menu, craft picker, drag and autosave responsiveness on a phone.
+- [ ] Check both doors and the home bunk. Drag the full locker, save and reload twice. Try the title and reset controls with all three regular slots occupied and with co-op enabled.
+- [ ] Move a bag, protect or inscribe one item, put items inside a stored bag, change clothes and use the last piece from a group. Compare actual quantities and weights with the grouped rows. On a physical phone, measure opening a save, double-tapping the locker, using servings, choosing ingredients, dragging and autosaving.
 
 ### Personal chart
 
-- [ ] Run the chart cases in `tests/fieldwork.js`, `tests/coop-model.js` and `tests/play.py`. Confirm saved and imported marks, drawings, unknown bearings, private co-op charts, safe label punctuation and editing after reconnect. Check full capacity and interrupted writes.
+- [ ] Run the browser chart cases in `tests/play.py`. Confirm saved and imported marks, drawings, unknown bearings, private co-op charts, safe label punctuation and editing after reconnect. Check full capacity and interrupted writes.
 - [ ] Use mouse, stylus, single-touch, pinch and keyboard across portrait and landscape sizes. Check zoom to 96×, Fit, Centre on me, first and last tiles, map edges, rotation, pinch during a stroke, pen dots, drawing over fog, erasure and restoration, undo and keyboard entry. Check nearby labelled marks, search, minimap and pin text. Clear the navigation pin and verify saved marks stay.
 - [ ] Inspect surveyed and unseen tiles at close zoom including doors, stores, fishing gear, water, windmills, hazards, bases and map edges. Compare on older coasts. Confirm no unexplored interior or resource appears. Check map scrolling and drawing responsiveness with a busy harbour and a full notebook of strokes.
 
 ### Removing boards and keepsakes
 
-- [ ] Run `node tests/logic.js`, `node tests/north.js`, `node tests/districts.js`, `node tests/coastlife.js`, `node tests/landmarks.js` and `node tests/coop-model.js`. Compare new and previous seeds, including map positions, passable tiles, public board removal, inhabited sites, café menus and harbour radio coverage.
+- [ ] Visually compare new and previous seeds, including map positions, passable tiles, public board removal, inhabited sites, café menus and harbour radio coverage.
 - [ ] Import a world with an offline crew member, a lost pack, a furnished house, nested containers and written notes. Verify old bulletin posts, stories, photo equipment and scrapbook entries are gone. Save, reconnect and reload twice. Check all seven traders and surveyed town centres on the chart and in Journal → Coast, including mouse and touch.
 
 ### Safe automatic travel
 
-- [ ] Run `node tests/fieldwork.js` and `node tests/coop-model.js`. Check a detour around scrap, mist and live shallows, a blocked route, an exposed bank, a cleared floor, bridges and boats. Verify that protective clothing never authorises an automatic crossing and manual controls still work.
+- [ ] Manually check a detour around scrap, mist and live shallows, a blocked route, an exposed bank, a cleared floor, bridges and boats. Verify that protective clothing never authorises an automatic crossing and manual controls still work.
 - [ ] Approach a container, a hazardous tile and a doorway from the chart, mouse and touch. Check the tile hint, safe stopping point, correct interaction and unchanged fog. Interrupt a walk while hauling. Flood the next tile and try both a detour and **Resume walk** after low tide. Repeat during a delayed co-op step. Look for any unintended movement cost, stale attack or premature placement.
 
 ### Field kit, travel and the address book
 
-- [ ] Run `node tests/fieldwork.js`, `node tests/shelter.js`, `node tests/shore.js`, `node tests/wardrobe.js`, and the updated logic, traits, co-op, backup, facilities, storage, fishing and cooking tests at the next simulation phase. Recheck previous saves, hand overflow and a mixed host/guest world.
+- [ ] Recheck previous saves, hand overflow and a mixed host/guest world.
 - [ ] Compare desktop, small portrait, landscape and single-touch controls. Check binder tabs, text and scroll positions. Search all products and structures. Navigate a machine, its bank, a workbench and ingredients, then go Back to the right recipe. Test ready filters, every catch, a pot alone and a pan alone, animation, power, consumption and exact serials in the supply preview.
 - [ ] Compare the six temporary benefits with baseline play. Verify previews and replacement messages, mug tea, plain drinking water, medicine, a short rest, sleep, bivouac, collapse and co-op votes. Test a carried manual and exercise the journal without skill levels.
 - [ ] Fill each hand, including nested luggage. View all four directions and the pack rail while idle, walking, sneezing, wielding, dragging and observing a guest. Check reduced motion, empty and full hands, old saves, a full four-peg swap, damp clothing, worn boots and the wetness and warmth display.
@@ -39,7 +38,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Six staffed stops and deliveries
 
-- [ ] Run `node tests/landmarks.js`, `node tests/north.js` and the v3 through v5 generation and route sweep in `tests/logic.js`. Open one save from each previous version. Check all six staffed locations, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
+- [ ] Open one save from each previous version. Check all six staffed locations, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
 - [ ] Walk from Home Quay using only the roads. Compare desktop keys and single-finger input at small and wide sizes. Try the intro, Life, Road contacts, counter portraits, staff coming on and off duty, ingredient lists and scrolling. Copy bearings from Nell and the café. Verify reported chart labels, no revealed terrain before approach and no visible interior before entry.
 - [ ] Compare emergency and restored ward care, the stove and hut when soaked, weather mast output at three-hour intervals against actual conditions and every special item against a standard one. Watch every work animation. Try with a full pack, protected materials and a hostile nearby.
 - [ ] Bring each of five species plus driftwood to the saw. Compare cutting, kiln drying, treatment, wet wear, weight, quality, colour and ash handles after save and reload. Check that the displayed species is the only log spent.
@@ -48,14 +47,14 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### The road north
 
-- [ ] Run `node tests/north.js`, the v3/v4 connection sweep in `tests/logic.js`, legacy district and wildlife checks and the save round trips. Confirm travel on foot from the seven works into all three bands, working gates, reachable supplies, road furniture, title slot location and survey lengths.
+- [ ] Confirm travel on foot from the seven works into all three bands, working gates, reachable supplies, road furniture, title slot location and survey lengths.
 - [ ] Travel north on each of three seeds using roads, junctions, radio bearings and the chart. Keep unseen areas hidden. Check navigation on a phone, in rain and at night.
 - [ ] Visit all 21 sites. Compare crests, gates, trees, regional palettes, parking bays, basins, runway, wiring and tracks. Inspect locked and unlocked shipments. Search, re-open, move the store and reload. Check origins, quality and absence of duplicate stock. Inspect the 33 refitted outposts, their original strongboxes and the first cottage roof.
 - [ ] With a dedicated host and a browser host, compare terrain and junctions for two clients. Share one shipment, keep individual discoveries separate, claim a northern home and reconnect. Export and import both a 368-row save and a 584-row save with a player and dropped items in the southernmost quarter. Measure generation, memory and frame times on mobile.
 
 ### Clothing and ingredient colours
 
-- [ ] Run `node --test tests/colours.js` and `python3 tests/choices.py` in the next simulation phase. Compare the source serial and colour of a mixed batch in the preview, finished item and inventory. Check Ordinary first, protection, cancelling and changing the available stock on a small touchscreen and with a keyboard.
+- [ ] Run `python3 tests/choices.py`. Compare the source serial and colour of a mixed batch in the preview, finished item and inventory. Check Ordinary first, protection, cancelling and changing the available stock on a small touchscreen and with a keyboard.
 - [ ] Try two of the same garment in different colours, including very light and very dark pieces. Compare every layer in Clothes, the comfort panel, inventory, rack, ground pile, walking and work animations. Check that wetness, footwear protection, damage flashes and headlamps stay legible.
 - [ ] Reopen an older save with cupboard stock, a loaded rack in tow and a nested bag. Check colours through saving, death, recovery, recycling and crafting. Verify that sea glass and other shore finds retain their markings and that ordinary salvage never enters the shore collection.
 - [ ] Change clothes with a guest in both hosting modes. Compare outfits, the largest slung pack and a crafted result on both screens, then reconnect and check that colours persist.
@@ -63,12 +62,12 @@ Add new checks here during development. Wait for the player to request a simulat
 ### Footwear, lost packs and health warnings
 
 - [ ] Run `python3 tests/footwear.py` on both releases. Swap identical boots from a bag, take them off and confirm the worn list, Clothes figure and Q panel match after reload, including for guests. Compare socks, bare feet, waders and gaiters. Check that Try on stays a preview until Change clothes.
-- [ ] Run `node --test tests/lost-pack.js`. On desktop and touch, open the red marker and use Recover all with and without space for the full load. Check the marker after both trips, nested bags, hand and pocket assignments, an occupied tile and a fall while hauling. Confirm there is no bulk action for ordinary loot or a different player’s pack.
+- [ ] On desktop and touch, open the red marker and use Recover all with and without space for the full load. Check the marker after both trips, nested bags, hand and pocket assignments, an occupied tile and a fall while hauling. Confirm there is no bulk action for ordinary loot or a different player’s pack.
 - [ ] Run `python3 tests/health_notes.py`. Check short screens, several causes, the transition at 40 health, treatment and the First aid shortcut. Check the warning during a shared rest vote, restorative sleep and a fire going out overnight.
 
 ### Energy and illness
 
-- [ ] Run the new cases in `tests/comfort.js` and compare illness at 0, 1, 18, 36 and 100 in solo and co-op. Check effort, treatment, warm and wet sleep, the 40 health limit, simultaneous wounds and empty meters. Compare rest estimates and outcomes.
+- [ ] Compare illness at 0, 1, 18, 36 and 100 in solo and co-op. Check effort, treatment, warm and wet sleep, the 40 health limit, simultaneous wounds and empty meters. Compare rest estimates and outcomes.
 - [ ] Check the striped energy bar when walking and stationary at full, low and zero energy. Check reduced motion, the 40 mark, mouse and touch, tablets, the journal, First aid, weapon comparisons and save reload. Compare actual per-hit costs with the selected weapon.
 - [ ] Follow a multi-step route while already ill. Verify a new threat or a hit pauses the route while a low meter warns without interrupting. Check that treatment clears both markers and the cost increase, including for a guest after reconnecting.
 
@@ -81,7 +80,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Comfort, fire, using supplies and crafting
 
-- [ ] Run `node tests/comfort.js`, the inventory and co-op cases in `tests/coop-model.js`, and the browser checks in `tests/supplies.py` and `tests/choices.py`. Test both the source and the single HTML. Confirm an overweight player can eat or treat a wound straight from a bag inside a chest. Check two survivors racing for one serving.
+- [ ] Run `tests/supplies.py` on source and `tests/choices.py` on both releases. Confirm an overweight player can eat or treat a wound straight from a bag inside a chest. Check two survivors racing for one serving.
 - [ ] Compare skin, head, body, feet and core readings during a storm, after changing clothes, while drying near a fire and after sleeping. Check 15% walking savings, 10% and 25% sleep bonuses, illness recovery with and without food, interrupted co-op sleep, and the final readings against the forecasts. Toggle the minimap and reload.
 - [ ] Walk into a placed, built and relocated fire by keys, click, double-tap and pad. Fuel it from storage. Compare the duration for dry wood, wet wood and charcoal, burn out mid-sleep, try cooking without enough fuel, relight and check both sides of a wall. Check the HUD, inspection, glow, heating and gear drying at expiry and after reconnecting.
 - [ ] Check mouse wheel, repeated arrows, Home, End, Page Up and Page Down over independent columns, tabs, rail, modal dialogs and the radio log. Swipe a list, then long-press to drag. Verify map panning, world zoom and input editing stay independent. Check 320 × 568, short landscape, large touchscreens and desktop.
@@ -111,7 +110,7 @@ Add new checks here during development. Wait for the player to request a simulat
 
 Isolated network and session checks use a counter in place of the game. Keep the following gameplay and browser checks for the next requested simulation phase.
 
-- [ ] Run `node tests/coop-model.js` and `node tests/coop-radio.js`. Recheck solo inventory, starting kit, survey, outfits, storms, wildlife, rescues, tides, restoration and long-running saves for regressions.
+- [ ] Recheck solo inventory, starting kit, survey, outfits, storms, wildlife, rescues, tides, restoration and long-running saves for regressions.
 - [ ] Open two browser profiles. Host, join, reconnect, lose a network response, reopen after a process restart, change device with a survivor key and migrate the save to dedicated mode. Verify host closure, guest timeout, autosave, empty-server freeze and independent offline slots.
 - [ ] Compare discovery between two Wi-Fi computers, private IPv4 and local name links on phones, touch controls, hidden networks, guest isolation, expiry and changed addresses. Try joining through an HTTPS proxy.
 - [ ] Walk in opposite directions through fog and into buildings. Check player markers, labels, private discoveries, enemy targeting, distinct carried clothing, moving vehicles, and performance with eight survivors during a storm.
@@ -122,7 +121,7 @@ Isolated network and session checks use a counter in place of the game. Keep the
 
 These changes follow the [last simulation report](REPORT.md). Save these checks for the next requested run.
 
-- [ ] Run the expanded core, bonus, comfort, facilities, storage, clothing, wildlife and long campaigns. Check the new 42% oilskin, saved intact shells, seepage either side of 60%, repair with a canvas strip and gradual walking wear. Compare ordinary and waterproof bags inside pockets, hands, waders and dry mass in rain, storms and shallows.
+- [ ] Manually check the new 42% oilskin, saved intact shells, seepage either side of 60%, repair with a canvas strip and gradual walking wear. Compare ordinary and waterproof bags inside pockets, hands, waders and dry mass in rain, storms and shallows.
 - [ ] Compare wet, cold and dry journeys outside, under a gap, at a fire, in tents and in a sealed room. Check energy and health previews, freeze and recovery. Verify a long sleep and minute steps across a passing storm, a torn fly, heater depletion, sunrise and a clothing change.
 - [ ] Pitch both tent recipes from Rest and Items with mouse and touch. Test water, doorways, hazards, furniture, ownership, threats and full hands. Check bonuses under standing and felled pines, repaired and leaking roofs, moving off the tile, saving, finding it on the map and repacking. Test blocked destinations, nested bags, preserved serials, condition, bonuses and no duplicate or lost tent after collapse.
 - [ ] Verify the on-screen transitions for cooling, warming, shivering, getting wet, leaking, drying and relief. Try alternating quickly between rain and cover and opening menus. Check the news stays readable alongside radio, status and movement controls on narrow screens.
@@ -216,6 +215,15 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 - [ ] Check normal, touch and reduced motion. Inspect the framing, correct tool contact, lighting, direction, sound timing, particles and result at a table, work bench, portable tool roll, fire, stove, mill, loom, digging site, roof gap and building site. Try two machines with only one powered.
 - [ ] Time quick and long jobs against the 2–10 second range and reduced motion against two seconds. Craft field first aid without a scene. Confirm no scene on invalid placement or missing parts. Verify filtering, scroll, return screen, map zoom, pause and live-time behaviour.
 - [ ] Skip at the beginning, middle and end. Try repeated inputs, switching tabs, reloading mid-job, collapse and a full pack. Check one time charge, one output, one power draw, stable random state and no duplicate sounds or messages. Compare save files with and without Skip.
+
+## Completed · 26 December 2026 · Workshop and survival
+
+See the [simulation report](WORKSHOP-REPORT.md) for results, reruns and limitations.
+
+- [x] Check all workshop product samples, unique supplies, equipment capacity, stations, ingredient serials, use, reset and reload. Run every recipe variant in sequence, build and dismantle every structure, apply each upgrade and try all carried consumables.
+- [x] Open a normal game and the bundled workshop with mouse and emulated touch. Check icons, search, direct locker use, ingredient choice, timed crafting, export, reload, reset, restore and normal slot isolation in source and portable builds.
+- [x] Run the v3 to v5 32-seed sweeps, core logic, fieldwork, coasts, districts, northern locations, wildlife, wardrobe, colour, traits, storage, survival, co-op, radio, local network and backup model checks. Repeat the five corrected core scenarios.
+- [x] Complete both 85-night routines and both salvage routes. Check portable desktop and touch play, supply use, storage, furniture, base building and condition feedback.
 
 ## Completed · 23 December 2026 · Qualities and long-term survival
 

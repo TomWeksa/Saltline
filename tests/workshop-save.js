@@ -1,4 +1,4 @@
-// Deferred to the next simulation check phase. Run with node tests/workshop-save.js.
+// Run with node tests/workshop-save.js.
 'use strict';
 require('./model');
 const assert = require('node:assert/strict');

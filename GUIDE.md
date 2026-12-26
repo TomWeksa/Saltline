@@ -462,10 +462,12 @@ The game uses browser JavaScript and Canvas. Source scripts run in the order lis
 python3 build.py
 ```
 
-The [test report](tests/REPORT.md) records the previous build’s last full simulation and the [rolling checklist](tests/CHECKLIST.md) tracks new checks. Open **tests/logic.html** for the core browser simulation, or use Node.js for the extended 32-coast sample, furniture, power and campaign runs.
+The [workshop and survival report](tests/WORKSHOP-REPORT.md) covers the latest simulation. See the [earlier test report](tests/REPORT.md) for previous results. Open **tests/logic.html** for the core browser simulation, or use Node.js for the extended 32-coast sample, furniture, power and campaign runs.
 
 ```sh
 node tests/logic.js --coasts
+node tests/workshop-save.js
+node tests/catalogue.js
 node tests/facilities.js
 node tests/storage.js
 node tests/traits.js
@@ -490,6 +492,7 @@ The offline interface tests use Python Playwright with Chromium and temporary sa
 python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 tests/play.py dist/Saltline.html
+python3 tests/workshop_save.py dist/Saltline.html
 python3 tests/supplies.py dist/Saltline.html
 python3 tests/tiles.py dist/Saltline.html
 python3 tests/field.py dist/Saltline.html

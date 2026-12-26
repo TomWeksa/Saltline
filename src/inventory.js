@@ -121,7 +121,7 @@ function packingIcon(slot) {
   const item = G.contents(slot)[0];
   const right = slot.i === 'rightHand';
   const art = Icons.grip(right, item);
-  const side = right ? ' right' : ' left';
+  const side = right ? ' hand-right' : ' hand-left';
   const state = item ? ' occupied' : ' free';
   return (
     '<img class="pixel hand-grip' +

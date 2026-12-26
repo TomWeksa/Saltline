@@ -1359,6 +1359,7 @@ const Stock = (() => {
     cardigan: 'wool',
     oilcoat: 'fabric',
     vest: 'leather',
+    harness: 'leather',
     poncho: 'sheet',
     hood: 'cloth',
     mask: 'rubber',

@@ -127,6 +127,25 @@ class Player:
             assert self.js("G.get(lootP).items.length") == count
             assert self.js("n => G.item(n).bagId", serial) == destination
 
+    def pack_materials(self):
+        # The knife already fills one hand. Put the pack recipe's four
+        # materials in a pocket and leave bulky timber for the new bag.
+        pocket = -2
+        self.click(f"openbag:{pocket}")
+        for kind in ["cloth", "cloth", "cord", "leather"]:
+            n = self.js("i=>G.get(lootP).items.find(o=>o.i===i).n", kind)
+            self.click(f"inspect:{n}")
+            self.click(f"take:{n}")
+            assert self.js("n=>G.item(n).bagId", n) == pocket
+        assert self.js("G.get(lootP).items.length > 0 && G.slots().filter(a=>a.hand).every(a=>G.contents(a).length<=1)")
+
+    def finish_looting(self, pack):
+        self.tile(self.js("G.world.start-Coast.W-1"))
+        self.pack_individually(pack)
+        assert self.js("!G.get(lootP).items.length && G.tool('wood') && !!G.tool('nails')")
+        self.click("close")
+        self.mode("play")
+
     def drag_item(self, serial, destination, cancel=False):
         # Use actual pointer hit testing, including scrolled rows and rail chips.
         source = self.page.locator(f'.left .entry[data-a="inspect:{serial}"]')
@@ -249,9 +268,7 @@ def desktop(browser):
     click(f"moveto:{wire}:-1")
     assert js("n => G.item(n)?.bagId === -1", wire)
     assert js("G.get(lootP).items.length") == before - 1
-    p.pack_individually(-3)
-    p.pack_individually(-4)
-    assert js("G.get(lootP).items.length===0 && !!G.tool('wood') && !!G.tool('nails')")
+    p.pack_materials()
     key("Escape")
     key("c")
     number = p.craft_pack()
@@ -280,8 +297,10 @@ def desktop(browser):
     assert p.button(f"inspect:{bottle}").count() and not p.button(f"inspect:{other}").count()
     click("openbag:0")
     key("Escape")
+    p.finish_looting(number)
     key("b")
-    p.mode("build")
+    p.mode("craft")
+    assert js("currentTab==='Structures'")
     click("choose:fence")
     click("place:fence")
     p.mode("play")
@@ -558,8 +577,11 @@ def base_building(browser):
     p = Player(browser, touch=True)
     js, click = p.js, p.click
     p.start()
-    click("build")
-    click("base")
+    click("craft")
+    p.mode("craft")
+    click("crafttab:Structures")
+    click("close")
+    p.key("l")
     p.mode("base")
     assert not p.button("basework:claim").count()
     # Walk into the cottage from the quay. Supply materials only, then do
@@ -1042,13 +1064,12 @@ def mobile(browser):
         p.click("close")
     p.tile(p.js("G.world.start-Coast.W-1"))
     p.mode("loot")
-    p.pack_individually(-3)
-    p.pack_individually(-4)
-    assert p.js("G.get(lootP).items.length===0")
+    p.pack_materials()
     p.click("close")
     p.click("craft")
     pack = p.craft_pack()
     p.click("close")
+    p.finish_looting(pack)
     p.click("pack")
     p.mode("pack")
     sling, dressing = p.js("[G.tool('sling').n, G.tool('bandage').n]")

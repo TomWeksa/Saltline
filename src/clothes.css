@@ -588,7 +588,7 @@ img.pixel.hand-grip {
   object-position: 0 50%;
   animation: hand-grasp 3.7s steps(1, end) infinite;
 }
-img.pixel.hand-grip.right {
+img.pixel.hand-grip.hand-right {
   animation-delay: -1.2s;
 }
 img.pixel.hand-grip.occupied {

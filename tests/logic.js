@@ -498,6 +498,9 @@
     const left = j.item(-1);
     const right = j.item(-2);
     const hand = j.item(-3);
+    // The starter coat leaks. Sound seams protect the pockets but not the hands.
+    assert(!j.bagShield(left) && !j.bagShield(right), 'Leaky coat sealed the pockets');
+    j.equipped('body').d = 97;
     equal(
       j
         .slots()
@@ -1033,6 +1036,8 @@
     const j = quiet(),
       p = j.world.start + 1;
     const store = j.near('store')[0];
+    // The knife already occupies one hand. Stow both boats in a real carrier.
+    give(j, 'frame');
     const hull = give(j, 'raft'),
       spare = give(j, 'raft');
     j.world.ground[p] = 'w';
@@ -1719,6 +1724,8 @@
     assert(!torch.lit && !active(j, torch).has('burning'), 'Exposed torch survived storm');
     storm.weather = 'clear';
     const other = give(j, 'torch');
+    assert(!j.ignite(other), 'Replacement displaced an occupied hand');
+    assert(j.moveItem(torch, j.tool('sling')), 'Could not stow the extinguished torch');
     assert(j.ignite(other), 'Could not light replacement');
     j.world.ground[j.world.start] = 'm';
     j.advance(1);
@@ -1864,6 +1871,9 @@
   test('An offshore outpost can be discovered after obtaining a coracle', () => {
     const j = quiet();
     const island = j.world.remote.find((a) => a.island);
+    // Automatic routes cannot enter flooded mud. Depart when the bank is
+    // exposed, choosing an island without a tidal foot crossing.
+    j.advance(CoastLife.nextLow(j) - j.s.t);
     assert(island && !j.path(island.p), 'Expected an offshore destination');
     const boat = give(j, 'raft');
     const route = walk(j, island.p);
@@ -2236,6 +2246,7 @@
 
   test('Bringing up a local grid powers milling and charging with finite capacity', () => {
     const g = quiet(7);
+    give(g, 'frame');
     for (const [i, k] of ['battery', 'windmill', 'mill'].entries()) {
       const p = [g.world.start - 1, g.world.start + 1, g.world.start + W][i];
       supply(g, Stock.structures[k][2]);

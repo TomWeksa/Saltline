@@ -4712,6 +4712,7 @@ const Icons = (() => {
     jumper: Salt,
     coat: Rust,
     vest: Olive,
+    harness: Wood,
     oilcoat: Rust,
     poncho: Sun,
     cardigan: Dusk,
@@ -4781,7 +4782,7 @@ const Icons = (() => {
   }
   // Four small cels on a single strip. Cache by the same artwork as the
   // item icon so a long-lived pack never accumulates per-serial canvases.
-  function grip(right, o) {
+  function handGrip(right, o) {
     const source = sprite(o ? (o.lit ? 'litTorch' : o) : 'leftHand');
     const key = right ? 'rightGrip' : 'leftGrip';
     if (source[key]) return source[key];
@@ -4835,5 +4836,5 @@ const Icons = (() => {
     source[key] = strip.toDataURL();
     return source[key];
   }
-  return { url, draw, grip };
+  return { url, draw, grip: handGrip };
 })();

@@ -7,6 +7,9 @@ const { join } = require('node:path');
 const { createContext, runInContext } = require('node:vm');
 
 const model = createContext({ structuredClone });
+// Resolve the context's own Math object once. World generation makes millions
+// of noise and distance calculations across the VM's global proxy otherwise.
+runInContext('const { Math } = globalThis;', model);
 for (const name of [
   'stock',
   'effects',

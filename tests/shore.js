@@ -69,7 +69,8 @@ function searches() {
   assert(CoastLife.comb(g, p, false));
   const ordinary = g.get(p).items;
   assert.equal(ordinary.length, 1);
-  const saved = new Journey(before.seed, before);
+  // Each branch mutates its own world, including consumed patches and piles.
+  const saved = new Journey(before.seed, structuredClone(before));
   saved.s.meal = 'beach';
   assert(CoastLife.comb(saved, p, false));
   assert.equal(saved.get(p).items.length, 2);
