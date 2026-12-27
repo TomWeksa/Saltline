@@ -1328,8 +1328,7 @@ const HomeLife = (() => {
       }
     }
   }
-  function windowArt(g, p, px, t, a) {
-    const light = windowLight(g, p);
+  function windowArt(g, p, px, t, a, light = windowLight(g, p)) {
     const swing = a.r.open ? round(Math.sin(t * 3 + p) * 1.6) : 0;
     px(ink, -10, -22, 20, 20);
     px(light ? '#edb767' : a.sunlight ? '#91b5b5' : '#436473', -9, -21, 18, 18);
@@ -1357,14 +1356,14 @@ const HomeLife = (() => {
       }
     }
   }
-  function draw(c, g, p, u, v, t, lights, painted = false, now = g.s.t, f = g.get(p)) {
+  function draw(c, g, p, u, v, t, lights, painted = false, now = g.s.t, f = g.get(p), pane) {
     const base = g.baseAt(p);
     if (base) {
       const lot = g.lotAt(p),
         z = bay(lot, p),
         r = room(base, z),
         px = brush(c, u, v);
-      if (lot.windows[z] === p) windowArt(g, p, px, t, air(g, p));
+      if (lot.windows[z] === p) windowArt(g, p, px, t, air(g, p), pane);
       if (!f && !lot.gates.includes(p) && g.world.ground[p] !== 'h') {
         if (r.rug === p) {
           px('#362628', -15, -12, 30, 24);

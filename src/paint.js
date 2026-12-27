@@ -769,7 +769,7 @@ const Paint = (() => {
     sprites.set(key, image);
     return image;
   }
-  function wall(c, g, p, X, Y, dark, windows) {
+  function wall(c, g, p, X, Y, dark, windows, pane) {
     const lot = g.lotAt(p),
       top = y(p) === lot.Y,
       base = y(p) === lot.Y + lot.height - 1,
@@ -777,7 +777,7 @@ const Paint = (() => {
       a = hash(p + g.s.seed),
       glazed = top && wx % 3 === 2,
       sash = g.baseAt(p) && lot.windows?.includes(p),
-      lit = dark && (glazed || sash) && HomeLife.windowLight(g, p),
+      lit = dark && (glazed || sash) && (pane ?? HomeLife.windowLight(g, p)),
       windowpane = glazed ? (lit ? 2 : 1) : 0;
     if (lit) windows.push([X + 16, Y + 3, sash && !top, lit]);
     c.drawImage(masonry(lot.colour, top, base, windowpane), X, Y - 26);
@@ -1733,7 +1733,14 @@ const Paint = (() => {
         this.el.width = Math.max(1, Math.round(a.width * density));
         this.el.height = Math.max(1, Math.round(a.height * density));
         this.night.wide = this.width;
-        this.night.close = Math.max(1, Math.min(this.width, Math.max(62, 72 * this.el.width / this.el.height)));
+        // Frame at least four and a half tiles across the short axis,
+        // leaving space for walls, a stove and the dark beyond a window.
+        const aspect = this.el.width / this.el.height;
+        const room = this.night.view.room;
+        const length = room ? (aspect >= 1 ? room.width : room.height) : 0;
+        const span = Math.min(304, Math.max(208, length + 48));
+        this.night.close = Math.max(144, 144 * aspect, span * Math.min(1, aspect));
+        this.night.wash = null;
         this.ctx.imageSmoothingEnabled = false;
         this.scene = null;
         this.night.frame = -1;
@@ -1752,13 +1759,7 @@ const Paint = (() => {
     // diagonally beside her. Move in log space for a steady apparent speed.
     frameBed(n) {
       const { wide, close, focus, view } = n;
-      // Come close enough to read the mug in the smaller tent opening.
-      // Ease back to the normal bedside framing as the quilt comes up.
-      const sipping = n.cup ? 1 - n.down : 0;
-      const aspect = this.el.width / this.el.height;
-      const detail = view.tent ? Math.max(34, 43 * aspect) : Math.max(44, 56 * aspect);
-      const target = close + (Math.min(close, detail) - close) * sipping;
-      const w = wide * Math.pow(target / wide, focus);
+      const w = wide * Math.pow(close / wide, focus);
       const h = w * this.el.height / this.el.width;
       let stride = 1;
       while (w * h > 1250000 * stride * stride || Math.max(w, h) > 2048 * stride) stride *= 2;
@@ -1770,8 +1771,7 @@ const Paint = (() => {
       const cx = x(view.from) + (x(view.p) - x(view.from)) * focus;
       const cy = y(view.from) + (y(view.p) - y(view.from)) * focus;
       const left = (cx + 0.5) * tile - w / 2;
-      const headroom = view.tent ? 0 : 8 * sipping * focus;
-      const top = (cy + 0.5) * tile - h * (0.53 - 0.05 * focus) - headroom;
+      const top = (cy + 0.5) * tile - h * 0.53;
       // Align the scene on whole world pixels but keep the pan subpixel
       // smooth. One pixel of overscan on each side covers fractional edges.
       n.left = left;
@@ -2231,7 +2231,8 @@ const Paint = (() => {
           Props.draw(c, trim, u, v, trim === 'flag' ? Math.floor(time * 5) : a);
           c.globalAlpha = 1;
         }
-        if (k === 'h') wall(c, g, q, u - 16, v - 16, dark, windows);
+        const pane = dusk?.panes.get(q);
+        if (k === 'h') wall(c, g, q, u - 16, v - 16, dark, windows, pane);
         const lot = g.lotAt(q),
           room = lot && s.bases[lot.key];
         if (emblems[lot?.emblem] && lot.gates.includes(q)) {
@@ -2325,7 +2326,7 @@ const Paint = (() => {
         }
         if (fade) c.globalAlpha = 1;
         if (room || f?.quilt || HomeLife.capacity(f) || (!f && g.wetTracks.length && range(p, q) < 11))
-          HomeLife.draw(c, g, q, u, v, time, lights, true, minute, f);
+          HomeLife.draw(c, g, q, u, v, time, lights, true, minute, f, pane);
         if (room?.aerial || Restoration.occupies(g, q)) Restoration.draw(c, g, q, u, v, time);
         if (g.harbourPositions.has(q)) HistoryBook.draw(c, g, q, u, v, time, lights);
         if (actors[q]) {
@@ -2559,7 +2560,7 @@ const Paint = (() => {
       c.fillStyle = this.vignette;
       c.fillRect(0, 0, w, h);
       if (night) {
-        Bedtime.shade(c, night, w, h, U(focusTile), V(focusTile), lights);
+        Bedtime.shade(c, night, w, h, U(focusTile), V(focusTile), lights, windows, dark);
         return;
       }
       if (job) {

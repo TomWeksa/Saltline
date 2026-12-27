@@ -132,6 +132,9 @@ const Coop = (() => {
   function apply(link, reply, entry) {
     const { players, events, patch, removed, vote } = reply;
     const old = link.players;
+    // The remaining minutes refer to the state before applying this reply.
+    const wakeAt = link.vote?.fast ? S.t + link.vote.left : null;
+    const newVote = vote && vote.id !== link.vote?.id;
     const moved =
       players.some((a) => old.find((b) => a.id === b.id)?.p !== a.p) || old.length !== players.length;
     if (moved) {
@@ -163,10 +166,12 @@ const Coop = (() => {
     if (flashFall && mode === 'work') Work.end();
     const collapsed = (changed || events.length || moved) && finish();
     if (!collapsed && entry?.done) entry.done(reply.ok, reply);
-    // Start the scene only once the host has begun ticking the agreed sleep.
+    // Natural completion can precede the local fade. Let it finish without
+    // holding up the crew, but always give control back on interruption.
+    if (mode === 'sleeping' && (newVote || (!vote && wakeAt != null && S.t < wakeAt) ||
+        events.some(([kind]) => kind === 'hurt') || (!vote && G.threat))) Bedtime.end();
     if (!vote) {
       link.night = null;
-      if (mode === 'sleeping') Bedtime.end();
     } else if (vote.fast && vote.left < vote.total && link.night) {
       if (!collapsed && mode === 'play') Bedtime.start(link.night);
       link.night = null;

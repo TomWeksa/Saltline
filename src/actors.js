@@ -171,7 +171,7 @@ const Actors = (() => {
         if (outfit.head) b.hat = dyedBrush(c, outfit.headColour, fabrics.cardigan);
         if (outfit.face === 'mask') b.mask = dyedBrush(c, outfit.faceColour, fabrics.shirt);
       }
-      build(b);
+      build(b, c);
       // Cache the attachment point with each pose. Account for the width
       // of the reflected pixel on the west-facing sprite.
       if (b.torch) canvas.torch = { x: mirror ? 47 - b.torch.x : 16 + b.torch.x, y: 8 + b.torch.y };
@@ -879,7 +879,6 @@ const Actors = (() => {
   // shoulder-to-wrist line as the hand comes in. The reflective strip follows
   // the upper arm, and the dark cuff stays clear of the tool.
   function workArm(b, x, y, hx, hy, near, outward = false) {
-    const { line, dot } = b.fabric;
     const dx = hx - x,
       dy = hy - y,
       reach = Math.max(1, Math.hypot(dx, dy));
@@ -887,6 +886,11 @@ const Actors = (() => {
     const bend = Math.sqrt(Math.max(0, 56 - (reach * reach) / 4)) * (outward ? -side : side);
     const ex = Math.round(x + dx / 2 - (dy * bend) / reach);
     const ey = Math.round(y + dy / 2 + (dx * bend) / reach);
+    bentSleeve(b, x, y, ex, ey, hx, hy, near);
+  }
+
+  function bentSleeve(b, x, y, ex, ey, hx, hy, near) {
+    const { line, dot } = b.fabric;
     const forearm = Math.max(1, Math.hypot(hx - ex, hy - ey));
     const cx = hx - Math.round(((hx - ex) * 2) / forearm);
     const cy = hy - Math.round(((hy - ey) * 2) / forearm);
@@ -1587,17 +1591,144 @@ const Actors = (() => {
     ctx.drawImage(sprite, Math.round(x) - 32, Math.round(y) - 39);
   }
 
-  // The same hair, features and palette as the walking sprite. Draw just
-  // the head, so the collar, pillow and quilt can move independently.
-  function restingFace(c, x, y, closed) {
-    const sprite = frame('rest:' + closed, false, false, (b) => {
-      face(b, 2, 0, closed, 0);
-      if (closed) {
-        b.rect(13, 10, 2, 1, 'd');
-        b.rect(18, 10, 2, 1, 'd');
+  // All these poses use the walking frame's pixel grid. The mattress runs
+  // from x 6 to 25 and ends at y 35. Match the four bed variants in Props.
+  const linen = [
+    ['#24504d', '#3b7669', '#67a089', '#a6c69c'],
+    ['#354259', '#526279', '#6f89a1', '#a8c2c6'],
+    ['#873a32', '#bc4e35', '#ea7940', '#ffc078'],
+  ];
+  function covers(b, tent, fabric, hem) {
+    const w = tent ? 7 : 10, x = 16 - w;
+    const { rect, dot, line } = b;
+    if (fabric === 'anchor' || fabric === 'damp') {
+      // Fold the throw over the footboard or out over the tent skirt.
+      const wool = fabric === 'damp' ? '#c4b9a6' : '#f6e8c7';
+      const y = hem + 2;
+      rect(x - 1, hem, 2 * w + 2, 12, '#');
+      rect(x, hem + 1, 2 * w, 11, wool);
+      rect(x, y, 2 * w, 8, '#214366');
+      rect(x + 1, y, 2, 8, '#426487');
+      rect(x + 2 * w - 2, y, 2, 8, '#172f49');
+      rect(15, y + 1, 3, 1, '#f5cf72');
+      rect(16, y + 2, 1, 5, 'Q');
+      rect(14, y + 3, 5, 1, 'w');
+      for (const s of [-1, 1]) {
+        line(16, y + 6, 16 + s * 3, y + 4, 'Q');
+        dot(16 + s * 3, y + 3, 'w');
       }
-    });
-    c.drawImage(sprite, 25, 8, 14, 15, x - 7, y - 8, 14, 15);
+      for (let i = x + 1; i < x + 2 * w; i += 3) dot(i, y + 10, i % 2 ? wool : 'Q');
+      return;
+    }
+    const end = tent ? 41 : 36;
+    if (fabric === 'quilt') {
+      for (let j = 0; hem + j < end; j += 5) {
+        for (let i = 0; i < 5; i++) {
+          rect(x + 4 * i, hem + j, 4, Math.min(5, end - hem - j), (i + j) % 2 ? '#b35d48' : '#d9ac70');
+          if (hem + j + 2 < end) rect(x + 4 * i + 1, hem + j + 2, 2, 1, '#efdcb2');
+        }
+      }
+      rect(x, hem, 2 * w, 1, '#803f34');
+      return;
+    }
+    const [shadow, cloth, trim, light] = linen[fabric];
+    rect(x, hem, 2 * w, end - hem, shadow);
+    rect(x + 1, hem + 1, 2 * w - 2, end - hem - 2, cloth);
+    rect(x + 1, hem, 2 * w - 2, 2, trim);
+    rect(x + 2, hem, w, 1, light);
+    rect(x + 1, hem + 2, 2 * w - 2, 1, shadow);
+    if (end - hem >= 7) {
+      line(x + 2, hem + 5, x + 5, hem + 3, shadow);
+      line(x + 3, hem + 5, x + 6, hem + 3, trim);
+      rect(x + 1, end - 2, 2 * w - 3, 1, '#d9d6b7');
+    }
   }
-  return { player, animal, work, restingFace, outfitKey };
+
+  function mug(b, x, y, cup, brew, t) {
+    // The same enamel mug as on the shelf. As it tips, the tea is hidden
+    // behind the lip and the blue foot turns into view.
+    const tip = Math.round(cup.tip * 2), bottom = y + 5 - tip;
+    b.rect(x - 3, y, 7, 6 - tip, '#');
+    b.rect(x - 2, y + 1, 5, 4 - tip, '#d4cead');
+    b.rect(x - 3, y, 7, 1, '#467a92');
+    b.rect(x - 2, y + 1, 4, 1, tip ? 'w' : t < 2.3 ? brew : 'T');
+    b.rect(x - 2, y + 2, 1, 2, 'w');
+    b.rect(x + 4, y + 1, 1, 2, '#c8c9af');
+    if (tip) {
+      b.rect(x - 2, bottom, 5, 1, '#467a92');
+      b.rect(x - 1, bottom + 1, 3, 1, 'c');
+    }
+    // Loose pixels of steam stay outside the eye line at the top of the sip.
+    for (const side of [-1, 1]) {
+      const phase = (t * 1.45 + (side < 0 ? 0.5 : 0)) % 1;
+      if (t > 2.45 + phase * 0.5) continue;
+      const dx = Math.round(side * (1 + 3 * cup.lift) + Math.sin(8 * t + phase * 4));
+      const dy = Math.round(2 + 6 * phase);
+      b.rect(x + dx, y - dy, 1, 2, phase < 0.55 ? '#ebfff2ca' : '#e0f5ed76');
+      b.dot(x + dx + side, y - dy - 1, '#e0f5ed63');
+    }
+  }
+
+  function bedtime(ctx, x, y, n, seed) {
+    const { view, down, t, cup } = n;
+    const { tent, blanket, quilt, outfit } = view;
+    const { round, sin, min, max } = Math;
+    const lift = cup?.lift || 0, set = cup?.set || 0;
+    const breath = sin(3.25 * t) > 0.4 ? 1 : 0;
+    const seated = tent ? 19 : 5;
+    const top = seated + round((tent ? 4 : 7) * down) + breath;
+    const head = top + round(lift - (cup?.tip || 0));
+    const closed = down > 0.4 || lift > 0.83 || (t > 0.95 && t < 1.03);
+    const hem = (tent ? 37 : 28) - round((tent ? 2 : 4) * down) + breath;
+    const fabric = blanket ? (blanket.w >= 35 ? 'damp' : 'anchor')
+      : quilt ? 'quilt' : tent ? 0 : (seed & 3) % 3;
+    const mx = round(16 + 2 * (1 - lift) + (tent ? 4 : 12) * set);
+    const rim = head + 12 + (tent ? 4 : 7) * (1 - lift);
+    const my = round(rim * (1 - set) + (tent ? 38 : 30) * set - 2 * sin(Math.PI * set));
+    const tuck = round(2 * down);
+    const hands = [];
+    for (const sign of [-1, 1]) {
+      const left = sign < 0;
+      const grip = !cup ? 0 : min(1, max(0, ((left ? 3.23 : 3.89) - t) / 0.33));
+      const hx = 16 + sign * (4 + down);
+      const hy = hem - 1 + 2 * tuck;
+      hands.push(
+        round(hx + (mx + (left ? -4 : 4) - hx) * grip),
+        round(hy + (my + (left ? 3 : 2) - hy) * grip)
+      );
+    }
+    // Cache only discrete poses. The drink and its steam are drawn live.
+    const key = ['bed', tent, fabric, top, head, closed, hem, tuck, ...hands].join(':');
+    const sprite = frame(key, false, false, (b, c) => {
+      c.save();
+      c.beginPath();
+      if (tent) {
+        // Mirror the exact stepped gap between the rolled canvas flaps.
+        for (let i = 4; i <= 25; i++) {
+          const gap = min(8, round((i + 2) * 0.48) - 2);
+          c.rect(17 - gap, i + 15, 2 * gap, 1);
+        }
+      } else c.rect(0, 0, 40, 36);
+      c.clip();
+      hood(b, 2, top, 8);
+      // Leave the respirator off the face for the sip, without changing kit.
+      face(b.mask ? { ...b, mask: null } : b, 2, head, closed, 0);
+      if (closed) {
+        b.rect(13, head + 10, 2, 1, 'd');
+        b.rect(18, head + 10, 2, 1, 'd');
+      }
+      for (const j of [0, 2]) {
+        const sign = j - 1, hx = hands[j], hy = hands[j + 1];
+        const elbow = sign < 0 ? 7 + tuck : max(25 - tuck, hx - 4);
+        bentSleeve(b, 16 + 7 * sign, top + 16, elbow, top + 21, hx, hy, sign < 0);
+        glove(b, hx, hy);
+      }
+      c.restore();
+      covers(b, tent, fabric, hem);
+    }, outfit);
+    const u = round(x) - (tent ? 2 : 0), v = round(y);
+    ctx.drawImage(sprite, u - 32, v - 39);
+    if (cup) mug(brush(ctx), u + mx - 16, v + my - 31, cup, view.brew, t);
+  }
+  return { player, animal, work, bedtime, outfitKey };
 })();

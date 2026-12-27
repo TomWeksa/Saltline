@@ -1,4 +1,4 @@
-"""Bedside zoom, tea, skipping and wake-up. Run in the next simulation phase."""
+"""Bedside framing, tea, fading light and wake-up. Run in the next simulation phase."""
 from play import Player, sync_playwright
 
 
@@ -41,18 +41,26 @@ def turn_in(p, hours, target):
         const canvas = document.getElementById('world');
         const x = Coast.x(q)*32 + 16, y = Coast.y(q)*32 + 16;
         const frames = window.sleepFrames = [];
+        window.sleepDuration = null;
+        let start;
         function sample() {
             if (mode === 'sleeping') {
                 const dx = x - cam.left - cam.width / 2;
                 const dy = y - cam.top - cam.height / 2;
-                const cup = cam.night.cup;
+                const {cup, dim, black, waking, view, focus} = cam.night;
+                start ??= cam.night.start;
                 frames.push({
+                    elapsed:performance.now()/1000 - start, dim, black, waking, focus,
                     width:cam.width, height:cam.height, dx, dy,
                     world:cam.el === canvas && canvas.isConnected && !canvas.hidden,
                     zoom:opts.zoom,
-                    cup:cup === null ? null : [cup.lift, cup.tip, cup.set, cup.x, cup.y],
+                    fire:view.lights.get(G.world.start + 1 - Coast.W)?.fireUntil > view.minute,
+                    cup:cup ? [cup.lift, cup.tip, cup.set] : null,
                 });
-            } else if (frames.length || mode !== 'rest') return;
+            } else if (frames.length || mode !== 'rest') {
+                if (frames.length) window.sleepDuration = performance.now()/1000 - start;
+                return;
+            }
             requestAnimationFrame(sample);
         }
         sample();
@@ -65,21 +73,36 @@ def turn_in(p, hours, target):
     p.mode("sleeping")
     assert p.page.locator("#world").is_visible()
     assert not p.page.locator("#nightfall canvas").count()
-    # The Home Quay bunk is one full tile west of the survivor. A zoom
-    # centred on Mae instead of the bed must fail even in widescreen.
+    # The Home Quay bunk is a full tile west of Mae. The camera should
+    # settle near the bunk while keeping a broad view of the surroundings.
     p.page.wait_for_function("""width => sleepFrames.some(f =>
-        f.width < width * 0.6 && Math.abs(f.dx) <= 16 && Math.abs(f.dy) <= f.height * 0.15
+        f.focus > 0.98 && f.width < width && Math.abs(f.dx) <= 16 && Math.abs(f.dy) <= f.height * 0.15
     )""", arg=before[2])
     return before
 
 
-def woke(p, before, reduced=False, tea=False):
-    p.page.wait_for_function("mode === 'play'")
+def woke(p, before, reduced=False, tea=False, skipped=False):
+    p.page.wait_for_function("mode === 'play' && sleepDuration !== null", timeout=22000)
     p.mode("play")
     assert p.page.locator("#nightfall").is_hidden()
     assert camera(p) == before
     frames = p.js("window.sleepFrames")
     assert all(f["world"] and f["zoom"] == before[0] for f in frames)
+    assert min(max(f["width"], f["height"]) for f in frames) >= 5 * 32
+    duration = p.js("window.sleepDuration")
+    expected = 1.25 if reduced else 15.06 if tea else 10.14
+    if skipped:
+        assert duration < expected - 1
+    else:
+        assert expected - 0.1 <= duration < expected + 1.5, duration
+        if not reduced:
+            # The light fades gradually before blackout, then the new
+            # world time is visible as the camera returns to walking view.
+            fade = [f["elapsed"] for f in frames if not f["waking"] and 0 < f["dim"] < 1]
+            assert fade and fade[-1] - fade[0] > 1
+            assert any(f["black"] > 0.95 for f in frames)
+            assert any(f["waking"] and 0.05 < f["black"] < 0.95 for f in frames)
+            assert frames[-1]["waking"] and frames[-1]["black"] < 0.1
     sizes = {(f["width"], f["height"]) for f in frames}
     if reduced:
         assert len(sizes) == 1
@@ -95,18 +118,18 @@ def woke(p, before, reduced=False, tea=False):
     assert sounds[0]["lift"] > 0.8 and sounds[0]["tip"] > 0, sounds
     if reduced:
         assert len({tuple(cup) for cup in cups}) == 1
-        lift, tip, settled, _, _ = cups[0]
+        lift, tip, settled = cups[0]
         assert lift > 0.9 and tip > 0.9 and settled == 0
         return
     # Compare actual poses in order, without assuming a particular frame rate.
-    assert cups[0][:3] == [0, 0, 0]
+    assert cups[0] == [0, 0, 0]
     lifted = next(i for i, cup in enumerate(cups) if cup[0] > 0.5 and cup[1] == 0)
     sip = next(i for i, cup in enumerate(cups) if cup[1] > 0.9)
     down = next(i for i, cup in enumerate(cups) if cup[2] > 0.98)
     assert lifted < sip < down
-    assert cups[sip][0] > 0.9 and cups[sip][4] < cups[0][4]
-    assert cups[down][:2] == [0, 0] and cups[down][4] > cups[sip][4]
-    assert cups[down][3] != cups[sip][3]
+    assert cups[sip][0] > 0.9 and cups[down][:2] == [0, 0]
+    assert frames[sip]["elapsed"] >= 4 and frames[down]["elapsed"] >= 6.5
+    assert all(f["fire"] for f in frames if not f["waking"])
 
 
 def night(p):
@@ -117,6 +140,8 @@ def night(p):
         Object.assign(S, {t: 21*60, p:G.world.start-1, water:55, hunger:95, energy:40, beasts:[]});
         S.rules.peace = true;
         S.rules.live = false;
+        const fire = G.world.start + 1 - Coast.W;
+        G.change(fire, {...G.get(fire), fireUntil:S.t + 25});
         const extra = Object.assign(G.create('tea','Tea tin',100,100,0,false),
             {dish:'Bramble tea',meal:'supplies'});
         if (!G.give(extra)) throw Error('Find room for the drink');
@@ -135,13 +160,12 @@ def night(p):
     assert p.js("n => !!G.item(n) && S.t===1260", tea)
     before = turn_in(p, 8, bed)
     assert "Bramble tea" in p.page.locator(".night-caption").text_content()
-    p.page.wait_for_function("sleepFrames.some(f => f.cup?.[2] > 0.98)")
     if p.touch:
+        p.page.wait_for_function("sleepFrames.some(f => f.cup?.[2] > 0.98)")
         p.click("skipnight")
-    else:
-        p.key("Escape")
-    woke(p, before, tea=True)
+    woke(p, before, tea=True, skipped=p.touch)
     assert p.js("n => S.wellRested && S.meal==='supplies' && S.t===1740 && !G.item(n)", tea)
+    assert p.js("G.get(G.world.start + 1 - Coast.W).fireUntil <= S.t")
 
     p.js("opts.reduce=true")
     p.click("rest")
@@ -149,8 +173,8 @@ def night(p):
     woke(p, before, reduced=True)
     assert p.js("!S.wellRested && !S.meal && S.t===1800")
 
-    # The tent takes precedence over the adjacent bed. Let the whole
-    # sequence play through to check the return to the walking camera.
+    # The tent takes precedence over the adjacent bed. Try both keyboard
+    # cancellation and a full unskipped sequence without a drink.
     tent = p.js("""() => {
         opts.reduce = false;
         G.change(S.p, {k:'tent', action:'tent', roll:G.create('tent','Camp',100,100,0,false)});
@@ -160,7 +184,9 @@ def night(p):
     assert p.js("G.restMode() === 'bivvy' && !!G.near('bed', 1)")
     p.click("rest")
     before = turn_in(p, 1, tent)
-    woke(p, before)
+    if not p.touch:
+        p.key("Escape")
+    woke(p, before, skipped=not p.touch)
     assert p.js("S.t === 1860 && G.campAt()?.roll.d > 0")
 
     # Reduced motion keeps one still sip in the tent and consumes one serving.

@@ -18,6 +18,9 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Sleep on the world map
 
+- [ ] Compare Mae’s outline, clothing colours, face, sleeves and hands with walking and bench work. Check that the mug, steam, quilt and striped blanket use the same pixel scale as nearby props in both the bunk and the tent. Check full runs of about 15 seconds with tea and 10 without, plus reduced motion and skipping.
+- [ ] Compare the same room in daylight, at dusk and at night. Try no light, a tent lantern, a wood fire, the wall stove, a heater and a pendant. Check the wider framing, dim exterior, curtain and window spill, and the last light on the furnishings. Let the lantern or fire go out overnight. Verify the blackout conceals the switch to morning.
+- [ ] In co-op, finish a normal rest while the local fade continues. Check that an early wake, fresh vote, hazard or injury gives control back, and skipping never changes the host clock.
 - [ ] In Rest, select bramble tea, nettle tea and hot milk, then clear the choice. Check the mug colour and steam. Watch a full eight-hour bedtime in a bunk and a tent on a small phone and desktop. Look for both palms following the mug, the rim meeting the lips, the tilted blue base, a single sip sound, fading steam and a soft landing before the covers rise.
 - [ ] Try Skip before and after the sip, rotate the display mid-drink and compare with reduced motion. Check for delayed or repeated sounds. In co-op try one survivor with a drink, one without and a name label one tile south. Verify the server consumes only the chosen serving, leaves a reusable mug empty and grants the right bonus on waking.
 - [ ] Run `node --test tests/bedtime.js` and `python3 tests/bedtime_ui.py dist/Saltline.html`. Compare a clicked bunk with another in reach, an indoor and an outdoor tent, a relocated bed, and a one-hour seated rest. Check the clock, tea, bed warmth and forecast all use the expected spot.
