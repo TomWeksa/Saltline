@@ -104,6 +104,7 @@ function meshScreen(net, radio, device) {
         : '',
     msg && Number.isInteger(msg.pin) ? btn('point:' + msg.pin, 'Map pin') : '',
     msg?.channel === 'dispatch' ? btn('radioTab:run', 'North Run') : '',
+    msg?.task === 'whiteTor' && S.tasks?.entries?.whiteTor ? btn('tab:tasks', 'Journal · Tasks') : '',
     parent ? btn('readPacket:' + log.indexOf(parent), msg.out ? 'Original' : 'In reply to') : ''
   );
   const history = log
@@ -280,7 +281,7 @@ function meshStations(net, radio, device, target) {
     .map((a) =>
       btn(
         'node:' + a.p,
-        picture(a.service ? 'laptop' : a.relay ? 'dynamo' : 'radio') +
+        picture(a.service === 'rescue' ? 'radio' : a.service ? 'laptop' : a.relay ? 'dynamo' : 'radio') +
           '<span>' +
           a.name +
           tag(
@@ -330,7 +331,9 @@ function meshStations(net, radio, device, target) {
       '</h3>' +
       (chosen.service
         ? line('Public repeater', chosen.r + ' tiles') +
-          text('Forwards messages automatically, even when the counter is closed.')
+          text(chosen.service === 'rescue'
+            ? 'Forwards messages and sends a six-hour weather forecast to radios within reach.'
+            : 'Forwards messages automatically, even when the counter is closed.')
         : '') +
       line('Direct distance', round(Math.hypot(x(S.p) - x(chosen.p), y(S.p) - y(chosen.p))) + ' tiles') +
       (chosen.hop

@@ -140,3 +140,62 @@
     justify-self: start;
   }
 }
+.task-radio {
+  border-bottom: 2px solid #9d542e75;
+  background: linear-gradient(90deg, #bd782119, transparent);
+}
+.task-cargo {
+  margin-block: 10px 6px;
+  border-top: 1px solid #82674575;
+}
+.task-supply {
+  display: grid;
+  grid-template-columns: minmax(145px, 1fr) 88px 72px;
+  gap: 4px;
+  align-items: center;
+  border-bottom: 1px dotted #84634485;
+  min-height: 44px;
+  color: #23463f;
+  font: 16px Barlow, sans-serif;
+}
+.task-supply span,
+.task-recipe {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.task-supply svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.task-supply .pixel {
+  width: 28px;
+  height: 28px;
+}
+.task-recipe {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #82411f;
+  text-decoration: underline;
+  font: inherit;
+  justify-content: start;
+  min-height: 44px;
+}
+.task-recipe:hover,
+.task-recipe:focus-visible {
+  color: #512814;
+  background: #c0854140;
+}
+@media (max-width: 740px) {
+  .task-supply {
+    grid-template-columns: 1fr 1fr;
+    gap: 0 4px;
+    padding-bottom: 5px;
+    font-size: 15px;
+  }
+  .task-supply > :first-child {
+    grid-column: 1 / -1;
+  }
+}

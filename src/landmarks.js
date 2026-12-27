@@ -283,6 +283,70 @@ const Landmarks = (() => {
     if (a.stock > 0) a.stock--;
     else a.used++;
   }
+  // A single radio appeal for the entire crew. The cargo stays on the
+  // survivor until Kit accepts it. Keep the count with the shared facility.
+  const ridgeNeeds = { tins: 2, bandage: 2, coil: 1 };
+  function ridgeOnline(g) {
+    const received = g.s.places?.rescue?.supplies;
+    return !!received && Object.entries(ridgeNeeds).every(([i, n]) => received[i] >= n);
+  }
+  function ridgeManifest(g) {
+    const received = g.s.places.rescue.supplies || {};
+    return Object.entries(ridgeNeeds).map(([i, need]) => ({
+      i, need, delivered: received[i] || 0,
+      carried: g.s.bag.filter((o) => o.i === i && g.available(o)).length,
+    }));
+  }
+  function ridgeCall(g) {
+    const names = {
+      tins: ['a tin of sprats', 'two tins of sprats'],
+      bandage: ['a field dressing', 'two field dressings'],
+      coil: ['a field winding'],
+    };
+    const list = ridgeManifest(g).filter((r) => r.delivered < r.need)
+      .map(({ i, need, delivered }) => names[i][need - delivered - 1]);
+    if (!list.length) return ridgeReport(g);
+    const last = list.pop();
+    const cargo = list.length ? list.join(', ') + ' and ' + last : last;
+    return 'Kit Moss, White Tor Rescue. Two crews still up on the ridge and the repeater’s burnt out. ' +
+      'Can anyone bring ' + cargo + '? Head north to White Tor Airstrip. Our hut’s across the runway from the hangar.';
+  }
+  function ridgeReport(g) {
+    const forecast = [0, 3, 6].map((h) => {
+      const sky = g.climate(g.s.t + h * 60);
+      return (h ? 'In ' + h + ' h' : 'Now') + ' · ' + sky.weather + ', ' + sky.temp + '°C';
+    });
+    return 'White Tor Rescue. Ridge repeater on air. ' + forecast.join('. ') + '.';
+  }
+  function supplyOffers(g, add) {
+    const station = g.s.places.rescue;
+    for (const { i, need, delivered, carried } of ridgeManifest(g)) {
+      const left = need - delivered;
+      if (left <= 0) continue;
+      const count = Math.min(left, carried);
+      const req = { [i]: count || left };
+      const label = Stock.defs[i].name;
+      const offer = add(
+        'supply-' + i, 'Hand over ' + (count || left) + ' × ' + label.toLowerCase(),
+        'At the hut · ' + delivered + '/' + need + ' received. Bring the rest in any order.',
+        req, 0, i, null,
+        () => {
+          (station.supplies ??= {})[i] = delivered + count;
+          if (!ridgeOnline(g)) return label + ' delivered · ' + (delivered + count) + '/' + need + ' at White Tor.';
+          station.ridgeDay = g.day;
+          g.finishTask('whiteTor');
+          for (let j = 0; j < 2; j++) g.give(prepare(g, 'flare'));
+          return 'White Tor is on air. Kit handed you two White Tor flares for the way down.';
+        },
+        count ? '' : 'Carry an unprotected, usable item to the counter.',
+        'The night watch', false
+      );
+      // No chest or cabinet stock. Bind the serials just as for a repair.
+      offer.have = { [i]: carried };
+      offer.items = g.ingredients(req, null, g.s.bag);
+    }
+  }
+
   // These orders take ordinary physical goods. A traveller can supply
   // just one leg, using another player's work or their own workshop.
   const deliveries = {
@@ -391,7 +455,7 @@ const Landmarks = (() => {
   const closed = 'Restore the equipment first.';
   const messageOnly = new Set(['routes', 'report', 'gift', 'download', 'listen', 'meet', 'addressNote']);
   function animated(key) {
-    return !messageOnly.has(key);
+    return !messageOnly.has(key) && !(typeof key === 'string' && key.startsWith('supply-'));
   }
   function access(g, p) {
     if (
@@ -837,7 +901,10 @@ const Landmarks = (() => {
           false
         );
     }
+    const supplying = id === 'rescue' && !!s.tasks?.entries?.whiteTor && !ridgeOnline(g);
     if (id === 'rescue') {
+      if (supplying) supplyOffers(g, add);
+      if (ridgeOnline(g)) fact('Ridge repeater', 'On air · Channel 08 and 6610 kHz');
       if (active) {
         for (const t of [0, 3, 6, 9]) {
           const sky = g.climate(s.t + 60 * t);
@@ -988,12 +1055,16 @@ const Landmarks = (() => {
           '/' +
           needed(g, id).length +
           ' complete';
-    const quote = onShift
+    let quote = onShift
       ? familiar >= 2
         ? person.familiar
         : person.hello
       : 'Back at ' + hours(id).split(' – ')[0] + '.';
-    actions.sort((a, b) => Number(b.group === 'Restoration') - Number(a.group === 'Restoration'));
+    if (supplying) quote = 'You heard us! Leave what you can. I’ll keep a tally here until we have the lot.';
+    else if (id === 'rescue' && ridgeOnline(g))
+      quote = 'Heard both crews check in before the kettle boiled. Listen out for our weather reports on the way down.';
+    const priority = (a) => a.key.startsWith('supply-') ? 2 : a.group === 'Restoration' ? 1 : 0;
+    actions.sort((a, b) => priority(b) - priority(a));
     return {
       id,
       p,
@@ -1003,7 +1074,9 @@ const Landmarks = (() => {
       online: active,
       present: onShift,
       quote,
-      status,
+      status: id === 'rescue' && ridgeOnline(g)
+        ? 'Ridge repeater on air · ' + (active ? 'Weather mast online' : 'Weather mast needs repair')
+        : status,
       trust: familiar,
       facts,
       actions,
@@ -1057,6 +1130,10 @@ const Landmarks = (() => {
     ids,
     order,
     delivery,
+    ridgeOnline,
+    ridgeManifest,
+    ridgeCall,
+    ridgeReport,
     report,
     entry,
     info,

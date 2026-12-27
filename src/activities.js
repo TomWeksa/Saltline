@@ -502,6 +502,9 @@ function marketAdvice(first) {
     text('“See the empty houses up the road? If nobody’s living there, you can take one. Step inside and choose <b>Claim building</b> in Base. This little office and the bed out back are mine, mind.”') +
     text('“I’d <b>seal the roof</b> first. A wet coat’s no good once the wind gets up. Stay soaked and cold too long and you’ll catch a cold. Hang your gear up and warm yourself by a fire.”') +
     text('“If you see a table or a bunk you like in an empty place, drag it home. Watch your <b>energy</b> on the way. Put it down and catch your breath before you’re spent.”') +
+    (G.world.services?.rescue && !Landmarks.ridgeOnline(G)
+      ? text('“If you get a set working, keep an ear on Channel 08. We pass on calls from up north. Try 6610 on shortwave if you’re out of range.”')
+      : '') +
     btn('tab:tasks', svg('log') + 'Journal · Tasks') +
     '</details>'
   );

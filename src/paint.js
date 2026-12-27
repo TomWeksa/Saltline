@@ -1596,6 +1596,13 @@ const Paint = (() => {
     }
   }
 
+  function serviceCounter(c, g, p, place, u, v, time) {
+    const online = Landmarks.online(g, place);
+    const ridge = place === 'rescue' && p === g.world.services?.rescue?.p && Landmarks.ridgeOnline(g);
+    Locals.draw(c, place, u, v, Landmarks.present(g, place), online, time, ridge);
+    return online;
+  }
+
   // Use the same artwork, including the original material variant, while
   // choosing a new site and after the fixture is set down.
   function fixture(c, f, u, v, seed, time, minute, occupant = null, animate = false) {
@@ -2240,9 +2247,7 @@ const Paint = (() => {
         if (f && !(job?.assemble && job.p === q)) {
           if (f.k === 'trader' || f.vendor != null) Props.draw(c, f.k, u, v, f.vendor ?? (f.s >> 2));
           else if (f.k === 'service') {
-            const present = Landmarks.present(g, f.place),
-              online = Landmarks.online(g, f.place);
-            Locals.draw(c, f.place, u, v, present, online, time);
+            const online = serviceCounter(c, g, q, f.place, u, v, time);
             if (online && dark) lights.push([u, v - 6, false]);
           } else if (f.k === 'terminal' || f.k === 'logs') {
             const powered = f.k === 'terminal' && lot?.service && Landmarks.online(g, lot.service);
@@ -2750,8 +2755,7 @@ const Paint = (() => {
     c.translate(u + scale / 2, v + scale * (1 - 16 / size));
     c.scale(scale / size, scale / size);
     if (k === 'creel' || k === 'tidepost') CoastLife.gearArt(c, k, 0, -4, 0, f.due <= g.s.t);
-    else if (k === 'service')
-      Locals.draw(c, f.place, 0, 0, Landmarks.present(g, f.place), Landmarks.online(g, f.place), 0);
+    else if (k === 'service') serviceCounter(c, g, p, f.place, 0, 0, 0);
     else if (k === 'terminal' || k === 'logs') {
       const site = g.lotAt(p)?.service;
       Locals.fitting(c, k, 0, 0, k === 'terminal' && site && Landmarks.online(g, site));

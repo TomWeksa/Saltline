@@ -172,7 +172,7 @@ const Coop = (() => {
       link.night = null;
     }
     if (mode === 'rest' && patch.t != null) Bedtime.refresh();
-    if (mode === 'book' && tab === 'tasks' && (patch.bases || patch.tasks || patch.places ||
+    if (mode === 'book' && tab === 'tasks' && (patch.bases || patch.tasks || patch.places || patch.bag || patch.kit ||
         patch.northRun || patch.changes || patch.restorations || patch.t % 1440 === 0)) syncJournalTasks();
     if (!entry && (patch.changes || patch.bag || patch.kit)) CrewPacking.sync();
     if (!entry && mode === 'clothes') Clothes.sync();

@@ -651,12 +651,36 @@ const Locals = (() => {
     c.drawImage(image, u - 24, v - 33);
   }
 
-  function draw(c, id, u, v, present, online, t) {
+  // The ridge set bolts to the left of Kit's desk. The weather mast and
+  // the handheld set on the right are independent of the supply run.
+  function ridgeSet({ box, stamp }, frame) {
+    box(9, 5, 4, 25, '#');
+    box(10, 6, 1, 22, 'C');
+    box(11, 6, 1, 22, 'v');
+    for (const y of [10, 17]) {
+      box(3, y, 12, 3, '#');
+      box(4, y + 1, 10, 1, 'V');
+      stamp(3, y - 3, ['###', '#w#', '#V#', '#V#']);
+      box(9, y, 4, 2, 'R');
+      box(10, y, 1, 2, 'O');
+    }
+    stamp(6, 22, ['.#######.', '#Vvvvvvv#', '#vkgggkv#', '#vkLLGkv#', '#vkkkkkv#', '#vyyyyyv#', '#########']);
+    stamp(8, 2, ['.####.', '#gGGg#', '#gGGg#', '######']);
+    // The existing pose clock pauses at frame six under reduced motion.
+    const pulse = 0.5 + 0.5 * Math.cos((frame * Math.PI) / 6);
+    box(5, 0, 12, 8, 'rgba(66,255,161,' + (0.04 + 0.1 * pulse) + ')');
+    box(7, 1, 8, 6, 'rgba(88,255,176,' + (0.08 + 0.25 * pulse) + ')');
+    box(9, 3, 4, 2, '#45ed96');
+    box(10, 3, 2, 2, 'rgba(249,255,222,' + pulse + ')');
+  }
+
+  function draw(c, id, u, v, present, online, t, ridge = false) {
     // One blink per four seconds. Freeze with eyes open in reduced motion.
     const frame = present || online ? Math.floor(t * 6) % 24 : 0;
-    const key = [id, present, online, frame].join('/');
+    const key = [id, present, online, frame, ridge].join('/');
     const image = frameImage(key, (ctx) => {
       const b = brush(ctx, id);
+      if (ridge) ridgeSet(b, frame);
       if (present) resident(b, id, frame);
       counter(b, id, online);
       work(b, id, present, online, frame);

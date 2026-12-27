@@ -268,12 +268,30 @@ Object.assign(Journey.prototype, {
   listen(notify = true) {
     const s = this.s,
       watch = Math.floor(s.t / 360);
-    if (s.lastWatch === watch || !this.radio()?.battery) return false;
-    const n = this.links()
-      .filter((a) => a.hop && !a.relay)
+    // A relayed rescue call can break into a watch already heard before
+    // meeting a seller. Keep it on the air until this survivor catches it.
+    const appeal = s.tasks?.entries && !s.tasks.entries.whiteTor &&
+      this.world.services?.rescue && !Landmarks.ridgeOnline(this);
+    if ((!appeal && s.lastWatch === watch) || !this.radio()?.battery) return false;
+    const net = this.links();
+    const n = net.filter((a) => a.hop && !a.relay)
       .sort((a, b) => a.hop - b.hop || b.strength - a.strength)[0];
-    if (!n) return false;
+    const ridge = net.find((a) => a.hop && a.service === 'rescue');
+    if (!n && !ridge) return false;
+    if (appeal && n && this.hearWhiteTor('Mesh')) {
+      s.lastWatch = watch;
+      const station = { name: 'Kit Moss · White Tor Rescue', hop: n.hop };
+      this.remember(station, 'bulletin', Landmarks.ridgeCall(this), this.world.services.rescue.anchor).task = 'whiteTor';
+      this.emit('radio', notify ? 'Channel 08 · White Tor needs supplies · Open radio' : '');
+      return true;
+    }
+    if (s.lastWatch === watch) return false;
     s.lastWatch = watch;
+    if (ridge && (!n || ridge.hop <= n.hop)) {
+      this.remember(ridge, 'bulletin', Landmarks.ridgeReport(this), this.world.services.rescue.anchor);
+      this.emit('radio', notify ? 'Channel 08 · White Tor weather · Open radio' : '');
+      return true;
+    }
     const change = this.climate(s.t + 300);
     const o = this.offers(n.z).find((a) => a.left);
     const market = o
@@ -394,6 +412,14 @@ Object.assign(Journey.prototype, {
         name: Landmarks.info('net').name,
         relay: true,
         service: 'net',
+      });
+    if (this.world.services?.rescue && Landmarks.ridgeOnline(this))
+      nodes.push({
+        p: this.world.services.rescue.p,
+        r: 160,
+        name: 'White Tor · Ridge repeater',
+        relay: true,
+        service: 'rescue',
       });
     for (let z = 0; z < 7; z++) {
       const gain = HistoryBook.gridState(this, z) ? 40 : 0;

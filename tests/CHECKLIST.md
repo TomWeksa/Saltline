@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### The night watch
+
+- [ ] Run `node --test tests/white-tor.js tests/white-tor-air.js tests/tasks.js`, `node tests/coop-radio.js` and `node tests/landmarks.js`. Compare a fresh coast, Workshop, a saved world with existing tasks and a legacy map without White Tor. Try a flat set, no link, same-watch reception after speaking to a seller, seeking without listening and replaying a tape.
+- [ ] On mouse and touch, follow Kit’s call from Channel 08 and 6610 kHz into Tasks. Check the marked airstrip, unchanged fog and unsigned contact page. Confirm packed counts and recipe links after crafting, protecting a bag and removing stock. Try a short phone screen and the long supply list at the hut.
+- [ ] Complete the run alone and in co-op. Bring one tin, reload, race two couriers for the last handover, try an old offer and finish with a full pack. Confirm one pair of flares, progress for everyone, the small pulsing beacon at Kit’s desk, steady light under reduced motion, a working relay and weather on both radios. Check the original mast repair and daily plank trade independently.
+
 ### Sleep on the world map
 
 - [ ] Run `node --test tests/bedtime.js` and `python3 tests/bedtime_ui.py dist/Saltline.html`. Compare a clicked bunk with another in reach, an indoor and an outdoor tent, a relocated bed, and a one-hour seated rest. Check the clock, tea, bed warmth and forecast all use the expected spot.

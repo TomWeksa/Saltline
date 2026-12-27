@@ -597,7 +597,7 @@ function guide() {
     ],
     [
       'Shore mesh',
-      'V opens the radio. Find a transceiver at a substation or craft one at a bench. Read incoming broadcasts and sent messages on its display. Carry a working phone or laptop to write, reply or request reports. Build repeaters to reach distant operators and check nearby crops and traps. All traffic stays in this game.',
+      'V opens the radio. Find a transceiver at a substation or craft one at a bench. Read incoming broadcasts and sent messages on its display. Carry a working phone or laptop to write, reply or request reports. Build repeaters to reach distant operators and check nearby crops and traps. After visiting a market, listen on Channel 08 or try 6610 kHz on shortwave for requests from the north. All traffic stays in this game.',
     ],
     [
       'Enduring workshops',
@@ -1693,6 +1693,21 @@ function coastList(z) {
     )
   );
 }
+function taskCargo(r) {
+  if (r.key !== 'whiteTor') return '';
+  const rows = r.cargo.map(({ i, delivered, need, carried }) => {
+    const stocked = delivered >= need;
+    const recipe = !stocked && carried + delivered < need && plans.some((a) => a.i === i);
+    const title = picture(i) + '<b>' + escapedText(defs[i].name) + '</b>';
+    const label = recipe ? btn('ammo:' + i, title + svg('next'), 'task-recipe') : '<span>' + title + '</span>';
+    return '<div class="task-supply">' + label +
+      '<span>' + (stocked ? svg('check') : '') + delivered + '/' + need + ' at hut</span>' +
+      (stocked ? '' : '<span>' + carried + ' packed</span>') + '</div>';
+  }).join('');
+  return '<div class="task-cargo">' + rows + '</div>' +
+    (r.ready ? '<strong>Ready to deliver · ' + chartBearing(r.p) + '</strong>' :
+      !r.complete ? '<p>Only usable, unprotected supplies in your bags count. Look for tins in kitchens.</p>' : '');
+}
 function taskPages() {
   const rows = G.taskRows();
   if (!rows.length)
@@ -1705,10 +1720,10 @@ function taskPages() {
       ? ' · ' + r.times + (r.key.startsWith('parcel:') ? ' visits' : ' deliveries')
       : '';
     return (
-      '<article class="task-row' + (r.complete ? ' task-done' : '') + '">' +
+      '<article class="task-row' + (r.complete ? ' task-done' : r.cargo ? ' task-radio' : '') + '">' +
       '<div class="task-mark">' + (r.complete ? svg('check') : picture(r.icon)) + '</div>' +
       '<div>' + tag(escapedText(source)) + '<h3>' + escapedText(r.title) + '</h3>' +
-      '<p>' + escapedText(r.description) + '</p>' +
+      '<p>' + escapedText(r.description) + '</p>' + taskCargo(r) +
       (r.reward ? '<strong>In return · ' + escapedText(r.reward) + '</strong>' : '') +
       (r.complete && Number.isSafeInteger(r.done) ? '<strong>Completed on day ' + r.done + times + '</strong>' : '') +
       '</div>' + route + '</article>'

@@ -39,6 +39,7 @@ const Airwaves = (() => {
     '“Keep the channel clear for the harbour forecast.” The wind rattles the aerial.',
     '“Today’s winner of the longest onion is Sid Coates, East Pier. Forty inches, tip to root.”',
   ];
+  const ridgeFrequency = 6610;
   const stations = [
     {
       khz: 5290,
@@ -89,6 +90,14 @@ const Airwaves = (() => {
           'Someone is turning the pages too soon. A little voice counts them in again.',
           '“For Val at the bonded stores. Turn it up this time, love.” A hymn tune, through the hiss.',
         ][Math.floor(g.s.t / 180) % 3],
+    },
+    {
+      khz: ridgeFrequency,
+      title: 'White Tor Rescue',
+      zone: null,
+      schedule: 'Continuous',
+      open: (g) => !!g.world.services?.rescue,
+      copy: (g) => Landmarks.ridgeOnline(g) ? Landmarks.ridgeReport(g) : Landmarks.ridgeCall(g),
     },
     {
       khz: 6820,
@@ -233,10 +242,13 @@ const Airwaves = (() => {
       const medium = record ? blank(g) : null;
       if (record && !medium) return g.fail('Carry a blank cassette.');
       entry = capture(g, tune.s, medium, air.frequency, tune.strength);
+      // A tape remembers what Kit actually said, even after the relay comes online.
+      if (entry.khz === ridgeFrequency && !Landmarks.ridgeOnline(g)) entry.ridgeRequest = true;
       if (medium) medium.recording = { ...entry };
     } else return g.fail('Only static. Try another frequency.');
     o.power = Math.round((power(o) - cost) * 100) / 100;
     air.last = entry;
+    if (entry.khz === ridgeFrequency && entry.ridgeRequest) g.hearWhiteTor('Shortwave');
     if (entry.khz === 5740) g.hearTask('pendant', entry.title, 'Shortwave');
     if (entry.khz === 6820) g.hearRepair('cutter', entry.title, 'Shortwave');
     if (entry.khz === 5290 && entry.copy === shoreWatch[0]) g.hearRepair('cycle', entry.title, 'Shortwave');
@@ -336,6 +348,9 @@ const Airwaves = (() => {
       (entry.playback ? ' · playback' : entry.tape ? ' · tape #' + entry.tape : '') +
       '</h3>' +
       text(escapedText(entry.copy)) +
+      (entry.ridgeRequest && S.tasks?.entries?.whiteTor && G.world.services?.rescue
+        ? row(btn('tab:tasks', 'Journal · Tasks'), btn('point:' + G.world.services.rescue.anchor, 'Map pin'))
+        : '') +
       '</article>'
     );
   }

@@ -403,6 +403,14 @@ Each new seed places all 21 destinations. They change neighbours and approaches.
 
 Once you survey a central junction, open **Map** and select its star or use the landmark list to return to it. You still need to step inside each building to survey the interior. A remote bunk, a dry room and a local water source can make a good base for the next journey.
 
+### The night watch at White Tor
+
+After your first market conversation, open a powered mesh radio in range of a harbour or its relays. You can also listen to **6610 kHz** on a shortwave set or play a tape of the call. Kit Moss gives you a bearing for White Tor Airstrip in the Far North. No phone or laptop is needed. The mission is available in worlds with White Tor Rescue.
+
+Open **Journal → Tasks** to compare your packed supplies with what is already at the hut. Bring **two tins of sprats, two field dressings and one field winding**. Search kitchens for tins, make dressings from cloth and wind copper wire with tape at a bench. Carry usable items in your bags. Protected items and goods left in storage stay put.
+
+Cross the runway from the hangar and talk to Kit at the rescue counter. Hand over what you can, then return for the rest or share the load with your crew. There is no deadline. The last delivery brings the public ridge repeater online and earns the courier two long-burning White Tor flares. Listen for weather reports on Channel 08 within reach of the repeater, or on shortwave at 6610 kHz. The hut’s weather mast remains a separate repair.
+
 ### Meet the people on the road
 
 The six residents live on coasts generated from version 5 onwards. Open an attended counter to meet its resident and add a page to **Journal → Address book**. Ask at the counter for local bearings. Each signed page has a portrait, opening hours, trust, the local order and space for a private note. In an older version 5 save, visit again to start the page. Earlier worlds keep their original layouts.

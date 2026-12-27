@@ -44,6 +44,13 @@ Object.assign(Journey.prototype, {
     if (!this.s.tasks || !this.world.services?.[id] || this.s.places[id].delivery === this.day) return false;
     return this.hearTask('order:' + id, from, via, { repeat: true, p: this.world.services[id].anchor });
   },
+  hearWhiteTor(via) {
+    const hut = this.world.services?.rescue;
+    if (!hut || !this.s.tasks?.entries || Landmarks.ridgeOnline(this)) return false;
+    if (!this.hearTask('whiteTor', Landmarks.info('rescue').person, via, { p: hut.anchor })) return false;
+    Landmarks.report(this, 'rescue');
+    return true;
+  },
   hearCounter(id) {
     if (!this.s.tasks) return;
     const person = Landmarks.info(id).person;
@@ -105,6 +112,23 @@ Object.assign(Journey.prototype, {
             home, (home || first)?.p);
           break;
         }
+        case 'whiteTor': {
+          const hut = this.world.services?.rescue;
+          if (!hut) break;
+          const online = Landmarks.ridgeOnline(this);
+          const cargo = Landmarks.ridgeManifest(this);
+          const ready = cargo.every((a) => a.carried + a.delivered >= a.need);
+          rows.push({
+            ...task, key, title: 'The night watch · White Tor', icon: 'radio', p: hut.anchor,
+            complete: online, done: s.places.rescue.ridgeDay, cargo,
+            description: online
+              ? 'Both ridge crews have checked in. White Tor now relays mesh traffic and broadcasts weather on Channel 08 and 6610 kHz.'
+              : 'Find Kit Moss at White Tor Rescue, across the runway from the hangar at the northern airstrip. Take supplies to the counter in your bags. You can split the load between trips or crew members.',
+            ready: !online && ready,
+            reward: online ? '' : 'A public ridge repeater and weather reports. The last courier gets two White Tor flares.',
+          });
+          break;
+        }
         case 'repair':
         case 'order': {
           if (!Landmarks.ids.includes(id) || !this.world.services?.[id]) break;
@@ -154,6 +178,8 @@ Object.assign(Journey.prototype, {
           break;
       }
     }
-    return rows.sort((a, b) => Number(a.complete) - Number(b.complete) || b.day - a.day);
+    // Keep the outstanding radio appeal visible when opening its packet.
+    return rows.sort((a, b) => Number(a.complete) - Number(b.complete) ||
+      (!a.complete && Number(b.key === 'whiteTor') - Number(a.key === 'whiteTor')) || b.day - a.day);
   },
 });
