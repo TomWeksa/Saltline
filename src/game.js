@@ -519,11 +519,11 @@ function guide() {
     ],
     [
       'Where to put things',
-      'Double-click or double-tap a stored item to take it straight into your equipped bag. Repeat on a packed item to put it in the open container, or to drop it if no store is open. Drag to see the weight and space first. Choose Sort for heavy, bulky or soon-to-spoil items. Destroy spoiled food from its details or keep it for compost.',
+      'Double-click or double-tap to take an item into the bag you have open. All carried uses the first bag with space. Repeat on a packed item to put it in the open container, or to drop it if no store is open. Drag to see the weight and space first. Choose Sort for heavy, bulky or soon-to-spoil items. Destroy spoiled food from its details or keep it for compost.',
     ],
     [
       'Packing bags',
-      'Equip one bag. A larger crafted bag takes over automatically and leaves the old one on the ground. Take a stored bag to swap it with yours if the combined contents fit. A dropped bag keeps its contents. Weapons and clothes use their equipment slots. Stow them in the bag when you take them off.',
+      'Equip up to three bags by picking them up. Each one keeps its contents and has its own volume limit. The weight limit covers everything you carry. Drag items onto a bag in the top row or choose Move. Drop or store a bag to free a slot. Use the category tabs to filter both sides of a transfer.',
     ],
     [
       'Choosing a colour',

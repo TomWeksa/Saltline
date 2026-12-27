@@ -46,7 +46,8 @@ function chargerPanel(p) {
     const o = f.items.find((a) => a.socket === socket);
     const charge = o ? Stock.cellCharge(o) : 0;
     const rate = grid.rates[socket];
-    const missing = o && G.moveError(o, G.equipped('bag'), f.items);
+    const bag = o && G.roomFor(o, f.items);
+    const missing = o && !bag && G.moveError(o, G.equipped('bag'), f.items);
     const active = o && rate > 0;
     const time = active ? Math.max(1, ceil(((100 - charge) * 60) / rate - 1e-7)) : 0;
     const status = !o ? 'Empty' : !o.d ? 'Damaged' : charge === 100 ? 'Ready' :
@@ -64,13 +65,17 @@ function chargerPanel(p) {
       '<span>' + (active ? Stock.cellPercent(o) + '% · ' : '') + detail + '</span>' +
       btn(action, label, o && charge === 100 || !o && candidate ? 'primary' : '',
         o ? !!missing : !candidate, label + ' · slot ' + socket) +
-      (missing ? '<small class="warn">' + missing + '</small>' : '') +
+      (missing ? '<small class="warn">' + escapedText(missing) + '</small>' :
+        bag && G.containers().length > 1 ? '<small>→ ' + bagName(bag) + '</small>' : '') +
       '</div>'
     );
   }).join('');
   let next = '';
   if (candidate) {
-    const where = candidate.p === -1 ? 'Bag' : namedContainer(G.fixtureName(G.get(candidate.p)), G.get(candidate.p));
+    const source = candidate.p === -1 && G.item(candidate.o.bagId);
+    const where = candidate.p !== -1
+      ? namedContainer(G.fixtureName(G.get(candidate.p)), G.get(candidate.p))
+      : source ? bagName(source) : 'Bag';
     next = line('Next cell', where + ' · ' + cellLevel(candidate.o));
   } else if (f.items.length < 2) {
     next = text('Bring a flat or partly charged dry cell in your bag or leave one in shared storage.');

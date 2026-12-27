@@ -1,6 +1,7 @@
 // Everything that costs time lives here. UI and audio react to emitted events.
 class Journey {
   static chartLimit = 256;
+  static bagSlots = ['bag', 'bag2', 'bag3'];
   static playerState(start) {
     return {
       p: start,
@@ -784,19 +785,26 @@ class Journey {
   // Only the roll and objects fitted to this tent travel together. A fire or
   // other furniture on adjoining tiles may belong to a different camp.
   tentBundle(f) {
-    const bag = this.equipped('bag');
     const items = [f.roll, ...(f.items || [])];
     const grams = this.grams(items);
     const ml = items.reduce((total, o) => total + Stock.volumeOf(o), 0);
     const extra = this.grams(this.s.bag) + grams - this.maxKg * 1000;
+    // The packed tent is one bundle. Choose the first bag it fits in,
+    // or report the smallest shortfall if none can hold it.
+    let bag, free = -Infinity;
+    for (const candidate of this.containers()) {
+      const { used, capacity } = this.bagLoad(candidate);
+      if (capacity - used > free) {
+        bag = candidate;
+        free = capacity - used;
+      }
+      if (free >= ml) break;
+    }
     let reason = '';
     if (!bag) reason = 'No bag equipped.';
     else if (extra > 0) reason = 'Over your carry limit by ' + Math.ceil(extra) + ' g.';
-    else {
-      const { used, capacity } = this.bagLoad(bag);
-      if (used + ml > capacity)
-        reason = 'Your bag needs ' + Math.ceil(used + ml - capacity) + ' ml more room.';
-    }
+    else if (free < ml)
+      reason = 'Make ' + Math.ceil(ml - free) + ' ml more room in the bag with the most free space.';
     return { bag, items, grams, ml, reason };
   }
   packTent(p = this.s.p, bagId, rollId) {
@@ -955,50 +963,65 @@ class Journey {
   isBag(o) {
     return !!o && !o.folded && Stock.defs[o.i].slot === 'bag';
   }
+  get bagLimit() {
+    return Journey.bagSlots.length;
+  }
   containers() {
-    const bag = this.equipped('bag');
-    return bag ? [bag] : [];
+    return Journey.bagSlots.map((slot) => this.equipped(slot)).filter((o) => this.isBag(o));
+  }
+  // The first slot is the default destination. Closing a gap changes only
+  // the ribbon order. Contents, names and weather protection follow serials.
+  setBags(bags) {
+    Journey.bagSlots.forEach((slot, i) => {
+      if (bags[i]) this.s.kit[slot] = bags[i].n;
+      else delete this.s.kit[slot];
+    });
+  }
+  clearSlot(o) {
+    if (!this.worn(o)) return;
+    if (this.isBag(o)) this.setBags(this.containers().filter((bag) => bag !== o));
+    else delete this.s.kit[Stock.defs[o.i].slot];
   }
   roomFor(o, from = this.s.bag) {
-    const bag = this.equipped('bag');
-    if (bag && !this.isBag(o) && !this.moveError(o, bag, from)) return bag;
+    if (!this.isBag(o)) return this.containers().find((bag) => !this.moveError(o, bag, from));
   }
-  // Upgrade old pockets, hands and separately slung bags once. Prefer the
-  // largest hold, retaining the same objects, their condition and serials.
+  // Version 4 already records contents by bag ID. Older saves can have
+  // pockets and nested bags. Flatten the largest three, keeping valid links.
   assignCarry() {
     const s = this.s;
     for (const o of s.bag) if (o.i === 'watch' && o.d) o.w = 0;
     if (s.carryVersion === 4) return;
     delete s.kit.back;
     delete s.slotNames;
-    const bags = s.bag.filter((o) => this.isBag(o));
-    bags.sort((a, b) => Stock.effective(b, 'litres') - Stock.effective(a, 'litres'));
-    let pack = bags[0];
-    if (!pack && s.bag.some((o) => !this.worn(o))) {
-      pack = this.create('sling', 'Repacked belongings', 92, 97, 0, false);
+    const bags = s.bag.filter((o) => this.isBag(o))
+      .sort((a, b) => Stock.effective(b, 'litres') - Stock.effective(a, 'litres'))
+      .slice(0, this.bagLimit);
+    if (!bags.length && s.bag.some((o) => !this.worn(o))) {
+      const pack = this.create('sling', 'Repacked belongings', 92, 97, 0, false);
       s.bag.push(pack);
+      bags.push(pack);
     }
-    if (pack) s.kit.bag = pack.n;
-    else delete s.kit.bag;
+    this.setBags(bags);
+    const free = new Map(bags.map((o) => [o.n, Stock.effective(o, 'litres') * 1000]));
     const loose = [];
     for (const o of s.bag) {
-      const inPack = pack && o.bagId === pack.n;
+      const previous = o.bagId;
       delete o.bagId;
       if (this.worn(o)) continue;
       if (s.testKit && this.isBag(o)) o.folded = true;
-      loose.push({ o, inPack });
+      loose.push({ o, previous });
     }
-    // Give the coracle precedence at sea and keep what was already packed.
-    const priority = ({ o, inPack }) => (this.ground === 'w' && o.i === 'raft' && o.d ? 2 : Number(inPack));
+    const priority = ({ o, previous }) =>
+      this.ground === 'w' && o.i === 'raft' && o.d ? 2 : Number(free.has(previous));
     loose.sort((a, b) => priority(b) - priority(a));
     const overflow = new Set();
-    let free = pack ? Stock.effective(pack, 'litres') * 1000 : 0;
-    for (const { o } of loose) {
+    for (const { o, previous } of loose) {
       const size = Stock.volumeOf(o);
-      if (this.isBag(o) || size > free) overflow.add(o);
+      const id = free.get(previous) >= size ? previous : bags.find((b) => free.get(b.n) >= size)?.n;
+      if (this.isBag(o) || id == null) overflow.add(o);
       else {
-        o.bagId = pack.n;
-        free -= size;
+        o.bagId = id;
+        free.set(id, free.get(id) - size);
       }
     }
     if (overflow.size) {
@@ -1037,8 +1060,8 @@ class Journey {
     return this.bundle(o, items).reduce((ml, a) => ml + Stock.volumeOf(a), 0);
   }
   bagLoad(bag, items = this.s.bag) {
-    const d = Stock.defs[bag.i];
-    return { used: this.packedVolume(bag, items) - d.v, capacity: Stock.effective(bag, 'litres') * 1000 };
+    const used = this.packedVolume(bag, items) - Stock.volumeOf(bag);
+    return { used, capacity: Stock.effective(bag, 'litres') * 1000 };
   }
   grams(items) {
     return items.reduce((sum, o) => sum + Stock.mass(o), 0);
@@ -1052,8 +1075,7 @@ class Journey {
     return { kg, maxKg, ratio: kg / maxKg };
   }
   fits(o, items = this.s.bag) {
-    const replaced = this.isBag(o) && this.equipped('bag');
-    const total = this.grams(this.s.bag) + this.grams(this.bundle(o, items)) - (replaced ? Stock.mass(replaced) : 0);
+    const total = this.grams(this.s.bag) + this.grams(this.bundle(o, items));
     return total <= this.maxKg * 1000;
   }
   // Check both ends before changing either list. Moving between sibling
@@ -1063,15 +1085,16 @@ class Journey {
     if (from !== to && to === this.s.bag && !this.fits(o, from)) return 'Over the carry limit.';
     if (from !== to && from === this.s.bag && this.hull(o)) return 'Reach land before leaving the boat.';
     if (to === this.s.bag) {
-      const bag = this.equipped('bag');
+      const bags = this.containers();
       if (this.isBag(o)) {
-        if (from === to || dest) return 'Only one equipped bag. Choose Swap bag instead.';
+        if (from === to || dest) return 'Carry bags separately.';
+        if (bags.length >= this.bagLimit) return 'Three bags equipped. Store or drop one first.';
         if (this.bundle(o, from).some((a) => a !== o && this.isBag(a))) return 'Remove the other bags first.';
         const { used, capacity } = this.bagLoad(o, from);
-        const excess = used + (bag ? this.bagLoad(bag).used : 0) - capacity;
-        return excess > 0 ? 'New bag needs ' + excess + ' ml more space.' : '';
+        return used > capacity ? 'Bag is over capacity by ' + (used - capacity) + ' ml.' : '';
       }
-      if (!bag || bag !== dest) return 'Equip a bag first.';
+      if (!bags.length) return 'Equip a bag first.';
+      if (!bags.includes(dest)) return 'Choose an equipped bag.';
     }
     if (!dest) return '';
     if (!this.isBag(dest) || this.container(dest.n, to) !== dest) return 'Container unavailable.';
@@ -1095,18 +1118,8 @@ class Journey {
     if (o.testSupply) delete o.testSupply;
     if (dest?.testSupply) delete dest.testSupply;
     if (o.lit) this.extinguish(o);
-    if (this.worn(o)) delete this.s.kit[Stock.defs[o.i].slot];
-    // A swap commits only after weight, capacity and the complete incoming
-    // bundle have passed validation. The old empty bag takes its place.
-    if (from !== to && to === this.s.bag && this.isBag(o)) {
-      const old = this.equipped('bag');
-      if (old) {
-        for (const piece of this.contents(old)) piece.bagId = o.n;
-        to.splice(to.indexOf(old), 1);
-        from.push(old);
-      }
-      this.s.kit.bag = o.n;
-    }
+    this.clearSlot(o);
+    if (from !== to && to === this.s.bag && this.isBag(o)) this.setBags([...this.containers(), o]);
     if (from !== to) {
       for (const a of this.bundle(o, from)) {
         from.splice(from.indexOf(a), 1);
@@ -1274,17 +1287,26 @@ class Journey {
     if (device && carried && best !== carried && this.cellSpaceError(device, best)) return carried;
     return best;
   }
-  cellSpaceError(o, next) {
-    const had = this.hasCell(o), bag = this.equipped('bag'), fromBag = this.s.bag.includes(next);
+  cellReturnBag(next) {
+    // A carried spare frees exactly one cell's worth of space in its own bag.
+    const bags = this.containers();
+    if (next && this.s.bag.includes(next)) {
+      const source = bags.find((bag) => bag.n === next.bagId);
+      if (source) return source;
+    }
+    return bags.find((bag) => {
+      const { used, capacity } = this.bagLoad(bag);
+      return used + Stock.defs.cell.v <= capacity;
+    });
+  }
+  cellSpaceError(o, next, bag = this.cellReturnBag(next)) {
+    const had = this.hasCell(o), fromBag = this.s.bag.includes(next);
     // A fitted cell is part of the device mass. Only a loose cell takes
     // extra bag volume. Check the net change before touching either item.
     const loose = Number(had) - Number(fromBag);
     const fitted = this.s.bag.includes(o) ? Number(!!next) - Number(had) : 0;
-    if (had && !bag) return 'Equip a bag to hold the removed cell.';
-    if (loose > 0) {
-      const { used, capacity } = this.bagLoad(bag);
-      if (used + Stock.defs.cell.v > capacity) return 'Make room for the removed cell in your bag.';
-    }
+    if (had && !bag)
+      return this.equipped('bag') ? 'Make room for the removed cell in a bag.' : 'Equip a bag to hold the removed cell.';
     if (loose + fitted > 0 && this.grams(this.s.bag) + Stock.defs.cell.m > this.maxKg * 1000)
       return 'The extra cell would be too heavy.';
     return '';
@@ -1293,13 +1315,14 @@ class Journey {
     if (!this.cellSlot(o) || (next && this.cellSupply(next.n) !== next))
       return this.fail('That device or cell is unavailable.');
     if (!this.hasCell(o) && !next) return this.fail('The slot is already empty.');
-    const error = this.cellSpaceError(o, next);
+    const bag = this.cellReturnBag(next);
+    const error = this.cellSpaceError(o, next, bag);
     if (error) return this.fail(error);
     if (next) this.remove(next);
     const old = this.detachCell(o);
     if (next) this.fitCell(o, next);
     if (old) {
-      old.bagId = this.equipped('bag').n;
+      old.bagId = bag.n;
       this.s.bag.push(old);
     }
     this.emit('pack');
@@ -1379,7 +1402,8 @@ class Journey {
       if (store) this.change(at, store);
     } else {
       if (!present || present.i !== 'cell' || present.n !== n) return this.fail('That cell has moved.');
-      if (!this.moveItem(present, this.equipped('bag'), f.items)) return false;
+      const bag = this.roomFor(present, f.items) || this.equipped('bag');
+      if (!this.moveItem(present, bag, f.items)) return false;
       delete present.socket;
     }
     this.change(p, f);
@@ -1418,7 +1442,7 @@ class Journey {
   }
   remove(o) {
     if (!o) return;
-    if (this.worn(o)) delete this.s.kit[Stock.defs[o.i].slot];
+    this.clearSlot(o);
     const items = this.s.bag.includes(o)
       ? this.s.bag
       : this.stores().find(([p, f]) => this.storeItems(p, f).includes(o))?.[1].items;
@@ -1505,24 +1529,13 @@ class Journey {
     return pos;
   }
   give(o) {
-    const pack = this.equipped('bag');
-    if (this.isBag(o) && pack && this.s.testKit) o.folded = true;
     const from = [o];
-    const bag = this.isBag(o);
-    const dest = bag ? null : pack;
-    const spare = bag && pack && Stock.effective(o, 'litres') <= Stock.effective(pack, 'litres');
-    if (!spare && !this.moveError(o, dest, from)) {
-      this.moveItem(o, dest, from);
-      if (from.length) {
-        this.spill(from);
-        this.log('Equipped ' + Stock.defs[o.i].name + '. The old bag is on the ground.', 'pack');
-      }
-      return true;
-    }
+    const dest = this.isBag(o) ? null : this.roomFor(o, from) || this.equipped('bag');
+    const error = this.moveError(o, dest, from);
+    if (!error) return this.moveItem(o, dest, from);
     delete o.folded;
-    const reason = spare ? 'One bag equipped.' : this.fits(o) ? 'No space.' : 'Too heavy.';
     this.spill([o]);
-    this.log(reason + ' Left ' + Stock.defs[o.i].name + ' on the ground.', 'warn');
+    this.log(error + ' Left ' + Stock.defs[o.i].name + ' on the ground.', 'warn');
     return false;
   }
   storedWet(o, f) {
@@ -1555,7 +1568,7 @@ class Journey {
     const o = f?.items?.find((item) => item.n === n);
     if (!o) return false;
     this.freshen(f);
-    if (!dest && !this.isBag(o)) dest = this.equipped('bag');
+    if (!dest && !this.isBag(o)) dest = this.roomFor(o, f.items) || this.equipped('bag');
     if (!this.moveItem(o, dest, f.items)) return false;
     this.updateStorage(p, f);
     this.emit('loot');
@@ -1578,22 +1591,26 @@ class Journey {
     if (!f || f.items[0].n !== first) return this.fail('That lost pack is no longer in reach.');
     this.freshen(f);
     let taken = 0;
-    // Older lost packs may still contain complete bags. Keep one hold
-    // and recover the other bags' contents individually if they fit.
+    // Older lost packs may contain whole bags. Bring them back intact
+    // before trying individual pieces that can still fit elsewhere.
     const roots = f.items.filter((o) => this.isBag(o) && !o.bagId);
     roots.sort((a, b) => Stock.effective(b, 'litres') - Stock.effective(a, 'litres'));
     for (const o of roots) {
-      const pack = this.equipped('bag');
-      if (pack && Stock.effective(o, 'litres') <= Stock.effective(pack, 'litres')) break;
+      if (this.containers().length >= this.bagLimit) break;
       if (this.moveError(o, null, f.items)) continue;
       const amount = this.bundle(o, f.items).length;
-      if (this.moveItem(o, null, f.items)) {
-        taken += amount;
-        break;
+      if (this.moveItem(o, null, f.items)) taken += amount;
+    }
+    // Restore the original assignments first. A player may have changed
+    // bags or picked up new supplies since the fall.
+    if (f.recoveryBags) {
+      const bags = this.containers();
+      for (const o of [...f.items]) {
+        const dest = bags.find((b) => b.n === f.recoveryBags[o.n]);
+        if (dest && !this.moveError(o, dest, f.items) && this.moveItem(o, dest, f.items)) taken++;
       }
     }
     for (const o of [...f.items]) {
-      if (this.isBag(o)) continue;
       const dest = this.roomFor(o, f.items);
       if (dest && this.moveItem(o, dest, f.items)) taken++;
     }
@@ -2691,10 +2708,12 @@ class Journey {
       const p = s.p;
       const pack = { k: 'bag', items: lost, under: this.get(p) || null, wet: 14 };
       if (s.survivorId) pack.packOwner = s.survivorId;
-      // The bag stays equipped. Its lost contents are loose in the recovery pile.
+      // Equipped bags stay with the survivor. Keep original destinations
+      // separate so each piece of loose loot is also accessible on its own.
+      pack.recoveryBags = {};
       for (const o of lost) {
+        if (o.bagId) pack.recoveryBags[o.n] = o.bagId;
         delete o.bagId;
-        delete o.folded;
       }
       this.change(p, pack);
       if (!s.piles.includes(p)) s.piles.push(p);

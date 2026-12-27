@@ -23,7 +23,7 @@ function fall(g) {
 }
 const recover = (g, p) => g.recoverPack(p, g.get(p).items[0].n);
 
-test('Recover supplies to the same bag, keeping the weapon equipped and the ground pile intact', () => {
+test('Recover supplies to their original bags, keeping the weapon equipped and the ground pile intact', () => {
   let g = fresh();
   const hidden = fixture(g, 'wood');
   g.change(g.s.p, { k: 'pile', items: [hidden] });
@@ -33,19 +33,21 @@ test('Recover supplies to the same bag, keeping the weapon equipped and the grou
   const inside = g.contents(sling)[0];
   const weapon = g.equipped('hand');
   assert(inside && g.give(pack) && g.give(loose));
-  assert.equal(inside.bagId, pack.n);
-  assert.equal(g.equipped('bag'), pack);
+  assert(g.moveItem(loose, pack));
+  assert.equal(inside.bagId, sling.n);
+  assert.equal(g.equipped('bag'), sling);
+  assert.equal(g.equipped('bag2'), pack);
   const original = g.s.bag.map((o) => o.n);
   const p = fall(g);
   const kept = g.s.bag.map((o) => o.n);
   g = restore(g);
   assert(recover(g, p));
-  assert.equal(g.equipped('bag').n, pack.n);
+  assert.equal(g.equipped('bag2').n, pack.n);
   assert.equal(g.equipped('hand').n, weapon.n);
   assert.equal(g.item(weapon.n).bagId, undefined);
-  assert.equal(g.item(inside.n).bagId, pack.n);
+  assert.equal(g.item(inside.n).bagId, sling.n);
   assert.equal(g.item(loose.n).bagId, pack.n);
-  assert(!g.item(sling.n) && g.get(p).items.some((o) => o.n === sling.n));
+  assert.equal(g.equipped('bag').n, sling.n);
   assert.deepEqual(new Set(g.s.bag.map((o) => o.n)), new Set([...original, ...kept]));
   assert.equal(g.s.bag.length, new Set(g.s.bag.map((o) => o.n)).size);
   assert(!g.item(hidden.n) && g.get(p).items[0].n === hidden.n);
@@ -76,9 +78,9 @@ test('Leave overweight bundles together, continue past them and allow a second t
   const old = g.equipped('bag');
   assert(recover(g, p));
   assert.equal(g.item(heavy.n).bagId, pack.n);
-  assert.equal(g.equipped('bag'), pack);
-  assert.deepEqual(g.lostPack(p).items, [old]);
-  assert(g.s.piles.includes(p) && !recover(g, p));
+  assert.equal(g.equipped('bag'), old);
+  assert.equal(g.equipped('bag2'), pack);
+  assert(!g.s.piles.includes(p) && !g.lostPack(p));
 });
 
 test('Respect remaining volume in the equipped bag and continue past oversized objects', () => {

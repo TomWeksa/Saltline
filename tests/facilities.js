@@ -213,8 +213,8 @@
     const bag = give(g, 'drybag'),
       nested = give(g, 'sling'),
       fish = give(g, 'fish');
-    assert(g.moveItem(nested, bag) && g.moveItem(fish, nested));
-    assert(g.stash(destination, bag));
+    assert(g.moveItem(fish, nested));
+    assert(g.stash(destination, bag) && g.stash(destination, nested, bag));
     assert.equal(store.items.length, 3);
     assert(g.haulFixture(destination) && !g.ingredients({ fish: 1 }));
     assert(!g.setDown(g.s.p) && g.s.haul.object === store);
@@ -235,8 +235,9 @@
     assert.equal(g.ingredients({ fish: 1 })[0], fish);
     assert(g.craft(handle) && !store.items.includes(wood) && g.tool('handle'));
     g.s.p = destination + 1;
-    assert(g.take(destination, bag.n));
-    assert.deepEqual(g.parents(fish), [nested, bag]);
+    assert(!g.take(destination, bag.n));
+    assert(g.take(destination, nested.n) && g.take(destination, bag.n));
+    assert.deepEqual(g.parents(fish), [nested]);
     assert(g.haulFixture(destination));
   });
 

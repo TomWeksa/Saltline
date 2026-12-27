@@ -378,7 +378,7 @@ function weatherPanel() {
       : '') +
     line('Survey radius', G.visibility + ' tiles') +
     section(
-      'Equipped bag',
+      bags.length === 1 ? 'Equipped bag' : 'Equipped bags · ' + bags.length + ' / ' + G.bagLimit,
       text(
         'Rain makes gear wet without damaging it. A waterproof bag keeps supplies dry and protects them from salt water while wading.'
       ) + bags.map(weatherBag).join('')

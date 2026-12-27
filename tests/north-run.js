@@ -77,7 +77,7 @@ test('Wall check-in needs a handset, a keyboard and a live route, including afte
   const home = g.s.p;
   g.s.p = run.p;
   g.reveal();
-  const pack = g.equipped('bag');
+  const pack = g.tool('pack');
   // Leave one piece until the clock has passed the next departure.
   for (const o of box.items.slice(1)) {
     assert(g.take(run.p, o.n, pack));

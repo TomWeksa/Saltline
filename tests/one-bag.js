@@ -9,7 +9,7 @@ const execute = require('../server/commands');
 
 const item = (g, i) => g.create(i, 'Packing test', 100, 100, 0, false);
 const reload = (g) => new Journey(g.s.seed, structuredClone(g.snapshot()));
-const ids = (items) => items.map((o) => o.n).sort((a, b) => a - b);
+const ids = (items) => Array.from(items, (o) => o.n).sort((a, b) => a - b);
 
 function fresh(i) {
   const g = new Journey(3);
@@ -23,24 +23,26 @@ function fresh(i) {
 }
 
 function check(g) {
-  const bag = g.equipped('bag');
   const carried = g.s.bag;
+  const bags = [...g.containers()];
   assert.equal(new Set(ids(carried)).size, carried.length);
-  assert.deepEqual(g.containers(), bag ? [bag] : []);
-  assert.equal(carried.filter((o) => g.isBag(o)).length, bag ? 1 : 0);
+  assert(bags.length <= 3);
+  assert.deepEqual(bags.map((a) => a.n), ['bag', 'bag2', 'bag3'].map((key) => g.s.kit[key]).filter(Boolean));
+  assert.equal(bags[0], g.equipped('bag'));
+  assert.deepEqual(ids(bags), ids(carried.filter((o) => g.isBag(o))));
   for (const o of carried) {
     if (g.worn(o)) assert.equal(o.bagId, undefined, o.i);
-    else assert(bag && o.bagId === bag.n, o.i);
+    else assert(bags.some((bag) => o.bagId === bag.n), o.i);
   }
-  if (bag) {
+  for (const bag of bags) {
     const { used, capacity } = g.bagLoad(bag);
-    assert(used <= capacity);
-    assert.equal(used, carried.reduce((v, o) => v + (g.worn(o) ? 0 : Stock.volumeOf(o)), 0));
+    assert(g.worn(bag) && used >= 0 && used <= capacity);
+    assert.equal(used, carried.reduce((v, o) => v + (o.bagId === bag.n ? Stock.volumeOf(o) : 0), 0));
   }
   for (const n of [-1, -2, -3, -4]) assert(!g.item(n));
 }
 
-test('One equipped bag, one wielded weapon and no loose items after changing or reloading', () => {
+test('The last equipped bag can be dropped and carried again without losing its contents', () => {
   const g = fresh();
   check(g);
   const bag = g.equipped('bag');
@@ -49,7 +51,7 @@ test('One equipped bag, one wielded weapon and no loose items after changing or 
   assert(g.give(other) && g.equip(other));
   assert.equal(g.equipped('hand'), other);
   assert.equal(knife.bagId, bag.n);
-  const before = g.s.bag.map((o) => o.n);
+  const before = ids(g.s.bag);
   assert(g.drop(bag));
   assert(!g.equipped('bag') && g.equipped('hand') === other);
   assert(!g.equip(other), 'Unequipping requires a place to put the weapon');
@@ -57,7 +59,7 @@ test('One equipped bag, one wielded weapon and no loose items after changing or 
   const p = g.s.p;
   assert(!g.take(p, knife.n), 'A hand or pocket accepted cargo');
   assert(g.take(p, bag.n));
-  assert.deepEqual(ids(g.s.bag), before.sort((a, b) => a - b));
+  assert.deepEqual(ids(g.s.bag), before);
   check(reload(g));
 });
 
@@ -82,7 +84,7 @@ test('Migrate hands, pockets and nested baggage at sea once, keeping the last us
   wire.bagId = -1;
   water.bagId = sling.n;
   raft.bagId = -4;
-  const logs = Array.from({ length: 9 }, () => ({ ...item(g, 'wood'), bagId: pack.n }));
+  const logs = Array.from({ length: 15 }, () => ({ ...item(g, 'wood'), bagId: pack.n }));
   s.bag.push(pack, knife, wire, water, ...logs, raft);
   const expected = ids(s.bag);
   const rebuilt = reload(g);
@@ -92,13 +94,62 @@ test('Migrate hands, pockets and nested baggage at sea once, keeping the last us
     assert.equal(a.equipped('bag').n, pack.n);
     assert.equal(a.equipped('hand').n, knife.n);
     assert(!a.s.slotNames && !a.s.kit.back);
+    assert.equal(a.s.kit.bag2, sling.n);
+    assert.equal(a.item(water.n).bagId, sling.n);
     assert.equal(a.item(raft.n).bagId, pack.n);
     assert(!a.drop(a.equipped('bag')) && !a.drop(a.item(raft.n)));
     assert.deepEqual(ids([...a.s.bag, ...a.get(position).items]), expected);
   }
 });
 
-test('A swap checks the combined load, leaves the old shell behind and rejects nested bag exploits', () => {
+test('Three separate bags keep their own contents and displacement through transfers and reloads', () => {
+  const g = fresh('sling');
+  const p = g.s.p, first = g.equipped('bag');
+  const second = item(g, 'pack'), third = item(g, 'drybag'), fourth = item(g, 'frame');
+  const wire = item(g, 'wire'), drink = item(g, 'water'), log = item(g, 'wood');
+  drink.bagId = second.n;
+  second.nickname = 'Tools';
+  const f = { k: 'chest', action: 'store', items: [second, drink, third, fourth, wire, log] };
+  g.change(p, f);
+  const fill = item(g, 'fish');
+  fill.catchMl = g.bagLoad(first).capacity;
+  assert(g.give(fill));
+  const loads = (a) => Array.from(a.containers(), (o) => a.bagLoad(o).used);
+  assert(g.take(p, second.n));
+  assert.deepEqual(loads(g), [5000, 600]);
+  assert.equal(g.item(drink.n), drink);
+  assert.equal(g.item(fill.n).bagId, first.n);
+  assert(g.take(p, third.n));
+  assert.deepEqual(loads(g), [5000, 600, 0]);
+  const before = JSON.stringify([g.s.kit, g.s.bag, f.items]);
+  assert(!g.take(p, fourth.n));
+  assert(!g.take(p, log.n, first), 'An explicit full target fell back to another bag');
+  assert(!g.moveItem(third, second));
+  assert.equal(JSON.stringify([g.s.kit, g.s.bag, f.items]), before);
+  assert(g.take(p, log.n) && log.bagId === second.n);
+  assert(g.take(p, wire.n, third) && wire.bagId === third.n);
+  assert.deepEqual(loads(g), [5000, 1850, 180]);
+  const mass = g.load().kg;
+  assert(g.moveItem(log, third));
+  assert.deepEqual(loads(g), [5000, 600, 1430]);
+  assert.equal(g.load().kg, mass);
+  const a = reload(g);
+  check(a);
+  assert.deepEqual(loads(a), loads(g));
+  assert.equal(a.item(second.n).nickname, 'Tools');
+  assert(a.stash(p, a.item(second.n)));
+  assert.deepEqual(loads(a), [5000, 1430]);
+  assert.equal(a.s.kit.bag2, third.n);
+  assert(!a.item(drink.n));
+  assert.equal(a.get(p).items.find((o) => o.n === drink.n).bagId, second.n);
+  assert(a.take(p, fourth.n) && a.s.kit.bag3 === fourth.n);
+  assert(a.drop(a.item(first.n)));
+  assert.equal(a.equipped('bag').n, third.n);
+  assert.deepEqual(loads(a), [1430, 0]);
+  check(reload(a));
+});
+
+test('A loaded second bag counts its shell and cargo against the shared weight limit', () => {
   const g = fresh('pack');
   const p = g.s.p;
   const previous = g.equipped('bag');
@@ -112,16 +163,19 @@ test('A swap checks the combined load, leaves the old shell behind and rejects n
   assert(!g.take(p, incoming.n));
   assert.equal(g.equipped('bag'), previous);
   assert(g.moveItem(child, null, f.items, f.items));
-  for (let i = 0; i < 43; i++) assert(g.give(item(g, 'scrap')));
+  const ballast = item(g, 'fish');
+  ballast.catchGrams = g.maxKg * 1000 - g.grams([previous, incoming, tool]) + 1;
+  assert(g.give(ballast));
   const before = ids(g.s.bag);
-  assert(!g.take(p, incoming.n), 'Overweight upgrade accepted');
+  assert(!g.take(p, incoming.n), 'A second bag one gram over the limit was accepted');
   assert.deepEqual(ids(g.s.bag), before);
-  assert(g.stash(p, g.tool('scrap')));
-  assert(g.take(p, incoming.n), 'Swap incorrectly counted the old shell as carried');
-  assert(g.load().ratio <= 1 && g.item(tool.n) === tool);
-  assert.equal(g.equipped('bag'), incoming);
-  assert(f.items.includes(previous) && !g.contents(previous, f.items).length);
-  assert(!g.take(p, child.n), 'New bag too small for the transferred supplies');
+  ballast.catchGrams--;
+  assert(g.take(p, incoming.n));
+  assert.equal(g.load().ratio, 1);
+  assert.equal(g.equipped('bag'), previous);
+  assert.equal(g.equipped('bag2'), incoming);
+  assert.equal(g.item(tool.n), tool);
+  assert(!g.take(p, child.n));
   check(g);
 });
 
@@ -145,7 +199,7 @@ test('A full bag blocks undressing until storage or a direct rack exchange is ch
   check(g);
 });
 
-test('Old empty lost packs can replace the worn bag even when the pile count is unchanged', () => {
+test('Recovering an old lost bag uses a free slot without discarding the first bag', () => {
   const g = fresh('sling');
   const p = g.s.p;
   const old = g.equipped('bag');
@@ -153,8 +207,9 @@ test('Old empty lost packs can replace the worn bag even when the pile count is 
   g.change(p, { k: 'bag', items: [larger] });
   g.s.piles.push(p);
   assert(g.recoverPack(p, larger.n));
-  assert.equal(g.equipped('bag'), larger);
-  assert.deepEqual(g.lostPack(p).items, [old]);
+  assert.equal(g.equipped('bag'), old);
+  assert.equal(g.equipped('bag2'), larger);
+  assert(!g.lostPack(p));
   assert(!g.recoverPack(p, larger.n));
   check(reload(g));
 });
@@ -164,7 +219,8 @@ test('An intact workshop hold retains its folded samples when dropped and taken 
   g.s.testKit = true;
   const hold = g.equipped('bag');
   const extra = item(g, 'pack');
-  assert(g.give(extra) && extra.folded && !g.isBag(extra));
+  extra.folded = true;
+  assert(g.give(extra) && !g.isBag(extra));
   assert(g.drop(hold));
   const a = reload(g);
   assert(a.take(a.s.p, hold.n));
@@ -172,6 +228,11 @@ test('An intact workshop hold retains its folded samples when dropped and taken 
   check(a);
   assert(a.drop(a.item(extra.n)));
   assert(a.isBag(a.get(a.s.p).items.find((o) => o.n === extra.n)));
+  assert(a.take(a.s.p, extra.n));
+  assert.equal(a.s.kit.bag2, extra.n);
+  assert(a.give(item(a, 'drybag')));
+  assert.equal(a.containers().length, 3);
+  check(a);
 });
 
 test('Co-op enforces bag ownership, stale takes, fall recovery and reconnect', () => {
@@ -190,6 +251,20 @@ test('Co-op enforces bag ownership, stale takes, fall recovery and reconnect', (
   assert(!execute(a, { ...take, dest: -3 }));
   assert(execute(a, take));
   assert(!execute(b, { ...take, dest: b.equipped('bag').n }));
+  const second = item(a, 'drybag'), third = item(a, 'pack'), fourth = item(a, 'sling');
+  const chest = a.get(p);
+  chest.items.push(second, third, fourth);
+  const equip = (o) => ({ ...take, n: o.n, dest: 0 });
+  assert(execute(a, equip(second)));
+  assert(!execute(b, equip(second)));
+  assert(execute(a, equip(third)));
+  assert(!execute(a, equip(fourth)) && chest.items.includes(fourth));
+  const repack = { op: 'transfer', n: food.n, from: -1, to: -1, dest: third.n };
+  assert(!execute(a, { ...repack, dest: b.equipped('bag').n }));
+  assert(execute(a, repack));
+  assert.equal(food.bagId, third.n);
+  assert.equal(a.bagLoad(third).used, Stock.volumeOf(food));
+  assert.equal(a.bagLoad(second).used, 0);
   const held = a.equipped('hand');
   const bag = a.equipped('bag');
   a.rescue();
@@ -200,7 +275,8 @@ test('Co-op enforces bag ownership, stale takes, fall recovery and reconnect', (
   assert(!execute(b, recover));
   assert(execute(a, recover));
   assert(!execute(a, recover));
-  assert(a.item(food.n));
+  assert.equal(a.item(food.n).bagId, third.n);
+  assert.deepEqual(Array.from(a.containers(), (o) => o.n), [bag.n, second.n, third.n]);
   const saved = world.dump();
   const offline = saved.players.second;
   offline.carryVersion = 3;
@@ -211,10 +287,16 @@ test('Co-op enforces bag ownership, stale takes, fall recovery and reconnect', (
     const survivor = loaded.active.get(id);
     check(survivor);
     assert.equal(!!survivor.item(food.n), id === 'first');
+    if (id === 'first') {
+      assert.equal(survivor.s.kit.bag3, third.n);
+      assert.equal(survivor.item(food.n).bagId, third.n);
+      assert(execute(survivor, { ...repack, dest: second.n }));
+      assert.equal(survivor.bagLoad(survivor.item(third.n)).used, 0);
+    }
   }
 });
 
-test('Both dimensions of vehicle storage apply to the empty bag left after a swap', () => {
+test('Removing a bag from nearly full vehicle cargo adds a slot without sending another bag back', () => {
   for (const [key, kind, count] of [['cycle', 'wood', 12], ['cutter', 'scrap', 62]]) {
     const g = fresh('frame');
     const old = g.equipped('bag');
@@ -224,14 +306,17 @@ test('Both dimensions of vehicle storage apply to the empty bag left after a swa
     vehicle.parts = [{}, {}, {}];
     vehicle.items = [incoming, ...Array.from({ length: count }, () => item(g, kind))];
     const command = { op: 'restore', action: 'rstTake', key, n: incoming.n };
-    const before = ids(vehicle.items);
-    assert(!execute(g, command), 'Accepted an oversized swap in ' + key);
-    assert.deepEqual(ids(vehicle.items), before);
-    assert.equal(g.equipped('bag'), old);
-    vehicle.items.splice(-2);
+    const cargo = ids(vehicle.items.slice(1));
     assert(execute(g, command));
-    assert(vehicle.items.includes(old) && g.equipped('bag') === incoming);
+    assert.deepEqual(ids(vehicle.items), cargo);
+    assert.equal(g.equipped('bag'), old);
+    assert.equal(g.equipped('bag2'), incoming);
     assert(!execute(g, command));
+    assert(g.give(item(g, 'drybag')));
+    const fourth = item(g, 'sling');
+    vehicle.items.push(fourth);
+    assert(!execute(g, { ...command, n: fourth.n }));
+    assert(vehicle.items.includes(fourth));
     check(g);
   }
 });

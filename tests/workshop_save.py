@@ -214,6 +214,51 @@ def workshop(browser, touch):
         p.mode("title")
         click("testPlay")
         assert js(counts) == fresh
+
+        # The two extra bags come from real groups of 100. Their ribbon
+        # meters must use all carried items, even with a filtered list.
+        p.tile(js("S.home-Coast.W"))
+        p.mode("loot")
+        first = js("S.kit.bag")
+        used = js("G.bagLoad(G.equipped('bag')).used")
+        assert used > 0
+        p.bag_meter(first, used)
+        click("invtab:Bags")
+        for kind in ["sling", "pack"]:
+            n = js("i=>G.get(lootP).items.find(o=>o.i===i).n", kind)
+            p.double_item(n)
+            p.mode("loot")
+            assert js("n=>G.containers().at(-1).n===n", n)
+            p.bag_meter(n, 0)
+            p.bag_meter(first, used)
+        second, third = js("[S.kit.bag2,S.kit.bag3]")
+        assert page.locator(".bag-rail .equipped").count() == 3
+        assert "3 / 3" in p.button("openbag:0").text_content()
+        fourth = js("G.get(lootP).items.find(o=>o.i==='pack').n")
+        click(f"inspect:{fourth}")
+        assert p.button(f"take:{fourth}").is_disabled()
+        click(f"openbag:{second}")
+        click("invtab:Food")
+        query.fill("Clean water")
+        water = js("G.get(lootP).items.find(o=>o.i==='water').n")
+        p.double_item(water)
+        assert js("n=>G.item(n).bagId", water) == second
+        size = js("n=>Stock.volumeOf(G.item(n))", water)
+        p.bag_meter(first, used)
+        p.bag_meter(second, size)
+        click("invtab:Tools")
+        assert not p.button(f"inspect:{water}").count()
+        p.bag_meter(second, size)
+        click("close")
+        click("pack")
+        click(f"openbag:{second}")
+        click(f"inspect:{water}")
+        click(f"moveitem:{water}")
+        click(f"moveto:{water}:{third}")
+        p.bag_meter(second, 0)
+        p.bag_meter(third, size)
+        p.bag_meter(first, used)
+        click("close")
         click("pause")
         click("title")
         assert js(regular) == initial

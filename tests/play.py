@@ -127,6 +127,14 @@ class Player:
             assert self.js("G.get(lootP).items.length") == count
             assert self.js("n => G.item(n).bagId", serial) == destination
 
+    def bag_meter(self, serial, expected):
+        meter = self.page.locator(f'.bag-rail [data-a="openbag:{serial}"] i[data-used]')
+        assert meter.is_visible()
+        assert int(meter.get_attribute("data-used")) == expected
+        capacity = int(meter.get_attribute("data-capacity"))
+        width = meter.locator("u").evaluate("el=>parseFloat(el.style.width)")
+        assert abs(width - expected * 100 / capacity) < 0.001
+
     def double_item(self, serial):
         row = self.page.locator(f'.left .entry[data-a="inspect:{serial}"]')
         if self.touch:
@@ -279,16 +287,25 @@ def desktop(browser):
     click(f"inspect:{number}")
     assert "Components" in page.locator(".right").text_content()
     assert not p.button(f"equip:{number}").count()
-    assert js("n=>G.equipped('bag').n===n && G.containers().length===1 && G.load().maxKg===20", number)
-    assert js("n=>G.get(S.p).items.some(o=>o.n===n && !o.bagId)", sling)
-    pack_load = js("G.bagLoad(G.tool('pack'))")
-    assert 1200 <= pack_load["used"] <= pack_load["capacity"] and pack_load["capacity"] >= 13000
+    assert js("G.containers().map(o=>o.n)") == [sling, number]
+    assert js("G.load().maxKg===20 && G.bagLoad(G.tool('pack')).capacity>=13000")
+    before = js("G.bagLoad(G.tool('sling')).used")
+    p.bag_meter(sling, before)
+    p.bag_meter(number, 0)
 
-    # Crafting a larger bag transfers both distinct bottles to it.
+    # Crafting adds an empty bag. Move just the chosen bottles into it.
+    click(f"openbag:{sling}")
+    for index, serial in enumerate((bottle, other), 1):
+        assert js("n=>G.item(n).bagId", serial) == sling
+        click(f"inspect:{serial}")
+        click(f"moveitem:{serial}")
+        click(f"moveto:{serial}:{number}")
+        assert js("n=>G.item(n).bagId", serial) == number
+        p.bag_meter(sling, before - index * 600)
+        p.bag_meter(number, index * 600)
     click(f"openbag:{number}")
     for serial in (bottle, other):
         assert p.button(f"inspect:{serial}").count()
-        assert js("n => G.item(n).bagId", serial) == number
     click("openbag:0")
     key("Escape")
     p.finish_looting(number)
@@ -349,7 +366,7 @@ def desktop(browser):
     assert js("S.t") == paused_at
     save = p.export_save()
     original = js("S")
-    print("Looted, upgraded the equipped bag, built a fence and exported a save.", flush=True)
+    print("Looted, equipped a second bag, built a fence and exported a save.", flush=True)
 
     page.reload()
     p.mode("title")
@@ -364,7 +381,7 @@ def desktop(browser):
     assert js("read('save1')") == original, "Import overwrote a different slot"
     key("i")
     click(f"openbag:{number}")
-    assert js("G.equipped('bag').n") == number
+    assert js("G.containers().map(o=>o.n)") == [sling, number]
     for serial in (bottle, other):
         assert p.button(f"inspect:{serial}").count()
         assert js("n => G.item(n).bagId", serial) == number
@@ -410,18 +427,41 @@ def bag_storage(browser):
     assert js("n=>G.get(lootP).items.find(o=>o.n===n).bagId", water) == sling
     click("openbag:0")
     p.double_item(sling)
-    assert js("G.bagLoad(G.equipped('bag')).used") == used
+    assert js("G.containers().map(o=>o.n)") == [pack, sling]
+    p.bag_meter(sling, used)
+    p.bag_meter(pack, 0)
     assert js("n=>G.item(n).bagId", water) == sling
-    p.double_item(pack)
-    assert js("n=>G.item(n).bagId", water) == pack
+    click(f"openbag:{pack}")
+    click("invtab:Salvage")
+    assert js("currentTab==='Salvage' && openBagId===S.kit.bag")
     p.double_item(log)
-    assert js("G.bagLoad(G.equipped('bag')).used") > 5000
+    assert js("n=>G.item(n).bagId", log) == pack
+    p.bag_meter(sling, used)
+    p.bag_meter(pack, 1250)
+    click("invtab:Food")
+    assert not p.button(f"inspect:{log}").count()
+    p.bag_meter(pack, 1250)
+    click("openbag:0")
+    third, fourth = js("""() => {
+        const bags=['drybag','frame'].map(i=>G.create(i,'Fixture',100,100));
+        G.get(lootP).items.push(...bags);
+        inventory(0,lootP);
+        return bags.map(o=>o.n);
+    }""")
+    p.double_item(third)
+    assert js("G.containers().map(o=>o.n)") == [pack, sling, third]
+    click("openbag:0")
+    p.drag_item(water, third)
+    assert js("n=>G.item(n).bagId", water) == third
+    p.bag_meter(third, 600)
+    p.bag_meter(sling, used - 600)
+    p.bag_meter(pack, 1250)
     before = js("[S.bag, S.kit, G.get(lootP).items]")
-    p.double_item(sling)
-    assert js("[S.bag, S.kit, G.get(lootP).items]") == before, "Overfull swap changed inventory"
-    assert js("S.bag.every(o=>G.worn(o) || o.bagId===S.kit.bag)")
+    p.double_item(fourth)
+    assert js("[S.bag, S.kit, G.get(lootP).items]") == before, "A fourth bag changed inventory"
+    assert p.button(f"take:{fourth}").is_disabled()
     assert not p.errors, p.errors
-    print("Stored a loaded bag, exchanged a bottle and rejected an overfull bag swap.", flush=True)
+    print("Three separate bag meters, filtered looting and fourth-bag rejection passed.", flush=True)
     p.page.close()
 
 
@@ -738,8 +778,10 @@ def conditions(browser):
     assert "Getting wetter" in info and "% wet" not in info, info
     click("close")
     assert js("G.give(G.create('drybag','Fixture',100,100))")
-    bag = js("G.equipped('bag').n")
-    assert js(protection) == [True, True]
+    bag = js("G.tool('drybag').n")
+    assert js(protection) == [False, False]
+    assert js("G.moveItem(G.tool('bandage'), G.tool('drybag'))")
+    assert js(protection) == [True, False]
     click("weather")
     click(f"openbag:{bag}")
     p.mode("pack")
@@ -1086,7 +1128,9 @@ def mobile(browser):
     p.click("pack")
     p.mode("pack")
     dressing = p.js("G.tool('bandage').n")
-    p.click(f"openbag:{pack}")
+    assert p.js("G.containers().map(o=>o.n)") == [p.js("G.tool('sling').n"), pack]
+    source = p.js("G.tool('bandage').bagId")
+    p.click(f"openbag:{source}")
     assert p.button(f"inspect:{dressing}").count()
     p.double_item(dressing)
     p.mode("pack")

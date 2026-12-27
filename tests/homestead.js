@@ -154,8 +154,9 @@
       'Move the fire within reach of the bunk'
     );
     make('pack');
-    const pack = game.equipped('bag');
-    check(pack.i === 'pack' && supplies.every((o) => game.contents(pack).includes(o)), 'Pack upgrade');
+    const pack = game.equipped('bag2');
+    check(pack?.i === 'pack' && supplies.every((o) => game.contents(game.equipped('bag')).includes(o)), 'Pack pickup');
+    for (const o of supplies) check(game.moveItem(o, pack), 'Transfer supplies to the new pack');
     check(collect(chest), 'Could not take the remaining starter supplies');
     make('cord');
     // Use the steel in the starter knife if this chest yields just one scrap.
@@ -375,7 +376,7 @@
     for (const o of game.s.bag) {
       const owner = game.item(o.bagId);
       check(
-        owner ? owner === game.equipped('bag') : game.worn(o),
+        owner ? game.containers().includes(owner) : game.worn(o),
         'Unassigned ' + o.i
       );
     }

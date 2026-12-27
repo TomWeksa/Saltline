@@ -25,7 +25,7 @@ def footwear(p):
         assert js("selected") == pair and js("openBagId") == bag
         assert js("G.equipped('feet').n") == pair
         assert js("n => !G.item(n).bagId && Stock.hardSoles(G.item(n))", pair)
-        assert js("n => G.item(n).bagId", spare) == bag
+        assert js("n => G.containers().some(b=>b.n===G.item(n).bagId)", spare)
         assert "Work boots" in p.page.locator(".wearing-now .sel").text_content()
         assert "Remove" in p.button(f"equip:{pair}").text_content()
     click("invtab:Wear")

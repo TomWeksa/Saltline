@@ -47,28 +47,30 @@ class Wardrobe {
   racks() {
     return [...this.stores].filter(([, f]) => f.k === 'clothesRack');
   }
-  // Use the same size and weight checks for each button and its actual move.
-  transferError(n, rack, hang) {
+  // Resolve the actual bag for both preview and commit. If none fits, use
+  // the first bag for the move error so the shortage remains visible.
+  rackMove(n, rack, hang) {
     const piece = this.pieces.get(n);
     const f = this.stores.get(rack);
     if (!piece || f?.k !== 'clothesRack' || hang === (piece.p === rack))
-      return 'These clothes are out of reach.';
-    if (hang && f.items.length >= Stock.rackCapacity) return 'The rack is full.';
+      return { error: 'These clothes are out of reach.' };
+    if (hang && f.items.length >= Stock.rackCapacity) return { error: 'The rack is full.' };
     const g = this.g;
-    const from = this.stores.get(piece.p)?.items ?? g.s.bag;
-    return g.moveError(piece.o, hang ? null : g.equipped('bag'), from, hang ? f.items : g.s.bag);
+    const { o, p } = piece;
+    const source = this.stores.get(p);
+    const from = source ? source.items : g.s.bag;
+    const to = hang ? f.items : g.s.bag;
+    const bag = hang ? null : g.roomFor(o, from) || g.equipped('bag');
+    return { o, p, source, f, from, to, bag, error: g.moveError(o, bag, from, to) };
+  }
+  transferError(n, rack, hang) {
+    return this.rackMove(n, rack, hang).error;
   }
   transfer(n, rack, hang) {
     const g = this.g;
-    const fresh = new Wardrobe(g);
-    const error = fresh.transferError(n, rack, hang);
+    const { error, o, p, source, f, from, to, bag } = new Wardrobe(g).rackMove(n, rack, hang);
     if (error) return g.fail(error);
-    const { o, p } = fresh.pieces.get(n);
-    const source = fresh.stores.get(p);
-    const f = fresh.stores.get(rack);
-    const from = source ? source.items : g.s.bag;
-    const bag = hang ? null : g.equipped('bag');
-    if (!g.moveItem(o, bag, from, hang ? f.items : g.s.bag)) return false;
+    if (!g.moveItem(o, bag, from, to)) return false;
     delete o.deposited;
     if (source) g.change(p, source);
     if (hang) g.change(rack, f);
@@ -100,13 +102,31 @@ class Wardrobe {
   pack(incoming, outgoing) {
     if (!outgoing.length) return new Map();
     const g = this.g;
-    const bag = g.equipped('bag');
-    if (!bag) return null;
-    const { used, capacity } = g.bagLoad(bag);
-    let free = capacity - used;
-    for (const { o, p } of incoming) if (p === -1 && o.bagId === bag.n) free += Stock.volumeOf(o);
-    for (const o of outgoing) free -= Stock.volumeOf(o);
-    return free < 0 ? null : new Map(outgoing.map((o) => [o.n, bag]));
+    const bags = g.containers();
+    const space = bags.map((bag) => {
+      const { used, capacity } = g.bagLoad(bag);
+      let free = capacity - used;
+      for (const { o, p } of incoming) if (p === -1 && o.bagId === bag.n) free += Stock.volumeOf(o);
+      return free;
+    });
+    // Try all fits for the four clothing slots. The first available bag
+    // for a small piece could be the only one that fits a larger garment.
+    const assignments = new Map();
+    function place(index) {
+      if (index === outgoing.length) return true;
+      const o = outgoing[index], size = Stock.volumeOf(o);
+      for (let i = 0; i < bags.length; i++) {
+        if (space[i] < size) continue;
+        space[i] -= size;
+        if (place(index + 1)) {
+          assignments.set(o.n, bags[i]);
+          return true;
+        }
+        space[i] += size;
+      }
+      return false;
+    }
+    return place(0) ? assignments : null;
   }
   plan(set, destination = this.destination(set)) {
     const g = this.g;

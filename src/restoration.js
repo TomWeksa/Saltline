@@ -448,18 +448,6 @@ const Restoration = (() => {
     if (g.grams(g.bundle(o)) > grams) return 'Too heavy';
     return g.moveError(o, null, g.s.bag, a.items);
   }
-  function takeError(g, a, item, bag) {
-    const error = g.moveError(item, bag, a.items, g.s.bag);
-    if (error || !g.isBag(item)) return error;
-    // The incoming bag and its contents leave the vehicle. The old bag
-    // returns empty, so check its shell against both remaining allowances.
-    const old = g.equipped('bag');
-    if (!old) return '';
-    const [ml, grams] = space(a, g);
-    if (Stock.volumeOf(old) > ml + g.packedVolume(item, a.items)) return 'Old bag too large for cargo.';
-    if (Stock.mass(old) > grams + g.grams(g.bundle(item, a.items))) return 'Old bag too heavy for cargo.';
-    return '';
-  }
   function transfer(g, a, n, dest, take) {
     if (!capacity(a) || !nearby(g, a)) return;
     const o = g.item(n);
@@ -469,18 +457,21 @@ const Restoration = (() => {
     } else {
       const item = a.items.find((v) => v.n === n);
       if (!item) return;
-      const bag = dest == null ? null : g.item(dest);
+      const bag = dest != null ? g.item(dest) : g.isBag(item) ? null : g.roomFor(item, a.items) || g.equipped('bag');
       if (dest != null && !bag) return g.fail('The selected bag has moved.');
-      const error = takeError(g, a, item, bag);
-      if (error) return g.fail(error);
       if (!g.moveItem(item, bag, a.items, g.s.bag)) return;
     }
     return true;
   }
-  function cargo(a, target) {
+  let cargoFilter = 'All';
+  function cargo(a, target, retain = false) {
     if (!capacity(a) || !nearby(G, a)) return menu(a.key);
+    // The filter affects the rows on both sides, never the actual
+    // displacement or weight of the vehicle and its stowed bags.
+    const matches = (o) => cargoFilter === 'All' || Stock.defs[o.i].cat === cargoFilter;
     const [ml, g] = space(a),
-      targetItem = a.items.find((o) => o.n === target);
+      targetItem = a.items.find((o) => o.n === target && matches(o));
+    const empty = text(cargoFilter === 'All' ? 'Empty' : 'No items in this category.');
     const entry = (id, o, items, desc, disabled = false) =>
       btn(
         id,
@@ -488,7 +479,7 @@ const Restoration = (() => {
         'entry',
         disabled
       );
-    const stash = S.bag
+    const stash = S.bag.filter(matches)
       .map((o) => {
         const block = loadError(a, o);
         return entry(
@@ -500,7 +491,7 @@ const Restoration = (() => {
         );
       })
       .join('');
-    const stored = a.items
+    const stored = a.items.filter(matches)
       .map((o) =>
         entry(
           'rstCargo:' + a.key + ':' + o.n,
@@ -514,20 +505,26 @@ const Restoration = (() => {
       .join('');
     let targets = '';
     if (targetItem) {
-      const active = G.equipped('bag');
+      const bags = G.containers();
       const incoming = G.isBag(targetItem);
-      const bag = incoming ? null : active;
-      const error = takeError(G, a, targetItem, bag);
-      const action = incoming ? (active ? 'Swap bag' : 'Equip bag') : 'Take';
-      const hint = error || (incoming ? (active ? 'Leave ' + bagName(active) + ' here' : '') : bagName(bag));
+      const choices = incoming || !bags.length ? [null] : bags;
       targets = section(
         itemName(targetItem, a.items),
-        btn(
-          'rstTake:' + a.key + ':' + target + (bag ? '~' + bag.n : ''),
-          action + (hint ? tag(hint) : ''),
-          'entry',
-          !!error
-        )
+        choices.map((bag) => {
+          const error = G.moveError(targetItem, bag, a.items);
+          const title = incoming ? 'Equip bag' : bag ? 'Take → ' + bagName(bag) : 'Take';
+          let hint = error ? escapedText(error) : '';
+          if (!error && bag) {
+            const { used, capacity } = G.bagLoad(bag);
+            hint = volume(used + G.packedVolume(targetItem, a.items)) + ' / ' + volume(capacity);
+          }
+          return btn(
+            'rstTake:' + a.key + ':' + target + (bag ? '~' + bag.n : ''),
+            title + (hint ? tag(hint) : ''),
+            'entry',
+            !!error
+          );
+        }).join('')
       );
     }
     show(
@@ -537,16 +534,21 @@ const Restoration = (() => {
         'Cargo · ' + ml + ' ml and ' + fmt(g / 1000) + ' kg free',
         designs[a.key].icon
       ) +
-        row(btn('rstShow:' + a.key, 'Back to project')) +
+        row(
+          btn('rstShow:' + a.key, 'Back to project'),
+          targetItem ? btn('rstCargo:' + a.key + ':0', 'Back to cargo') : ''
+        ) +
+        tabList(catList.map((k) => [k, k]), 'rstFilter:' + a.key, cargoFilter) +
         split(
-          section('Carried · choose one to stow', stash),
+          section('Carried · choose one to stow', stash || empty),
           '<div class="scroll">' +
-            (targets || section('Stowed · choose one to take', stored || text('Empty'))) +
+            (targets || section('Stowed · choose one to take', stored || empty)) +
             '</div>'
         ),
       'wide salvage-bay',
-      !targetItem
+      retain
     );
+    $('.salvage-bay .tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function toggle(g, a) {
     if (!ready(a) || !nearby(g, a) || g.s.haul) return;
@@ -892,8 +894,10 @@ const Restoration = (() => {
       menu(names.includes(v) ? v : undefined);
       return true;
     }
-    if (k === 'rstCargo') {
-      cargo(a, Number(u));
+    if (k === 'rstCargo' || k === 'rstFilter') {
+      if (k === 'rstFilter') cargoFilter = catList.includes(u) ? u : 'All';
+      else if (!u) cargoFilter = 'All';
+      cargo(a, k === 'rstCargo' ? Number(u) : null);
       return true;
     }
     if (shared && k === 'rstFix' && Number($('#rstArt')?.dataset.part) !== a.parts.length) {
@@ -927,7 +931,7 @@ const Restoration = (() => {
         case 'rstLoad':
         case 'rstTake':
           Sound.play('pack');
-          cargo(current);
+          cargo(current, null, true);
           break;
         default:
           menu(key);

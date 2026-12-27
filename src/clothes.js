@@ -48,7 +48,7 @@ const Clothes = (() => {
   }
   function storageClimate(p) {
     const f = wardrobe.stores.get(p);
-    if (!f) return 'Use your equipped bag';
+    if (!f) return G.containers().length > 1 ? 'Use space in your equipped bags' : 'Use your equipped bag';
     if (f.k === 'clothesRack') {
       const env = HomeLife.rackEnvironment(G, p);
       if (env.wet) return env.source + ' · clothes exposed to water';
@@ -210,8 +210,7 @@ const Clothes = (() => {
     );
   }
   function packed(o) {
-    const bag = G.equipped('bag');
-    return bag && o.bagId === bag.n && wardrobe.pieces.get(o.n)?.p === -1;
+    return wardrobe.pieces.get(o.n)?.p === -1 && G.containers().some((bag) => bag.n === o.bagId);
   }
   function rackPiece(o, label) {
     const warmth = Stock.effective(o, 'warm');
@@ -238,7 +237,9 @@ const Clothes = (() => {
     const slot = defs[o.i].slot;
     const worn = G.equipped(slot);
     pegs.set(o.n, worn?.n ?? 0);
-    const packError = wardrobe.transferError(o.n, rack, false);
+    const { bag, error: packError } = wardrobe.rackMove(o.n, rack, false);
+    const bags = G.containers();
+    const packLabel = !packError && bags.length > 1 ? 'To bag ' + (bags.indexOf(bag) + 1) : 'To bag';
     const change = wardrobe.plan({ ...wardrobe.current(), [slot]: Wardrobe.ref(o) }, rack);
     const label = worn ? 'Swap' : 'Wear';
     const reason = [change.error, packError].filter(Boolean).join(' ');
@@ -259,7 +260,7 @@ const Clothes = (() => {
         !!change.error,
         label + ' ' + garmentName(o) + (worn ? ' with ' + garmentName(worn) : '')
       ) +
-      btn('dressPack:' + o.n, 'To bag', '', !!packError, 'Move ' + garmentName(o) + ' to bag') +
+      btn('dressPack:' + o.n, packLabel, '', !!packError, packLabel + ' · ' + garmentName(o)) +
       '</div>' +
       (reason ? '<small class="rack-result warn">' + escapedText(reason) + '</small>' : '') +
       '</div>'
@@ -298,27 +299,32 @@ const Clothes = (() => {
     pegs.clear();
     const f = wardrobe.stores.get(rack);
     const full = f.items.length >= Stock.rackCapacity;
-    const bag = G.equipped('bag');
+    const bags = G.containers();
     if (Coop.active) rackSnapshot = rackStamp();
     const clothes = S.bag.filter(packed);
     const other = wardrobe.pieces.size > clothes.length + f.items.length;
     const { kg, maxKg } = G.load();
-    const space = bag && G.bagLoad(bag);
     const several = wardrobe.racks().length > 1;
     const rackTitle =
       escapedText(containerLabel(f)) || (several ? 'Rack ' + x(rack) + ' / ' + y(rack) : 'On rack');
     const select = several
       ? btn('dressSlot:rack', rackTitle + svg('next'), 'small')
       : '<b>' + rackTitle + '</b>';
-    const packedRows = clothes
-      .map(
-        (o) =>
-          '<div class="to-hang">' +
-          rackPiece(o) +
-          btn('dressHang:' + o.n, 'Hang', '', full, 'Hang ' + garmentName(o) + ' from bag') +
-          '</div>'
-      )
-      .join('');
+    const packedRows = bags.map((bag, index) => {
+      const space = G.bagLoad(bag);
+      const rows = clothes.filter((o) => o.bagId === bag.n).map((o) =>
+        '<div class="to-hang">' +
+        rackPiece(o) +
+        btn('dressHang:' + o.n, 'Hang', '', full, 'Hang ' + garmentName(o) + ' from bag') +
+        '</div>'
+      ).join('');
+      return (
+        '<div class="rack-title bag-title">' + picture(bag) + '<b>' +
+        (bags.length > 1 ? 'Bag ' + (index + 1) + ' · ' : '') + bagName(bag) + '</b>' +
+        tag(volume(space.used) + ' / ' + volume(space.capacity)) + '</div>' +
+        (rows ? '<div class="rack-bag">' + rows + '</div>' : text('No clothing in this bag.'))
+      );
+    }).join('');
     show(
       'clothes',
       header +
@@ -331,20 +337,7 @@ const Clothes = (() => {
         '</div>' +
         (f.items.map(hangingRow).join('') ||
           '<div class="empty-rack">' + svg('clothes') + 'Hang a garment here to dry.</div>') +
-        '<div class="rack-title bag-title">' +
-        (bag
-          ? picture(bag) +
-            '<b>' +
-            bagName(bag) +
-            '</b>' +
-            tag(volume(space.used) + ' / ' + volume(space.capacity))
-          : tag('No bag equipped')) +
-        '</div>' +
-        (clothes.length
-          ? '<div class="rack-bag">' + packedRows + '</div>'
-          : bag
-            ? text('No clothing in your bag.')
-            : '') +
+        (packedRows || tag('No bag equipped')) +
         (other
           ? btn('dressSlot:hang', 'Hang worn or stored clothing' + svg('next'), 'other-clothes', full)
           : '') +
@@ -522,15 +515,18 @@ const Clothes = (() => {
       refresh('That garment has moved.');
       return;
     }
-    const result = garmentName(piece.o) + (hang ? ' hung on the rack.' : ' packed.');
+    const result = () => {
+      const bag = !hang && G.item(G.item(n)?.bagId);
+      return garmentName(piece.o) + (hang ? ' hung on the rack.' : bag ? ' packed in ' + bagName(bag) + '.' : ' packed.');
+    };
     if (Coop.active) {
       CrewPacking.send({ op: 'rack', p: rack, n, hang }, (ok) => {
-        refresh(ok ? result : 'Check the rack again.');
+        refresh(ok ? result() : 'Check the rack again.');
         render();
       });
       return true;
     }
-    if (wardrobe.transfer(n, rack, hang) && !finish()) refresh(result);
+    if (wardrobe.transfer(n, rack, hang) && !finish()) refresh(result());
   }
   function handle(action, v) {
     if (action === 'clothes') {

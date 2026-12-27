@@ -2450,6 +2450,24 @@ body[data-mode='aid'] .fine {
 .bag-rail .current u {
   background: var(--gold);
 }
+/* Keep a small load visible even in the oversized Workshop carrier. */
+.bag-rail i[data-used]:not([data-used="0"]) u,
+.bag-summary i[data-used]:not([data-used="0"]) u {
+  min-width: 2px;
+}
+.bag-rail .equipped:not(.current) {
+  border-bottom-color: #83c9bd;
+}
+.bag-rail button:not(.stored) + .stored {
+  margin-left: 8px;
+}
+.bag-rail .stored:not(.current) {
+  background: #1b252b;
+  color: #ccdadc;
+}
+.bag-rail .stored:not(.current) u {
+  background: #8aa5b6;
+}
 .bag-summary {
   border-left: 2px solid var(--gold);
   margin: 12px 0;

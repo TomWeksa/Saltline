@@ -116,14 +116,15 @@ function packingIcon(slot) {
 }
 function bagMeter(bag, items) {
   const { used, capacity } = G.bagLoad(bag, items);
+  const percent = capacity ? min(100, (100 * used) / capacity) : 0;
   return (
     '<b>' +
     used / 1000 +
     ' / ' +
     volume(capacity) +
     '</b>' +
-    '<i><u style="width:' +
-    min(100, (100 * used) / capacity) +
+    '<i data-used="' + used + '" data-capacity="' + capacity + '"><u style="width:' +
+    percent +
     '%"></u></i>'
   );
 }
@@ -174,7 +175,7 @@ function supplyRows(items, f, counts = new Map()) {
   });
 }
 function bagRail(f) {
-  const choice = (id, title, info, icon = '') =>
+  const choice = (id, title, info, icon = '', stored = false) =>
     btn(
       'openbag:' + id,
       (icon ? packingIcon(icon) : '') +
@@ -183,20 +184,21 @@ function bagRail(f) {
         '</b>' +
         tag(info) +
         '</span>',
-      (id === openBagId ? 'current ' : '') + (icon ? 'hasBag' : '')
+      (id === openBagId ? 'current ' : '') + (icon ? 'hasBag ' + (stored ? 'stored' : 'equipped') : '')
     );
-  const bags = (items) =>
-    items
-      .filter((o) => G.isBag(o))
-      .map((o) =>
-        choice(o.n, (items !== S.bag ? 'Stored · ' : '') + bagName(o, items), bagMeter(o, items), o)
-      )
-      .join('');
+  // Only the rows are filtered. Always measure against the owner's complete
+  // inventory, including items hidden by the current category or search.
+  const equipped = G.containers();
+  const bags = (rows, items) => rows
+    .filter((o) => G.isBag(o))
+    .map((o) => choice(
+      o.n, (items === S.bag ? '' : 'Stored · ') + bagName(o, items), bagMeter(o, items), o, items !== S.bag
+    )).join('');
   return (
-    '<nav class="bag-rail" aria-label="Open your equipped bag or a stored bag">' +
-    choice(0, 'All carried', G.equipped('bag') ? itemCount(S.bag.length) : 'No bag equipped') +
-    bags(G.containers()) +
-    (f ? bags(supplyRows(f.items, f)) : '') +
+    '<nav class="bag-rail" aria-label="Equipped and stored bags">' +
+    choice(0, 'All carried', 'Bags ' + equipped.length + ' / ' + G.bagLimit) +
+    bags(equipped, S.bag) +
+    (f ? bags(supplyRows(f.items, f), f.items) : '') +
     '</nav>'
   );
 }
@@ -289,7 +291,7 @@ function itemActions(o, f) {
   let actions = '';
   if (bag && openBagId !== o.n) {
     actions += mainBtn('openbag:' + o.n, 'Open bag') + renameButton(o.n);
-  } else if (bag && f) actions += mainBtn('additems:' + o.n, 'Add items');
+  } else if (bag && (f || G.containers().length > 1)) actions += mainBtn('additems:' + o.n, 'Add items');
   if (mine || G.usableItem(o.n, lootP)) {
     if (o.i === 'manual' && !o.studied) actions += mainBtn('study:' + o.n, 'Study · 90 min');
     if (a.hours && o.d === 0) {
@@ -300,12 +302,11 @@ function itemActions(o, f) {
   if (!mine) {
     const takeButton = (action, label, off) =>
       actions && !bag ? btn(action, label, '', off) : mainBtn(action, label, off);
-    const pack = G.equipped('bag');
-    const into = bag ? null : pack;
+    const into = pickupBag(o, items);
     const error = G.moveError(o, into, items);
-    const verb = bag ? (pack ? 'Swap bag' : 'Equip bag') : 'Take';
-    const label = error || (into ? verb + ' → ' + (escapedText(containerLabel(into)) || bagName(into)) : verb);
-    const repack = o.bagId || f.items.some((a) => a !== o && G.isBag(a));
+    const verb = bag ? 'Equip bag' : 'Take';
+    const label = error || (into ? verb + ' · ' + (escapedText(containerLabel(into)) || bagName(into)) : verb);
+    const repack = (!bag && G.containers().length > 1) || o.bagId || f.items.some((a) => a !== o && G.isBag(a));
     return row(actions, takeButton('take:' + o.n, label, !!error), repack ? move : '');
   }
   if (o.i === 'cell' && o.d && Stock.cellCharge(o) < 100 && !G.reserved(o)) {
@@ -330,7 +331,7 @@ function itemActions(o, f) {
     const label = a.slot === 'hand' ? (G.worn(o) ? 'Lower' : 'Wield') : G.worn(o) ? 'Remove' : 'Wear';
     actions += a.burn ? btn('equip:' + o.n, label) : mainBtn('equip:' + o.n, label);
   }
-  if (f && !bag) actions += move;
+  if (!bag && (f || G.containers().length > 1)) actions += move;
   if (f) {
     const inside = openStashBag(f);
     actions += inside
@@ -385,14 +386,14 @@ function packingChoice(o, dest, from, to, adding) {
     : dest
       ? bagName(dest, to)
       : to === S.bag
-        ? G.equipped('bag') ? 'Swap bag' : 'Equip bag'
+        ? 'Equip bag'
         : storeName(G.get(lootP));
   const info = adding
     ? itemPlace(o, from) + ' · ' + volume(size) + ' → ' + remaining
     : bag
       ? remaining + ' · ' + packingCover(dest, to)
       : to === S.bag
-        ? 'Repack your carried supplies'
+        ? 'Keep the contents together'
         : 'Outside your inventory';
   const target = dest?.n ?? (to === S.bag ? 0 : 'store');
   return btn(
@@ -412,10 +413,18 @@ function openStashBag(f) {
   return openBagId > 0 ? f?.items?.find((a) => a.n === openBagId && G.isBag(a)) : null;
 }
 
+// An open carried bag is an explicit destination. In All carried or
+// inside a stored bag, choose the first equipped bag with enough room.
+function pickupBag(o, items) {
+  if (G.isBag(o)) return null;
+  const selectedBag = G.item(openBagId);
+  return G.isBag(selectedBag) ? selectedBag : G.roomFor(o, items) || G.equipped('bag');
+}
 function takeIntoPack(n) {
-  const o = G.get(lootP)?.items?.find((a) => a.n === n);
+  const items = G.get(lootP)?.items;
+  const o = items?.find((a) => a.n === n);
   if (!o) return note('That item has moved.', 'warn');
-  transferItem(n, G.isBag(o) ? 0 : G.equipped('bag')?.n ?? 0);
+  transferItem(n, pickupBag(o, items)?.n ?? 0);
 }
 
 function destroySpoiled(n) {
@@ -490,7 +499,8 @@ function packingOptions(o, items, f) {
     const source = !adding && list === S.bag ? G.containers() : supplyRows(list, f);
     const candidates = source.filter((a) => {
       if (a === o || (list === S.bag && !adding && G.isBag(o))) return false;
-      if (adding) return a.bagId !== o.n && !G.worn(a) && !G.parents(o, items).includes(a);
+      if (adding) return a.bagId !== o.n && !G.worn(a) && !(items === S.bag && G.isBag(a)) &&
+        !G.parents(o, items).includes(a);
       return G.isBag(a) && a.n !== o.bagId && !G.parents(a, list).includes(o);
     });
     const choices = candidates.map((a) =>
@@ -556,7 +566,10 @@ function findTransfer(n, id) {
   const from = G.item(n) ? S.bag : f.items;
   const to = id === 'store' || (dest && !G.item(id)) ? f?.items : S.bag;
   if (!to) return;
-  if (from !== to && to === S.bag) dest = G.isBag(o) ? null : G.equipped('bag');
+  // Dropping on All carried uses the first bag with room. Never replace
+  // an explicit drag target with the primary bag.
+  if (!dest && from !== to && to === S.bag && !G.isBag(o))
+    dest = G.roomFor(o, from) || G.equipped('bag');
   const unchanged = from === to && (o.bagId || null) === (dest?.n || null);
   return { o, dest, from, to, unchanged };
 }
@@ -571,16 +584,16 @@ function transferItem(n, id, dragged = false) {
   }
   if (move.unchanged) return;
   const { o, dest, from, to } = move;
-  // If we are looking inside the carried bag during a swap, keep the
-  // view on its contents, which are about to move to the incoming bag.
-  const swapOpen = from !== to && to === S.bag && G.isBag(o) && G.equipped('bag')?.n === openBagId;
-  const scope = swapOpen ? n : openBagId;
+  const scope = openBagId;
+  // Reveal the actual receiving bag, including when taking a packed bag
+  // itself or dropping a loose find onto All carried.
+  const received = to === S.bag && from !== to ? (G.isBag(o) ? n : dest?.n ?? id) : id;
   if (Coop.active) {
     const location = (list) => (list === S.bag ? -1 : lootP);
     return CrewPacking.send(
       { op: 'transfer', n, dest: dest?.n ?? 0, from: location(from), to: location(to) },
       (ok) => {
-        if (ok) showTransfer(n, id, dragged, from !== to, scope);
+        if (ok) showTransfer(n, received, dragged, from !== to, scope);
         else inventory(selected, lootP, currentTab, true);
       }
     );
@@ -595,7 +608,7 @@ function transferItem(n, id, dragged = false) {
     Sound.play('pack');
   }
   queueSave();
-  showTransfer(n, id, dragged, from !== to, scope);
+  showTransfer(n, received, dragged, from !== to, scope);
 }
 function recoverLostPack(first) {
   const p = lootP;
@@ -655,7 +668,8 @@ function inventory(
   if (f?.k === 'charger') return chargerPanel(p);
   if (f) G.freshen(f);
   lootP = p;
-  const bag = scope ? G.item(scope) || f?.items.find((a) => a.n === scope) : null;
+  const candidate = scope ? G.item(scope) || f?.items.find((a) => a.n === scope) : null;
+  const bag = G.isBag(candidate) ? candidate : null;
   const stored = bag && !G.item(scope);
   const items = stored ? f.items : S.bag;
   openBagId = bag ? scope : 0;
@@ -694,8 +708,8 @@ function inventory(
     : stored
       ? G.contents(bag, f.items)
       : supplyRows(f.items, f, counts).filter((a) => !a.bagId);
-  if (f?.testStash)
-    outside = outside.filter(matches).sort((a, b) => defs[a.i].name.localeCompare(defs[b.i].name));
+  outside = outside.filter(matches);
+  if (f?.testStash) outside.sort((a, b) => defs[a.i].name.localeCompare(defs[b.i].name));
   carried = sortedItems(carried, S.bag);
   outside = sortedItems(outside, f?.items, f);
   const carriedFirst = bag && !stored;
@@ -726,7 +740,7 @@ function inventory(
         'bag-inspect' + (bag === o ? ' active' : '')
       ) +
       renameButton(bag.n) +
-      (f
+      (f || G.containers().length > 1
         ? btn('additems:' + bag.n, svg('plus') + '<span>Add items</span>', 'small add-contents', false, 'Add items')
         : '') +
       '</div>'
@@ -737,7 +751,7 @@ function inventory(
         storeName(f) +
         '</b>' +
         tag(
-          itemCount(f.testStash || lost ? f.items.length : outside.length) +
+          itemCount(f.items.length) +
             ' · ' +
             G.grams(f.items) / 1000 +
             ' kg · ' +
@@ -789,7 +803,7 @@ function inventory(
               ? 'No spare clothing here.'
               : 'No items in this category.'
             : bag
-              ? (f ? 'Empty. Choose Add items to put something here.' : 'Empty. Take supplies from a container to fill your bag.')
+              ? (f || G.containers().length > 1 ? 'Empty. Choose Add items to put something here.' : 'Empty. Take supplies from a container to fill your bag.')
               : 'Nothing carried.'
       ));
   const rows =
@@ -823,14 +837,7 @@ function inventory(
     btn('effects', svg('effects') + 'Effects' + key('K'), 'effect-link', false, 'Effects (K)') +
     closeBtn() +
     '</header>';
-  const tabs =
-    !loot || f.testStash
-      ? tabList(
-          catList.map((k) => [k, k]),
-          'invtab',
-          filter
-        )
-      : '';
+  const tabs = tabList(catList.map((k) => [k, k]), 'invtab', filter);
   const scroll = keep ? $('.bag-rail')?.scrollLeft : null;
   show(
     loot ? 'loot' : 'pack',

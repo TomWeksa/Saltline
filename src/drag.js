@@ -36,8 +36,7 @@ function packingHint(loot) {
 // so the preview and the carry limit agree at the last gram.
 function carryProjection(o, from, to) {
   const grams = G.grams(G.bundle(o, from));
-  const replaced = from !== to && to === S.bag && G.isBag(o) && G.equipped('bag');
-  const delta = from === to ? 0 : to === S.bag ? grams - (replaced ? Stock.mass(replaced) : 0) : -grams;
+  const delta = from === to ? 0 : to === S.bag ? grams : -grams;
   const current = G.grams(S.bag);
   // Packing or storing an equipped hauling belt also removes its bonus.
   const limit = G.maxKg - (G.worn(o) ? effective(o, 'kg') : 0);
@@ -160,10 +159,11 @@ function beginPackingDrag(start, row, panel, rail) {
       if (!error && dest) {
         const { after, capacity } = bagProjection(dest, to, size, parents);
         name += ' · ' + volume(capacity - after) + ' left · ' + packingCover(dest, to);
-        chip.style.setProperty('--filled', (after / capacity) * 100 + '%');
+        chip.style.setProperty('--filled', (capacity ? (after / capacity) * 100 : 0) + '%');
       }
       if (!error && to !== S.bag && G.roofGap(lootP)) name += ' · Under a roof gap';
-      targets.set(chip, { id, name, error, unchanged, impact: to === S.bag ? inbound : stored });
+      // Pin an automatic target to the same serial that was previewed.
+      targets.set(chip, { id: dest?.n ?? id, name, error, unchanged, impact: to === S.bag ? inbound : stored });
       chip.classList.add(error ? 'blocked' : 'available');
     }
     preview();

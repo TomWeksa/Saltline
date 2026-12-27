@@ -134,18 +134,18 @@ Without a **folding coracle**, selecting deep water beside a reachable bank brin
 
 ## Carrying and packing
 
-Mae carries **one equipped bag**. Its capacity limits the volume of supplies. Everything you carry, including the bag itself, clothing and your active weapon, counts towards **20 kg** or **26 kg** with the hauling belt. Water in a mug and the size of your catch affect weight. Dampness adds no weight.
+Mae can equip **up to three bags**. Each bag has its own volume limit and a meter in the top row. Everything you carry, including all bags, clothing and your active weapon, counts towards **20 kg** or **26 kg** with the hauling belt. Water in a mug and the size of your catch affect weight. Dampness adds no weight.
 
 | Double-click or double-tap | Result |
 | --- | --- |
-| An item in a cupboard, pile or stored bag | Take it straight into the equipped bag. |
+| An item in a cupboard, pile or stored bag | Take it into the open carried bag. In **All carried** or inside a stored bag, it goes into the first equipped bag with space. |
 | A packed item with storage open | Move it to the open container, including a bag you opened inside the store. |
 | A packed item in inventory alone | Drop it at your feet. |
-| A replacement bag in storage | Equip it and transfer your supplies. The old bag stays in the store. Both loads must fit. |
+| A bag in storage | Equip it with its contents intact. If all three slots are occupied, store or drop one bag first. |
 
-You can also drag a row or picture onto your bag or the named **Drop to store** target. On a touchscreen, hold briefly before dragging. The preview shows the change in weight and remaining volume. Release elsewhere or press **Escape** to cancel. Use **Rename** to add a label to a bag or store.
+Drag an item onto a specific bag in the top row, use **Move** to pick a destination or choose **Add items** inside a bag. You can also drag onto the named **Drop to store** target. On a touchscreen, hold briefly before dragging. The preview shows the change in weight and remaining volume. Release elsewhere or press **Escape** to cancel. Use **Rename** to add a label to a bag or store.
 
-Choose **Sort** to put the heaviest, bulkiest or soonest-to-spoil items first. The store and your own supplies stay separate. Spoiled items come first under **Spoil first**. Select **Destroy spoiled item** to discard one serving, or keep it for compost. Protected items must be unprotected first.
+The same category tabs filter items in your inventory and in open containers, including stored bags and vehicle cargo. Hidden items still count towards weight and volume. Choose **Sort** to put the heaviest, bulkiest or soonest-to-spoil items first. The store and your own supplies stay separate. Spoiled items come first under **Spoil first**. Select **Destroy spoiled item** to discard one serving, or keep it for compost. Protected items must be unprotected first.
 
 | Bag | Capacity | Protection from water |
 | --- | --- | --- |
@@ -155,11 +155,11 @@ Choose **Sort** to put the heaviest, bulkiest or soonest-to-spoil items first. T
 | Expedition frame | 23 L | Not waterproof |
 | Longshore pack | 37 L | Waterproof |
 
-A larger crafted bag replaces the equipped one if it can take the load. Find the old bag on the ground. A smaller spare stays where you crafted it. **Store bag** and **Drop bag** keep the contents together. Open a bag in storage to retrieve individual items. In the test save, the Workshop bag carries spare bag samples folded flat. They add no capacity.
+Crafted bags fill free slots. If you already have three or cannot carry the extra weight, find the new bag on the ground. **Store bag** and **Drop bag** keep the contents together. Open a bag in storage to retrieve individual items. In the test save, the Workshop bag carries spare bag samples folded flat. They add no capacity.
 
-**All carried** includes your worn clothes, bag and wielded weapon. **Lower** or **Remove** needs enough room to stow the item. A waterproof bag keeps the radio and other supplies inside dry. Tools, food, medicine and crafting materials are usable straight from the bag.
+**All carried** includes your worn clothes, equipped bags and wielded weapon. **Lower** or **Remove** needs enough room to stow the item. A waterproof bag keeps the radio and other supplies inside dry. Tools, food, medicine and crafting materials are usable straight from the bag.
 
-Older saves keep the largest bag equipped. Supplies move into it and any excess or spare bags go into a nearby pile. Check the location in your log.
+Existing one-bag saves keep their contents. Older saves with pocket storage keep up to three of the largest bags equipped. Any excess goes into a nearby pile. Check the location in your log.
 
 ## Meals for the road
 
@@ -304,7 +304,7 @@ Craft a **Trail tent** from three canvas strips, rope and wood, or use the alter
 1. Choose a clear tile on firm ground. Open **Rest** with **R**, or choose a specific tent in Items. The panel explains the spot before you spend six minutes pitching. Keep exits clear and stay off tidal flats, bridges, hazardous ground and other people’s property.
 2. Pitch beside a standing maritime pine for a windbreak. A roofed tile inside an unowned building gives more warmth and keeps the canvas dry. A tent can also protect you under a roof gap. It leaves the leak itself in place.
 3. Step onto the tent to stay dry while you work or sleep. Rain wets the canvas without damaging it. A tent offers no defence against animals. Secure a building for that.
-4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside and select **Pack up** to put the tent and all attached furnishings in your equipped bag. Rest shows their combined weight and volume. If the whole load will not fit, **Bundle here** leaves everything together on the same tile for you to collect. Packing takes three minutes. The same tent keeps its qualities and moisture.
+4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside and select **Pack up** to put the tent and all attached furnishings into the first bag that fits the whole bundle. Rest shows their combined weight and volume. If the whole load will not fit, **Bundle here** leaves everything together on the same tile for you to collect. Packing takes three minutes. The same tent keeps its qualities and moisture.
 
 ## Changing clothes and drying gear
 
@@ -428,9 +428,9 @@ The six residents live on coasts generated from version 5 onwards. Open an atten
 
 **Power a settlement.** Mount a turbine and solar array on the outer walls. Indoor battery banks keep a mill, forge, distillery or heater running in calm, dark weather. Inspect structures for upgrades. Crops, power storage, traps and hives continue to follow the game clock when you travel. Closing the game stops time.
 
-**Take risks.** Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your packed supplies where you fell. Your equipped bag, worn gear and active weapon stay with you. Look for a red cross on the map to recover the pack.
+**Take risks.** Establish a home beside a bunk or take a trail tent on expeditions. By default a collapse costs eight hours and leaves your packed supplies where you fell. Your equipped bags, worn gear and active weapon stay with you. Look for a red cross on the map to recover the pack.
 
-Open your lost pack and choose **Recover all**. Recovered items go into your equipped bag. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
+Open your lost pack and choose **Recover all**. Recovered items go back into their previous bags where possible, then into other equipped bags with room. If your new supplies leave too little room or carrying capacity, the remaining items stay at the marker. You can still take individual items. In older shared worlds, packs left before ownership was recorded can only be emptied item by item.
 
 ## Shore mesh
 

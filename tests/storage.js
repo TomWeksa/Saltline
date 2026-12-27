@@ -35,8 +35,9 @@
   const sling = give(g, 'sling');
   const wire = give(g, 'wire');
   const fuel = give(g, 'charcoal');
-  assert(g.moveItem(sling, pack) && g.moveItem(wire, sling) && g.moveItem(fuel, sling));
-  assert(g.stash(box, pack));
+  assert(!g.moveItem(sling, pack));
+  assert(g.moveItem(wire, sling) && g.moveItem(fuel, sling));
+  assert(g.stash(box, pack) && g.stash(box, sling, pack));
   assert.deepEqual(g.materials({ wire: 2, charcoal: 1 }), [wire, fuel]);
   assert.equal(g.ingredients({ wire: 2, charcoal: 1 }), null);
   assert.equal(g.ingredients({ wire: 1 }, wire), null);
@@ -87,7 +88,8 @@
   );
   assert(g.generatorFuel());
   g.s.p = near;
-  assert(g.take(box, pack.n));
+  assert(!g.take(box, pack.n), 'A carried bag cannot contain another bag');
+  assert(g.take(box, sling.n) && g.take(box, pack.n));
   assert(g.item(wire.n) == null && !g.item(fuel.n).deposited);
   console.log('PASS · Whole-base crafting, same materials in two places and exact removal');
 
