@@ -1752,7 +1752,13 @@ const Paint = (() => {
     // diagonally beside her. Move in log space for a steady apparent speed.
     frameBed(n) {
       const { wide, close, focus, view } = n;
-      const w = wide * Math.pow(close / wide, focus);
+      // Come close enough to read the mug in the smaller tent opening.
+      // Ease back to the normal bedside framing as the quilt comes up.
+      const sipping = n.cup ? 1 - n.down : 0;
+      const aspect = this.el.width / this.el.height;
+      const detail = view.tent ? Math.max(34, 43 * aspect) : Math.max(44, 56 * aspect);
+      const target = close + (Math.min(close, detail) - close) * sipping;
+      const w = wide * Math.pow(target / wide, focus);
       const h = w * this.el.height / this.el.width;
       let stride = 1;
       while (w * h > 1250000 * stride * stride || Math.max(w, h) > 2048 * stride) stride *= 2;
@@ -1764,7 +1770,8 @@ const Paint = (() => {
       const cx = x(view.from) + (x(view.p) - x(view.from)) * focus;
       const cy = y(view.from) + (y(view.p) - y(view.from)) * focus;
       const left = (cx + 0.5) * tile - w / 2;
-      const top = (cy + 0.5) * tile - h * (0.53 - 0.05 * focus);
+      const headroom = view.tent ? 0 : 8 * sipping * focus;
+      const top = (cy + 0.5) * tile - h * (0.53 - 0.05 * focus) - headroom;
       // Align the scene on whole world pixels but keep the pan subpixel
       // smooth. One pixel of overscan on each side covers fractional edges.
       n.left = left;
@@ -2371,15 +2378,18 @@ const Paint = (() => {
           const gesture = sneeze(r, t, a.ill && a.state === 'Online', false, reduced);
           Actors.player(c, X, Y, a.dir, time, !reduced && r.moving, a.hand, false, false, a, gesture);
           if (!reduced) coatDrip(c, r, a.moisture, a.dir, X, Y, L, T, time);
-          c.save();
-          c.font = 'bold 10px sans-serif';
-          c.textAlign = 'center';
-          const label = a.name + (a.state === 'Resting' ? ' · z' : '');
-          const width = Math.min(116, Math.ceil(c.measureText(label).width)) + 10;
-          rect(c, '#0b2023e6', X - Math.floor(width / 2), Y - 45, width, 14);
-          c.fillStyle = '#91f5d4';
-          c.fillText(label, X, Y - 35, 106);
-          c.restore();
+          // A label one tile south would cover the sleeper at close range.
+          if (!night) {
+            c.save();
+            c.font = 'bold 10px sans-serif';
+            c.textAlign = 'center';
+            const label = a.name + (a.state === 'Resting' ? ' · z' : '');
+            const width = Math.min(116, Math.ceil(c.measureText(label).width)) + 10;
+            rect(c, '#0b2023e6', X - Math.floor(width / 2), Y - 45, width, 14);
+            c.fillStyle = '#91f5d4';
+            c.fillText(label, X, Y - 35, 106);
+            c.restore();
+          }
         }
         if (q === dusk?.p) Bedtime.occupant(c, night, u, v, f.variant ?? a, occupied);
         if (dusk) continue;

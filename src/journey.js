@@ -2315,9 +2315,9 @@ class Journey {
       tea = this.item(tea.n);
       if (!tea) return;
     }
+    // The bedside scene plays the sip when the mug reaches her lips.
     if (mug) HomeLife.emptyMug(tea);
     else this.remove(tea);
-    this.emit('drink');
   }
   finishNight(night) {
     const { p, t, falls, activity, bonus } = night;

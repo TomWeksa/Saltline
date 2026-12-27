@@ -18,6 +18,8 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Sleep on the world map
 
+- [ ] In Rest, select bramble tea, nettle tea and hot milk, then clear the choice. Check the mug colour and steam. Watch a full eight-hour bedtime in a bunk and a tent on a small phone and desktop. Look for both palms following the mug, the rim meeting the lips, the tilted blue base, a single sip sound, fading steam and a soft landing before the covers rise.
+- [ ] Try Skip before and after the sip, rotate the display mid-drink and compare with reduced motion. Check for delayed or repeated sounds. In co-op try one survivor with a drink, one without and a name label one tile south. Verify the server consumes only the chosen serving, leaves a reusable mug empty and grants the right bonus on waking.
 - [ ] Run `node --test tests/bedtime.js` and `python3 tests/bedtime_ui.py dist/Saltline.html`. Compare a clicked bunk with another in reach, an indoor and an outdoor tent, a relocated bed, and a one-hour seated rest. Check the clock, tea, bed warmth and forecast all use the expected spot.
 - [ ] Follow the approach, sip, mug, eyelids, breathing and covers on ordinary linen, a sewn quilt and an anchor blanket. Look for double sprites behind the tent flap, tall props in front of a bunk, rain under shelter, or floating interaction markers. Check a lantern or stove that expires overnight and the return to the actual weather and light.
 - [ ] Check minimum and maximum walking zoom, rotation mid-sleep, a narrow phone, Skip, Escape, reduced motion, natural waking, collapse and leaving a co-op vote. Confirm moving the selected bed during a vote interrupts rest, and skipping a personal animation leaves the shared clock running.

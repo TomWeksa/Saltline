@@ -13,6 +13,20 @@ const Bedtime = (() => {
   function name(o) {
     return o.i === 'mug' ? 'Tea in enamel mug' : o.dish || defs[o.i].name;
   }
+  // Keep the colour after the simulation consumes the selected serving.
+  function brewColour(o) {
+    switch (o.dish) {
+      case 'Bramble tea': return '#b64451';
+      case 'Hot milk':
+      case 'Oat drink': return '#fff1bd';
+      case 'Kelp broth':
+      case 'Kale broth':
+      case 'Nettle tea': return '#91983b';
+      case 'Honey infusion':
+      case 'Hot apple juice': return '#ec9c32';
+      default: return '#bf6231';
+    }
+  }
   // One row per drink and location. Use the most perishable copy first.
   function picker(id, selected = null, taken = []) {
     const carrying = new Set(S.bag);
@@ -44,7 +58,8 @@ const Bedtime = (() => {
       '<section class="bed-plan">' +
       '<div class="bed-window">' + windowLabel() + '</div>' +
       '<div>Start 8 hours of sleep at bedtime for <b>15% less walking effort</b> until your next sleep.</div>' +
-      '<div class="bed-drink">' + picture('mug') +
+      '<div class="bed-drink"><span class="bed-mug" aria-hidden="true">' +
+      picture('mug') + '<i></i><i></i><i></i></span>' +
       (list || '<span>Bring tea or brew a drink for an 8-hour sleep.</span>' + btn('ammo:tea', 'Brew', 'small')) +
       '</div><div class="bed-hint" aria-live="polite"></div></section>'
     );
@@ -53,6 +68,9 @@ const Bedtime = (() => {
     const hint = $('.bed-hint');
     if (!hint || !$('#bedTea')) return;
     const tea = G.bedTeas(true).find((o) => o.n === selected());
+    const row = $('.bed-drink');
+    row.classList.toggle('steaming', !!tea);
+    if (tea) row.style.setProperty('--brew', brewColour(tea));
     hint.textContent = tea
       ? 'After 8 hours · ' + Meals.describe(Meals.serving(tea))
       : 'Optional · Drink at bedtime and wake with its bonus after 8 hours.';
@@ -92,7 +110,7 @@ const Bedtime = (() => {
     const bedding = { ...bed, quilt: false, items: bed.items?.filter((o) => o.i !== 'blanket') };
     return {
       bedding,
-      p, from: S.p, hours, tent, tea: cup ? name(cup) : '',
+      p, from: S.p, hours, tent, tea: cup ? name(cup) : '', brew: cup ? brewColour(cup) : '',
       blanket: bed.items?.find((o) => o.i === 'blanket' && o.displaySlot),
       quilt: bed.quilt,
       minute: S.t, climate: G.climate(), lights,
@@ -147,26 +165,133 @@ const Bedtime = (() => {
     if (!scene) return;
     const { reduced, view } = scene;
     const elapsed = Math.max(0, now - scene.start);
-    const delay = view.tea ? 1.05 : 0;
+    // Finish the camera move before the first lift. Only the presentation
+    // takes longer. Sleep and the serving are handled by the simulation.
+    const delay = view.tea ? 2.46 : 0;
     const dawn = 4.12 + delay;
     if (elapsed >= (reduced ? 1.25 : dawn + 0.95)) return end();
     const next = reduced ? 0 : Math.floor(elapsed * 48);
     if (scene.frame === next) return;
     scene.frame = next;
-    const t = scene.t = reduced ? (view.tea ? 1.54 : 2.04) : elapsed;
+    const previous = scene.t || 0;
+    const t = scene.t = reduced ? (view.tea ? 2.24 : 2.04) : elapsed;
     scene.focus = ease(t, 0, 1.12) * (1 - ease(t, dawn, dawn + 0.95));
     scene.down = ease(t, 1.06 + delay, 1.99 + delay);
+    pose(scene);
+    if (scene.cup) {
+      // Crossing the cue once also handles dropped frames and a resize.
+      if (previous < 2 && t >= 2 && t < 2.61) Sound.play('drink');
+      if (previous < 3.52 && t >= 3.52 && t < 3.84) Sound.play('mug-down');
+    }
     scene.dim = ease(t, dawn - 2.14, dawn - 1.22);
     scene.black = ease(t, dawn - 0.62, dawn - 0.04) * (1 - ease(t, dawn + 0.06, dawn + 0.88));
     scene.waking = t >= dawn;
     cam.draw(now, false, [], reduced);
   }
 
+  // The rim anchors both hands and the steam. Keep the lip still against
+  // the mouth while the base swings up, then reach out past the quilt.
+  function pose(n) {
+    const { t, down, view } = n;
+    const { tent, tea } = view;
+    const lift = tea ? ease(t, 1.22, 1.91) * (1 - ease(t, 2.56, 3.12)) : 0;
+    const tip = tea ? ease(t, 1.88, 2.18) * (1 - ease(t, 2.37, 2.61)) : 0;
+    const upright = tent ? -62 : -89 + 9 * ease(t, 0.67, 0.98);
+    const breath = Math.round(Math.sin(3.25 * t) * (1.6 - down * 0.6));
+    n.headY = Math.round(upright * (1 - down) - 51 * down + 4 * lift - 3 * tip) + breath;
+    n.hem = Math.round(-10 - 19 * down + breath);
+    n.cup = null;
+    if (!tea) return;
+    const set = ease(t, 2.97, 3.52);
+    const lap = tent ? 34 : 44;
+    const x = Math.round(5 * (1 - lift) * (1 - set) + (tent ? 22 : 49) * set);
+    const y = Math.round((n.headY + lap - (lap - 14) * lift) * (1 - set) +
+      (tent ? -10 : -7) * set - 6 * Math.sin(Math.PI * set));
+    n.cup = { lift, tip, set, x, y };
+  }
+
+  // Project the enamel mug toward the viewer. As the back lip reaches
+  // Mae's mouth we lose sight of the liquid and see the blue foot instead.
+  function drawMug(c, n, box, line) {
+    const { t, cup, view } = n;
+    const { x, y, lift, tip, set } = cup;
+    const { round, sin } = Math;
+    const blue = '#234563', edge = '#111e2c', salt = '#fff3ce';
+    const rise = round(8 * tip);
+    const bottom = y + 18 - rise;
+    const foot = x + round(4 * tip);
+    const depth = round(3 * (1 - tip));
+    const empty = t >= 2.3;
+    if (set) {
+      const w = round(7 + 7 * set);
+      box(x - w, view.tent ? 9 : 12, 2 * w + 2, 3, '#0e141ca6');
+    }
+    // Rounded handle with an open centre. The wrist follows its outside edge.
+    const handle = y + 4 - round(tip * 2);
+    for (const [size, tint] of [[6, edge], [3, '#b2d4d0']]) {
+      line(x + 11, handle, x + 18, handle, size, tint);
+      line(x + 18, handle, x + 18, bottom - 4, size, tint);
+      line(x + 18, bottom - 4, foot + 10, bottom - 4, size, tint);
+    }
+    // Shift each scanline rather than rotating the pixel grid.
+    for (let j = y; j <= bottom; j++) {
+      const mid = x + round((foot - x) * (j - y) / (bottom - y));
+      const w = j >= bottom - 1 ? 11 : 12;
+      box(mid - w, j, w * 2, 1, edge);
+      box(mid - w + 1, j, w * 2 - 2, 1, '#89afba');
+      box(mid - 8, j, 16, 1, '#edd6a9');
+      box(mid - 7, j, 10, 1, salt);
+      if (j > y + 4 && j < bottom - 3) box(mid - 6, j, 2, 1, '#fffdf1');
+    }
+    const base = round(5 * tip);
+    box(foot - 10, bottom - base, 20, 2 + base * 2, blue);
+    box(foot - 7, bottom - base - 1, 14, 4 + base * 2, blue);
+    if (base > 0) {
+      box(foot - 8, bottom - base + 1, 16, base * 2, '#5c828e');
+      box(foot - 6, bottom - base + 1, 12, base * 2 - 1, '#a7c3bf');
+      box(foot - 5, bottom - base + 1, 8, 1, salt);
+    }
+    box(x - 13, y - 1, 26, 4, edge);
+    box(x - 12, y - depth - 1, 24, depth * 2 + 4, blue);
+    if (depth) {
+      box(x - 10, y - depth, 20, depth * 2 + 1, '#8aaabd');
+      box(x - 8, y - depth + 1, 16, depth * 2 - 1, empty ? '#556f78' : view.brew);
+      if (!empty) box(x - 5 + round(lift * 3), y + depth - 1, 6, 1, '#ffcf78');
+    }
+    box(x - 9, y + depth + 1, 7, 1, '#92d2dc');
+    // Thumbs turn around the cup as the palms move behind it.
+    if (t < 3.01) {
+      box(foot - 12, bottom - 6, 6, 5, '#c77549');
+      box(foot - 11, bottom - 7, 6, 4, '#ffd18e');
+    }
+    if (t < 3.58) {
+      box(x + 14, handle + 2, 6, 5, '#c77549');
+      box(x + 13, handle + 1, 6, 4, '#ffd18e');
+    }
+
+    // Small staggered curls peel away to either side of her face. The last
+    // wisps disperse as she lowers the empty mug.
+    const warmth = 1 - ease(t, 2.35, 3.12);
+    if (!warmth) return;
+    c.save();
+    for (let i = 0; i < 3; i++) {
+      const side = i === 1 ? 1 : -1;
+      for (let j = 0; j < 21; j++) {
+        const phase = i * 2.1 + j * 0.36 - 5.6 * t;
+        const drift = side * (4 + 0.13 * j + lift * (4 + j * 0.52)) + (i === 2 ? 4 : 0);
+        const px = x + drift + (1.3 + j * 0.12) * sin(phase);
+        c.globalAlpha = warmth * (1 - j / 21) * (0.52 + 0.35 * sin(phase * 1.5));
+        box(px, y - depth - 2 - j, j < 13 ? 2 : 3, 1, '#fff9d9');
+      }
+    }
+    c.restore();
+  }
+
   // The fixture is already in the world draw list. Its frame, pillow,
   // tent fly and lantern stay in place as Mae gets under the covers.
   function occupant(c, n, u, v, seed, occupied) {
-    const { t, view, down } = n;
-    const { tent, tea, blanket, quilt } = view;
+    const { t, view, down, cup, headY, hem } = n;
+    const { tent, blanket, quilt } = view;
     const { round, sin } = Math;
     if (!occupied) {
       const dx = Coast.x(view.from) - Coast.x(view.p);
@@ -207,12 +332,8 @@ const Bedtime = (() => {
     }
     const ink = '#121922', skin = '#eea066', cream = '#f9e8bd';
     const cloth = view.cloth || ['#47252a', '#89332b', '#c95831', '#ef8839', '#ffc067'];
-    const sip = tea ? ease(t, 0.97, 1.45) * (1 - ease(t, 1.65, 1.92)) : 0;
-    const settle = ease(t, 0.67, 0.98);
-    const breath = round(sin(3.25 * t) * (1.6 - down * 0.6));
-    const headY = round((tent ? -62 : -89 + 9 * settle) * (1 - down) - 51 * down + 3 * sip) + breath;
+    const sip = cup?.lift || 0;
     const shoulders = headY + 19;
-    const hem = round(-10 - 19 * down + breath);
     // The collar follows the neck as the shoulders settle into the pillow.
     box(-23, shoulders - 3, 46, 4 - shoulders, ink);
     box(-20, shoulders - 3, 40, 3 - shoulders, cloth[1]);
@@ -228,15 +349,16 @@ const Bedtime = (() => {
     Actors.restingFace(c, 0, 0, down > 0.42 || sip > 0.84);
     c.restore();
 
-    const set = ease(t, 1.85, 2.24);
-    const mx = round(11 - 10 * sip + (tent ? 21 : 41) * set);
-    const my = round((headY + 34 - 17 * sip) * (1 - set) + (tent ? 6 : 10) * set);
-    const hold = tea ? 1 - ease(t, 2.22, 2.45) : 0;
     for (const s of [-1, 1]) {
-      const grip = s > 0 ? hold : 0;
-      const x = round((s * (11 + 11 * down)) * (1 - grip) + (mx + 10) * grip);
-      const y = round((hem - 2) * (1 - grip) + (my + 3) * grip);
-      const elbow = Math.max(25, x - 11);
+      // One palm cradles the base, the other holds the handle until the
+      // mug lands. Each hand returns to its own side of the blanket.
+      let x = s * (11 + 11 * down), y = hem - 2;
+      if (cup) {
+        const grip = 1 - (s < 0 ? ease(t, 2.92, 3.26) : ease(t, 3.52, 3.89));
+        x += (cup.x + (s < 0 ? -12 + 4 * cup.tip : 17) - x) * grip;
+        y += (cup.y + (s < 0 ? 15 - 8 * cup.tip : 8 - 3 * cup.tip) - y) * grip;
+      }
+      const elbow = Math.max(25 + 4 * sip, x - 14);
       line(s * 21, shoulders + 4, s * elbow, shoulders + 17, 12, cloth[1]);
       line(s * elbow, shoulders + 16, x, y, 11, cloth[2]);
       line(s * elbow, shoulders + 13, x, y - 3, 3, cloth[3]);
@@ -283,20 +405,7 @@ const Bedtime = (() => {
         box(i * 15 - 2, y + 2, 5, 3, cream);
       }
     }
-    if (tea) {
-      const x = mx, y = my;
-      box(x - 9, y + 5, 19, 4, '#15202799');
-      box(x + 6, y - 4, 9, 10, cream);
-      box(x + 8, y - 2, 5, 6, ink);
-      box(x - 8, y - 5, 16, 12, '#a8c6bd');
-      box(x - 5, y - 5, 13, 11, '#efe1bf');
-      box(x - 9, y - 6, 18, 3, '#294568');
-      box(x - 6, y - 5, 12, 1, '#b56334');
-      for (let j = 0; j < 17; j++) {
-        const sway = sin(t * 5 + j * 0.46) * (1 + j * 0.21);
-        box(x + sway, y - 8 - j, 3, 1, j < 8 ? '#fffcebb0' : '#fffceb60');
-      }
-    }
+    if (cup) drawMug(c, n, box, line);
     c.restore();
   }
 

@@ -670,6 +670,11 @@ const Sound = (() => {
           note(fx.dry, t + delay, null, f, 0.048, 0.011, 0.13, f * 1.46, 0.065);
         });
         break;
+      case 'mug-down':
+        // A dull contact on wood, then the brief ring of the enamel rim.
+        scrape(fx.dry, t, 390, 0.85, 0.088, 0.002, 0.064, 190);
+        plate(fx, t + 0.008, 1170, 0.021, 0.19, 0.18, 0.16);
+        break;
       case 'rest':
         cloth(t, 0.87);
         key(fx, t + 0.21, 7, 0.051, -0.25, 1.32);

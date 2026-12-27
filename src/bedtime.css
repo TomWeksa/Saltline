@@ -25,7 +25,50 @@
   width: 32px;
   height: 32px;
 }
-.bed-drink span,
+.bed-mug {
+  position: relative;
+  display: grid;
+  flex: 0 0 32px;
+  pointer-events: none;
+}
+.bed-drink.steaming .bed-mug::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 8px;
+  width: 14px;
+  height: 3px;
+  background: var(--brew);
+  border-radius: 50%;
+  box-shadow: inset 2px 1px #ffffff60;
+}
+.bed-drink.steaming .bed-mug i {
+  position: absolute;
+  width: 2px;
+  height: 5px;
+  left: 9px;
+  top: 0;
+  background: #fff7d9;
+  box-shadow: 2px -3px #ffe5b782;
+  opacity: 0.72;
+  animation: bed-steam 1.7s steps(10) infinite;
+}
+.bed-drink.steaming .bed-mug i:nth-of-type(2) {
+  left: 14px;
+  top: -2px;
+  animation-delay: -1.1s;
+}
+.bed-drink.steaming .bed-mug i:last-child {
+  left: 18px;
+  animation-delay: -0.55s;
+}
+@keyframes bed-steam {
+  0% { transform: translate(0, 4px); opacity: 0; }
+  25% { transform: translate(-1px, 0); opacity: 0.95; }
+  65% { transform: translate(2px, -5px); opacity: 0.52; }
+  100% { transform: translate(-1px, -10px); opacity: 0; }
+}
+.bed-drink > span:not(.bed-mug),
 .bed-drink select {
   flex: 1;
 }

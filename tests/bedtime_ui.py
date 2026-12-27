@@ -6,6 +6,34 @@ def camera(p):
     return p.js("[opts.zoom, cam.zoom, cam.width, cam.height, cam.left, cam.top, S.p]")
 
 
+def observe_drinks(p):
+    # Sound is frozen. A non-pausing Chromium logpoint leaves the live audio intact.
+    p.js("window.bedSipCalls = []")
+    session = p.page.context.new_cdp_session(p.page)
+    session.send("Debugger.enable")
+    play = session.send("Runtime.evaluate", {"expression": "Sound.play"})["result"]
+    session.send("Debugger.setBreakpointOnFunctionCall", {
+        "objectId": play["objectId"],
+        "condition": """arguments[0] === 'drink' &&
+            (window.bedSipCalls.push({mode, lift:cam.night?.cup?.lift, tip:cam.night?.cup?.tip}), false)""",
+    })
+    return session
+
+
+def select_tea(p, tea):
+    picker = p.page.locator("#bedTea")
+    steam = p.page.locator(".bed-drink.steaming")
+    assert not steam.count()
+    picker.select_option(str(tea))
+    assert steam.is_visible()
+    picker.select_option("")
+    assert not steam.count()
+    picker.select_option(str(tea))
+    assert steam.is_visible()
+    assert "Keen eye" in p.page.locator(".bed-hint").text_content()
+    assert p.js("n => !!G.item(n) && !bedSipCalls.length", tea)
+
+
 def turn_in(p, hours, target):
     """Use the live camera and the coordinates of the fixture, independent of scene state."""
     before = camera(p)
@@ -17,10 +45,12 @@ def turn_in(p, hours, target):
             if (mode === 'sleeping') {
                 const dx = x - cam.left - cam.width / 2;
                 const dy = y - cam.top - cam.height / 2;
+                const cup = cam.night.cup;
                 frames.push({
                     width:cam.width, height:cam.height, dx, dy,
                     world:cam.el === canvas && canvas.isConnected && !canvas.hidden,
                     zoom:opts.zoom,
+                    cup:cup === null ? null : [cup.lift, cup.tip, cup.set, cup.x, cup.y],
                 });
             } else if (frames.length || mode !== 'rest') return;
             requestAnimationFrame(sample);
@@ -43,7 +73,7 @@ def turn_in(p, hours, target):
     return before
 
 
-def woke(p, before, reduced=False):
+def woke(p, before, reduced=False, tea=False):
     p.page.wait_for_function("mode === 'play'")
     p.mode("play")
     assert p.page.locator("#nightfall").is_hidden()
@@ -56,10 +86,32 @@ def woke(p, before, reduced=False):
         assert len({(f["dx"], f["dy"]) for f in frames}) == 1
     else:
         assert len(sizes) > 2, "Expected a gradual approach to the bed"
+    cups = [f["cup"] for f in frames]
+    sounds = p.js("window.bedSipCalls.splice(0)")
+    if not tea:
+        assert all(cup is None for cup in cups) and not sounds
+        return
+    assert len(sounds) == 1 and sounds[0]["mode"] == "sleeping", sounds
+    assert sounds[0]["lift"] > 0.8 and sounds[0]["tip"] > 0, sounds
+    if reduced:
+        assert len({tuple(cup) for cup in cups}) == 1
+        lift, tip, settled, _, _ = cups[0]
+        assert lift > 0.9 and tip > 0.9 and settled == 0
+        return
+    # Compare actual poses in order, without assuming a particular frame rate.
+    assert cups[0][:3] == [0, 0, 0]
+    lifted = next(i for i, cup in enumerate(cups) if cup[0] > 0.5 and cup[1] == 0)
+    sip = next(i for i, cup in enumerate(cups) if cup[1] > 0.9)
+    down = next(i for i, cup in enumerate(cups) if cup[2] > 0.98)
+    assert lifted < sip < down
+    assert cups[sip][0] > 0.9 and cups[sip][4] < cups[0][4]
+    assert cups[down][:2] == [0, 0] and cups[down][4] > cups[sip][4]
+    assert cups[down][3] != cups[sip][3]
 
 
 def night(p):
     p.start()
+    sound_log = observe_drinks(p)
     tea, bed = p.js("""() => {
         opts.reduce = false;
         Object.assign(S, {t: 21*60, p:G.world.start-1, water:55, hunger:95, energy:40, beasts:[]});
@@ -79,16 +131,16 @@ def night(p):
     p.click("rest")
     p.mode("rest")
     assert "Bedtime now" in p.page.locator(".bed-window").text_content()
-    p.page.locator("#bedTea").select_option(str(tea))
-    assert "Keen eye" in p.page.locator(".bed-hint").text_content()
+    select_tea(p, tea)
     assert p.js("n => !!G.item(n) && S.t===1260", tea)
     before = turn_in(p, 8, bed)
     assert "Bramble tea" in p.page.locator(".night-caption").text_content()
+    p.page.wait_for_function("sleepFrames.some(f => f.cup?.[2] > 0.98)")
     if p.touch:
         p.click("skipnight")
     else:
         p.key("Escape")
-    woke(p, before)
+    woke(p, before, tea=True)
     assert p.js("n => S.wellRested && S.meal==='supplies' && S.t===1740 && !G.item(n)", tea)
 
     p.js("opts.reduce=true")
@@ -110,6 +162,21 @@ def night(p):
     before = turn_in(p, 1, tent)
     woke(p, before)
     assert p.js("S.t === 1860 && G.campAt()?.roll.d > 0")
+
+    # Reduced motion keeps one still sip in the tent and consumes one serving.
+    extra = p.js("""() => {
+        opts.reduce = true;
+        Object.assign(S, {water:85, hunger:95, energy:40});
+        const tea = Object.assign(G.create('tea','Tea tin',100,100,0,false), {meal:'supplies'});
+        if (!G.give(tea)) throw Error('No room for the second drink');
+        return tea.n;
+    }""")
+    p.click("rest")
+    select_tea(p, extra)
+    before = turn_in(p, 8, tent)
+    woke(p, before, reduced=True, tea=True)
+    assert p.js("n => !G.item(n) && S.meal==='supplies' && S.t===2340", extra)
+    sound_log.detach()
 
 
 if __name__ == "__main__":

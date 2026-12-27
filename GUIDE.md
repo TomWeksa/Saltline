@@ -307,7 +307,7 @@ Start an **8-hour sleep between 21:00 and 23:00** to wake **Well rested**. Walki
 
 Choose a **bedtime drink** in Rest to use one serving from your pack or an accessible store. You can also use tea brewed in an enamel mug and keep the empty mug. You drink as you turn in. After eight uninterrupted hours the recipe bonus starts, even if you missed bedtime. It shares your usual meal slot. For example, bramble tea helps you find supplies on your first searches. One- and four-hour sleeps leave the drink untouched.
 
-Tap a bunk to choose it when several are close. As you turn in, the camera moves in on your bunk or pitched tent. Mae drinks any tea you chose and pulls up the covers. Nearby lights linger as the room fades. When you wake, the camera returns to your previous zoom. Tap **Skip** or press **Esc**, **Space** or **Enter** to finish the animation. Reduced motion shows a brief still.
+Tap a bunk to choose it when several are close. As you turn in, the camera moves in on your bunk or pitched tent. A steaming mug in Rest shows you’ve chosen a drink. Mae warms her hands around it, takes a sip and sets the empty mug down before pulling up the covers. Nearby lights linger as the room fades. When you wake, the camera returns to your previous zoom. Tap **Skip** or press **Esc**, **Space** or **Enter** to finish the animation. Reduced motion shows a brief still.
 
 Warm, dry sleep can clear an illness without medicine. Dry skin and clothes first. Your illness stops improving while you’re wet or shivering. A night in a leaking room can cost you the benefit midway through. Check the forecast on the rest buttons before you commit, especially when other players can change conditions during a shared rest.
 
