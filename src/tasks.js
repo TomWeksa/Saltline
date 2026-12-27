@@ -15,9 +15,44 @@ Object.assign(Journey.prototype, {
       for (const id of ['claim', 'roof', 'move']) this.hearTask(id, from, 'Market', {}, true);
       this.log(from + ' · Advice on finding a home added to Journal → Tasks.', 'discovery');
     }
+    // A crewmate may have sealed the roof, or this may be the first
+    // conversation on an older coast where the survivor already has a home.
+    this.giveHousewarming();
     // Only repeat a local lead if the seller actually mentions it.
     if (z === 1) this.hearTask('pendant', from, 'Market');
     if (z === 4) this.hearRepair('cutter', from, 'Market');
+    return true;
+  },
+  housewarming() {
+    const task = this.s.tasks?.entries?.roof;
+    if (!task) return null;
+    if (task.pan) return 'given';
+    return Object.values(this.s.bases).some((b) => b.roof) ? 'waiting' : 'promised';
+  },
+  housewarmingPickup() {
+    const { m, v } = Stock.defs.pan;
+    return 'Your frying pan is waiting at the market. Leave ' + m / 1000 +
+      ' kg of carrying capacity and ' + v / 1000 + ' L in one bag, then speak to any seller.';
+  },
+  giveHousewarming() {
+    if (this.housewarming() !== 'waiting') return false;
+    const task = this.s.tasks.entries.roof;
+    // Check actual weight and displacement before minting a serial. A
+    // seller holds a gift that won't fit, even after a save and reload.
+    const sample = { i: 'pan' };
+    const room = this.containers().filter((bag) => !this.moveError(sample, bag, [sample]));
+    const bag = room.find((o) => !o.protected) || room[0];
+    if (!bag) {
+      if (!task.waiting) this.log('Housewarming gift · Make room for a frying pan and visit any market.', 'goal');
+      task.waiting = true;
+      return false;
+    }
+    const pan = this.create('pan', 'Housewarming gift from ' + task.from, 100, 100, 0, false);
+    pan.marking = 'For the first hot meal under your own roof';
+    if (!this.moveItem(pan, bag, [pan])) return false;
+    task.pan = pan.n;
+    delete task.waiting;
+    this.log('Housewarming gift · Frying pan received. Cook over a lit fire or stove.', 'goal');
     return true;
   },
   hearTask(key, from, via, data = {}, quiet = false) {
@@ -100,9 +135,14 @@ Object.assign(Journey.prototype, {
           break;
         case 'roof': {
           const dry = bases.find((b) => b.roof);
-          add('sheet', 'Keep the rain out',
+          const gift = this.housewarming();
+          add(dry ? 'pan' : 'sheet', 'Keep the rain out',
             'In a claimed building, choose Seal the roof in Base. Bring a plastic sheet, twine and pine pitch. Change wet gear and warm up before a cold sets in.',
-            dry, (dry || first)?.p);
+            dry, (dry || first)?.p, gift === 'given'
+              ? 'Housewarming frying pan received. Use it over a lit fire or stove.'
+              : gift === 'waiting'
+                ? this.housewarmingPickup()
+                : 'A frying pan for your first hot meal at home.');
           break;
         }
         case 'move': {

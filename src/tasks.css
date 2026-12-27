@@ -97,6 +97,35 @@
   background: #254543;
   align-self: center;
 }
+.housewarming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 6px 0 10px;
+  color: var(--gold);
+  background: #192527;
+  border-left: 3px solid #e7964d;
+}
+.housewarming .pixel {
+  width: 40px;
+  height: 40px;
+}
+.housewarming > div {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.housewarming p {
+  margin: 3px 0 0;
+  font: 16px/1.25 Barlow, sans-serif;
+  color: var(--paper);
+}
+.housewarming button.small {
+  min-height: 44px;
+  border-color: #dda16b84;
+  color: var(--paper);
+}
 .seller-advice {
   padding: 10px 12px;
   margin: 10px 0;

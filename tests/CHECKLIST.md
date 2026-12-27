@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Housewarming pan
+
+- [ ] Run `node --test tests/housewarming.js tests/tasks.js`. Check a failed repair, the first sealed roof, an older save with a sealed roof and two survivors sharing a home. Rejoin, sell the pan, seal a second roof and revisit different sellers. Expect one pan per survivor.
+- [ ] On mouse and touch, check the seller’s promise, the task reward, the roof materials and the receipt. Try the Cooking recipes shortcut, cook a meal at a lit fire and a stove and check the same pan stays in the bag with its inscription.
+- [ ] Try full bags, excess weight, protected bags and one free slot in a second bag. Verify a held gift survives reload, no pan lands on the ground and any seller can hand it over once there is room. Confirm the journal stays blank if you seal the roof before meeting a seller.
+
 ### The night watch
 
 - [ ] Run `node --test tests/white-tor.js tests/white-tor-air.js tests/tasks.js`, `node tests/coop-radio.js` and `node tests/landmarks.js`. Compare a fresh coast, Workshop, a saved world with existing tasks and a legacy map without White Tor. Try a flat set, no link, same-watch reception after speaking to a seller, seeking without listening and replaying a tape.

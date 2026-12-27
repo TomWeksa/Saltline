@@ -484,16 +484,34 @@ function linePanel() {
 // at a bearing or checking the market over the mesh never calls this.
 function visitMarket(z) {
   const first = !S.tasks;
+  const hadGift = G.housewarming() === 'given';
+  const open = () => trade(z, first, !hadGift && G.housewarming() === 'given');
   if (Coop.active) {
     const screen = mode;
     stop();
     return Coop.send({ op: 'meetSeller', n: z }, (ok) => {
-      if (ok && mode === screen) trade(z, first);
+      if (ok && mode === screen) open();
     });
   }
   if (!G.meetSeller(z)) return note('Move up to the market counter.');
   queueSave();
-  trade(z, first);
+  open();
+}
+function housewarmingCard(gift, sealed = false) {
+  if (!gift && !sealed) return '';
+  let detail = 'Tell a market seller about your new roof to collect a housewarming present.';
+  if (gift === 'promised') detail = 'Seal your first roof to earn a frying pan from the market.';
+  if (gift === 'waiting') detail = G.housewarmingPickup();
+  if (gift === 'given') {
+    const pan = G.item(S.tasks.entries.roof.pan);
+    detail = pan && G.reserved(pan)
+      ? 'Move the pan to an unprotected bag to cook over a lit fire or stove.'
+      : 'Cook over a lit fire or stove with the pan in your bag. You keep it after cooking.';
+  }
+  return '<div class="housewarming" role="status">' + picture('pan') +
+    '<div><b>' + (gift === 'given' ? 'Housewarming gift · Frying pan received' : 'Housewarming gift') +
+    '</b>' + text(detail) + '</div>' +
+    (gift === 'given' ? btn('crafttab:Fire', 'Cooking recipes', 'small') : '') + '</div>';
 }
 function marketAdvice(first) {
   return (
@@ -501,6 +519,9 @@ function marketAdvice(first) {
     '<summary>A place of your own</summary>' +
     text('“See the empty houses up the road? If nobody’s living there, you can take one. Step inside and choose <b>Claim building</b> in Base. This little office and the bed out back are mine, mind.”') +
     text('“I’d <b>seal the roof</b> first. A wet coat’s no good once the wind gets up. Stay soaked and cold too long and you’ll catch a cold. Hang your gear up and warm yourself by a fire.”') +
+    (G.housewarming() === 'promised'
+      ? text('“Once you’ve got a dry roof, I’ll send round my spare <b>frying pan</b>. A housewarming present. You’ll want something hot after all that work.”')
+      : '') +
     text('“If you see a table or a bunk you like in an empty place, drag it home. Watch your <b>energy</b> on the way. Put it down and catch your breath before you’re spent.”') +
     (G.world.services?.rescue && !Landmarks.ridgeOnline(G)
       ? text('“If you get a set working, keep an ear on Channel 08. We pass on calls from up north. Try 6610 on shortwave if you’re out of range.”')
@@ -509,7 +530,7 @@ function marketAdvice(first) {
     '</details>'
   );
 }
-function trade(z, first = false) {
+function trade(z, first = false, received = false) {
   const offers = G.offers(z),
     d = Tales.sites[z * 4 + 2],
     standing = S.standing[z];
@@ -541,6 +562,7 @@ function trade(z, first = false) {
     'trade',
     heading(d[1], d[0] + ' · Local market', 'sling') +
       '<div class="scroll">' +
+      (received || G.housewarming() === 'waiting' ? housewarmingCard(G.housewarming()) : '') +
       text(d[2]) +
       marketAdvice(first) +
       line('Trust', standing < 4 ? standing + ' / 4 to unlock rare trades' : 'Regular customer') +
@@ -649,7 +671,7 @@ function nearbyBases() {
       text('Explore a settlement to find vacant buildings.')
   );
 }
-function basePanel(selected, filter = 'All') {
+function basePanel(selected, filter = 'All', received = false) {
   const lot = buildingInRange();
   if (!lot || lot.owner) {
     return show(
@@ -680,7 +702,7 @@ function basePanel(selected, filter = 'All') {
         row(mainBtn('enterbase', 'Step inside'), btn('map', 'Map')),
       'compact'
     );
-  buildingList(lot, selected, filter);
+  buildingList(lot, selected, filter, received);
 }
 // One list covers work on the shell, new fixtures and individual upgrades.
 function buildingProjects(lot) {
@@ -874,7 +896,7 @@ function projectAction(lot, base, plan) {
   );
 }
 
-function buildingList(lot, selected, filter) {
+function buildingList(lot, selected, filter, received = false) {
   const base = S.bases[lot.key];
   const projects = buildingProjects(lot);
   const matches = projects.filter(
@@ -920,6 +942,8 @@ function buildingList(lot, selected, filter) {
   const detail =
     '<div class="scroll">' +
     materials +
+    (received || (choice?.code === 'roof' && G.housewarming() !== 'given')
+      ? housewarmingCard(G.housewarming(), base?.roof) : '') +
     survey +
     row(
       btn('homelife', 'Household', 'small'),
@@ -1080,7 +1104,9 @@ function activities(k, v, u) {
       break;
     case 'basework': {
       const selected = $('.base-room .left .sel')?.dataset.a.split(':')[1];
-      Work.base(v, () => basePanel(selected === 'claim' ? undefined : selected));
+      const expectingPan = v === 'roof' && G.housewarming() === 'promised';
+      Work.base(v, () => basePanel(selected === 'claim' ? undefined : selected, 'All',
+        expectingPan && G.housewarming() === 'given'));
       break;
     }
     case 'baseupgrade':

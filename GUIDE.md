@@ -37,6 +37,8 @@ Open **J → Tasks** in the journal. The page starts blank, including in existin
 
 Your first three tasks are to claim an empty building, seal the roof and move some furniture in. Take a plastic sheet, twine and pine pitch for the roof. Large buildings need a second sheet and more twine. Hang wet clothes under cover and warm up by a fire. Long stretches in cold, wet clothes can make you ill. Each step dragging a piece of furniture costs an extra point of energy. Put it down to rest.
 
+Seal your first roof after talking to a seller and you’ll get a **frying pan** as a housewarming gift. If your bags are full, the roof was already sealed or a crewmate did the work, speak to any market seller with room to carry the pan. Each survivor gets one. Keep it in an unprotected bag and use **Craft → Fire** to cook over a lit fire or stove.
+
 Talk to residents during opening hours, keep a charged mesh radio in coverage or listen to shortwave programmes for more work. A request records who sent it, the directions and any payment. **Map** opens a bearing when you have one. Listening to a radio report still leaves the ground unexplored. A finished task moves to **Completed**. Returning customers can give you another order on a later day.
 
 ## Play offline
@@ -250,7 +252,7 @@ To heat a whole building, claim it and **Bar the doors**. This also boards gaps 
 
 A hollow blue drop marks a gap even on a clear day. In rain, look for falling drops and ripples. Snow leaves slush. Check the weather readout to see whether you're under cover on your current tile. In a roofless ruin, the floor plan shades the entire exposed area blue.
 
-Select **Fix roof** inside the building, or press **L**. The survey shows the gaps, the materials you have and where to find missing supplies. Claim the building first if it's vacant. Gather plastic sheet, twine and pine pitch. Larger buildings need more sheet and twine. Materials in storage throughout the building count too. Choose **Seal the roof** from anywhere inside. One hour of work seals every gap and clears the warning.
+Select **Fix roof** inside the building, or press **L**. The survey shows the gaps, the materials you have and where to find missing supplies. Claim the building first if it's vacant. Gather plastic sheet, twine and pine pitch. Larger buildings need more sheet and twine. Materials in storage throughout the building count too. Choose **Seal the roof** from anywhere inside. This seals every gap and clears the warning.
 
 | Work | What changes |
 | --- | --- |

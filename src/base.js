@@ -550,6 +550,7 @@ Object.assign(Journey.prototype, {
         '.',
       op === 'claim' ? 'goal' : 'craft'
     );
+    if (op === 'roof') this.giveHousewarming();
     return true;
   },
 });
