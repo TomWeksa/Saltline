@@ -427,7 +427,7 @@ function itemProtection(o, f) {
         : 'Slung';
   const details = [];
   if (parent && a.shield && !Stock.waterproof(o) && !a.sealed) {
-    const layer = G.waterBarrier(parent, items, c);
+    const layer = G.rainLayer(parent, items);
     if (layer) details.push('Protected by ' + bagName(layer, items));
   }
   if (!f && a.shield && G.wornClothing(o) && !Stock.waterproof(o) && !a.sealed)
@@ -554,6 +554,7 @@ function energyReadout() {
     return fmt(60 * G.energyDrain(activity, c, G.comfort(c), load.ratio, illness));
   };
   return (
+    (S.wellRested ? line('Well rested', '15% less walking effort until sleep') : '') +
     (illness.extra ? line('Extra effort while ill', '+' + illness.extra + '%') : '') +
     line('Walking · ' + round(load.ratio * 100) + '% load', '−' + perHour('walk') + ' / h') +
     line('Work', '−' + perHour('work') + ' / h') +
@@ -646,10 +647,10 @@ function aidPanel(keep = false) {
     keep
   );
 }
-function sleepOption(hours) {
+function sleepOption(hours, tea = Bedtime.selected()) {
   const proposal = Coop.active && Coop.players.length > 1;
   const label = (proposal ? 'Propose ' : G.restMode() === 'sit' ? 'Rest ' : 'Sleep ') + hours + ' h';
-  const preview = G.previewRest(hours);
+  const preview = G.previewRest(hours, hours === 8 ? tea : null);
   if (!preview)
     return btn('sleep:' + hours, label + tag(G.threat ? 'Danger' : 'Bunk or tent'), 'sleep', true);
   const delta = round(preview.hp) - round(S.hp);
@@ -680,7 +681,7 @@ function sleepOption(hours) {
       illness +
       duration +
       (preview.torn ? '<b class="warn">Tent will tear</b>' : ''),
-    'sleep'
+    'sleep' + (hours === 8 && G.bedtime() ? ' on-time' : '')
   );
 }
 // All panels read the same effect records. They never age inventory.

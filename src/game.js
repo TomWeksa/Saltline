@@ -258,7 +258,8 @@ function stop() {
 }
 function show(next, html = '', cls = '', retain = false) {
   TouchWorld.reset();
-  if (next !== 'craft' && next !== 'build') IngredientChoice.reset();
+  if (mode === 'sleeping') Bedtime.cancel();
+  if (next !== 'craft') IngredientChoice.reset();
   if (next !== 'play') FurnitureDrag.cancel();
   ui.inert = false;
   cancelPackingDrag();
@@ -269,7 +270,7 @@ function show(next, html = '', cls = '', retain = false) {
     building = '';
     buildingLot = null;
   }
-  if (['note', 'trade', 'map', 'book', 'structure', 'intro', 'pause'].includes(next))
+  if (['trade', 'map', 'book', 'structure', 'intro', 'pause'].includes(next))
     $('#notices').replaceChildren();
   mode = next;
   document.body.dataset.mode = next;
@@ -558,6 +559,10 @@ function guide() {
       'Tap the bars when Losing health appears, or press R and choose First aid. Treat bleeding with a field dressing. Craft one from a canvas strip. Blue tablets reduce illness. Warm, dry sleep can cure it. A snug night adds 25% to sleep recovery. Sleep beside a bunk or in a pitched trail tent. Get under cover if you’re shivering. Food and water must stay above 10 and bleeding must stop. Rest shows health changes before you commit.',
     ],
     [
+      'Bedtime',
+      'Turn in between 21:00 and 23:00 for eight hours at a bunk or in a tent. Well rested cuts walking effort by 15% until you sleep again. Select a bedtime drink in Rest and its bonus will start when you wake after eight hours, even outside the bedtime window.',
+    ],
+    [
       'Weather and shelter',
       'Each icon around the figure has a condition bar. Shorter means more worn. A blue drop fills as that item gets wetter. The tall gauges show body warmth on the left and wetness on the right. Tap the figure to compare layers, inspect an item or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check your bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
@@ -734,6 +739,7 @@ function paintHud() {
     load.ratio > 1 ? 'Overloaded' : '',
     S.stealth ? 'Quiet' : '',
     G.threat ? 'Danger' : '',
+    S.wellRested ? 'Well rested' : '',
     S.meal && Meals.bonuses[S.meal] ? Meals.bonuses[S.meal][0] + ' · Until sleep' : '',
   ].filter(Boolean);
   $('#status').innerHTML =
@@ -1577,7 +1583,8 @@ document.addEventListener('change', (e) => {
 });
 function bedMenu(p = -1, roll = G.tool('tent')) {
   const bed = G.near('bed', 1),
-    water = G.onWater();
+    water = G.onWater(),
+    tea = Bedtime.selected() || Bedtime.selected('voteTea');
   show(
     'rest',
     heading('Rest & recovery', 'Day ' + G.day + ' · ' + when(S.t), 'pitchedTent') +
@@ -1588,10 +1595,14 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       line('Water', pct(S.water)) +
       line('Food', pct(S.hunger)) +
       '</div>' +
+      sleepAdvice() +
+      Bedtime.controls(tea) +
+      '<div class="sleepchoices">' +
+      [1, 4, 8].map((hours) => sleepOption(hours, tea)).join('') +
+      '</div>' +
       (p >= 0 ? HomeLife.link(p) : '') +
       HomeLife.bedding(p) +
       tentControls(roll) +
-      sleepAdvice() +
       (Coop.active
         ? text(
             'Your estimates assume uninterrupted rest. Everyone online must agree. Anyone can wake the crew.'
@@ -1603,9 +1614,6 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
             (G.seating() >= 2 ? 'Seat and table' : 'Seated') + ' · +' + G.seating() * 3 + ' energy / h'
           )
         : '') +
-      '<div class="sleepchoices">' +
-      [1, 4, 8].map(sleepOption).join('') +
-      '</div>' +
       row(btn('aid', 'First aid', 'primary'), btn('food', 'Eat or drink'), btn('weather', 'Weather')) +
       (bed
         ? row(
@@ -1625,8 +1633,9 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       ) +
       row(btn('quiet', S.stealth ? 'Walk normally' : 'Move quietly'), btn('wait', 'Wait 15 min')) +
       '</div>',
-    'guide'
+    'guide sleep-panel'
   );
+  Bedtime.updateTea();
 }
 function coastList(z) {
   const head = Tales.districts[z];
@@ -2121,6 +2130,11 @@ function importSave() {
   input.click();
 }
 function respond(a) {
+  if (mode === 'sleeping') {
+    if (a === 'skipnight') Bedtime.end();
+    else if (a.startsWith('wake:')) Coop.handle('wake', a.slice(5));
+    return;
+  }
   if (mode === 'work') {
     if (a === 'skipwork') Work.end();
     return;
@@ -2504,13 +2518,20 @@ function respond(a) {
     case 'rest':
       bedMenu();
       break;
-    case 'sleep':
+    case 'sleep': {
+      const tea = n === 8 ? Bedtime.selected() : null;
+      const view = Bedtime.capture(n, tea);
+      if (G.sleep(n, tea) && !finish()) {
+        if (view) Bedtime.start(view);
+        else play();
+      }
+      break;
+    }
     case 'wait':
     case 'fill':
     case 'home':
     case 'quiet': {
       let ok = true;
-      if (k === 'sleep') ok = G.sleep(n);
       if (k === 'wait') G.advance(15);
       if (k === 'fill') ok = G.fill();
       if (k === 'home') {
@@ -2716,6 +2737,13 @@ document.addEventListener('keydown', (e) => {
   if (ui.inert || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (!e.repeat) Sound.unlock();
+  if (mode === 'sleeping') {
+    if (['escape', ' ', 'enter'].includes(k) && e.target.dataset.a?.split(':')[0] !== 'wake') {
+      e.preventDefault();
+      if (!e.repeat) Bedtime.end();
+    }
+    return;
+  }
   if (mode === 'work') {
     if (['escape', ' ', 'enter'].includes(k)) {
       e.preventDefault();
@@ -2822,8 +2850,9 @@ window.addEventListener('resize', () => {
 let last = -1;
 function frame(now) {
   tick = now / 1000;
-  if (mode === 'work') {
-    Work.update(tick);
+  if (mode === 'sleeping' || mode === 'work') {
+    if (mode === 'sleeping') Bedtime.update(tick);
+    else Work.update(tick);
     requestAnimationFrame(frame);
     return;
   }

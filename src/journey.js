@@ -16,7 +16,6 @@ class Journey {
       standing: [0, 0, 0, 0, 0, 0, 0],
       messages: [],
       network: [],
-      talents: {},
       daysWorked: 0,
       hp: 100,
       hunger: 90,
@@ -211,6 +210,7 @@ class Journey {
     this.restoreSight();
     s.worldVersion = worldVersion;
     delete s.skills;
+    delete s.talents;
     for (const [p, f] of Object.entries(s.changes)) if (f?.items) this.storedAt.set(f, +p);
     // The canvas is a single item wherever it is. The map index is rebuilt
     // from the saved fixtures, so a tent never needs a second saved copy.
@@ -609,15 +609,12 @@ class Journey {
     }
     return null;
   }
-  waterBarrier(bag, items = this.s.bag) {
-    return this.rainLayer(bag, items);
+  bagShield(bag, items = this.s.bag) {
+    return !!this.rainLayer(bag, items);
   }
-  bagShield(bag, items = this.s.bag, exposure) {
-    return !!this.waterBarrier(bag, items, exposure);
-  }
-  bagCover(o, items = this.s.bag, exposure) {
+  bagCover(o, items = this.s.bag) {
     if (!o.bagId) return false;
-    return this.bagShield(this.container(o.bagId, items), items, exposure);
+    return this.bagShield(this.container(o.bagId, items), items);
   }
   // Turn a place into the inputs needed by the item simulation. The same
   // environment is used by the clock, the inspector and the effects list.
@@ -721,7 +718,7 @@ class Journey {
     const shield =
       sealed ||
       (container
-        ? Stock.waterproof(o) || this.bagCover(o, container.items || [], exposure)
+        ? Stock.waterproof(o) || this.bagCover(o, container.items || [])
         : environment.covered);
     return {
       effects,
@@ -876,9 +873,10 @@ class Journey {
     if (activity === 'sit' || activity === 'sleep' || activity === 'bivvy') return cold;
     const effort =
       activity === 'walk' ? (0.028 + 0.085 * Math.max(0.35, ratio)) * (1 - feel.walkSaving / 100) : 0.028;
-    return (
-      effort * illness.multiplier * (activity === 'walk' && Meals.active(this, 'energy') ? 0.75 : 1) + cold
-    );
+    const walking = activity === 'walk';
+    const food = walking && Meals.active(this, 'energy') ? 0.75 : 1;
+    const rest = walking && this.s.wellRested ? 0.85 : 1;
+    return effort * illness.multiplier * food * rest + cold;
   }
   sleepFactor(activity) {
     return activity === 'sleep' ? (this.boosted('bed', 1) ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
@@ -912,7 +910,7 @@ class Journey {
   }
   // Run the actual clock on an isolated copy of the mutable state. Reuse
   // immutable terrain so previewing a night needn't regenerate the coast.
-  previewRest(hours) {
+  previewRest(hours, teaId = null) {
     const activity = this.restMode();
     if (this.threat || (activity === 'sit' && hours > 1)) return null;
     const s = this.s,
@@ -938,6 +936,11 @@ class Journey {
       sim.world.objects[s.p] = { ...tent, roll: { ...tent.roll } };
     }
     sim.emit = () => {};
+    if (teaId != null) {
+      const night = hours === 8 && this.planNight(teaId, true);
+      if (!night) return null;
+      sim.drinkAtBed(night.tea, true);
+    }
     sim.advance(hours * 60, activity, true);
     const result = sim.s;
     const feel = sim.comfort();
@@ -2283,14 +2286,74 @@ class Journey {
     this.log('Filled a bottle with ditch water.', 'loot');
     return true;
   }
-  sleep(hours) {
+  bedTeas(preview = false) {
+    const drink = (o) => o.i === 'tea' || (o.i === 'mug' && o.liquid === 'tea' && o.waterMl > 0);
+    const choices = this.s.bag.filter((o) => drink(o) && this.available(o));
+    for (const [p, f] of this.stores()) {
+      let cups = this.storeItems(p, f).filter((o) => drink(o) && this.available(o, f.items));
+      if (!cups.length) continue;
+      // Check stored food for spoilage at bedtime. A forecast must never
+      // change the condition of real items or settle a real drying interval.
+      if (preview) {
+        const bags = new Set(cups.flatMap((o) => this.parents(o, f.items)));
+        cups = cups.map((o) => ({ ...o }));
+        this.freshen({ ...f, items: cups.concat(Array.from(bags, (bag) => ({ ...bag }))) });
+      } else this.freshen(f);
+      for (const o of cups) if (o.d > 0) choices.push(o);
+    }
+    return choices;
+  }
+  bedtime(t = this.s.t) {
+    const minute = t % 1440;
+    return minute >= 21 * 60 && minute <= 23 * 60;
+  }
+  // Plans belong to one sleep, never to the saved survivor. A co-op host
+  // checks the entire group before anyone spends their selected serving.
+  planNight(teaId = null, preview = false) {
+    const { p, t, falls } = this.s;
+    const activity = this.restMode();
+    if (activity === 'sit' || this.threat) return null;
+    const tea = teaId == null ? null : this.bedTeas(preview).find((o) => o.n === teaId);
+    if (teaId != null && !tea) return null;
+    return { p, t, falls, activity, tea, bonus: Meals.serving(tea) };
+  }
+  drinkAtBed(tea, preview = false) {
+    if (!tea) return;
+    // Drinking is part of turning in. Apply nutrition now, leaving the
+    // meal slot clear during sleep and the clock on the chosen bedtime.
+    const mug = tea.i === 'mug';
+    Object.assign(this.s, mug ? HomeLife.sipVitals(this, tea) : this.consumedVitals(tea, false));
+    if (preview) {
+      // The forecast only owns a copy of carried supplies.
+      tea = this.item(tea.n);
+      if (!tea) return;
+    }
+    if (mug) HomeLife.emptyMug(tea);
+    else this.remove(tea);
+    this.emit('drink');
+  }
+  finishNight(night) {
+    const { p, t, falls, activity, bonus } = night;
+    const s = this.s;
+    if (s.t !== t + 480 || s.p !== p || s.falls !== falls || activity !== this.restMode()) return;
+    if (this.bedtime(t)) {
+      s.wellRested = true;
+      this.log('Well rested · 15% less walking effort until sleep.', 'discovery');
+    }
+    if (bonus) Meals.grant(this, bonus);
+  }
+  sleep(hours, teaId = null) {
     if (this.threat) return this.fail('Get away from the animals first.');
     if (!Number.isFinite(hours) || hours <= 0) return this.fail('Choose a rest duration.');
     const activity = this.restMode();
     if (hours > 1 && activity === 'sit') return this.fail('Stand beside a bunk or pitch a tent.');
+    const night = hours === 8 && this.planNight(teaId);
+    if (teaId != null && !night) return this.fail('Choose an available drink for an eight-hour sleep.');
     const hp = this.s.hp,
       falls = this.s.falls;
+    if (night) this.drinkAtBed(night.tea);
     this.advance(hours * 60, activity);
+    if (night) this.finishNight(night);
     const delta = Math.round(this.s.hp) - Math.round(hp);
     if (falls === this.s.falls && delta)
       this.log((activity !== 'sit' ? 'Sleep' : 'Rest') + ' · ' + (delta > 0 ? '+' : '') + delta + ' health');
@@ -2653,7 +2716,10 @@ class Journey {
     const ratio = this.load().ratio,
       sitRate = activity === 'sit' ? 0.095 + this.seating() * 0.05 : 0,
       comfort = this.sleepFactor(activity);
-    if (sleep && minutes > 0) s.meal = '';
+    if (sleep && minutes > 0) {
+      s.meal = '';
+      delete s.wellRested;
+    }
     if (rest) this.extinguish(this.burningTorch());
     while (minutes > 0) {
       // A long action must switch exposure at the same weather boundary as live ticks.
@@ -2746,6 +2812,7 @@ class Journey {
     // Retrieving the fallen pack reveals the dragged furniture, even on
     // an island or on top of an older pile.
     s.meal = '';
+    delete s.wellRested;
     if (s.haul) delete s.haul.trail;
     if (s.haul && !s.rules?.keep) {
       this.change(s.p, { k: 'bag', items: [], cargo: s.haul, under: this.get(s.p) || null });

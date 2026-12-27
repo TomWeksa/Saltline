@@ -293,6 +293,12 @@ Click the health bars or open **R → First aid**. Use **Treat** beside a field 
 
 Stand next to the bunk west of your starting position or step into a pitched trail tent. **R** shows the expected health change, energy, warmth, wetness and illness after each rest. Stop bleeding and keep food and water above 10. A short seated rest restores energy. Sleeping in a bunk or tent also restores health unless you’re shivering or your other needs prevent healing.
 
+Start an **8-hour sleep between 21:00 and 23:00** to wake **Well rested**. Walking takes 15% less effort until you next sleep. The Rest menu marks the window even without a watch. Sitting down or waiting keeps the bonus.
+
+Choose a **bedtime drink** in Rest to use one serving from your pack or an accessible store. You can also use tea brewed in an enamel mug and keep the empty mug. You drink as you turn in. After eight uninterrupted hours the recipe bonus starts, even if you missed bedtime. It shares your usual meal slot. For example, bramble tea helps you find supplies on your first searches. One- and four-hour sleeps leave the drink untouched.
+
+The scene shows your bedding, drink and lights. Tap **Skip** or press **Esc**, **Space** or **Enter** to finish the animation. Reduced motion shows a brief still.
+
 Warm, dry sleep can clear an illness without medicine. Dry skin and clothes first. Your illness stops improving while you’re wet or shivering. A night in a leaking room can cost you the benefit midway through. Check the forecast on the rest buttons before you commit, especially when other players can change conditions during a shared rest.
 
 ## Keeping a fire going
@@ -359,7 +365,7 @@ Fog slows exploration. Storms reduce radio range and increase wind turbine outpu
 
 In **Craft**, the selected recipe keeps its required materials in view. The building projects in **L** show them above the floor plan. Compare the number available on the left with the number needed on the right. **Just made** lets you eat, drink, treat an injury, equip or inspect the exact items you made, even if an older copy is in your pack.
 
-Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. The **Attack** icon shows the number of usable shots in your bag for an equipped ranged weapon. A red zero means you’re out. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on your components and fabrication skill.
+Search **C** by item name or ingredient. Enter “linen” to see recipes using bed linen or “catapult” to find the weapon and its ammunition. The **Attack** icon shows the number of usable shots in your bag for an equipped ranged weapon. A red zero means you’re out. Select **Arms** to compare reach, damage, energy cost and noise with your current weapon. Blueprints without all materials show base values. Actual output depends on the components and workstation upgrades you use.
 
 Try using the supplies from the starter chest for a walking staff or nail bat. Search cottages for pans, bats, linen and porridge ingredients. Try workshops for pipe, files, handles, spanners and chain. Net lofts can yield plastic sheeting and dry bags. A spanner, bat or frying pan can be equipped immediately. The billhook also harvests wood. The catapult fires pellets and the crossbows use steel bolts. Solid obstacles stop shots.
 

@@ -101,7 +101,9 @@ The server runs one clock for weather, fires, crops, tides and animals. About 90
 
 Choose **Rest** to propose a 15-minute wait or a rest of one, four or eight hours. Every connected survivor must agree to the same duration. A solo vote starts immediately. For longer sleep each survivor needs a bunk nearby or a tent on their tile. Anyone can decline, cancel or wake the whole crew. An unanswered vote expires after two real minutes. A join, departure, danger or injury interrupts the rest.
 
-Shared shelters, heaters, furnished rooms, equipment, gardens and stored supplies stay on the coast. Each survivor keeps their own discoveries, pack, clothing, health and skills. Leave supplies in a shared container for a friend. For crew messages, both survivors need powered mesh radios within direct or relay range. Sending and replying also require a working phone or laptop.
+For an eight-hour sleep each player can select a bedtime drink when proposing or agreeing. The clock at the start of shared sleep determines whether the crew earns **Well rested**. Start between 21:00 and 23:00 and finish the full eight hours for 15% less walking effort until the next sleep. A cancelled vote spends nothing. Once sleep begins, the drink is used and waking early forfeits the morning bonuses. Skipping the animation only affects your screen.
+
+Shared shelters, heaters, furnished rooms, equipment, gardens and stored supplies stay on the coast. Each survivor keeps their own discoveries, bags, clothing and health. Leave supplies in a shared container for a friend. For crew messages, both survivors need powered mesh radios within direct or relay range. Sending and replying also require a working phone or laptop.
 
 ## Save files and switching hosts
 

@@ -114,7 +114,7 @@ const Coop = (() => {
         '/' +
         link.players.length +
         ' ready';
-    const key = JSON.stringify([state, ready, vote.id]);
+    const key = JSON.stringify([state, ready, vote.id, vote.takenTeas]);
     if (box.dataset.key === key && !box.hidden) return;
     if (ready) stop();
     box.dataset.key = key;
@@ -123,6 +123,9 @@ const Coop = (() => {
       '<span>' +
       state +
       '</span>' +
+      (!ready && vote.total === 480
+        ? Bedtime.picker('voteTea', Bedtime.selected('voteTea') || Bedtime.selected(), vote.takenTeas)
+        : '') +
       (ready ? '' : btn('agree:' + vote.id, 'Agree', 'small primary')) +
       btn('wake:' + vote.id, vote.fast ? 'Wake everyone' : ready ? 'Cancel' : 'Decline', 'small');
   }
@@ -160,6 +163,15 @@ const Coop = (() => {
     if (flashFall && mode === 'work') Work.end();
     const collapsed = (changed || events.length || moved) && finish();
     if (!collapsed && entry?.done) entry.done(reply.ok, reply);
+    // Start the scene only once the host has begun ticking the agreed sleep.
+    if (!vote) {
+      link.night = null;
+      if (mode === 'sleeping') Bedtime.end();
+    } else if (vote.fast && vote.left < vote.total && link.night) {
+      if (!collapsed && mode === 'play') Bedtime.start(link.night);
+      link.night = null;
+    }
+    if (mode === 'rest' && patch.t != null) Bedtime.refresh();
     if (!entry && (patch.changes || patch.bag || patch.kit)) CrewPacking.sync();
     if (!entry && mode === 'clothes') Clothes.sync();
     if (!entry && mode === 'charger' && (patch.t || patch.changes || patch.bag || patch.kit)) refreshCharger();
@@ -232,10 +244,18 @@ const Coop = (() => {
   }
   function handle(k, v, u) {
     if (!live) return false;
-    if (k === 'agree' || k === 'wake')
-      return send({ op: k, vote: v }, (ok) => {
-        if (ok && k === 'agree') play();
+    if (k === 'wake') return send({ op: k, vote: v });
+    if (k === 'sleep' || k === 'agree') {
+      const hours = k === 'sleep' ? Number(v) : live.vote?.total / 60;
+      const tea = hours === 8 ? Bedtime.selected(k === 'agree' ? 'voteTea' : 'bedTea') : null;
+      const view = hours >= 1 ? Bedtime.capture(hours, tea) : null;
+      const command = k === 'agree' ? { op: k, vote: v, tea } : { op: k, hours, tea };
+      return send(command, (ok) => {
+        if (!ok) return;
+        live.night = view;
+        play();
       });
+    }
     if (k === 'crew' || k === 'pause') {
       Lobby.crew();
       return true;
@@ -256,7 +276,6 @@ const Coop = (() => {
       if (ok) play();
     };
     switch (k) {
-      case 'sleep':
       case 'wait':
         return send({ op: k, hours: n }, back);
       case 'pin':

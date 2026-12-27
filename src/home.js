@@ -485,6 +485,11 @@ const HomeLife = (() => {
     if (o.liquid === 'tea') after.energy = clamp(g.s.energy + 16 * fraction);
     return after;
   }
+  function emptyMug(o) {
+    delete o.waterMl;
+    delete o.liquid;
+    delete o.hotUntil;
+  }
   function useMug(g, o, op, p = -1) {
     if (o?.i !== 'mug' || (!o.d && op !== 'empty') || (p !== -1 && op !== 'sip')) return false;
     if (g.usableItem(o.n, p) !== o) return false;
@@ -516,9 +521,7 @@ const HomeLife = (() => {
         Meals.eat(g, o);
         g.emit('drink');
       }
-      delete o.waterMl;
-      delete o.liquid;
-      delete o.hotUntil;
+      emptyMug(o);
       if (p !== -1) g.change(p, g.get(p));
     } else return false;
     g.advance(2);
@@ -1466,6 +1469,7 @@ const HomeLife = (() => {
     place,
     operateLamp,
     sipVitals,
+    emptyMug,
     useMug,
     homeAction,
     draw,

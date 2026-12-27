@@ -265,8 +265,7 @@ button.supply-use:has(.meal-preview) {
   background: #1d3730;
   font-size: 15px;
 }
-.recipes .craft-result .supply-use,
-.stored-use .supply-use {
+.recipes .craft-result .supply-use {
   min-width: 0;
 }
 .recipes .recipe-top > div {

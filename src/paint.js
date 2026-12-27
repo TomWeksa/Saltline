@@ -1118,8 +1118,91 @@ const Paint = (() => {
     rect(c, '#ffca43', x - 1, y - 5, 3, 5);
     rect(c, '#fff7b1', x - 1, y - 2, 3, 2);
     rect(c, '#fff7b1', x, y - 4, 1, 3);
-    const ember = frame % 12;
-    if (ember < 6) rect(c, '#ffc956', x - 2 - (wind + 1) * ember * 0.5, y - 11 - ember, 1, 1);
+  }
+  // Position each spark from its source, birth cycle and age. Panning or
+  // opening a menu never leaves a trail of particles in screen space.
+  function embers(c, u, v, seed, time, wind, small = false) {
+    for (let i = 0; i < (small ? 3 : 9); i++) {
+      const clock = time * (0.64 + (i % 4) * 0.12) + (seed & 255) / 256 + i * 0.38;
+      const age = clock % 1;
+      if (age > 0.89) continue;
+      const a = hash(seed ^ (i << 20) ^ Math.floor(clock));
+      const drift = Math.sin(age * 7 + (a & 7)) * 2 - wind * age * 2.5;
+      const X = u + drift + ((a >>> 4) % (small ? 5 : 9)) - (small ? 2 : 4);
+      const Y = v - age * ((small ? 11 : 23) + ((a >>> 8) & 7));
+      const ash = !small && (a & 3) === 0;
+      const tint = ash ? '#d2cbb86a' : age < 0.25 ? '#ffef9e' : age < 0.56 ? '#ffc04f' : '#ff6938b8';
+      if (!ash && age < 0.45) rect(c, '#ff8d291f', X - 1, Y - 1, 3, 4);
+      rect(c, tint, X, Y, ash ? 2 : 1, age < 0.35 ? 2 : 1);
+    }
+  }
+
+  // A front travels along the surveyed waterline. Each little crest
+  // advances, breaks into spray, then pulls foam back into the water.
+  function surf(c, u, v, face, phase, time, storm) {
+    const [dx, dy] = dirs[face];
+    const wave = time * (storm ? 0.58 : 0.36) + phase;
+    for (let i = 0; i < 4; i++) {
+      const age = (wave + i * 0.05) % 1;
+      if (age > 0.74) continue;
+      const breaking = age > 0.22 && age < 0.48;
+      const edge = 13 - Math.abs(age - 0.32) * 17;
+      const along = -15 + i * 8;
+      const X = u + dx * edge + (dx ? 0 : along);
+      const Y = v + dy * edge + (dy ? 0 : along);
+      const length = breaking ? 7 : 4;
+      rect(c, breaking ? '#ddf8e6de' : '#9fded3a4', X, Y, dx ? 1 : length, dy ? 1 : length);
+      const flight = (age - 0.26) / 0.31;
+      if (flight < 0 || flight > 1) continue;
+      const lift = flight * (1 - flight) * (storm ? 20 : 14);
+      // Keep the spray on the visible water side of the edge.
+      const x = X + (dx ? -dx * lift : 1 + flight * 3);
+      const y = Y + (dy ? -dy * lift : 4 - lift);
+      rect(c, '#f0fff5', x, y, 1, 1);
+      rect(c, '#d3f5ecc2', x + (dx ? -dx : 2), y + (dy ? -dy : 2), 1, 1);
+    }
+  }
+
+  function poisonMist(c, u, v, seed, time, animate) {
+    // Reuse a single haze sprite across all the motes and all affected tiles.
+    let haze = sprites.get('mist');
+    if (!haze) {
+      haze = makeCanvas(28, 28);
+      glow(haze.getContext('2d'), 14, 14, 14, '#d2ed6866');
+      sprites.set('mist', haze);
+    }
+    const t = time + (seed & 255) / 64;
+    for (let n = 0; n < 3; n++) {
+      const x = u + Math.round(Math.sin(n * 3 + t) * 9);
+      const y = v - Math.floor((t * 8 + n * 13) % 26);
+      c.drawImage(haze, x - 14, y - 14);
+    }
+    if (!animate) return;
+    for (let i = 0; i < 5; i++) {
+      const a = hash(seed + i);
+      const age = (time * (0.34 + (a & 3) * 0.06) + (a >>> 24) / 256) % 1;
+      const x = u - 10 + ((a >>> 4) % 20) + 3 * Math.sin(7 * age + i);
+      const y = v + 8 - 22 * age;
+      rect(c, age < 0.58 ? '#ecfc91d2' : '#bde25a74', x, y, age < 0.4 ? 2 : 1, 1);
+    }
+  }
+
+  // In the Far North, scattered grains rise against the snowfall, line
+  // up briefly in midair and separate again. Never mark an item or a foe.
+  function northGrains(c, u, v, seed, time) {
+    const phase = (time * 0.23 + (seed & 1023) / 1024) % 1;
+    if (phase > 0.76) return;
+    const age = phase / 0.76;
+    const spread = Math.abs(age - 0.5) * 2;
+    const X = u + 2 * Math.sin(5 * age + (seed & 15));
+    for (let i = 0; i < 6; i++) {
+      const a = hash(seed + i);
+      const x = X + ((a % 21) - 10) * spread;
+      const y = v + 9 - 18 * age + (i - 2.5) * 2;
+      const tint = a & 1 ? '#b8a4ff' : '#8df5ef';
+      rect(c, a & 1 ? '#b8a4ff37' : '#8df5ef37', x - 1, y - 1, 3, 3);
+      rect(c, spread < 0.13 ? '#ddfbff' : tint, x, y, 1, 1);
+    }
   }
   // Reject the whole particle when it crosses a roof or the edge of the
   // survey. Most drops occupy just one cell, even during storms.
@@ -1725,6 +1808,8 @@ const Paint = (() => {
         y1 = v1 + 2;
       const chunks = [],
         surfaces = [],
+        breaks = [],
+        grains = [],
         kerbs = [],
         props = [],
         trees = [],
@@ -1788,6 +1873,25 @@ const Paint = (() => {
             (exposed && rainy && (fine || hash(q) % 11 === 0))
           )
             surfaces.push(q);
+          // Collect emitters during the existing survey, once per tide or
+          // camera change. Skip the tiny details entirely at overview scales.
+          if (stride === 1 && exposed) {
+            if ('wmu'.includes(raw) && wet(g.groundAt(q))) {
+              for (let face = 0; face < dirs.length; face++) {
+                const [dx, dy] = dirs[face];
+                const next = q + dx + dy * W;
+                if (i + dx < 0 || i + dx >= W || !visible[next] || wet(g.groundAt(next))) continue;
+                const phase = (dx ? j : i) * 0.2 + (dx ? i : j) * 0.07 + (hash(q) & 15) / 256;
+                breaks.push({ q, face, phase });
+              }
+            } else if (
+              !object &&
+              !lot &&
+              world.belts?.[q] === 5 &&
+              (world.trim[q] === 'wirepost' || ('agd'.includes(raw) && hash(q) % 29 === 0))
+            )
+              grains.push(q);
+          }
           if (castShadows && exposed && object?.k === 'tree' && (!object.last || s.t - object.last >= 5760))
             trees.push(q);
           const trim = world.trim[q];
@@ -1803,6 +1907,8 @@ const Paint = (() => {
         y1,
         chunks,
         surfaces,
+        breaks,
+        grains,
         kerbs,
         props,
         trader,
@@ -1890,7 +1996,7 @@ const Paint = (() => {
         storm = weather === 'storm',
         rainy = storm || weather === 'rain',
         snow = weather === 'snow',
-        { sky, chunks, surfaces, props, trader, trees, kerbs } = this.viewport(
+        { sky, chunks, surfaces, breaks, grains, props, trader, trees, kerbs } = this.viewport(
           u0,
           v0,
           u1,
@@ -1925,6 +2031,10 @@ const Paint = (() => {
       const time = reduced ? 1 : t,
         aim = this.aim,
         inspected = this.inspecting ? aim : -1;
+      if (!reduced) {
+        for (const { q, face, phase } of breaks) surf(c, U(q), V(q), face, phase, time, storm);
+        for (const q of grains) northGrains(c, U(q), V(q), hash(q), time);
+      }
       for (const q of surfaces) {
         const k = g.groundAt(q),
           a = hash(q),
@@ -1949,12 +2059,18 @@ const Paint = (() => {
           for (let n = 0; n < (fine ? 3 : 1); n++) {
             const l = (a >> (n * 4)) & 15,
               m = (a >> (n * 3)) & 7;
-            const z = (time * 0.5 + (a % 17) + n * 0.3) % 1;
+            const z = (time * (storm ? 0.78 : 0.5) + (a & 1023) / 1024 + n * 0.3) % 1;
             const crest = z > 0.4 && z < 0.68,
               X = u - 14 + l + 5 * z,
               Y = v - 14 + n * 9 + m,
               width = Math.floor(2 + Math.sin(z * 3.14) * 8);
             rect(c, crest ? '#b2d4b3' : '#93c7b067', X, Y, width, 1);
+            if (!reduced && stride === 1 && n === 1 && crest && ((a >>> 24) & 7) < (storm ? 3 : 1)) {
+              const flight = (z - 0.4) / 0.28;
+              const lift = flight * (1 - flight) * (storm ? 21 : 12);
+              rect(c, '#d6f6ede6', X + 5 - flight * 4, Y - lift, 1, 1);
+              rect(c, '#bde3d9dc', X + 7 - flight, Y - lift * 0.62, 1, 1);
+            }
             if (gold && crest && fine) {
               c.globalAlpha = gold;
               rect(c, east > west ? '#fff1ae' : '#ffbc70', X, Y, width, 1);
@@ -1962,8 +2078,7 @@ const Paint = (() => {
             }
           }
         } else if (k === 't') {
-          for (let n = 0; n < (fine ? 3 : 0); n++)
-            glow(c, u + Math.sin(n * 3 + time) * 9, v - ((time * 8 + n * 13) % 26), 14, '#d2ed6866');
+          if (fine) poisonMist(c, u, v, a, time, stride === 1 && !reduced);
           rect(c, '#d4e67b', u - 2, v, 5, 2);
         }
         if (coastFeature(g.world, s.coast, q)) CoastLife.draw(c, g, q, u, v, time);
@@ -2098,18 +2213,8 @@ const Paint = (() => {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0], u - 16, v - 20);
           } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered ? g.appearance() : null, !reduced);
           const lit = f.action === 'fire' && f.fireUntil > s.t;
-          if (lit && f.k === 'fire' && !reduced)
-            for (let n = 0; n < 6; n++) {
-              const life = (time * 0.62 + n * 0.21) % 1;
-              rect(
-                c,
-                n % 3 === 0 ? '#ffb458' : '#ddd3b477',
-                u + Math.sin(n + time * 2) * 3 - life * 9,
-                v - 16 - life * 22,
-                life > 0.6 ? 2 : 1,
-                1
-              );
-            }
+          if (lit && f.k === 'fire' && !reduced && stride === 1 && live(q - W))
+            embers(c, u, v - 13, a, time, g.world.roofs[q] == null ? climate.wind : 0);
           if (lit || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
             lights.push([u, v - (f.k === 'lamp' ? 41 : 9), lit]);
           if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
@@ -2254,7 +2359,9 @@ const Paint = (() => {
           if (load && load.v > Y) tow(c, load, X, Y, s.dir, time, s.t, hero.moving, reduced);
           if (tip && g.burningTorch()) {
             torch = tip;
-            pitchFlame(c, tip, time, rainy && !g.inside ? (storm ? 2 : 1) : 0);
+            const wind = g.inside ? 0 : climate.wind;
+            pitchFlame(c, tip, time, Math.floor(wind / 2));
+            if (!reduced && stride === 1) embers(c, tip.x, tip.y - 7, 17, time, wind, true);
           }
           if (k === 'm') rect(c, '#90e0da88', X - 10, Y + 5, 21, 3);
           if (!reduced && !gesture && temp <= 3 && !g.inside && s.dir !== 0) {

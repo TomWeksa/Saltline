@@ -4,6 +4,14 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Bedtime, particles and maintenance
+
+- [ ] Run `node --test tests/bedtime.js`, `python3 tests/bedtime_ui.py dist/Saltline.html` and the rest cases in `tests/play.py`. Check 20:59, 21:00, 23:00 and 23:01 with and without a clock. Compare seated rest, a nap, an eight-hour night, an interrupted sleep, a torn tent and reloading the morning save. Verify the 15% saving, meal replacement, mug volume and protected, spoiled or shared tea.
+- [ ] Try a crew vote with two survivors using different drinks, then the last tea in one chest. Test cancellation before sleep, waking early, a late join and a lost connection. Skipping the scene must leave the server clock and vote untouched.
+- [ ] On desktop and single touch, watch a tent, indoor bunk, outdoor bed and anchor blanket with and without tea. Check the sip, steam, quilt, lamp, heater, fire, rain, snow, lingering glow and dawn reveal. Check reduced motion, Skip, Escape and keyboard focus. Let a fire expire during sleep.
+- [ ] Survey the beach around high and low tide, in a storm and in calm weather. Pan and zoom at the fog boundary. Check torch sparks, a moved and extinguished fire, poison mist and rising grains at Far North aerials. Compare rain frame times, overview zoom and reduced motion.
+- [ ] Run `node tests/coastlife.js`, `node --test tests/cell-charger.js`, `node tests/fieldwork.js` and `python3 tests/choices.py dist/Saltline.html`. Import older solo and co-op saves. Check preserved inscriptions, skill removal, shortwave power, bank charging, nested waterproof bags, trader offers and Workshop reset.
+
 ### Batch crafting and recipe controls
 
 - [ ] Run `node --test tests/craft-batches.js tests/coop-model.js`, `python3 tests/batch_crafting.py dist/Saltline.html`, `python3 tests/choices.py dist/Saltline.html` and `python3 tests/workshop_save.py dist/Saltline.html`. Try the smallest portrait and landscape sizes. Scroll to the bottom of a long recipe and confirm the quantity, Craft button and required equipment remain visible and usable.

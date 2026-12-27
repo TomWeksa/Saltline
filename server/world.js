@@ -26,7 +26,7 @@ const sharedKeys = [
 // with separate notebooks, receiver settings and fishing rigs per person.
 const groups = {
   coast: ['parcels', 'pressure', 'visitors', 'pots', 'posts', 'spots', 'escaped', 'wrecks', 'round'],
-  archive: ['found', 'grid', 'installed', 'undated'],
+  archive: ['found', 'grid', 'installed'],
   restorations: ['sites'],
 };
 
@@ -105,6 +105,7 @@ class World {
     s.survivorId = id;
     s.contacts ??= {};
     delete s.skills;
+    delete s.talents;
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};

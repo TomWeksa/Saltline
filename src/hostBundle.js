@@ -32,7 +32,7 @@ const sharedKeys = [
 // with separate notebooks, receiver settings and fishing rigs per person.
 const groups = {
   coast: ['parcels', 'pressure', 'visitors', 'pots', 'posts', 'spots', 'escaped', 'wrecks', 'round'],
-  archive: ['found', 'grid', 'installed', 'undated'],
+  archive: ['found', 'grid', 'installed'],
   restorations: ['sites'],
 };
 
@@ -111,6 +111,7 @@ class World {
     s.survivorId = id;
     s.contacts ??= {};
     delete s.skills;
+    delete s.talents;
     link(s, coast.s, sharedKeys);
     for (const [group, keys] of Object.entries(groups)) {
       s[group] ??= {};
@@ -1059,6 +1060,8 @@ class Session {
     this.vote = null;
     for (const c of this.clients.values()) {
       c.rest = null;
+      c.tea = null;
+      c.night = null;
       c.events.push(['info', message]);
     }
     this.next = this.now() + MINUTE;
@@ -1066,21 +1069,32 @@ class Session {
   }
   agree(who, g, c) {
     if (g.threat || g.s.line) return g.fail('Get clear of danger and bring in any fishing line first.');
+    let total;
     if (c.op === 'agree') {
       if (!this.vote || c.vote !== this.vote.id) return g.fail('That vote has closed.');
+      total = this.vote.total;
     } else {
       if (this.vote) return g.fail('A rest vote is already open.');
-      const left = c.op === 'wait' ? 15 : 60 * c.hours;
-      if (![15, 60, 240, 480].includes(left)) return false;
-      this.vote = { id: uid(), by: who.name, left, total: left, until: this.now() + 120000, fast: false };
+      total = c.op === 'wait' ? 15 : 60 * c.hours;
+      if (![15, 60, 240, 480].includes(total)) return false;
     }
-    const { total } = this.vote;
     const activity = total === 15 ? 'work' : g.restMode();
-    if (total > 60 && activity === 'sit') {
-      if (c.op !== 'agree') this.vote = null;
-      return g.fail('Stand beside a bunk or pitch a tent.');
+    if (total > 60 && activity === 'sit') return g.fail('Stand beside a bunk or pitch a tent.');
+    if (c.tea != null) {
+      if (total !== 480 || !Number.isSafeInteger(c.tea) || !g.bedTeas().some((o) => o.n === c.tea))
+        return g.fail('Choose an available drink for an eight-hour sleep.');
+      if ([...this.clients.values()].some((member) => member.tea === c.tea))
+        return g.fail('Another sleeper chose this drink. Choose another or sleep without tea.');
     }
+    this.vote ??= {
+      id: uid(), by: who.name, left: total, total, until: this.now() + 120000, fast: false, takenTeas: [],
+    };
     who.rest = activity;
+    who.tea = c.tea ?? null;
+    // Hide the chosen copy in the next player's shared-storage picker.
+    // Keep carried selections private and previously sent replies immutable.
+    if (who.tea != null && !g.item(who.tea))
+      this.vote.takenTeas = [...this.vote.takenTeas, who.tea];
     this.vote.fast = [...this.clients.values()].every((c) => c.rest);
     return true;
   }
@@ -1100,6 +1114,15 @@ class Session {
       this.endRest('Rest interrupted. Check the surroundings.');
     // Once everyone agrees, advance one shared clock in interruptible batches.
     const fast = this.vote?.fast;
+    if (fast && this.vote.left === 480) {
+      // A shared cupboard may have changed since the first vote. Recheck
+      // all serials before the first sip, including players waiting longest.
+      for (const c of clients) {
+        c.night = this.world.run(c.id, (g) => g.planNight(c.tea));
+        if (!c.night) return this.endRest('Check the beds and drinks, then agree on a new rest time.');
+      }
+      for (const c of clients) if (c.night.tea) this.world.run(c.id, (g) => g.drinkAtBed(c.night.tea));
+    }
     if (fast || now >= this.next) {
       const activities = new Map(
         clients.map((c) => [c.id, fast ? c.rest : c.walking > now ? 'walk' : 'work'])
@@ -1107,7 +1130,10 @@ class Session {
       const minutes = fast ? Math.min(6, this.vote.left) : 1;
       for (let i = 0; i < minutes; i++) {
         this.world.tick(activities);
-        if (fast && (!this.vote || --this.vote.left <= 0)) {
+        // A collapse can have cancelled the vote during the tick.
+        if (fast && !this.vote) break;
+        if (fast && --this.vote.left === 0) {
+          for (const c of clients) if (c.night) this.world.run(c.id, (g) => g.finishNight(c.night));
           this.endRest('The crew is up.');
           break;
         }

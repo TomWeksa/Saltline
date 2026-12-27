@@ -1,0 +1,113 @@
+.bed-plan {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #efb06745;
+  background: linear-gradient(110deg, #363128, #1e2929);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.bed-window,
+.bed-drink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin-bottom: 4px;
+}
+.bed-window .tag {
+  color: var(--gold);
+  margin-right: auto;
+}
+.bed-drink {
+  margin-top: 8px;
+}
+.bed-drink .pixel {
+  width: 32px;
+  height: 32px;
+}
+.bed-drink span,
+.bed-drink select {
+  flex: 1;
+}
+#bedTea,
+#voteTea {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  color: var(--paper);
+  font: 16px Barlow, sans-serif;
+  border-radius: 2px;
+  padding: 0 8px;
+  background: #142325;
+  border: 1px solid #e1bf835c;
+}
+.bed-hint {
+  color: #c2d7ca;
+  font-size: 14px;
+}
+#restVote:has(#voteTea) {
+  flex-wrap: wrap;
+  width: min(640px, 96vw);
+}
+#voteTea {
+  flex: 1 0 165px;
+  width: 190px;
+}
+.sleepchoices .sleep.on-time {
+  border-color: var(--good);
+  background: #22403a;
+}
+.sleep-panel .sleepchoices {
+  margin-top: 9px;
+}
+#nightfall:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: #060d16;
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+}
+#nightfall canvas {
+  display: block;
+  width: min(100vw, 176.47dvh, 1440px);
+  height: auto;
+  image-rendering: pixelated;
+}
+.night-caption {
+  color: var(--paper);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute;
+  inset: auto max(4vw, env(safe-area-inset-right)) max(4vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left));
+  text-shadow: 0 1px 4px #04090f, 0 2px 15px #04090f;
+}
+.night-caption strong {
+  font: clamp(22px, 3.6vw, 40px) Block;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.night-caption .tag {
+  color: #ffce91;
+}
+.night-caption button {
+  min-height: 44px;
+  min-width: 72px;
+  background: #162229de;
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  #nightfall canvas {
+    width: 111vw;
+  }
+  .night-caption {
+    bottom: max(5vh, 50dvh - 32vw - 68px);
+  }
+}
+@media (max-height: 420px) {
+  .night-caption {
+    bottom: 6px;
+  }
+}

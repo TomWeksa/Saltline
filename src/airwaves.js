@@ -243,21 +243,6 @@ const Airwaves = (() => {
     g.advance(record ? 5 : 2, 'radio');
     return true;
   }
-  function refill(g, useBank) {
-    const o = receiver(g);
-    if (!o || power(o) >= 100) return;
-    if (useBank) {
-      if (!g.hasCell(o)) return g.fail('Fit a dry cell first.');
-      if (!charge(g) || !g.drawPower(g.s.p, 1)) return false;
-      o.power = 100;
-    } else {
-      const cell = g.cellSupply(null, o);
-      if (!cell || Stock.cellCharge(cell) <= power(o)) return g.fail('Find a cell with more charge.');
-      if (!g.changeCell(o, cell)) return false;
-    }
-    g.advance(3);
-    return true;
-  }
   function tune(g, k) {
     const o = receiver(g);
     const air = g.s.restorations.air;
@@ -317,9 +302,13 @@ const Airwaves = (() => {
         const tape = Number.isInteger(value) && g.item(value);
         return !!tape && listen(g, false, tape);
       }
-      case 'swCell':
       case 'swBank':
-        return refill(g, action === 'swBank');
+        if (power(set) >= 100) return false;
+        if (!g.hasCell(set)) return g.fail('Fit a dry cell first.');
+        if (!charge(g) || !g.drawPower(g.s.p, 1)) return false;
+        set.power = 100;
+        g.advance(3);
+        return true;
       default:
         return false;
     }

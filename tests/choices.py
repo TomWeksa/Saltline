@@ -32,7 +32,7 @@ def check_fit(p, selector):
 def check_materials(p):
     check_fit(p, ".recipe-materials")
     assert p.js("""() => {
-        const req = mode === 'build' ? structures[selected][2] : plans[selected].req;
+        const req = Object.hasOwn(structures, selected) ? structures[selected][2] : plans[selected].req;
         const area = $('.recipes .right').getBoundingClientRect();
         const rows = $$('.recipe-counts > *');
         return rows.length === Object.keys(req).length && rows.every((row,index) => {

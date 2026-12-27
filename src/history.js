@@ -124,6 +124,7 @@ const HistoryBook = (() => {
       for (const item of s.archive.clippings || []) if (retired.has(item.i)) preserve(item, item.personal);
       delete s.archive.clippings;
       delete s.archive.filed;
+      delete s.archive.undated;
     }
     clean(s.haul?.object);
     for (const [p, f] of Object.entries(s.changes || {})) {
@@ -165,7 +166,6 @@ const HistoryBook = (() => {
     s.archive ??= {};
     s.archive.notes ??= [];
     s.archive.grid ??= {};
-    s.archive.undated = true;
     s.archive.found ??= {};
     g.numberedLocks = new Map();
     for (const [key, f] of Object.entries(g.world.objects)) {
@@ -420,7 +420,7 @@ const HistoryBook = (() => {
     if (command) return Work.shared(job, { ...command, stage, n: p }, quay);
     Work.custom(job, () => improveQuay(G, z, task), quay);
   }
-  function details(o, f) {
+  function details(o) {
     const rows = [];
     if (o.make) rows.push(line('Maker', escapedText(o.make)));
     if (o.finishColour) rows.push(line('Finish', escapedText(o.finishColour)));

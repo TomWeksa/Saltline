@@ -1,7 +1,7 @@
 // Buildings share an economy with their neighbours. Keep this survey separate
 // from the original coast generators so a saved tile never changes its use.
 const Districts = (() => {
-  const { W, H, N, id, x, y, hash, range } = Coast;
+  const { W, id, x, y, hash, range } = Coast;
   const outposts = [
     'works works shed house clinic shed boat store shed house boat shed',
     'works shed lab house house lab store boat works boat boat lab',
@@ -278,7 +278,7 @@ const Districts = (() => {
   }
   // Leave an actual landing on the south bank. Keeps the boat sheds near
   // water even where the original terrain rolled a grass bank or a sand bar.
-  function landing(c, ground, objects, roofs, trim, pave) {
+  function landing(c, objects, roofs, trim, pave) {
     for (let j = 3; j <= 6; j++)
       for (let i = -12; i <= 12; i++) {
         const p = c + i + j * W;

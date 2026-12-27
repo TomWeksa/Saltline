@@ -172,9 +172,6 @@
   line-height: 1.25;
   margin: 6px 0;
 }
-.home-item .home-temperature {
-  color: var(--gold);
-}
 .home-bedding {
   border-left: 2px solid #bc9553;
   background: #f9cd780b;

@@ -118,10 +118,12 @@ const Meals = (() => {
     return g.s.meal === id;
   }
   function eat(g, o) {
-    const key = serving(o);
-    if (!key) return;
+    grant(g, serving(o));
+  }
+  function grant(g, key) {
+    if (!Object.hasOwn(bonuses, key)) return;
     g.s.meal = key;
-    g.log(bonuses[key][0] + ' until sleep · ' + bonuses[key][1], 'discovery');
+    g.log(describe(key), 'discovery');
   }
   function describe(id, prior = '') {
     if (!Object.hasOwn(bonuses, id)) return '';
@@ -133,5 +135,5 @@ const Meals = (() => {
       (prior !== id && Object.hasOwn(bonuses, prior) ? ' · Replaces ' + bonuses[prior][0] : '')
     );
   }
-  return { family, active, needs, vessel, recipe, finish, serving, eat, describe, bonuses };
+  return { family, active, needs, vessel, recipe, finish, serving, eat, grant, describe, bonuses };
 })();

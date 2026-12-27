@@ -693,7 +693,7 @@ const Coast = (() => {
           for (let i = l.Y - 1; i <= l.Y + l.height; i++) lane(id(side, i), 'd');
         }
       }
-      if (modern && row >= 2 && s !== 2) Districts.landing(c, ground, objects, roofs, trim, pave);
+      if (modern && row >= 2 && s !== 2) Districts.landing(c, objects, roofs, trim, pave);
       // Market squares, trading posts and the player's first shelter.
       for (let j = -2; j <= 2; j++)
         for (let i = -2; i <= 2; i++) pave(c + i + j * W, row === 1 ? 'r' : row === 3 ? 'b' : 'd');

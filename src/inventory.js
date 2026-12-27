@@ -642,7 +642,7 @@ function inventoryDetail(o, f, picker) {
   return (
     '<div class="scroll">' +
     itemDesc(o, location, deviceCellControls(o, location ? lootP : -1)) +
-    HistoryBook.details(o, location) +
+    HistoryBook.details(o) +
     CoastLife.itemInfo(o) +
     HomeLife.item(o, location) +
     Restoration.item(o, location) +

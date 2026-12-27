@@ -485,7 +485,7 @@ function trade(z, remote = false) {
     d = Tales.sites[z * 4 + 2],
     standing = S.standing[z];
   const goods = offers
-    .map((o, j) => {
+    .map((o) => {
       const ok = G.ingredients({ [o.i]: o.n });
       return btn(
         'deal:' + z + ':' + o.key,

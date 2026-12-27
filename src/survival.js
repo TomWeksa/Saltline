@@ -722,8 +722,7 @@ Object.assign(Journey.prototype, {
       const a = this.ingredients({ seeds: 1 });
       if (!a) return this.fail('Make a packet from nettles and brambles.');
       f.crop = i;
-      // A shared garden keeps the planter's skill when they log out.
-
+      // Seed quality and growth bonuses stay with the planted crop.
       f.grade = a[0].q;
       f.seedGrowth = a[0].bonuses?.growth || 0;
       this.remove(a[0]);

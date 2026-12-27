@@ -54,11 +54,11 @@ class Player:
             button.tap()
         else:
             button.click()
-        if action.split(":")[0] in {"makeitem", "basework", "baseupgrade", "improve", "dig", "restoregen", "generator"}:
+        if action.split(":")[0] in {"sleep", "makeitem", "basework", "baseupgrade", "improve", "dig", "restoregen", "generator"}:
             self.wait_for_work()
 
     def wait_for_work(self):
-        self.page.wait_for_function("mode !== 'work'")
+        self.page.wait_for_function("mode !== 'work' && mode !== 'sleeping'")
         assert not self.errors, self.errors
 
     def tile_centre(self, target):

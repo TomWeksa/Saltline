@@ -167,6 +167,7 @@
     state.bag.push(card, relic('blankfilm'), relic('boxcamera'));
     state.archive.clippings = [clone(card), clone(image)];
     state.archive.filed = [image.n];
+    state.archive.undated = true;
     state.houseBook.push(clone(image));
     const serial = state.serial;
     reload(state);
@@ -175,6 +176,7 @@
     assert.equal(kept.h, extra.h);
     assert(kept.cabinetStock && !kept.resident && !kept.marking);
     assert(!g.s.archive.clippings && !g.s.archive.filed);
+    assert(!('undated' in g.s.archive));
     assert(!g.s.houseBook.some((o) => o.n === image.n));
     assert(g.s.bag.every((o) => Stock.defs[o.i]));
     assert(g.search(p));

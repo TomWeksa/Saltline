@@ -2174,22 +2174,12 @@ body[data-mode='weather'] .entry .tag {
   line-height: 1.35;
   color: #b6c5bb;
 }
-.wetTag,
 .sealTag {
   display: flex;
   gap: 2px;
-  font:
-    11px Mono,
-    monospace;
-  color: #8bd7dd;
-  align-items: center;
-}
-.wetTag svg {
-  width: 14px;
-  height: 14px;
-}
-.sealTag {
+  font: 11px Mono, monospace;
   color: var(--good);
+  align-items: center;
 }
 .sleepchoices {
   display: grid;
@@ -4751,16 +4741,6 @@ body[data-mode='structure'] header h2,
 .supply-use:hover .use-meters,
 .supply-use:focus-visible .use-meters {
   background: #1b3032;
-}
-.stored-use {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 2px 9px;
-}
-.stored-use .tag {
-  color: var(--dim);
-  font-size: 10px;
 }
 .use-meter {
   display: grid;
