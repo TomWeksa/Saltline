@@ -4,6 +4,11 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Paper doll condition and wetness
+
+- [ ] Run `python3 tests/footwear.py` on the portable build for mouse and single touch. Compare worn wet boots with an identical spare, dry wool socks and bare feet. Check the icon, condition fill, droplet, named condition, warmth and the item selected from the weather panel.
+- [ ] Check head, face, body, waist, hand and feet together on desktop, narrow phone and landscape. Confirm no overlap with the location or radio, fixed slot positions through gear changes and intact minimap switching. Compare the two tall gauges with individual item bars, then dry and repair a leaking coat to check the warmth breakdown. Repeat after save/load and co-op wardrobe changes.
+
 ### Three bags and storage filters
 
 - [ ] Run `node --test tests/one-bag.js tests/lost-pack.js tests/wardrobe.js tests/cell-charger.js`, then the logic, homestead and coastal suites. Check v4 loads, migration, death, recovery and co-op reconnect with three packed bags. Check the weight limit at the last gram and each bag at the last millilitre. Try a full bag, a fourth bag and a stale target after another player takes a stored bag.

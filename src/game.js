@@ -559,7 +559,7 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'The figure shows core warmth on the left and wetness on the right. Blue drops mark damp layers. Tap the figure to check each layer’s condition, warmth and wetness or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check your bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'Each icon around the figure has a condition bar. Shorter means more worn. A blue drop fills as that item gets wetter. The tall gauges show body warmth on the left and wetness on the right. Tap the figure to compare layers, inspect an item or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check your bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',

@@ -316,7 +316,9 @@ Look for a **Harbour cardigan** and **Wool socks** in unsearched luggage in the 
 
 Build a **Clothes rack** with two driftwood, twine and a box of nails. Open it to see the clothes on each peg beside the matching layer you are wearing. **Swap** exchanges those two garments, even on a full rack. **Wear** puts on a piece if that layer is bare. **To bag** packs a hanging item. Choose **Hang** beside a garment in your bag to put it on a free peg, or **Hang worn or stored clothing** to choose from elsewhere.
 
-The blue droplet fills as a piece gets wetter. A coloured word describes its condition. Tap the figure beside the weather readout to compare wear, wetness and warmth by clothing slot. Press **Q** for the same breakdown and the option to show the minimap.
+The figure beside the weather readout shows your equipped items. The **horizontal bar under each icon** shows remaining condition. A shorter bar means more wear. A **blue drop** appears on damp items and fills as they get wetter. The tall gauges next to the figure show body warmth on the left and overall wetness on the right.
+
+Tap the figure or press **Q** to compare layers. Each row names the item, describes its condition and wetness, and shows how much warmth it provides. **Damp** and **Wear** show the warmth lost to moisture and damage. Select a row to inspect that exact item in inventory. You can switch to the minimap here too.
 
 You can see the garments on the rack in the world. Hold on its tile to check drying conditions. Under a sound roof, hanging clothes dry twice as fast as clothes in an ordinary cupboard at the same temperature. Rain can reach a rack through a roof gap. Drag the loaded rack to a dry spot near a fire or into a heated room. Its contents stay out of crafting supplies.
 

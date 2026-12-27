@@ -151,6 +151,30 @@ const BodyReading = (() => {
         return `${collar}<path fill="#fbf2d1" d="M39 26h6v2h-6zm12 0h6v2h-6z"/>`;
     }
   }
+  // Fixed locations make a missing layer and a worn one distinguishable.
+  // Keep the item's art, remaining condition and water in the same tile.
+  const conditionValue = (o) => o.d > 0 ? Math.max(1, Math.round(Stock.clamp(o.d))) : 0;
+  function itemGauge(slot, x, y) {
+    const o = G.equipped(slot);
+    if (!o) return '';
+    const { colour, label } = ItemStatus.state(o);
+    const value = conditionValue(o);
+    const width = value ? Math.max(1, Math.round(24 * value / 100)) : 0;
+    const wet = o.w >= 0.5;
+    const name = escapedText(Stock.defs[o.i].name);
+    const description = [parts[slot], name, 'Condition ' + label, Stock.wetLabel(o.w)].join(' · ');
+    return `<g data-slot="${slot}" transform="translate(${x} ${y})">
+      <title>${description}</title>
+      <rect width="26" height="23" fill="#21383e"/>
+      <image href="${Icons.url(o.lit ? 'litTorch' : o)}" x="${wet ? 0 : 4}" width="18" height="18" style="image-rendering:pixelated"/>
+      ${wet ? '<g data-channel="wetness" transform="translate(17 3) scale(.51)">' + ItemStatus.drop(o.w) + '</g>' : ''}
+      <g data-channel="condition" data-value="${value}">
+        <rect x="1" y="18" width="24" height="4" fill="#071417"/>
+        <rect x="1" y="18" width="${width}" height="4" fill="${colour}"/>
+        <path fill="#081a20" opacity=".7" d="M7 18h1v4H7zm6 0h1v4h-1zm6 0h1v4h-1z"/>
+      </g>
+    </g>`;
+  }
   function portrait(c) {
     const heat = S.heat;
     const core =
@@ -190,10 +214,10 @@ const BodyReading = (() => {
         '"/></g>'
       );
     }
-    return `<svg class="body-reading" viewBox="0 0 96 72" aria-hidden="true" shape-rendering="crispEdges">
-      <path fill="#102128" d="M0 0h96v72H0z"/>
+    return `<svg class="body-reading" viewBox="-15 0 126 73" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#102128" d="M-15 0h126v73H-15z"/>
       <path stroke="#283e42" d="M20 17h56M20 37h56M20 57h56"/>
-      ${gauge(5, heat, core, 'heat')}${gauge(78, wet, '#74d6ed', 'water')}
+      ${gauge(11, heat, core, 'heat')}${gauge(72, wet, '#74d6ed', 'water')}
       <g stroke="none">
       <path fill="#08151a" d="M30 66h36v3H30z"/>
       <path fill="${skin}" d="M41 8h14v8h-2v3h-3v5h-5v-5h-2v-3h-2z"/>
@@ -209,26 +233,12 @@ const BodyReading = (() => {
       ${trim(coat)}
       </g>
       <path fill="${core}" d="M43 19h10v2H43z"/>
-      ${[
-        [hat, 'head', 8],
-        [mask, 'face', 17],
-        [coat, 'body', 30],
-        [fabric('waist'), 'waist', 40],
-        [fabric('hand'), 'hand', 49],
-        [feet, 'feet', 59],
-      ]
-        .map(([piece, slot, y]) => {
-          if (!piece) return '';
-          const o = piece.item;
-          const width = Math.round(Stock.clamp(o.d) * 0.12);
-          const { colour } = ItemStatus.state(o);
-          return `<g data-slot="${slot}" transform="translate(0 ${y})">
-          <rect x="15" y="-2" width="12" height="4" fill="#3d5252"/>
-          <rect x="15" y="-2" width="${width}" height="4" fill="${colour}"/>
-          ${o.w >= 0.5 ? '<g transform="translate(70 -5) scale(.46)">' + ItemStatus.drop(o.w) + '</g>' : ''}
-        </g>`;
-        })
-        .join('')}
+      ${itemGauge('head', -14, 1)}
+      ${itemGauge('body', -14, 25)}
+      ${itemGauge('feet', -14, 49)}
+      ${itemGauge('face', 84, 1)}
+      ${itemGauge('waist', 84, 25)}
+      ${itemGauge('hand', 84, 49)}
       </g></svg>`;
   }
   function hud(c) {
@@ -243,9 +253,10 @@ const BodyReading = (() => {
       const item = G.equipped(slot);
       if (!item) return slot === 'feet' ? 'Bare feet' : '';
       return [
+        parts[slot],
         Stock.shade(item)?.name,
         Stock.defs[item.i].name,
-        ItemStatus.state(item).label,
+        'condition ' + ItemStatus.state(item).label,
         Stock.wetLabel(item.w),
       ]
         .filter(Boolean)
@@ -253,7 +264,7 @@ const BodyReading = (() => {
     });
     const title = map
       ? 'Show body warmth and wetness'
-      : [feel.warmth, feel.moisture, ...worn, 'Check layers and comfort'].filter(Boolean).join(' · ');
+      : [feel.warmth, feel.moisture, ...worn, 'Tap to inspect layers'].filter(Boolean).join(' · ');
     const flip = toggle.querySelector('.view-flip');
     if (flip) flip.hidden = !map;
     toggle.title = title;
@@ -278,18 +289,18 @@ const BodyReading = (() => {
   }
   // Show the effective insulation that feeds Journey.conditions.
   // Separate the recoverable losses from wear and water.
-  function insulation(o) {
+  function insulation(o, includeTotal = true) {
     const now = Stock.effective(o, 'warm');
     const dry = Stock.effective({ ...o, w: 0 }, 'warm');
     const mended = Stock.effective({ ...o, w: 0, d: 100 }, 'warm');
     if (!mended) return '';
-    const benefits = ['+' + now + ' warmth'];
+    const benefits = includeTotal ? ['+' + now + ' warmth'] : [];
     if (dry > now) benefits.push('Damp −' + (dry - now));
     if (mended > dry) benefits.push('Wear −' + (mended - dry));
     return benefits.join(' · ');
   }
   function contribution(o) {
-    const details = [insulation(o)];
+    const details = [insulation(o, false)];
     if (Stock.leaky(o)) details.push('Leaky seams');
     else if (Stock.waterproof(o)) details.push('Waterproof');
     if (Stock.hardSoles(o)) details.push('Hard soles');
@@ -308,23 +319,29 @@ const BodyReading = (() => {
         ? '<div class="body-slot uncovered">' + tag(label) + uncovered[slot] + '</div>'
         : '';
     const info = contribution(o);
-    return btn(
-      'gear:' + o.n,
-      picture(o) +
-        '<span>' +
-        tag(label) +
-        '<strong>' +
-        itemName(o) +
-        '</strong>' +
-        '<span class="layer-condition">' +
-        ItemStatus.condition(o) +
-        ItemStatus.moisture(o) +
-        '</span>' +
-        (info ? '<small>' + info + '</small>' : '') +
-        '</span>' +
-        svg('next'),
-      'body-slot'
-    );
+    const { colour, label: state } = ItemStatus.state(o);
+    const value = conditionValue(o);
+    const warmth = Stock.effective(o, 'warm');
+    const insulates = Stock.defs[o.i].stats?.warm || o.bonuses?.warm;
+    return `<button class="body-slot" data-slot="${slot}" data-a="gear:${o.n}">
+      ${picture(o)}
+      <span class="layer-info">
+        <span class="layer-title">${tag(label)}<strong>${itemName(o)}</strong>
+          ${insulates ? '<span data-channel="warmth">+' + warmth + ' warmth</span>' : ''}
+        </span>
+        <span class="layer-condition">
+          <span class="layer-wear">
+            <span class="layer-label">Condition</span>
+            ${ItemStatus.condition(o)}
+            <span class="layer-meter" role="meter" data-channel="condition" data-value="${value}"
+              aria-label="Condition" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}"
+              aria-valuetext="${state}" style="--remaining:${value}%;--ink:${colour}"></span>
+          </span>
+          ${ItemStatus.moisture(o)}
+        </span>
+        ${info ? '<small>' + info + '</small>' : ''}
+      </span>
+    </button>`;
   }
   function panel(c) {
     const feel = G.comfort(c);
@@ -339,10 +356,10 @@ const BodyReading = (() => {
       G.moisture(S.damp) +
       (trend ? '<small>' + trend + '</small>' : '') +
       '</div><div>' +
-      tag('Layers') +
+      tag('Warmth') +
       '+' +
       G.stat('warm') +
-      ' warmth</div>' +
+      '</div>' +
       btn('bodyView', opts.miniMap ? 'Show figure' : 'Minimap', 'small') +
       '</div>' +
       '<div class="body-layers">' +
