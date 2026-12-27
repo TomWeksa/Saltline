@@ -7,8 +7,35 @@ const IngredientChoice = (() => {
   function reset() {
     current = manual = batch = null;
   }
+  // Keep the selected pieces in their original order within each ingredient.
+  // A larger batch can add ordinary pieces, but a missing selection must fail
+  // the same exact-serial check as it would at the point of crafting.
+  function chosen(key, req, stock, count = 1) {
+    if (!manual || manual.key !== key) return null;
+    const ids = [];
+    for (const [i, amount] of Object.entries(req)) {
+      const need = amount * count;
+      const keep = manual.picks
+        .filter((o) => o.i === i)
+        .slice(0, need)
+        .map((o) => o.n);
+      ids.push(...keep);
+      if (keep.length < need) {
+        const extra = G.materials({ [i]: need }, null, stock).filter((o) => !keep.includes(o.n));
+        ids.push(...extra.slice(0, need - keep.length).map((o) => o.n));
+      }
+    }
+    return ids;
+  }
   function selected(r, stock = G.stock()) {
-    return G.ingredients(r.req, null, stock, manual && manual.key === r.k ? manual.ids : null);
+    return G.ingredients(r.req, null, stock, chosen(r.k, r.req, stock));
+  }
+  function batchPreview(key, count = 1, stock = G.stock()) {
+    const ids = chosen(key, plans[key]?.req || {}, stock, count);
+    return G.craftBatch(key, count, ids, stock);
+  }
+  function quantity(key) {
+    return current && current.recipe.k === key ? current.recipe.count || 1 : 1;
   }
   function serials(key) {
     return current && current.recipe.k === key && current.ids ? current.ids.slice() : null;
@@ -179,19 +206,24 @@ const IngredientChoice = (() => {
       '</span>'
     );
   }
-  function panel(r, stock = G.stock()) {
+  function panel(r, stock = G.stock(), preview = null) {
     if (manual?.key !== r.k) manual = null;
-    const parts = selected(r, stock);
+    const multiple = r.count > 1;
+    if (multiple && !preview) preview = batchPreview(r.k, r.count, stock);
+    const parts = multiple || preview ? preview?.items : selected(r, stock);
     current = { recipe: r, ids: parts?.map((o) => o.n) };
     const pool = stock.filter((o) => r.req[o.i] && G.available(o, stock));
-    if (!pool.length) return colourPreview(r, []);
+    if (!pool.length)
+      return manual ? '<span class="warn">Selected components unavailable</span>' : colourPreview(r, []);
     const picked = parts || G.materials(r.req, null, stock);
     const spare = pool.filter((o) => special(o) && !picked.includes(o)).length;
     const heading = manual ? 'Review selection' : 'Choose components';
-    const hint =
-      !parts && manual
-        ? 'Selection unavailable · choose again'
-        : (parts ? '' : 'Partial · ') + outcome(r, picked);
+    const sample = multiple ? preview?.runs[0] || [] : picked;
+    let hint;
+    if (!parts && manual) hint = 'Selection unavailable · choose again';
+    else if (multiple)
+      hint = parts ? 'Batch 1 of ' + r.count + ' · ' + outcome(r, sample) : 'More materials needed';
+    else hint = (parts ? '' : 'Partial · ') + outcome(r, sample);
     return btn(
       'ingredients',
       svg('settings') +
@@ -204,7 +236,7 @@ const IngredientChoice = (() => {
         '<span>' +
         hint +
         '</span>' +
-        colourPreview(r, parts || picked) +
+        colourPreview(r, sample) +
         '</span>' +
         svg('next'),
       'parts-open'
@@ -273,13 +305,24 @@ const IngredientChoice = (() => {
     const preview = current,
       r = preview.recipe,
       stock = G.stock();
+    const multiple = r.count > 1;
     const fallback = G.materials(r.req, null, stock);
     const original = preview.ids && G.ingredients(r.req, null, stock, preview.ids);
-    const initial = original || fallback;
     const stores = new Map();
     for (const location of G.stores()) for (const o of location[1].items) stores.set(o, location);
     const pool = stock.filter((o) => r.req[o.i] && G.available(o, stock));
     const copies = new Map(pool.map((o) => [o.n, o]));
+    // If supplies changed, keep the choices still available. Replacements
+    // belong to this draft only until the player explicitly approves them.
+    const previous = preview.ids || chosen(r.k, r.req, stock);
+    const changed = !original && !!previous;
+    let initial = original || fallback;
+    if (changed) {
+      const remaining = { ...r.req };
+      initial = [...new Set([...previous, ...fallback.map((o) => o.n)])]
+        .map((n) => copies.get(n))
+        .filter((o) => o && remaining[o.i]-- > 0);
+    }
     const dialog = document.createElement('dialog');
     dialog.className = 'panel parts-picker';
     dialog.setAttribute('aria-labelledby', 'parts-title');
@@ -308,8 +351,10 @@ const IngredientChoice = (() => {
       '<header>' +
       picture(r.icon) +
       '<div>' +
-      tag(r.name) +
-      '<h2 id="parts-title">Choose components</h2></div>' +
+      tag(r.name + (multiple ? ' · ' + r.count + ' batches' : '')) +
+      '<h2 id="parts-title">' +
+      (changed ? 'Review changed supplies' : 'Choose components') +
+      '</h2></div>' +
       '<button class="square" aria-label="Cancel">' +
       svg('close') +
       '</button></header>' +
@@ -326,7 +371,7 @@ const IngredientChoice = (() => {
     const [cancel, auto, apply] = dialog.querySelectorAll('button');
     const colourPicker = dialog.querySelector('.dye-options');
     const icon = dialog.querySelector('header .pixel');
-    let draft, preferred;
+    let draft, preferred, order;
     function updateColour() {
       if (!colourPicker) return;
       const sources = draft.filter((o) => o.i === Stock.colourSource(r) && Stock.shade(o));
@@ -345,7 +390,7 @@ const IngredientChoice = (() => {
       if (colourPicker.hidden) return;
       const focused = document.activeElement?.dataset?.pigment;
       colourPicker.innerHTML =
-        '<strong>Use colour from</strong>' +
+        (multiple ? '<strong>First batch colour from</strong>' : '<strong>Use colour from</strong>') +
         options
           .map((o) => {
             const on = o.colour === piece.colour;
@@ -394,8 +439,38 @@ const IngredientChoice = (() => {
           (full && !fixed && need > 1 ? 'Untick to swap · ' : '') + checked.length + ' / ' + need;
         caption.className = full ? 'good' : 'warn';
       }
+      // Checkbox rows are grouped by ingredient and quality. Their display
+      // order must not rearrange which pieces go into each batch on reopen.
+      if (multiple) draft.sort((a, b) => (order.get(a.n) ?? Infinity) - (order.get(b.n) ?? Infinity));
       updateColour();
       apply.disabled = missing !== 0;
+      if (multiple) {
+        if (missing) {
+          summary.innerHTML = tag(missing + ' still needed');
+          return;
+        }
+        const plan = G.craftBatch(r.k, r.count, draft.map((o) => o.n), stock);
+        if (!plan?.items) {
+          summary.textContent = 'Supplies changed. Close and check the selection again.';
+          apply.disabled = true;
+          return;
+        }
+        summary.innerHTML = plan.runs
+          .map((items, index) => {
+            const project = plan.projects[index];
+            return (
+              '<div>' +
+              tag('Batch ' + (index + 1) + ' · ×' + project.n + ' · Grade ' + project.q) +
+              items.map((o) => '#' + o.n).join(' · ') +
+              colourPreview(r, items) +
+              '<div>' +
+              outcome(r, items) +
+              '</div></div>'
+            );
+          })
+          .join('');
+        return;
+      }
       const grade = !missing && r.i ? ' · Grade ' + G.project(plans[r.k], draft).q : '';
       summary.innerHTML =
         tag((missing ? missing + ' still needed' : 'Result') + grade) +
@@ -404,8 +479,8 @@ const IngredientChoice = (() => {
     }
     function use(items) {
       preferred = Stock.colourPiece(r, items)?.n;
-      const ids = new Set(items.map((o) => o.n));
-      for (const box of dialog.querySelectorAll('input')) box.checked = ids.has(Number(box.value));
+      order = new Map(items.map((o, index) => [o.n, index]));
+      for (const box of dialog.querySelectorAll('input')) box.checked = order.has(Number(box.value));
       update();
     }
     auto.onclick = () => use(fallback);
@@ -419,18 +494,22 @@ const IngredientChoice = (() => {
         apply.disabled = true;
         return;
       }
-      const automatic =
-        ids.every((n) => fallback.some((o) => o.n === n)) && preferred === Stock.colourPiece(r, fallback)?.n;
-      manual = automatic ? null : { key: r.k, ids };
+      const automatic = multiple
+        ? ids.every((n, index) => fallback[index]?.n === n)
+        : ids.every((n) => fallback.some((o) => o.n === n)) && preferred === Stock.colourPiece(r, fallback)?.n;
+      manual = automatic ? null : { key: r.k, picks: draft.map(({ i, n }) => ({ i, n })) };
       dialog.close('apply');
     };
     dialog.addEventListener('close', () => {
       dialog.remove();
-      if (dialog.returnValue === 'apply' && current === preview) recipeList(!r.i, r.k, currentTab, true);
+      if (dialog.returnValue === 'apply' && current === preview)
+        recipeList(!r.i, r.k, currentTab, true, false, null, r.count || 1);
     });
     use(initial);
     document.body.append(dialog);
     dialog.showModal();
   }
-  return { reset, selected, serials, panel, open, complete, justMade, result, act, requirements };
+  return {
+    reset, selected, batchPreview, quantity, serials, panel, open, complete, justMade, result, act, requirements,
+  };
 })();

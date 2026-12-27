@@ -3,8 +3,77 @@
   min-width: 0;
   container-type: inline-size;
 }
+.recipes .right {
+  overflow: hidden;
+}
+.recipes .right > .scroll {
+  margin-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.recipes .craft-result {
+  margin-top: 8px;
+}
 .recipe-top {
   flex: none;
+  gap: 10px;
+}
+.recipe-name {
+  flex: 1;
+}
+.recipe-name .tag {
+  display: inline;
+}
+.recipe-actions,
+.craft-quantity {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+.craft-quantity {
+  background: #101c20;
+  border-radius: 3px;
+  gap: 0;
+}
+.craft-quantity button {
+  min-height: 44px;
+  width: 44px;
+  color: var(--gold);
+  font: 24px Mono, monospace;
+  padding: 0;
+}
+.craft-quantity output {
+  width: 52px;
+  text-align: center;
+  font: 16px Mono, monospace;
+}
+.craft-quantity output::before {
+  content: 'Batches';
+  display: block;
+  font: 10px Barlow, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.recipe-actions:has(.craft-quantity) .primary {
+  justify-content: center;
+  min-width: 118px;
+  padding-inline: 10px;
+}
+@media (min-height: 421px) {
+  @container (max-width: 465px) {
+    .recipe-top:has(.craft-quantity) {
+      flex-wrap: wrap;
+      row-gap: 5px;
+    }
+    .recipe-top:has(.craft-quantity) .recipe-actions {
+      flex-basis: 100%;
+    }
+    .recipe-actions:has(.craft-quantity) .primary {
+      flex: 1;
+      min-width: 0;
+    }
+  }
 }
 .recipe-top .pixel {
   width: 54px;
@@ -39,6 +108,14 @@
 .recipe-counts .pixel {
   width: 24px;
   height: 24px;
+}
+.recipe-counts > * > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.batch-stats {
+  grid-column: 1 / -1;
+  padding-top: 8px;
 }
 .recipe-counts b {
   margin-left: auto;
@@ -160,7 +237,7 @@
     margin-top: 3px;
   }
 }
-@media (max-height: 560px) and (min-width: 510px) {
+@media (max-height: 560px) and (min-width: 460px) {
   .recipes .split {
     display: grid;
     grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
@@ -196,6 +273,54 @@
   }
 }
 
+@media (max-height: 420px) {
+  .recipes .tabs {
+    margin-bottom: 5px;
+  }
+  .recipe-top {
+    gap: 5px;
+  }
+  .recipe-top .pixel,
+  .recipe-top .primary svg {
+    display: none;
+  }
+  .recipe-name h3,
+  .recipe-name .tag {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.1;
+    margin: 0;
+  }
+  .recipe-name .tag {
+    font-size: 10px;
+  }
+  .recipe-actions {
+    gap: 5px;
+  }
+  .recipe-actions .primary,
+  .recipe-actions:has(.craft-quantity) .primary {
+    min-width: 84px;
+    min-height: 38px;
+    font-size: 17px;
+    padding: 0 6px;
+  }
+  .craft-quantity button {
+    width: 38px;
+    min-height: 38px;
+  }
+  .craft-quantity output::before {
+    display: none;
+  }
+  .craft-quantity output {
+    width: 32px;
+    font-size: 14px;
+  }
+  .recipes .right > .scroll {
+    margin-top: 3px;
+  }
+}
 .parts-open {
   width: 100%;
   padding: 9px 10px;
@@ -422,7 +547,7 @@ dialog.parts-picker {
     inset 0 0 0 1px #f9f5e788,
     inset 0 -3px #07151c3d;
 }
-.recipe-top .colour-chip {
+.recipe-name .colour-chip {
   margin-inline-start: 5px;
 }
 .craft-result > .pixel {

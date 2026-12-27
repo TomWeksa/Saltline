@@ -592,7 +592,7 @@ function work(g, c) {
     return false;
   switch (c.task) {
     case 'craft':
-      return Number.isInteger(key) && g.craft(key, parts);
+      return Number.isInteger(key) && g.craft(key, parts, c.count);
     case 'build':
       return (
         nearby(g, p) &&

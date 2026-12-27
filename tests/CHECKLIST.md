@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Batch crafting and recipe controls
+
+- [ ] Run `node --test tests/craft-batches.js tests/coop-model.js`, `python3 tests/batch_crafting.py dist/Saltline.html`, `python3 tests/choices.py dist/Saltline.html` and `python3 tests/workshop_save.py dist/Saltline.html`. Try the smallest portrait and landscape sizes. Scroll to the bottom of a long recipe and confirm the quantity, Craft button and required equipment remain visible and usable.
+- [ ] Check two runs of dried game on a 50-minute fire, then three runs without adding fuel. Repeat with a second fire, an upgraded smoker and a flue stove. Confirm exact ingredient counts, fuel, elapsed minutes and total output. Test a machine on bank power, a nearly broken tool roll, protected components and two different garment colours. Check component choices while increasing and decreasing the count.
+- [ ] In solo and co-op, craft two and then ten batches. Confirm exactly one work scene and one completion, with the total in its caption. Check Skip, reduced motion, hand-made medicine with no animation, a shared chest race and a full bag. Verify a structure still places once, recipe links and Back preserve the order size and Just made uses the new items.
+
 ### Paper doll condition and wetness
 
 - [ ] Run `python3 tests/footwear.py` on the portable build for mouse and single touch. Compare worn wet boots with an identical spare, dry wool socks and bare feet. Check the icon, condition fill, droplet, named condition, warmth and the item selected from the weather panel.

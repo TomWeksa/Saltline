@@ -34,7 +34,7 @@ def check_materials(p):
     assert p.js("""() => {
         const req = mode === 'build' ? structures[selected][2] : plans[selected].req;
         const area = $('.recipes .right').getBoundingClientRect();
-        const rows = $$('.recipe-counts > div');
+        const rows = $$('.recipe-counts > *');
         return rows.length === Object.keys(req).length && rows.every((row,index) => {
             const bounds = row.getBoundingClientRect(), id = Object.keys(req)[index];
             return bounds.top >= area.top && bounds.bottom <= area.bottom &&
@@ -293,7 +293,7 @@ def craft_results(p):
         page.set_viewport_size({"width": width, "height": height})
         click(f"choose:{phone}")
         check_materials(p)
-        assert page.locator(".recipe-counts > div").count() == 5
+        assert page.locator(".recipe-counts > *").count() == 5
     click("crafttab:Ready")
     page.locator("#recipeQuery").fill("linen")
     click(f"choose:{bandages}")

@@ -293,23 +293,23 @@ Object.assign(Journey.prototype, {
   },
   // Animate the actual station supplying the upgrade or power. A portable
   // tool roll and hand recipes have no fixed point in the world.
-  stationTile(at, minutes = 0) {
+  stationTile(at, minutes = 0, count = 1) {
     const action = at === 'Fire' ? 'fire' : at === 'Bench' ? 'bench' : Almanac.stations[at];
     if (!action) return null;
     const sites = this.nearby(3).filter(([q, f]) => {
       if (f.action !== action) return false;
       if (action !== 'fire') return true;
       // One fire must last the entire batch to supply its own upgrades.
-      const duration = Math.ceil(minutes * (1 - (f.bonuses?.batchTime || 0) / 100));
+      const duration = Math.ceil(minutes * (1 - (f.bonuses?.batchTime || 0) / 100)) * count;
       return this.fireReaches(q) && this.fireRemaining(q) >= duration;
     });
     if (sites.length > 1)
       sites.sort(([, a], [, b]) => (b.bonuses?.batchTime || 0) - (a.bonuses?.batchTime || 0));
-    const cost = Almanac.watts[at];
+    const cost = Almanac.watts[at] * count;
     if (cost) return sites.find(([p]) => this.gridAvailable(p, cost))?.[0] ?? null;
     const site = sites.find(([, f]) => f.up) || sites[0];
     if (site) return site[0];
-    return at === 'Fire' && this.baseAt()?.heatUntil >= this.s.t + Math.max(1, minutes)
+    return at === 'Fire' && this.baseAt()?.heatUntil >= this.s.t + Math.max(1, minutes * count)
       ? this.lotAt().flue
       : null;
   },

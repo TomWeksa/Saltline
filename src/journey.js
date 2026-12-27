@@ -1169,15 +1169,17 @@ class Journey {
       this.log('No room for the broken ' + Stock.defs[o.i].name + '. Left on the ground.', 'warn');
     }
   }
+  wearCost(o, mult = 1) {
+    const k = Stock.materials[Stock.defs[o.i].material];
+    return mult * k.useWear * Stock.wearRate(o) * (100 / o.q);
+  }
   wear(o, mult = 1) {
     if (!o || !o.d) return;
-    const d = Stock.defs[o.i],
-      k = Stock.materials[d.material];
     o.uses++;
-    o.d = Math.max(0, o.d - mult * k.useWear * Stock.wearRate(o) * (100 / o.q));
+    o.d = Math.max(0, o.d - this.wearCost(o, mult));
     if (!o.d) {
       if (o.lit) this.extinguish(o);
-      this.log(d.name + ' needs repair.', 'warn');
+      this.log(Stock.defs[o.i].name + ' needs repair.', 'warn');
       this.brokenGear(o);
     }
   }
@@ -1855,11 +1857,10 @@ class Journey {
     this.emit('craft');
     return true;
   }
-  project(r, items) {
-    const bench = r.at === 'Bench' && this.boosted('bench');
+  project(r, items, site = this.stationTile(r.at, r.time), notes = this.s.benchNotes) {
     const grade = items ? items.reduce((a, o) => a + Stock.quality(o), 0) / items.length : 0;
-    const site = r.at === 'Hand' ? null : this.stationTile(r.at, r.time);
     const station = site == null ? null : this.get(site);
+    const bench = r.at === 'Bench' && station?.up;
     const smoke = ['jerky', 'smoked'].includes(r.i) && station?.action === 'fire' && station.up;
     const speed = station?.bonuses?.batchTime || 0;
     return {
@@ -1867,62 +1868,112 @@ class Journey {
       n: smoke ? r.n * 2 : r.n,
       colour: Stock.craftColour(r, items),
       q: Math.round(
-        Math.min(125, 55 + grade * 50 + (r.at === 'Bench' && this.s.benchNotes ? 15 : 0) + (bench ? 12 : 0))
+        Math.min(125, 55 + grade * 50 + (r.at === 'Bench' && notes ? 15 : 0) + (bench ? 12 : 0))
       ),
     };
   }
-  craft(j, serials = null) {
+  batchLimit(j) {
+    const r = Number.isInteger(j) && Stock.plans[j];
+    if (!r) return 0;
+    // One co-op work order can name at most 128 individual inputs.
+    const parts = Object.values(r.req).reduce((sum, n) => sum + n, 0);
+    return Math.min(100, Math.floor(128 / parts));
+  }
+  craftBatch(j, count = 1, serials = null, stock = null) {
+    if (!Number.isInteger(count) || count < 1 || count > this.batchLimit(j)) return null;
+    stock ??= this.stock();
     const r = Stock.plans[j];
-    if (!r) return false;
-    if (!this.station(r.at)) return this.fail('Requires a nearby ' + r.at.toLowerCase() + '.');
-    if (Meals.needs(r) && !Meals.vessel(this))
-      return this.fail('Bring a usable frying pan or stoneware pot.');
-    const cost = Almanac.watts[r.at];
-    const machine = cost && this.stationTile(r.at);
-    if (cost && machine == null) return this.fail('Supply live power or charge the building’s batteries.');
-    const items = this.ingredients(r.req, null, this.stock(), serials);
-    if (!items) return this.fail('Materials missing or in use.');
-    const project = this.project(r, items);
-    if (r.at === 'Fire' && this.fireMinutes(this.s.p, 3) < project.time)
-      return this.fail('Add fuel to keep the fire lit for the whole recipe.');
-    const result = Traits.preview(r, items);
+    const req = Object.fromEntries(Object.entries(r.req).map(([i, n]) => [i, n * count]));
+    const items = this.ingredients(req, null, stock, serials);
+    const tile = this.stationTile(r.at, r.time, count);
+    const cost = (Almanac.watts[r.at] || 0) * count;
+    // Split each ingredient in selection order. Each run inherits only its
+    // own parts, even when a player has picked different colours or grades.
+    const runs = items ? Array.from({ length: count }, () => []) : [];
+    const used = {};
+    for (const o of items || []) {
+      const index = used[o.i] || 0;
+      runs[Math.floor(index / r.req[o.i])].push(o);
+      used[o.i] = index + 1;
+    }
+    const projects = runs.map((parts, i) => this.project(r, parts, tile, i === 0 && this.s.benchNotes));
+    const unit = projects[0] || this.project(r, null, tile);
+    const time = unit.time * count;
+    const tools = [];
+    let error = '';
+    if (!this.station(r.at)) error = 'Requires a nearby ' + r.at.toLowerCase() + '.';
+    else if (Meals.needs(r) && !Meals.vessel(this, stock)) error = 'Bring a usable frying pan or stoneware pot.';
+    else if (cost && tile == null) error = 'Supply live power or charge the building’s batteries.';
+    else if (!items) error = 'Materials missing or in use.';
+    else if (r.at === 'Fire' && tile == null) error = 'Add fuel to keep the fire lit for the whole recipe.';
+    else if (r.at === 'Bench' && tile == null) {
+      // A roll may break on its final use. Check all uses before spending
+      // anything, switching to the next working roll as usual.
+      for (const o of this.s.bag) {
+        if (o.i !== 'toolkit' || items.includes(o)) continue;
+        for (let d = o.d; d > 0 && tools.length < count; d -= this.wearCost(o)) tools.push(o);
+        if (tools.length === count) break;
+      }
+      if (tools.length < count) error = 'Repair the tool roll or use a nearby bench.';
+    }
+    return { req, items, runs, projects, n: unit.n * count, time, cost, tile, tools, error };
+  }
+  craft(j, serials = null, count = 1) {
+    const batch = this.craftBatch(j, count, serials);
+    if (!batch) return false;
+    if (batch.error) return this.fail(batch.error);
+    if (batch.cost && !this.drawPower(batch.tile, batch.cost)) return this.fail('Insufficient power.');
+    const r = Stock.plans[j];
     if (r.at === 'Bench') delete this.s.benchNotes;
-    if (cost && !this.drawPower(machine, cost)) return this.fail('Insufficient power.');
-    for (const o of items) this.remove(o);
-    if (r.at === 'Bench' && !this.near('bench')) this.wear(this.tool('toolkit'));
-    const d = Stock.defs[r.i];
-    this.advance(project.time);
+    for (const o of batch.items) this.remove(o);
+    for (const tool of batch.tools) this.wear(tool);
+    const falls = this.s.falls;
+    this.advance(batch.time);
+    // Time and materials were committed. Let the UI save and show the
+    // collapse instead of manufacturing the order at the recovery site.
+    if (falls !== this.s.falls) {
+      delete this.s.lastCraft;
+      this.log('Crafting interrupted.', 'warn');
+      return true;
+    }
     // Keep the exact batch on the survivor's snapshot. A shared serial
     // counter can move again before a guest's crafting animation finishes.
     const ids = [];
-    for (let z = 0; z < project.n; z++) {
-      const thing = this.create(r.i, 'Crafted at ' + this.location(), project.q, 100, 0, false);
-      Traits.apply(thing, result);
-      if (Stock.cellDevice(thing)) {
-        const cell = items.filter((o) => o.i === 'cell')[z];
-        if (cell) this.fitCell(thing, cell);
+    let note = [];
+    for (const [i, items] of batch.runs.entries()) {
+      const project = batch.projects[i];
+      const result = Traits.preview(r, items);
+      if (count === 1) {
+        const outcome = Traits.describe(result);
+        note = outcome.length ? outcome : result.traits.map(Traits.label);
       }
-      Meals.finish(thing, r);
-      if (thing.i === 'plank' || thing.i === 'handle') {
-        const source = items.find((o) => o.species);
-        if (source) Landmarks.timber(thing, source.species, source.finish);
+      for (let z = 0; z < project.n; z++) {
+        const thing = this.create(r.i, 'Crafted at ' + this.location(), project.q, 100, 0, false);
+        Traits.apply(thing, result);
+        if (Stock.cellDevice(thing)) {
+          const cell = items.filter((o) => o.i === 'cell')[z];
+          if (cell) this.fitCell(thing, cell);
+        }
+        Meals.finish(thing, r);
+        if (thing.i === 'plank' || thing.i === 'handle') {
+          const source = items.find((o) => o.species);
+          if (source) Landmarks.timber(thing, source.species, source.finish);
+        }
+        if (project.colour) {
+          thing.colour = project.colour;
+          thing.colourFrom = Stock.colourPiece(r, items).n;
+        }
+        thing.from = items.map(Traits.reference).join(', ');
+        this.give(thing);
+        ids.push(thing.n);
       }
-      if (project.colour) {
-        thing.colour = project.colour;
-        thing.colourFrom = Stock.colourPiece(r, items).n;
-      }
-      thing.from = items.map(Traits.reference).join(', ');
-      this.give(thing);
-      ids.push(thing.n);
     }
     this.s.lastCraft = { key: j, ids };
-    this.s.crafted += project.n;
-    const outcome = Traits.describe(result);
-    const note = outcome.length ? outcome : result.traits.map(Traits.label);
+    this.s.crafted += batch.n;
     this.log(
       'Made ' +
-        (Meals.recipe(r)?.[0] || d.name) +
-        (project.n > 1 ? ' ×' + project.n : '') +
+        (Meals.recipe(r)?.[0] || Stock.defs[r.i].name) +
+        (batch.n > 1 ? ' ×' + batch.n : '') +
         (note.length ? ' · ' + note.join(' · ') : '.'),
       'craft'
     );

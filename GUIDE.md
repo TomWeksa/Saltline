@@ -204,6 +204,10 @@ Open **C**, **B** or **L** to see the source of each ingredient. The game choose
 
 A supply chest, built cupboard or relocated cabinet shares its contents within four tiles. Inside a claimed building you also have access to storage in every room, including searched cabinets. At an unclaimed site only supplies you deliberately put in a searched cabinet count. In older saves, take those supplies out and put them back once, move the cabinet, or claim the building.
 
+When you have enough materials to repeat a recipe, use **−** and **+** to choose the number of batches. The **Craft** button shows the total output. Two batches of nails use two scraps and make six nails. The equipment links at the top show what’s ready and what’s missing. One fire must stay lit for the whole order. Select **Choose components** to check which pieces go into each batch.
+
+Each batch costs the usual time, materials, tool wear and power. Service notes improve only the first batch. One order can use up to 128 ingredients across up to 100 batches. The whole order plays one work scene. Structures are placed one at a time.
+
 Confirm **Craft** or pick a valid building site to begin. Mae works at the station, a nearby surface or the selected site. The work scene takes 2–10 seconds. **Skip**, **Esc**, **Space** or **Enter** returns immediately. The game has already spent the time, materials and power for the job. Reduced motion shows a two-second still pose and progress bar. Hand-made consumables such as field dressings and first aid kits skip the scene.
 
 ### Bring a workshop online

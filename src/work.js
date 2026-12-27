@@ -29,7 +29,8 @@ const Work = (() => {
     Coop.send(command, (ok, reply) => {
       if (mode !== screen) return;
       if (!ok) {
-        if (screen === 'craft' && command.task === 'craft') recipeList(false, selected, currentTab, true);
+        if (screen === 'craft' && command.task === 'craft')
+          recipeList(false, selected, currentTab, true, false, null, selected === command.key ? command.count : 1);
         return;
       }
       run(job, () => true, back, null, reply.busy);
@@ -60,7 +61,9 @@ const Work = (() => {
     // Match the animation to the actual batch, including the host's
     // choice in co-op and items set down when the inventory is full.
     if (job.craft) {
-      const id = S.lastCraft?.ids?.[0];
+      const ids = S.lastCraft?.ids || [];
+      if (ids.length > 1) job.name += ' × ' + ids.length;
+      const id = ids[0];
       let made = G.item(id);
       if (!made && id) {
         for (const p of [S.p, ...Coast.neighbours(S.p)]) {
@@ -204,14 +207,14 @@ const Work = (() => {
     if (id === 'garden') return 'dig';
     return 'hammer';
   }
-  function craft(n, serials = null) {
+  function craft(n, serials = null, count = 1) {
     const recipe = plans[n];
     if (!recipe) return;
     const { i, at } = recipe;
     const free = at === 'Hand' && (defs[i].use || ['Aid', 'Food'].includes(defs[i].cat));
     let job = null;
     if (!free) {
-      const station = G.stationTile(at, recipe.time);
+      const station = G.stationTile(at, recipe.time, count);
       // A hand project can use a work surface without making it a requirement.
       const surface =
         station == null
@@ -228,11 +231,10 @@ const Work = (() => {
           : G.lotAt(p)?.flue === p && at === 'Fire'
             ? 'Flue stove'
             : Paint.here(G, p);
-      const count = G.project(recipe, null).n;
       job = {
         p,
         site,
-        name: (Meals.recipe(recipe)?.[0] || defs[i].name) + (count > 1 ? ' × ' + count : ''),
+        name: Meals.recipe(recipe)?.[0] || defs[i].name,
         icon: i,
         kind: technique(i, at),
         vessel: Meals.needs(recipe) ? Meals.vessel(G)?.i : null,
@@ -242,12 +244,13 @@ const Work = (() => {
         field: station == null && surface == null,
       };
     }
+    // The whole order owns one animation, even when each run makes several items.
     const filter = currentTab;
     run(
       job,
-      () => G.craft(n, serials),
+      () => G.craft(n, serials, count),
       () => IngredientChoice.complete(n, filter),
-      { op: 'work', task: 'craft', key: n, parts: serials }
+      { op: 'work', task: 'craft', key: n, parts: serials, count }
     );
   }
   function build(k, p, lot, serials = null) {

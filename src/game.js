@@ -1159,8 +1159,8 @@ function storageNote() {
   );
 }
 function needs(req, stock = G.stock(), picked = null) {
-  const pool = stock.filter((o) => G.available(o, stock));
-  const selected = picked || G.materials(req, null, pool);
+  const pool = stock.filter((o) => req[o.i] && G.available(o, stock));
+  const selected = picked || G.materials(req, null, stock);
   const stores = G.stores();
   function sources(i) {
     const groups = new Map();
@@ -1281,13 +1281,164 @@ function alternatives(sel, options) {
   );
 }
 const stationCode = (at) => ({ Fire: 'fire', Bench: 'bench' })[at] || Almanac.stations[at];
+// A stepper changes only the detail pane. Rebuilding the whole recipe index
+// for every tap is expensive in a base with several full supply chests.
+let activeRecipe;
+function batchControls(r, stock) {
+  const amounts = Object.entries(plans[r.k].req).map(([i, n]) =>
+    floor(stock.filter((o) => o.i === i && G.available(o, stock)).length / n)
+  );
+  const limit = min(G.batchLimit(r.k), ...amounts);
+  if (limit < 2 && r.count === 1) return '';
+  return (
+    '<div class="craft-quantity" role="group" aria-label="Batches">' +
+    btn('batch:minus', '−', '', r.count === 1, 'Make one fewer batch') +
+    '<output aria-label="Batches" aria-live="polite">' + r.count + '</output>' +
+    btn('batch:plus', '+', '', r.count >= limit, 'Make one more batch') +
+    '</div>'
+  );
+}
+
+function recipeEquipment(r, preview, vessel) {
+  const station = stationCode(r.at);
+  if (!station) return '';
+  const { tile, cost, items, tools } = preview;
+  const [name, icon] = structures[station];
+  const present = G.station(r.at);
+  let ready = present;
+  let label = name;
+  if (r.at === 'Fire') {
+    ready = tile != null;
+    const fuel = !ready ? G.fireMinutes(S.p, 3)
+      : tile === G.lotAt()?.flue ? G.baseAt().heatUntil - S.t : G.fireRemaining(tile);
+    label = !fuel ? 'a lit fire' : (ready ? 'Fire' : 'fuel') + ' · ' + fuel + ' min left';
+  } else if (r.at === 'Bench' && tile == null) {
+    ready = present && (!items || tools.length === r.count);
+    label = ready ? 'Tool roll' : 'bench or tool roll';
+  }
+  const requirement = (action, icon, label, ready) =>
+    btn(action, picture(icon) + (ready ? '✓ ' : 'Need ') + label, 'tool-link ' + (ready ? 'good' : 'warn'));
+  let links = requirement('facility:' + station, icon, label, ready);
+  if (Meals.needs(r))
+    links += requirement(
+      'recipe:' + projectId('pot'), vessel?.i || 'pot', vessel ? defs[vessel.i].name : 'pot or pan', !!vessel
+    );
+  if (cost) {
+    const live = tile != null && G.gridLive(tile);
+    const supply = live ? 'Direct power' : cost + ' power';
+    links += '<span class="' + (tile == null ? 'warn">Need ' : 'good">✓ ') + supply + '</span>';
+  }
+  return '<div class="prerequisites" role="group" aria-label="Required equipment">' + links + '</div>';
+}
+
+function recipeDetail({ single, flavours }, stock, count) {
+  const build = !single.i;
+  const preview = build ? null : IngredientChoice.batchPreview(single.k, count, stock);
+  const first = preview?.projects[0];
+  const sel = build ? single : {
+    ...single, count, req: preview.req, time: preview.time, n: preview.n,
+    colour: first?.colour, ok: !preview.error,
+  };
+  const parts = build ? IngredientChoice.selected(sel, stock) : preview.items;
+  const sample = { i: sel.i, q: first?.q ?? 100, d: 100, w: 0 };
+  if (first) Traits.apply(sample, Traits.preview(single, preview.runs[0]));
+  const grades = preview?.projects.map((p) => p.q) || [];
+  const grade = grades.some((q) => q !== sample.q) ? min(...grades) + '–' + max(...grades) : sample.q;
+  let weight = build ? 0 : mass(sample) * sel.n;
+  if (first && (sel.i === 'plank' || sel.i === 'handle')) {
+    weight = preview.runs.reduce((sum, items, i) => {
+      const species = items.find((o) => o.species)?.species;
+      return sum + mass({ ...sample, species }) * preview.projects[i].n;
+    }, 0);
+  }
+  const stats = build ? '' : strength(sample);
+  const serving = Meals.recipe(sel);
+  const desc = serving ? Meals.describe(serving[1], S.meal) : '';
+  const vessel = Meals.needs(sel) && Meals.vessel(G, stock);
+  const quantity = build ? '' : batchControls(sel, stock);
+  const method = build ? 'On site' : sel.at === 'Hand' ? 'By hand' : '';
+  const meta = [method, sel.time + ' min', !build && sel.n > count && sel.n / count + ' per batch'].filter(Boolean);
+  return (
+    '<div class="itemtop recipe-top">' +
+    picture(sel.colour ? sel : sel.icon) +
+    '<div class="recipe-name">' +
+    tag(meta.join(' · ')) +
+    (count === 1 ? colourTag(sel) : '') +
+    '<h3>' + (serving?.[0] || sel.name) + '</h3>' +
+    '</div>' +
+    '<div class="recipe-actions">' +
+    quantity +
+    mainBtn(
+      build ? 'place:' + sel.k : 'makeitem:' + sel.k,
+      build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
+      !sel.ok
+    ) +
+    '</div></div>' +
+    recipeEquipment(sel, preview, vessel) +
+    '<div class="scroll">' +
+    (build ? '' : IngredientChoice.result(sel.k)) +
+    alternatives(single, flavours) +
+    IngredientChoice.requirements(sel, stock) +
+    (build ? '<div class="layout-links">' + layoutHeading() + baseLink() + '</div>' : '') +
+    (preview?.error ? '<p class="warn">' + escapedText(preview.error) + '</p>' : '') +
+    (desc ? '<p class="daily-benefit">' + escapedText(desc) + '</p>' : '') +
+    (S.benchNotes && sel.at === 'Bench' ? text('Service notes · +15 grade on the first batch.') : '') +
+    (preview?.cost
+      ? '<div class="power-links">' +
+        btn('facility:solar', picture('panel') + 'Solar', 'tool-link') +
+        btn('facility:windmill', picture('rotor') + 'Wind', 'tool-link') +
+        btn('facility:battery', picture('cell') + 'Battery bank', 'tool-link') +
+        '</div>'
+      : '') +
+    IngredientChoice.panel(sel, stock, preview) +
+    text(
+      sel.i === 'tea'
+        ? 'A warming brew for the journey.'
+        : sel.i === 'stew'
+          ? 'Simmer the ingredients together for a filling hot meal.'
+          : sel.i === 'smoked'
+            ? 'Slow smoking preserves the catch for a long trip.'
+            : sel.desc
+    ) +
+    (!build
+      ? '<div class="numbers">' +
+        line(parts ? 'Grade' : 'Base grade', grade) +
+        line(sel.n > 1 ? 'Total weight' : 'Weight', weight + ' g') +
+        (count > 1 && stats ? '<div class="batch-stats">' + tag('First batch') + '</div>' : '') +
+        stats +
+        '</div>'
+      : '') +
+    section('Material sources', needs(sel.req, stock, parts)) +
+    storageNote() +
+    '</div>'
+  );
+}
+
+function stepBatch(direction) {
+  if (mode !== 'craft' || !activeRecipe?.single.i || activeRecipe.single.k !== selected) return;
+  const pane = $('.recipes .right');
+  const control = pane.querySelector('[data-a="batch:' + direction + '"]');
+  if (!control || control.disabled) return;
+  const focus = control === document.activeElement;
+  const top = pane.querySelector('.scroll').scrollTop;
+  const count = IngredientChoice.quantity(selected) + (direction === 'plus' ? 1 : -1);
+  pane.innerHTML = recipeDetail(activeRecipe, G.stock(), count);
+  pane.querySelector('.scroll').scrollTop = top;
+  if (focus) {
+    const next = pane.querySelector('[data-a="batch:' + direction + '"]:enabled') ||
+      pane.querySelector('.craft-quantity button:enabled');
+    next?.focus({ preventScroll: true });
+  }
+}
+
 function recipeList(
   build = false,
   j = null,
   filter = 'All',
   retain = false,
   typing = false,
-  previousQuery = null
+  previousQuery = null,
+  count = 1
 ) {
   if (mode !== 'craft') craftPages.length = 0;
   if (build && !retain) filter = 'Structures';
@@ -1367,8 +1518,6 @@ function recipeList(
     );
   const sel = list.find((r) => r.k === j || 'product:' + r.i === j) || list.find((r) => r.ok) || list[0];
   selected = sel?.k;
-  build = !!sel && !sel.i;
-  const near = G.near('bench') ? 'Bench nearby' : G.tool('toolkit') ? 'Tool roll' : 'No bench';
   let body = list
     .map((a) =>
       btn(
@@ -1384,100 +1533,10 @@ function recipeList(
       )
     )
     .join('');
-  let detail = '';
-  if (sel) {
-    const sample = { i: sel.i, q: 100, d: 100, w: 0 };
-    const parts = IngredientChoice.selected(sel, stock);
-    if (parts && !build) {
-      sample.q = sel.q;
-      Traits.apply(sample, Traits.preview(sel, parts));
-    }
-    const flavours = groups.get('item:' + sel.i) || [];
-    const variants = alternatives(sel, flavours);
-    const station = stationCode(sel.at);
-    const powerTile = Almanac.watts[sel.at] ? G.stationTile(sel.at) : null;
-    const prereq =
-      (station && structures[station]
-        ? btn(
-            'facility:' + station,
-            picture(structures[station][1]) + structures[station][0] + (G.station(sel.at) ? ' ✓' : ''),
-            'tool-link'
-          )
-        : '') +
-      (Almanac.watts[sel.at]
-        ? btn('facility:solar', picture('panel') + 'Solar', 'tool-link') +
-          btn('facility:windmill', picture('rotor') + 'Wind', 'tool-link') +
-          btn('facility:battery', picture('cell') + 'Battery bank', 'tool-link')
-        : '') +
-      (Meals.needs(sel)
-        ? btn(
-            'recipe:' + projectId('pot'),
-            picture(vessel?.i || 'pot') + (vessel ? defs[vessel.i].name + ' ✓' : 'Pot or pan'),
-            'tool-link' + (vessel ? '' : ' warn')
-          )
-        : '');
-    const serving = Meals.recipe(sel);
-    const desc = serving ? Meals.describe(serving[1], S.meal) : '';
-    detail =
-      '<div class="itemtop recipe-top">' +
-      picture(sel.colour ? sel : sel.icon) +
-      '<div>' +
-      tag(sel.at + ' · ' + sel.time + ' min') +
-      colourTag(sel) +
-      '<h3>' +
-      (serving?.[0] || sel.name) +
-      '</h3></div>' +
-      mainBtn(
-        build ? 'place:' + sel.k : 'makeitem:' + sel.k,
-        build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
-        !sel.ok
-      ) +
-      '</div>' +
-      (prereq ? '<div class="prerequisites">' + prereq + '</div>' : '') +
-      variants +
-      IngredientChoice.requirements(sel, stock) +
-      '<div class="scroll">' +
-      (build
-        ? '<div class="layout-links">' + layoutHeading() + baseLink() + '</div>'
-        : IngredientChoice.result(sel.k)) +
-      (desc ? '<p class="daily-benefit">' + escapedText(desc) + '</p>' : '') +
-      (Meals.needs(sel) && !vessel
-        ? text('Bring a usable frying pan or stoneware pot. The cookware stays with you.')
-        : '') +
-      (S.benchNotes && sel.at === 'Bench' ? text('Service notes · +15 grade on this project.') : '') +
-      (!G.station(sel.at)
-        ? '<p class="warn">Stand within three squares of a ' + sel.at.toLowerCase() + '.</p>'
-        : sel.at === 'Fire' && fire < sel.time
-          ? '<p class="warn">Add fuel to keep the fire lit for the whole recipe.</p>'
-          : '') +
-      (Almanac.watts[sel.at]
-        ? line('Power', powerTile != null && G.gridLive(powerTile) ? 'Direct' : Almanac.watts[sel.at] + ' stored units') +
-          (powerTile == null ? text('Use an active solar array, wind turbine or charged banks in this building.') : '')
-        : '') +
-      IngredientChoice.panel(sel, stock) +
-      text(
-        sel.i === 'tea'
-          ? 'A warming brew for the journey.'
-          : sel.i === 'stew'
-            ? 'Simmer the ingredients together for a filling hot meal.'
-            : sel.i === 'smoked'
-              ? 'Slow smoking preserves the catch for a long trip.'
-              : sel.desc
-      ) +
-      (!build
-        ? '<div class="numbers">' +
-          line(parts ? 'Grade' : 'Base grade', sample.q) +
-          line(sel.n > 1 ? 'Batch weight' : 'Weight', mass(sample) * sel.n + ' g') +
-          strength(sample) +
-          '</div>'
-        : '') +
-      section('Material sources', needs(sel.req, stock, parts)) +
-      storageNote() +
-      '</div>';
-  } else
-    detail = text(
-      'Try another category. Find materials and stand near a work bench or fire for more options.'
-    );
+  activeRecipe = sel && { single: sel, flavours: groups.get('item:' + sel.i) || [] };
+  const detail = sel
+    ? recipeDetail(activeRecipe, stock, sel.k === j ? count : 1)
+    : text('Try another category. Find materials and stand near a work bench or fire for more options.');
   if (typing) {
     // Leave the text field mounted so phone keyboards and the caret stay put.
     $('.left').innerHTML = body || text('No matching recipes.');
@@ -1489,7 +1548,7 @@ function recipeList(
   if (!filters.includes(filter)) filters.splice(2, 0, filter);
   show(
     'craft',
-    heading('Craft', near + ' · ' + (G.hasFire() ? 'Fire nearby' : 'No fire'), 'toolkit') +
+    heading('Craft', 'Recipes & structures', 'toolkit') +
       tabList(
         filters.map((k) => [k, k]),
         'crafttab',
@@ -2070,7 +2129,10 @@ function respond(a) {
     n = Number(v),
     o = G?.item(n);
   if (mode === 'craft' && ['recipe', 'facility'].includes(k) && selected != null) {
-    craftPages.push({ selected, filter: currentTab, query: $('#recipeQuery')?.value || '' });
+    craftPages.push({
+      selected, filter: currentTab, count: IngredientChoice.quantity(selected),
+      query: $('#recipeQuery')?.value || '',
+    });
     if (craftPages.length > 16) craftPages.shift();
   }
   if (k === 'browserHost') return v === 'manage' ? PeerWorld.manage() : PeerWorld.open('', v);
@@ -2397,11 +2459,14 @@ function respond(a) {
       play();
       if (!cam.buildTiles.length) note(G.placementHint(v), 'warn');
       break;
+    case 'batch':
+      stepBatch(v);
+      break;
     case 'makeitem':
       {
         const chosen = IngredientChoice.serials(n);
         if (!chosen) return note('Check the materials for this recipe.', 'warn');
-        Work.craft(n, chosen);
+        Work.craft(n, chosen, IngredientChoice.quantity(n));
       }
       break;
     case 'salvage':
@@ -2509,7 +2574,7 @@ function respond(a) {
       break;
     case 'craftBack': {
       const page = craftPages.pop();
-      if (page) recipeList(false, page.selected, page.filter, false, false, page.query);
+      if (page) recipeList(false, page.selected, page.filter, false, false, page.query, page.count);
       break;
     }
     case 'facility':
