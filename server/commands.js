@@ -72,8 +72,8 @@ function execute(g, c, context) {
     case 'work':
       return work(g, c);
     case 'home': {
-      const bed = g.near('bed', 1);
-      if (!bed) return g.fail('Stand next to a bunk.');
+      const bed = g.restBed(c.bed);
+      if (!bed || (c.bed != null && bed[0] !== c.bed)) return g.fail('Stand next to a bunk.');
       if (!g.canAlter(s.p) || !g.canAlter(bed[0])) return g.fail('This building is occupied.');
       s.home = s.p;
       s.homeBunk = bed[0];

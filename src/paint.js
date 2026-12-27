@@ -1719,6 +1719,19 @@ const Paint = (() => {
       this.stride = stride;
       this.width = Math.ceil(w / stride) * stride;
       this.height = Math.ceil(h / stride) * stride;
+      // Keep one backing store through a bedtime camera move. The world
+      // projection changes continuously, including on high zoom settings.
+      if (this.night) {
+        const density = Math.min(1, 1280 / Math.max(1, a.width, a.height));
+        this.el.width = Math.max(1, Math.round(a.width * density));
+        this.el.height = Math.max(1, Math.round(a.height * density));
+        this.night.wide = this.width;
+        this.night.close = Math.max(1, Math.min(this.width, Math.max(62, 72 * this.el.width / this.el.height)));
+        this.ctx.imageSmoothingEnabled = false;
+        this.scene = null;
+        this.night.frame = -1;
+        return;
+      }
       this.el.width = this.width / stride;
       this.el.height = this.height / stride;
       this.ctx.setTransform(1 / stride, 0, 0, 1 / stride, 0, 0);
@@ -1728,8 +1741,40 @@ const Paint = (() => {
       this.east = sunGradient(this.ctx, this.width, this.height, true);
       this.west = sunGradient(this.ctx, this.width, this.height, false);
     }
-    // Blend the last rendered sky towards the new one, even after an hour
-    // spent crafting or a full night's sleep. Never advance the game clock.
+    // The focus follows the bunk itself, even when it is behind Mae or
+    // diagonally beside her. Move in log space for a steady apparent speed.
+    frameBed(n) {
+      const { wide, close, focus, view } = n;
+      const w = wide * Math.pow(close / wide, focus);
+      const h = w * this.el.height / this.el.width;
+      let stride = 1;
+      while (w * h > 1250000 * stride * stride || Math.max(w, h) > 2048 * stride) stride *= 2;
+      if (stride !== this.stride) {
+        this.stride = stride;
+        this.fields.clear();
+        this.scene = null;
+      }
+      const cx = x(view.from) + (x(view.p) - x(view.from)) * focus;
+      const cy = y(view.from) + (y(view.p) - y(view.from)) * focus;
+      const left = (cx + 0.5) * tile - w / 2;
+      const top = (cy + 0.5) * tile - h * (0.53 - 0.05 * focus);
+      // Align the scene on whole world pixels but keep the pan subpixel
+      // smooth. One pixel of overscan on each side covers fractional edges.
+      n.left = left;
+      n.top = top;
+      this.left = Math.floor(left) - 1;
+      this.top = Math.floor(top) - 1;
+      const scale = this.el.width / w;
+      this.ctx.setTransform(scale, 0, 0, scale, (this.left - left) * scale, (this.top - top) * scale);
+      if (this.width !== w + 2 || this.height !== h + 2) {
+        this.width = w + 2;
+        this.height = h + 2;
+        this.vignette = null;
+        this.east = sunGradient(this.ctx, this.width, this.height, true);
+        this.west = sunGradient(this.ctx, this.width, this.height, false);
+      }
+    }
+    // Blend the last rendered sky towards the new one as game time passes.
     sunlight(t, season, weather, reduced) {
       const minute = this.g.s.t;
       if (this.skyMinute !== minute || this.skyWeather !== weather) {
@@ -1963,6 +2008,9 @@ const Paint = (() => {
       powerLinks(c, grid, p, U, V);
     }
     draw(t, hints, route = [], reduced = false) {
+      const night = this.night;
+      if (night) this.frameBed(night);
+      const dusk = night && !night.waking ? night.view : null;
       const c = this.ctx,
         w = this.width,
         h = this.height,
@@ -1970,7 +2018,8 @@ const Paint = (() => {
         s = g.s,
         p = s.p,
         hero = this.hero;
-      const climate = g.climate();
+      const climate = dusk?.climate || g.climate();
+      const minute = dusk?.minute ?? s.t;
       const { weather, phase: season, temp } = climate;
       if (this.roofRevision !== g.world.roofRevision || this.season !== season) {
         this.roofRevision = g.world.roofRevision;
@@ -1983,15 +2032,21 @@ const Paint = (() => {
       const cx = job ? x(job.p) * tile + 16 - job.side * 13 : hero.u * tile + 16,
         cy = job ? y(job.p) * tile + 16 : hero.v * tile + 16;
       const stride = this.stride;
-      const L = (this.left = Math.round((cx - w / 2) / stride) * stride),
-        T = (this.top = Math.round((cy - h * (job ? 0.49 : 0.53)) / stride) * stride);
+      if (!night) {
+        this.left = Math.round((cx - w / 2) / stride) * stride;
+        this.top = Math.round((cy - h * (job ? 0.49 : 0.53)) / stride) * stride;
+      }
+      const L = this.left, T = this.top;
       const u0 = Math.floor(L / 32) - 2,
         v0 = Math.floor(T / 32) - 2,
         u1 = u0 + Math.ceil(w / 32) + 5,
         v1 = v0 + Math.ceil(h / 32) + 7;
       const U = (q) => x(q) * 32 - L + 16,
         V = (q) => y(q) * 32 - T + 16;
-      const { dark, east, west } = this.sunlight(t, season, weather, reduced),
+      const { dark, east, west } = dusk
+        ? daylight((minute % 1440) / 60, season, weather)
+        : this.sunlight(t, season, weather, reduced || !!night),
+        focusTile = dusk?.p ?? p,
         gold = east + west,
         sheltered = !job && !hero.moving && !s.haul && soundTent(g.get(p)),
         sight = g.sight(),
@@ -2147,12 +2202,13 @@ const Paint = (() => {
         const i = x(q),
           j = y(q);
         if (i < u0 || i > u1 || j < v0 || j > v1) continue;
-        const f = g.get(q),
+        const occupied = dusk?.p === q && (dusk.tent || night.t >= 0.69);
+        const f = occupied ? dusk.bedding : dusk?.lights.get(q) || g.get(q),
           k = g.groundAt(q),
           u = U(q),
           v = V(q),
           a = hash(q),
-          fade = q !== p && i === x(p) && j > y(p) && j <= y(p) + 2;
+          fade = i === x(focusTile) && j > y(focusTile) && j <= y(focusTile) + 2;
         if (fade) c.globalAlpha = 0.46;
         const trim = g.world.trim[q];
         if (trim && !f && !yardMarks.has(trim)) {
@@ -2177,7 +2233,7 @@ const Paint = (() => {
         }
         if (room?.shutters && lot.gates.includes(q)) gate(c, lot, q, u, v, range(p, q) <= 1);
         if (room?.stove && lot.flue === q) {
-          const lit = room.heatUntil > s.t;
+          const lit = room.heatUntil > minute;
           roomStove(c, u, v, lit, time);
           if (lit) lights.push([u, v - 6, true]);
         }
@@ -2213,14 +2269,14 @@ const Paint = (() => {
             dispatchBox(c, u, v);
           } else if (['pile', 'bag', 'corpse'].includes(f.k)) {
             Icons.draw(c, f.k === 'bag' ? 'pack' : f.k === 'corpse' ? 'bone' : f.items[0], u - 16, v - 20);
-          } else fixture(c, f, u, v, a, time, s.t, q === p && sheltered ? g.appearance() : null, !reduced);
-          const lit = f.action === 'fire' && f.fireUntil > s.t;
+          } else fixture(c, f, u, v, a, time, minute, !dusk && q === p && sheltered ? g.appearance() : null, !reduced);
+          const lit = f.action === 'fire' && f.fireUntil > minute;
           if (lit && f.k === 'fire' && !reduced && stride === 1 && live(q - W))
             embers(c, u, v - 13, a, time, g.world.roofs[q] == null ? climate.wind : 0);
           if (lit || f.k === 'lamp' || (f.k === 'heater' && f.active) || f.k === 'trader')
             lights.push([u, v - (f.k === 'lamp' ? 41 : 9), lit]);
-          if (f.up) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
-          if (interactive(f) && (!f.decor || hints || q === inspected)) {
+          if (f.up && !night) badge(c, u - 9, v - 12, '#80ddb3', 3, 'dot');
+          if (!night && interactive(f) && (!f.decor || hints || q === inspected)) {
             const done = f.action === 'trade' && s.standing[f.s >> 2] > 0;
             let col = done
               ? '#9edf77'
@@ -2257,7 +2313,7 @@ const Paint = (() => {
         }
         if (fade) c.globalAlpha = 1;
         if (room || f?.quilt || HomeLife.capacity(f) || (!f && g.wetTracks.length && range(p, q) < 11))
-          HomeLife.draw(c, g, q, u, v, time, lights, true);
+          HomeLife.draw(c, g, q, u, v, time, lights, true, minute, f);
         if (room?.aerial || Restoration.occupies(g, q)) Restoration.draw(c, g, q, u, v, time);
         if (g.harbourPositions.has(q)) HistoryBook.draw(c, g, q, u, v, time, lights);
         if (actors[q]) {
@@ -2320,6 +2376,8 @@ const Paint = (() => {
           c.fillText(label, X, Y - 35, 106);
           c.restore();
         }
+        if (q === dusk?.p) Bedtime.occupant(c, night, u, v, f.variant ?? a, occupied);
+        if (dusk) continue;
         if (q === p && sheltered) {
           if (g.burningTorch()) lights.push([u - 4, v, true]);
           if (s.stealth) rect(c, '#a1ddd1', u - 4, v - 19, 8, 2);
@@ -2429,7 +2487,7 @@ const Paint = (() => {
       for (const [key, room] of Object.entries(s.bases)) {
         const lot = g.world.lots[key];
         if (
-          room.heatUntil > s.t &&
+          room.heatUntil > minute &&
           live(lot.flue) &&
           lot.X <= u1 &&
           lot.Y <= v1 &&
@@ -2467,7 +2525,8 @@ const Paint = (() => {
         seaFog(c, w, h, time, dark);
         c.restore();
       } else if (rainy || snow) {
-        precipitation(c, weather, time, reduced, g.world, sight.mask, L, T, stride);
+        precipitation(c, weather, time, reduced, g.world, sight.mask, night?.left ?? L,
+          night?.top ?? T, night ? (w - 2) / this.el.width : stride);
       }
       if (!this.vignette) {
         const shadow = c.createRadialGradient(
@@ -2484,6 +2543,10 @@ const Paint = (() => {
       }
       c.fillStyle = this.vignette;
       c.fillRect(0, 0, w, h);
+      if (night) {
+        Bedtime.shade(c, night, w, h, U(focusTile), V(focusTile), lights);
+        return;
+      }
       if (job) {
         Work.paint(c, job, U(job.p), V(job.p), time, fixture);
         return;

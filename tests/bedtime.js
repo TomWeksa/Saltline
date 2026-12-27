@@ -170,3 +170,31 @@ test('Co-op uses actual sleep start, separate tea effects and one grant per play
   assert(rejoin.patch.wellRested && rejoin.patch.meal === 'energy');
   assert.equal(rejoin.patch.journal.filter((entry) => entry.text.startsWith('Well rested')).length, 1);
 });
+
+test('A clicked bunk sets the bedding and preview when two bunks are in reach', () => {
+  const g = room(evening);
+  const first = g.near('bed', 1)[0];
+  const picked = g.s.p + 1;
+  assert.notEqual(picked, first);
+  g.change(picked, { k: 'bed', action: 'bed', quilt: true, up: true });
+  g.restTarget = picked;
+  assert.equal(g.restBed()[0], picked);
+  assert.equal(g.restBed(first)[0], first);
+  assert.notEqual(g.restBed(picked + Coast.W * 3)[0], picked + Coast.W * 3);
+  checkForecast(g, null);
+});
+
+test('A crew rest cannot use a distant bunk or silently switch bunks during a vote', () => {
+  const { session, a, b } = crew();
+  const picked = a.g.s.p + Coast.W;
+  assert(!a.send({ op: 'sleep', hours: 8, bed: picked + Coast.W * 3 }).ok);
+  assert(!session.vote);
+  a.g.change(a.g.s.p - 1, { k: 'bed', action: 'bed' });
+  assert(a.send({ op: 'sleep', hours: 8, bed: picked }).ok);
+  assert.equal(a.g.restBed()[0], picked);
+  b.g.change(picked, null);
+  assert.equal(a.g.restMode(), 'sleep');
+  session.pulse();
+  assert(!session.vote);
+  assert.equal(a.g.restTarget, null);
+});

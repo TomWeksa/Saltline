@@ -522,7 +522,7 @@ function burnTime(minutes) {
   return [h ? h + 'h' : '', m ? m + 'm' : ''].filter(Boolean).join(' ') || 'under 1m';
 }
 function sleepHeat() {
-  const bed = G.restMode() === 'sleep' && G.near('bed', 1);
+  const bed = G.restMode() === 'sleep' && G.restBed();
   return G.fireMinutes(bed ? bed[0] : S.p);
 }
 // List only ongoing harm, independently of the rounded health number.

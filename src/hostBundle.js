@@ -648,8 +648,8 @@ function execute(g, c, context) {
     case 'work':
       return work(g, c);
     case 'home': {
-      const bed = g.near('bed', 1);
-      if (!bed) return g.fail('Stand next to a bunk.');
+      const bed = g.restBed(c.bed);
+      if (!bed || (c.bed != null && bed[0] !== c.bed)) return g.fail('Stand next to a bunk.');
       if (!g.canAlter(s.p) || !g.canAlter(bed[0])) return g.fail('This building is occupied.');
       s.home = s.p;
       s.homeBunk = bed[0];
@@ -1052,6 +1052,8 @@ class Session {
     if (!this.vote) return;
     this.vote = null;
     for (const c of this.clients.values()) {
+      const survivor = this.world.active.get(c.id);
+      if (survivor) survivor.restTarget = null;
       c.rest = null;
       c.tea = null;
       c.night = null;
@@ -1072,6 +1074,8 @@ class Session {
       if (![15, 60, 240, 480].includes(total)) return false;
     }
     const activity = total === 15 ? 'work' : g.restMode();
+    if (c.bed != null && (activity !== 'sleep' || g.restBed(c.bed)?.[0] !== c.bed))
+      return g.fail('Choose a bunk within reach.');
     if (total > 60 && activity === 'sit') return g.fail('Stand beside a bunk or pitch a tent.');
     if (c.tea != null) {
       if (total !== 480 || !Number.isSafeInteger(c.tea) || !g.bedTeas().some((o) => o.n === c.tea))
@@ -1082,6 +1086,7 @@ class Session {
     this.vote ??= {
       id: uid(), by: who.name, left: total, total, until: this.now() + 120000, fast: false, takenTeas: [],
     };
+    g.restTarget = activity === 'sleep' ? g.restBed(c.bed)?.[0] : null;
     who.rest = activity;
     who.tea = c.tea ?? null;
     // Hide the chosen copy in the next player's shared-storage picker.
@@ -1101,7 +1106,9 @@ class Session {
       this.vote &&
       clients.some(
         (c) =>
-          c.rest && this.world.run(c.id, (g) => g.threat || (c.rest !== 'work' && g.restMode() !== c.rest))
+          c.rest && this.world.run(c.id, (g) => g.threat ||
+            (c.rest !== 'work' && g.restMode() !== c.rest) ||
+            (c.rest === 'sleep' && g.restBed()?.[0] !== g.restTarget))
       )
     )
       this.endRest('Rest interrupted. Check the surroundings.');

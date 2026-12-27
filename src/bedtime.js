@@ -77,47 +77,54 @@ const Bedtime = (() => {
     const activity = G.restMode();
     if (activity === 'sit') return null;
     const tent = activity === 'bivvy';
-    const p = tent ? S.p : G.near('bed', 1)[0];
-    const base = G.baseAt(p);
-    const air = HomeLife.air(G, p);
-    const lamp = air?.light || G.nearby(tent ? 1 : 4, p).some(([q, f]) =>
-      G.lotAt(q) === G.lotAt(p) && (f.k === 'lamp' ||
-        f.items?.some((o) => o.displaySlot && o.i === 'handlamp' && o.d && o.lanternUntil > S.t))
-    );
+    const p = tent ? S.p : G.restBed()[0];
     const cup = serial != null && G.bedTeas(true).find((o) => o.n === serial);
+    const lights = new Map();
+    // Operating a device during sleep can consume its last fuel or switch
+    // it off. Preserve just the local emitters, never a second game world.
+    for (const [q, f] of G.nearby(5, p)) {
+      const lantern = f.items?.some((o) => o.displaySlot && o.i === 'handlamp' && o.lanternUntil > S.t);
+      if (lantern || f.active || f.fireUntil > S.t)
+        lights.set(q, { ...f, items: lantern ? f.items.map((o) => ({ ...o })) : f.items });
+    }
+    const bed = lights.get(p) || G.get(p);
+    // The animated cover takes the place of the folded display sprite.
+    const bedding = { ...bed, quilt: false, items: bed.items?.filter((o) => o.i !== 'blanket') };
     return {
-      hours, tent, lamp, tea: cup ? name(cup) : '',
-      blanket: G.get(p)?.items?.some((o) => o.i === 'blanket' && o.displaySlot),
-      fire: G.fireMinutes(p, 2, S.t, false) > 0,
-      stove: base?.heatUntil > S.t,
-      heater: G.heaterAt(p),
-      curtains: !!air?.curtain,
-      outside: !G.lotAt(p),
-      night: G.night, weather: G.weather,
-      cloth: Stock.shade(G.equipped('body'))?.tones,
+      bedding,
+      p, from: S.p, hours, tent, tea: cup ? name(cup) : '',
+      blanket: bed.items?.find((o) => o.i === 'blanket' && o.displaySlot),
+      quilt: bed.quilt,
+      minute: S.t, climate: G.climate(), lights,
+      outfit: G.appearance(), cloth: Stock.shade(G.equipped('body'))?.tones,
     };
   }
   function start(view) {
     if (!view || scene) return;
+    // A vote can remain open while another survivor rearranges a room.
+    if (Coop.active) {
+      const p = G.campAt()?.roll.d ? S.p : G.restBed(view.p)?.[0];
+      if (view.from !== S.p || p !== view.p) return;
+    }
     stop();
     TileInspector.clear();
     mode = 'sleeping';
     document.body.dataset.mode = mode;
     ui.hidden = hud.hidden = true;
     panel.hidden = false;
-    panel.innerHTML = '<canvas width="240" height="136" aria-hidden="true"></canvas>' +
-      '<div class="night-caption"><div>' +
+    panel.innerHTML = '<div class="night-caption"><div>' +
       tag((view.tent ? 'Under canvas' : 'In the bunk') + ' · ' + view.hours + ' h') +
       '<strong>' + (view.tea ? escapedText(view.tea) : 'Turning in') + '</strong></div>' +
       btn('skipnight', 'Skip', 'small', false, 'Skip bedtime animation') + '</div>';
-    const c = panel.querySelector('canvas').getContext('2d');
-    scene = { view, c, start: performance.now() / 1000, frame: -1, reduced: opts.reduce };
+    scene = cam.night = { view, start: performance.now() / 1000, frame: -1, reduced: opts.reduce };
+    cam.resize();
     panel.querySelector('button').focus({ preventScroll: true });
     update(scene.start);
   }
   function cancel() {
     if (!scene) return;
-    scene = null;
+    scene = cam.night = null;
+    cam.resize();
     ui.hidden = false;
     panel.hidden = true;
     panel.replaceChildren();
@@ -132,329 +139,203 @@ const Bedtime = (() => {
       if (gains.some(Boolean)) note(gains.filter(Boolean).join(' · '), 'good');
     }
   }
+  function ease(t, a, b) {
+    const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
+    return k * k * (3 - 2 * k);
+  }
   function update(now) {
     if (!scene) return;
-    const { reduced, view, c } = scene;
-    const t = Math.max(0, now - scene.start);
-    if (t >= (reduced ? 1.25 : 4.7)) return end();
-    const next = reduced ? 0 : Math.floor(t * 24);
+    const { reduced, view } = scene;
+    const elapsed = Math.max(0, now - scene.start);
+    const delay = view.tea ? 1.05 : 0;
+    const dawn = 4.12 + delay;
+    if (elapsed >= (reduced ? 1.25 : dawn + 0.95)) return end();
+    const next = reduced ? 0 : Math.floor(elapsed * 48);
     if (scene.frame === next) return;
     scene.frame = next;
-    panel.style.opacity = reduced ? 1 : Math.min(1, 0.35 + 3 * t);
-    draw(c, view, reduced ? (view.tea ? 0.55 : 2.15) : t);
+    const t = scene.t = reduced ? (view.tea ? 1.54 : 2.04) : elapsed;
+    scene.focus = ease(t, 0, 1.12) * (1 - ease(t, dawn, dawn + 0.95));
+    scene.down = ease(t, 1.06 + delay, 1.99 + delay);
+    scene.dim = ease(t, dawn - 2.14, dawn - 1.22);
+    scene.black = ease(t, dawn - 0.62, dawn - 0.04) * (1 - ease(t, dawn + 0.06, dawn + 0.88));
+    scene.waking = t >= dawn;
+    cam.draw(now, false, [], reduced);
   }
 
-  // A 240 by 136 pixel cutaway. Integer spans keep the folds, silhouettes
-  // and reflected light sharp when the canvas is scaled to the window.
-  function draw(c, v, t) {
-    const ink = '#101821', shadow = '#19232c', timber = '#633f35', brass = '#db9251';
-    const { sin, cos, floor, round, PI } = Math;
-    const ease = (a, b) => {
-      const k = Math.max(0, Math.min(1, (t - a) / (b - a)));
-      return k * k * (3 - 2 * k);
-    };
+  // The fixture is already in the world draw list. Its frame, pillow,
+  // tent fly and lantern stay in place as Mae gets under the covers.
+  function occupant(c, n, u, v, seed, occupied) {
+    const { t, view, down } = n;
+    const { tent, tea, blanket, quilt } = view;
+    const { round, sin } = Math;
+    if (!occupied) {
+      const dx = Coast.x(view.from) - Coast.x(view.p);
+      const dy = Coast.y(view.from) - Coast.y(view.p);
+      const step = ease(t, 0.09, 0.69);
+      const facing = step > 0.84 ? 2 : dx ? (dx < 0 ? 1 : 3) : dy > 0 ? 0 : 2;
+      Actors.player(c, u + dx * 32 * (1 - step), v + dy * 32 * (1 - step) + 3 * step,
+        facing, t, step > 0 && step < 0.85, '', false, false, view.outfit);
+      return;
+    }
+    c.save();
+    c.translate(u, v);
+    if (tent) {
+      // Sit behind the rolled flaps. The storm lantern hangs outside.
+      c.beginPath();
+      c.moveTo(-4, -11);
+      c.lineTo(0, -11);
+      c.lineTo(6, 1);
+      c.lineTo(6, 9);
+      c.lineTo(-10, 9);
+      c.lineTo(-10, 1);
+      c.closePath();
+      c.clip();
+      c.translate(-2, 6.25);
+      c.scale(0.73, 0.73);
+    }
+    // At close range, four drawing pixels fit into one world pixel.
+    c.scale(0.25, 0.25);
     function box(x, y, w, h, colour) {
       c.fillStyle = colour;
-      c.fillRect(round(x), round(y), round(w), round(h));
+      c.fillRect(round(x), round(y), w, h);
     }
-    function line(x, y, a, b, colour, size = 1) {
-      const n = Math.max(1, Math.ceil(Math.max(Math.abs(x - a), Math.abs(y - b))));
-      for (let j = 0; j <= n; ++j) box(x + (a - x) * j / n, y + (b - y) * j / n, size, size, colour);
+    function line(x, y, a, b, width, colour) {
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(a - x), Math.abs(b - y))));
+      const d = width >> 1;
+      for (let i = 0; i <= steps; i++)
+        box(x - d + (a - x) * i / steps, y - d + (b - y) * i / steps, width, width, colour);
     }
-    function glow(x, y, radius, centre, edge = '#e4550c00') {
-      const g = c.createRadialGradient(x, y, 0, x, y, radius);
-      g.addColorStop(0, centre);
-      g.addColorStop(1, edge);
-      box(x - radius, y - radius, radius * 2, radius * 2, g);
+    const ink = '#121922', skin = '#eea066', cream = '#f9e8bd';
+    const cloth = view.cloth || ['#47252a', '#89332b', '#c95831', '#ef8839', '#ffc067'];
+    const sip = tea ? ease(t, 0.97, 1.45) * (1 - ease(t, 1.65, 1.92)) : 0;
+    const settle = ease(t, 0.67, 0.98);
+    const breath = round(sin(3.25 * t) * (1.6 - down * 0.6));
+    const headY = round((tent ? -62 : -89 + 9 * settle) * (1 - down) - 51 * down + 3 * sip) + breath;
+    const shoulders = headY + 19;
+    const hem = round(-10 - 19 * down + breath);
+    // The collar follows the neck as the shoulders settle into the pillow.
+    box(-23, shoulders - 3, 46, 4 - shoulders, ink);
+    box(-20, shoulders - 3, 40, 3 - shoulders, cloth[1]);
+    box(-16, shoulders, 32, 2 - shoulders, cloth[2]);
+    box(-1, shoulders, 3, 2 - shoulders, cloth[3]);
+    for (const s of [-1, 1]) {
+      line(s * 14, shoulders - 2, s * 3, shoulders + 7, 5, cloth[3]);
+      line(s * 14, shoulders - 4, s * 3, shoulders + 5, 2, cloth[4]);
     }
-    function disc(x, y, radius, colour) {
-      for (let j = -radius; j <= radius; ++j) {
-        const width = floor(Math.sqrt(radius * radius - j * j));
-        box(x - width, y + j, width * 2 + 1, 1, colour);
-      }
-    }
-    const tent = v.tent, field = v.outside || tent;
-    const wet = ['storm', 'rain', 'snow'].includes(v.weather);
-    const dark = v.night || wet;
-    const sky = c.createLinearGradient(0, 0, 0, 75);
-    sky.addColorStop(0, dark ? '#0c182e' : '#35577a');
-    sky.addColorStop(1, dark ? '#537284' : '#eca97e');
-    box(0, 0, 240, 136, sky);
-    if (!wet) {
-      for (let j = 0; j < 37; j++)
-        box((j * 37) % 237, j * j % 37 + 2, 1, 1, j % 3 ? '#b4d9df' : '#f5efc2');
-      glow(137, 29, 29, '#fff6c54a', '#efeab700');
-      disc(137, 29, 7, '#f4e7bb');
-      box(123, 32, 30, 1, '#88a7b9a6');
-    }
-    for (let j = 0; j < 240; j++) {
-      const h = round(47 + sin(j / 17) * 5 + cos(j / 10) * 2 + sin(j / 2));
-      box(j, h, 1, 32, '#263f54');
-    }
-    box(0, 51, 240, 38, '#284956');
-    for (let j = 0; j < 70; j++) {
-      const y = 51 + j * 7 % 29;
-      const x = (37 * j + 2 * sin(j + t * 1.8)) % 235;
-      box(x, y, 2 + j % 8, 1, Math.abs(x - 134) < 9 ? '#c2c5ad' : '#527888');
-    }
-    for (const x of [14, 39, 67, 87, 174, 189, 210, 228]) {
-      const height = 39 + (x % 7) * 5;
-      for (let j = 0; j < height; ++j) {
-        const n = floor(j / 4) - (7 - j % 8) * 0.4;
-        if (n > 0) box(x - n, 82 - height + j, n * 2, 1, '#122a32');
-      }
-    }
-    if (wet) {
-      const snow = v.weather === 'snow';
-      for (let j = 0; j < 145; ++j) {
-        const x = (j * 23 + (snow ? sin(t + j) * 3 : -t * 18) + 240) % 240;
-        const y = (j * 19 + t * (snow ? 12 : 65) * (1 + j % 3 / 4)) % 86;
-        if (snow) box(x, y, 1, 1, '#f5f2d9');
-        else line(x, y, x - 1, y + 4, '#b9d2d54f');
-      }
-    }
-
-    if (!field) {
-      // Stained pine wall, recessed sash, faded curtains and a book shelf.
-      for (let j = 0; j <= 90; j += 9) {
-        for (const [x, w] of j >= 18 && j < 63 ? [[0, 96], [164, 76]] : [[0, 240]]) {
-          box(x, j, w, 9, shadow);
-          box(x, j + 1, w, 8, j % 2 ? '#413537' : '#44383a');
-          box(x, j + 1, w, 1, '#60433b');
-          for (let d = x + 5; d < x + w - 13; d += 23) box(d, j + 3 + (d + j) % 4, 8, 1, '#312b32');
-        }
-      }
-      for (const x of [7, 87, 164, 226]) {
-        box(x, 0, 9, 91, '#261f28');
-        box(x + 2, 0, 2, 91, '#694b3c');
-      }
-      box(92, 12, 77, 6, ink);
-      box(96, 18, 68, 3, '#172735');
-      box(119, 18, 3, 45, shadow);
-      box(150, 18, 3, 45, shadow);
-      box(96, 41, 68, 2, shadow);
-      box(90, 62, 82, 6, '#281f29');
-      box(90, 62, 82, 2, '#b3734b');
-      if (v.curtains) for (let j = 0; j < 49; j++) {
-        const w = 10 + round(Math.abs(j - 32) / 4);
-        for (const x of [93, 168 - w]) {
-          box(x, 15 + j, w, 1, '#683a33');
-          box(x + 3, 15 + j, 3, 1, '#9a5843');
-          if (j === 32) box(x, 15 + j, w, 2, brass);
-        }
-      }
-      box(46, 34, 36, 4, '#1e2029');
-      box(46, 33, 36, 1, '#ae734d');
-      for (let j = 0; j < 5; ++j) {
-        const h = 8 + j * 7 % 6;
-        box(49 + j * 4, 33 - h, 3, h, ['#895345', '#537176', '#a27b55'][j % 3]);
-        box(49 + j * 4, 32 - h + 4, 3, 1, '#d39961');
-      }
-    }
-    box(0, 86, 240, 50, field ? '#142328' : '#241e27');
-    for (let j = 86; j < 134; j += 7) {
-      box(0, j, 240, 1, field ? '#263238' : '#5d3e34');
-      for (let k = 0; k < 8; ++k) box((j * 13 + k * 37) % 237, j + k % 5 + 1, 14, 1, '#101922');
-    }
-    if (tent) {
-      for (let j = 0; j < 104; ++j) {
-        const left = 124 - floor(j * 0.7), right = 119 + floor(j * 0.93);
-        box(0, j, left, 1, '#2b3937');
-        box(right, j, 240 - right, 1, '#37413a');
-        for (const edge of [left - 7, right]) {
-          box(edge, j, 7, 1, '#a35a33');
-          box(edge + 3, j, 2, 1, '#d18d47');
-        }
-      }
-      for (let j = 0; j < 4; j++) {
-        line(120, 0, -90 + j * 32, 99, '#4b5341', 3);
-        line(120, 0, 234 + j * 31, 96, '#202f32', 3);
-      }
-      line(119, 0, 38, 112, ink, 2);
-      line(119, 0, 221, 109, ink, 2);
-    }
-    const warm = v.fire || v.stove || v.heater || v.lamp;
-    if (warm) glow(v.lamp ? 38 : 177, 74, 135, '#ff872146');
-    glow(132, 33, 64, '#93b9d729', '#83c9fd00');
-
-    // Headboard, striped mattress and a plump pillow.
-    box(33, 108, 136, 6, '#0b121b');
-    if (!tent) {
-      for (const [x, h] of [[38, 50], [158, 35]]) {
-        box(x, 113 - h, 8, h, ink);
-        box(x + 1, 113 - h, 6, h - 2, timber);
-        box(x + 1, 113 - h, 2, h - 3, '#ad7047');
-        box(x - 1, 111 - h, 10, 2, brass);
-      }
-      box(46, 93, 113, 12, timber);
-      box(46, 94, 112, 2, '#b8784f');
-      box(46, 103, 112, 3, ink);
-    }
-    const drop = tent ? 9 : 0;
     c.save();
-    c.translate(0, drop);
-    box(42, 88, 117, 9, '#827163');
-    box(42, 86, 117, 6, '#c0b294');
-    for (let x = 45; x < 158; x += 6) box(x, 88, 1, 7, '#705551');
-    box(45, 75, 31, 12, '#b89d80');
-    box(48, 73, 26, 9, '#ead2a9');
-    box(51, 72, 13, 2, '#f4e0bc');
-    box(49, 82, 25, 2, '#d2b995');
-
-    // The hips stay under the covers as the torso pivots onto the pillow.
-    const sip = v.tea ? ease(0.05, 0.52) * (1 - ease(0.84, 1.2)) : 0;
-    const down = v.tea ? ease(1.48, 2.36) : ease(0.5, 1.7);
-    const angle = down * 1.29;
-    const headX = 88 - 31 * sin(angle), headY = 80 - 31 * cos(angle);
-    const cloth = v.cloth || ['#743829', '#9f442b', '#c06434', '#e7873c', '#efb654'];
-    const breath = sin(t * 3) * 0.7;
-    const sx = 88 - 16 * sin(angle), sy = 82 - 16 * cos(angle) + breath;
-    line(sx - 9, sy - 6, 81, 77, ink, 16);
-    line(sx - 8, sy - 5, 82, 78, cloth[1], 14);
-    line(sx - 6, sy - 6, 84, 78, cloth[2], 10);
-    disc(headX - 3, headY - 1, 11, '#291f26');
-    disc(headX + 1, headY, 9, '#bc6947');
-    disc(headX + 3, headY - 1, 8, '#efad76');
-    disc(headX - 5, headY - 6, 7, '#492a29');
-    disc(headX - 11, headY - 4, 5, '#36242c');
-    box(headX - 10, headY - 9, 8, 2, '#834838');
-    box(headX - 6, headY - 10, 15, 5, '#512f2c');
-    box(headX - 2, headY - 10, 9, 1, '#a0603c');
-    box(headX - 5, headY - 6, 5, 8, '#492a29');
-    box(headX + 9, headY, 3, 2, '#efad76');
-    box(headX + 5, headY - 2, down > 0.45 || sip > 0.85 ? 4 : 2, down > 0.45 || sip > 0.85 ? 1 : 3, ink);
-    box(headX + 6, headY + 4, 3, 1, '#9a4a38');
-    box(headX - 3, headY, 3, 3, '#e39861');
-    const set = ease(1.05, 1.7);
-    const mx = 107 - 6 * sip + 9 * set, my = 63 - 11 * sip + 31 * set;
-    const hx = v.tea && t < 1.73 ? mx - 5 : sx + 11, hy = v.tea && t < 1.73 ? my + 4 : sy + 4;
-    line(sx - 5, sy - 3, sx + 4, sy + 5, cloth[1], 7);
-    line(sx + 4, sy + 5, hx - 3, hy - 2, cloth[3], 6);
-    box(hx - 1, hy - 1, 5, 4, '#e8a471');
-    const tuck = 86 - 19 * down;
-    for (let j = 0; j < 29; j++) {
-      const x = round(tuck + Math.sin(j * 0.25) * 2);
-      const w = 156 - x;
-      const y = 74 + j + round(breath * (1 - j / 30));
-      const tone = v.blanket ? ['#b44c36', '#7a3431', '#512933'] : ['#467074', '#30505c', '#233946'];
-      box(x, y, w, 1, tone[j < 5 ? 0 : j < 18 ? 1 : 2]);
-      box(x, y, 5, 1, v.blanket ? '#d47c4b' : '#729388');
-      box(x + 6, y, 2, 1, v.blanket ? '#ecc38a' : '#9fb8a0');
-      if (j === 5 || j === 21) box(x + 8, y, w - 8, 1, '#161c274a');
-    }
-    if (v.blanket) {
-      box(87, 74, 22, 29, '#e7c895');
-      box(89, 74, 18, 29, '#1c4152');
-      const cream = '#fae7b1';
-      box(97, 82, 2, 14, cream);
-      box(94, 86, 8, 1, cream);
-      disc(98, 82, 2, cream);
-      box(98, 82, 1, 1, ink);
-      for (const s of [-1, 1]) {
-        line(97, 95, 97 + s * 6, 91, cream, 2);
-        box(97 + s * 6, 90, 2, 3, cream);
-      }
-    }
-    if (v.tea) {
-      // The mug lands on a low wooden box. Steam curls up through the glow.
-      box(108, 102, 24, 12, ink);
-      box(109, 102, 22, 10, timber);
-      box(107, 101, 26, 2, brass);
-      box(117, 105, 6, 3, '#372b2c');
-      box(mx + 4, my + 1, 4, 5, '#d2baa0');
-      box(mx + 4, my + 2, 3, 3, shadow);
-      box(mx - 4, my, 9, 7, '#f1debd');
-      box(mx - 4, my + 1, 2, 6, '#86a7a6');
-      box(mx - 5, my - 1, 11, 2, '#32516d');
-      box(mx - 3, my - 1, 7, 1, '#b06436');
-      for (let j = 0; j < 11; ++j) {
-        c.globalAlpha = (11 - j) / 17;
-        box(mx + sin(t * 6 + j * 0.59) * (1 + j / 7), my - 3 - j, 2, 1, '#fffae0');
-      }
-      c.globalAlpha = 1;
-    }
+    c.translate(round(4 * down), headY);
+    c.scale(3.1 - 0.42 * down, 3.1 - 0.56 * down);
+    Actors.restingFace(c, 0, 0, down > 0.42 || sip > 0.84);
     c.restore();
 
-    // Keep the sources on a separate light pass. The room darkens first,
-    // then the last ember lingers for just over a second before it fades.
-    if (v.stove) {
-      box(195, 0, 10, 72, ink);
-      box(197, 0, 2, 70, '#42424a');
-      box(183, 65, 34, 39, ink);
-      box(180, 63, 40, 3, '#5d5350');
-      box(187, 69, 26, 30, '#572e28');
-      for (const x of [186, 210]) box(x, 98, 4, 11, ink);
+    const set = ease(t, 1.85, 2.24);
+    const mx = round(11 - 10 * sip + (tent ? 21 : 41) * set);
+    const my = round((headY + 34 - 17 * sip) * (1 - set) + (tent ? 6 : 10) * set);
+    const hold = tea ? 1 - ease(t, 2.22, 2.45) : 0;
+    for (const s of [-1, 1]) {
+      const grip = s > 0 ? hold : 0;
+      const x = round((s * (11 + 11 * down)) * (1 - grip) + (mx + 10) * grip);
+      const y = round((hem - 2) * (1 - grip) + (my + 3) * grip);
+      const elbow = Math.max(25, x - 11);
+      line(s * 21, shoulders + 4, s * elbow, shoulders + 17, 12, cloth[1]);
+      line(s * elbow, shoulders + 16, x, y, 11, cloth[2]);
+      line(s * elbow, shoulders + 13, x, y - 3, 3, cloth[3]);
+      box(x - 5, y - 3, 10, 8, '#ab573c');
+      box(x - 4, y - 4, 9, 6, skin);
+      box(x - 3, y - 4, 5, 2, '#ffd18e');
     }
-    if (v.heater) {
-      const x = v.stove || v.fire ? 19 : 187;
-      box(x, 86, 23, 22, ink);
-      box(x + 1, 87, 21, 17, '#594241');
-      box(x + 3, 88, 3, 2, '#7ca291');
+
+    // A moving folded edge above the bedding already fitted to this tile.
+    const tones = [
+      ['#24504d', '#3b7669', '#67a089', '#a6c69c'],
+      ['#354259', '#526279', '#6f89a1', '#a8c2c6'],
+      ['#873a32', '#bc4e35', '#ea7940', '#ffc078'],
+    ];
+    const base = blanket ? ['#a89277', '#cfb599', '#f6e8c7', '#fff2d0']
+      : quilt ? ['#803f34', '#b35d48', '#d9ac70', '#efdcb2'] : tones[tent ? 0 : (seed & 3) % 3];
+    const w = tent ? 39 : 38;
+    for (let i = -w; i < w; i++) {
+      const y = hem + round(3 * sin(i * 0.12 + 1.5) + 2 * Math.abs(i) / w);
+      box(i, y, 1, 17 - y, base[1]);
+      box(i, y, 1, 2, base[0]);
+      box(i, y + 2, 1, 8, base[2]);
+      box(i, y + 3, 1, 2, base[3]);
+      box(i, y + 10, 1, 2, base[0]);
+      if (Math.abs(i) > w - 7 || (i + 1) % 21 === 0) box(i, y + 12, 1, 5 - y, base[0]);
     }
-    if (v.lamp) {
-      line(31, 0, 31, 41, ink, 2);
-      box(26, 40, 12, 19, '#422e29');
-      box(23, 41, 18, 3, ink);
-      box(24, 58, 16, 3, ink);
-    }
-    if (v.fire) {
-      for (let j = 0; j < 11; j++) {
-        const a = j * PI * 2 / 11;
-        disc(187 + cos(a) * 17, 108 + sin(a) * 4, 3, '#555250');
+    if (blanket) {
+      const y = round(0.58 * hem + 10);
+      box(-w, y - 11, w * 2, 26, '#e4bd85');
+      box(-w, y - 9, w * 2, 22, '#214366');
+      box(-3, y - 7, 6, 5, '#ffcb65');
+      box(-1, y - 6, 2, 2, '#214366');
+      box(-1, y - 3, 2, 12, cream);
+      box(-6, y, 12, 2, cream);
+      for (const s of [-1, 1]) {
+        line(0, y + 9, s * 8, y + 4, 2, cream);
+        box(s * 8 - 1, y + 3, 3, 4, cream);
       }
-      line(173, 103, 197, 109, '#472729', 4);
-      line(178, 108, 196, 103, timber, 4);
-    }
-    function dim(amount) {
-      c.globalAlpha = amount;
-      box(0, 0, 240, 136, '#060d16');
-      c.globalAlpha = 1;
-    }
-    dim(0.94 * ease(2.03, 3.0));
-    const light = 1 - ease(3.65, 4.58);
-    const flicker = sin(13 * t) + 0.6 * sin(21 * t);
-    c.globalAlpha = light;
-    if (v.lamp) {
-      glow(32, 50, 56, '#ffd65bb3');
-      glow(32, 51, 26, '#ffb62b9c');
-      box(25, 43, 14, 1, '#ffc363');
-      box(27, 45, 10, 12, '#ffab34');
-      box(29, 46, 6, 10, '#ffefad');
-      box(26, 57, 12, 1, brass);
-      box(39, 64, 1, 22, '#a15b3b');
-    }
-    if (v.heater) {
-      const x = v.stove || v.fire ? 19 : 187;
-      glow(x + 12, 97, 40, '#ff5523ad');
-      for (let j = 0; j < 6; ++j) box(x + 3 + j * 3, 92, 1, 10, '#ff914a');
-    }
-    function flame(x, y, height) {
-      glow(x, y - 6, 63 + flicker * 3, '#ff7d16ad');
-      glow(x, y - 6, 22, '#ffb02abd');
-      for (let j = -10; j <= 10; j++) {
-        const h = round((height - Math.abs(j)) * (0.75 + 0.22 * sin(9 * t + j * 0.78)));
-        if (h < 1) continue;
-        box(x + j, y - h, 1, h, '#fb5e1d');
-        box(x + j, y - h * 0.65, 1, h * 0.65, '#ffbc36');
-        if (Math.abs(j) < 6) box(x + j, y - h * 0.28, 1, h * 0.28, '#fff3a2');
-      }
-      for (let j = 0; j < 6; j++) {
-        const a = (t * 22 + j * 12) % (height + 5);
-        box(x + 9 * sin(j * 12 + a / 9), y - 6 - a, 1, 1, '#ffd063');
+    } else if (quilt) {
+      for (let j = 0; j < 2; j++) for (let i = -2; i <= 2; i++) {
+        const y = hem + 13 + j * 13;
+        if (y > 12) continue;
+        box(i * 15 - 7, y, 14, Math.min(12, 17 - y), (i + j) % 2 ? base[1] : base[2]);
+        box(i * 15 - 2, y + 2, 5, 3, cream);
       }
     }
-    if (v.stove) {
-      flame(200, 95, 19);
-      for (let x = 192; x < 211; x += 4) box(x, 74, 1, 22, '#35272a');
+    if (tea) {
+      const x = mx, y = my;
+      box(x - 9, y + 5, 19, 4, '#15202799');
+      box(x + 6, y - 4, 9, 10, cream);
+      box(x + 8, y - 2, 5, 6, ink);
+      box(x - 8, y - 5, 16, 12, '#a8c6bd');
+      box(x - 5, y - 5, 13, 11, '#efe1bf');
+      box(x - 9, y - 6, 18, 3, '#294568');
+      box(x - 6, y - 5, 12, 1, '#b56334');
+      for (let j = 0; j < 17; j++) {
+        const sway = sin(t * 5 + j * 0.46) * (1 + j * 0.21);
+        box(x + sway, y - 8 - j, 3, 1, j < 8 ? '#fffcebb0' : '#fffceb60');
+      }
     }
-    if (v.fire) flame(187, 106, 23);
-    c.globalAlpha = 1;
-    const shade = c.createRadialGradient(120, 74, 65, 120, 70, 129);
-    shade.addColorStop(0, '#060d1600');
-    shade.addColorStop(1, '#060d16d8');
-    box(0, 0, 240, 136, shade);
-    dim(ease(4.1, 4.65));
+    c.restore();
   }
 
-  return { controls, selected, picker, updateTea, refresh, capture, start, update, cancel, end };
+  // Let the room fall away before the actual stove, lamp and fire pixels.
+  // The switch to the new world time happens underneath the blackout.
+  function shade(c, n, w, h, x, y, lights) {
+    const { focus, dim, black, waking, t } = n;
+    c.save();
+    const radius = Math.min(w, h);
+    const vignette = c.createRadialGradient(x, y - 6, 0.21 * radius, x, y - 6, 0.79 * radius);
+    vignette.addColorStop(0, '#060c1800');
+    vignette.addColorStop(1, '#050c17e0');
+    c.globalAlpha = focus;
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, w, h);
+    if (!waking && dim) {
+      c.globalAlpha = 0.92 * dim;
+      c.fillStyle = '#040915';
+      c.fillRect(0, 0, w, h);
+      for (const [u, v, fire] of lights) {
+        if (u < -35 || v < -35 || u > w + 35 || v > h + 35) continue;
+        const pulse = fire ? Math.sin(14 * t) + 0.5 * Math.sin(23 * t) : 0;
+        const halo = c.createRadialGradient(u, v, 0, u, v, 35 + 2 * pulse);
+        halo.addColorStop(0, '#fff5bc');
+        halo.addColorStop(0.09, fire ? '#ffb13ada' : '#ffda7ad9');
+        halo.addColorStop(0.37, fire ? '#e7602082' : '#e894385f');
+        halo.addColorStop(1, '#bb471200');
+        c.globalAlpha = dim * (0.84 + pulse * 0.08);
+        c.fillStyle = halo;
+        c.fillRect(u - 40, v - 40, 80, 80);
+      }
+    }
+    if (black) {
+      c.globalAlpha = black;
+      c.fillStyle = '#040915';
+      c.fillRect(0, 0, w, h);
+    }
+    c.restore();
+  }
+
+  return { controls, selected, picker, updateTea, refresh, capture, start, update, cancel, end, occupant, shade };
 })();

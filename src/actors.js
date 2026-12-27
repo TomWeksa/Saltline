@@ -1587,5 +1587,17 @@ const Actors = (() => {
     ctx.drawImage(sprite, Math.round(x) - 32, Math.round(y) - 39);
   }
 
-  return { player, animal, work, outfitKey };
+  // The same hair, features and palette as the walking sprite. Draw just
+  // the head, so the collar, pillow and quilt can move independently.
+  function restingFace(c, x, y, closed) {
+    const sprite = frame('rest:' + closed, false, false, (b) => {
+      face(b, 2, 0, closed, 0);
+      if (closed) {
+        b.rect(13, 10, 2, 1, 'd');
+        b.rect(18, 10, 2, 1, 'd');
+      }
+    });
+    c.drawImage(sprite, 25, 8, 14, 15, x - 7, y - 8, 14, 15);
+  }
+  return { player, animal, work, restingFace, outfitKey };
 })();

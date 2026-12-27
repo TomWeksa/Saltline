@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Sleep on the world map
+
+- [ ] Run `node --test tests/bedtime.js` and `python3 tests/bedtime_ui.py dist/Saltline.html`. Compare a clicked bunk with another in reach, an indoor and an outdoor tent, a relocated bed, and a one-hour seated rest. Check the clock, tea, bed warmth and forecast all use the expected spot.
+- [ ] Follow the approach, sip, mug, eyelids, breathing and covers on ordinary linen, a sewn quilt and an anchor blanket. Look for double sprites behind the tent flap, tall props in front of a bunk, rain under shelter, or floating interaction markers. Check a lantern or stove that expires overnight and the return to the actual weather and light.
+- [ ] Check minimum and maximum walking zoom, rotation mid-sleep, a narrow phone, Skip, Escape, reduced motion, natural waking, collapse and leaving a co-op vote. Confirm moving the selected bed during a vote interrupts rest, and skipping a personal animation leaves the shared clock running.
+
 ### Tasks, market stalls and instant crafting
 
 - [ ] Run `node --test tests/tasks.js tests/market-stands.js` and `python3 tests/tasks_ui.py dist/Saltline.html`. Check a new coast, Workshop and a legacy save. Before the first market conversation, the page must stay blank through mesh, shortwave, map browsing and other conversations. Open the seller’s advice, revisit it, complete the three home tasks in any order and reload. Repeat with a second survivor doing the building.

@@ -252,6 +252,7 @@ const Coop = (() => {
       const tea = hours === 8 ? Bedtime.selected(k === 'agree' ? 'voteTea' : 'bedTea') : null;
       const view = hours >= 1 ? Bedtime.capture(hours, tea) : null;
       const command = k === 'agree' ? { op: k, vote: v, tea } : { op: k, hours, tea };
+      if (view && !view.tent) command.bed = view.p;
       return send(command, (ok) => {
         if (!ok) return;
         live.night = view;
@@ -291,8 +292,9 @@ const Coop = (() => {
           if (k === 'go') beginWalk(p);
         });
       }
-      case 'quiet':
       case 'home':
+        return send({ op: k, bed: G.restBed()?.[0] }, back);
+      case 'quiet':
       case 'fill':
         return send({ op: k }, back);
       case 'pitch':

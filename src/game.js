@@ -259,6 +259,7 @@ function stop() {
 function show(next, html = '', cls = '', retain = false) {
   TouchWorld.reset();
   if (mode === 'sleeping') Bedtime.cancel();
+  if (next !== 'rest' && G) G.restTarget = null;
   if (next !== 'craft') IngredientChoice.reset();
   if (next !== 'play') FurnitureDrag.cancel();
   ui.inert = false;
@@ -1582,7 +1583,8 @@ document.addEventListener('change', (e) => {
     recipeList(false, Number(e.target.value), currentTab, true);
 });
 function bedMenu(p = -1, roll = G.tool('tent')) {
-  const bed = G.near('bed', 1),
+  G.restTarget = G.get(p)?.action === 'bed' ? p : null;
+  const bed = G.restBed(),
     water = G.onWater(),
     tea = Bedtime.selected() || Bedtime.selected('voteTea');
   show(
@@ -2582,7 +2584,7 @@ function respond(a) {
       if (k === 'wait') G.advance(15);
       if (k === 'fill') ok = G.fill();
       if (k === 'home') {
-        const bed = G.near('bed', 1);
+        const bed = G.restBed();
         if (!bed) return G.fail('Stand next to a bunk.');
         if (!G.canAlter(S.p) || !G.canAlter(bed[0])) return G.fail('This building is occupied.');
         S.home = S.p;

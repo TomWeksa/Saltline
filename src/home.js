@@ -291,7 +291,7 @@ const HomeLife = (() => {
     );
   }
   function restBonus(g) {
-    const bed = g.near('bed', 1);
+    const bed = g.restBed();
     if (!bed) return 0;
     const a = air(g, bed[0]);
     const bedding = g.world.roofs[bed[0]] != null ? (bed[1].bonuses?.bunkRest || 0) / 100 : 0;
@@ -1357,10 +1357,8 @@ const HomeLife = (() => {
       }
     }
   }
-  function draw(c, g, p, u, v, t, lights, painted = false) {
-    const f = g.get(p),
-      base = g.baseAt(p),
-      now = g.s.t;
+  function draw(c, g, p, u, v, t, lights, painted = false, now = g.s.t, f = g.get(p)) {
+    const base = g.baseAt(p);
     if (base) {
       const lot = g.lotAt(p),
         z = bay(lot, p),
@@ -1416,7 +1414,7 @@ const HomeLife = (() => {
     }
     if (capacity(f)) {
       if (!painted) surface(c, f, u, v, t, now);
-      const lantern = flash(g, p);
+      const lantern = f.items?.some((o) => o.displaySlot && shining(o, now));
       if (f.k === 'tent') {
         const fire = g.fireMinutes(p, 1, now, false);
         const lit = lantern || lampBeside(g, p);

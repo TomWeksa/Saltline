@@ -527,7 +527,7 @@ class Journey {
   conditions(activity = 'work', climate = this.climate(), campfire, position = this.s.p) {
     const { weather, temp, sun } = climate;
     const sleep = activity === 'sleep' || activity === 'bivvy';
-    const bed = activity === 'sleep' ? this.near('bed', 1) : null;
+    const bed = activity === 'sleep' ? this.restBed() : null;
     const at = bed?.[0] ?? position;
     if (campfire === undefined) campfire = this.dryingFire(at);
     const tent = this.campAt(at)?.roll;
@@ -846,8 +846,14 @@ class Journey {
       }
     }
   }
+  // The chosen bunk lasts for one rest only. Keep the same proximity and
+  // visibility checks for a click, a preview, and a remote crew request.
+  restBed(target = this.restTarget) {
+    const beds = this.nearby(1).filter(([, f]) => f.action === 'bed');
+    return beds.find(([p]) => p === target) || beds[0];
+  }
   restMode() {
-    return this.campAt()?.roll.d ? 'bivvy' : this.near('bed', 1) ? 'sleep' : 'sit';
+    return this.campAt()?.roll.d ? 'bivvy' : this.restBed() ? 'sleep' : 'sit';
   }
   // Illness makes exertion more expensive. Its own health loss has a
   // lower limit. Wounds and empty needs are always charged independently.
@@ -877,7 +883,7 @@ class Journey {
     return effort * illness.multiplier * food * rest + cold;
   }
   sleepFactor(activity) {
-    return activity === 'sleep' ? (this.boosted('bed', 1) ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
+    return activity === 'sleep' ? (this.restBed()?.[1].up ? 1.5 : 1) * (1 + HomeLife.restBonus(this)) : 1;
   }
   // Both the clock and the HUD use these amounts. An illness can still
   // affect stamina after it has stopped damaging health.
