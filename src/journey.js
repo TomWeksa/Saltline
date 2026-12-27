@@ -775,7 +775,6 @@ class Journey {
     this.remove(roll);
     this.extinguish(this.burningTorch());
     this.change(p, { k: 'tent', action: 'tent', roll });
-    this.advance(6);
     this.log('Trail tent pitched. Return to this tile to shelter.', 'pack');
     return true;
   }
@@ -823,7 +822,6 @@ class Journey {
     if (!reason) this.s.bag.push(...items);
     this.change(p, reason ? { k: 'pile', nickname: 'Tent bundle', items } : null);
     this.wear(f.roll);
-    this.advance(3);
     if (reason)
       this.log('Tent bundle left at ' + Coast.x(p) + ' / ' + Coast.y(p) + '. ' + reason, 'warn');
     else this.log(items.length > 1 ? 'Tent and furnishings packed.' : 'Trail tent packed.', 'pack');
@@ -1789,7 +1787,6 @@ class Journey {
     this.remove(supply[0]);
     o.w = 0;
     o.seal = this.s.t + 4320;
-    this.advance(8);
     this.log('Sealed ' + Stock.defs[o.i].name + ' against water.', 'repair');
     return true;
   }
@@ -1818,7 +1815,6 @@ class Journey {
     if (Stock.waterproof(o)) o.w = 0;
     o.repairs++;
     if (tool && tool !== o) this.wear(tool);
-    this.advance(15);
     const result = !mend
       ? ''
       : Stock.waterproof(o)
@@ -1856,22 +1852,20 @@ class Journey {
       }
       this.give(piece);
     }
-    this.advance(8);
     this.emit('craft');
     return true;
   }
-  project(r, items, site = this.stationTile(r.at, r.time), notes = this.s.benchNotes) {
+  project(r, items, site = this.stationTile(r.at), notes = this.s.benchNotes) {
     const grade = items ? items.reduce((a, o) => a + Stock.quality(o), 0) / items.length : 0;
     const station = site == null ? null : this.get(site);
     const bench = r.at === 'Bench' && station?.up;
     const smoke = ['jerky', 'smoked'].includes(r.i) && station?.action === 'fire' && station.up;
-    const speed = station?.bonuses?.batchTime || 0;
+    const bonus = FittingQualities.batchGrade(station);
     return {
-      time: Math.ceil((bench ? (r.time * 2) / 3 : r.time) * (1 - speed / 100)),
       n: smoke ? r.n * 2 : r.n,
       colour: Stock.craftColour(r, items),
       q: Math.round(
-        Math.min(125, 55 + grade * 50 + (r.at === 'Bench' && notes ? 15 : 0) + (bench ? 12 : 0))
+        Math.min(125, 55 + grade * 50 + bonus + (r.at === 'Bench' && notes ? 15 : 0) + (bench ? 12 : 0))
       ),
     };
   }
@@ -1888,7 +1882,7 @@ class Journey {
     const r = Stock.plans[j];
     const req = Object.fromEntries(Object.entries(r.req).map(([i, n]) => [i, n * count]));
     const items = this.ingredients(req, null, stock, serials);
-    const tile = this.stationTile(r.at, r.time, count);
+    const tile = this.stationTile(r.at, count);
     const cost = (Almanac.watts[r.at] || 0) * count;
     // Split each ingredient in selection order. Each run inherits only its
     // own parts, even when a player has picked different colours or grades.
@@ -1901,14 +1895,13 @@ class Journey {
     }
     const projects = runs.map((parts, i) => this.project(r, parts, tile, i === 0 && this.s.benchNotes));
     const unit = projects[0] || this.project(r, null, tile);
-    const time = unit.time * count;
     const tools = [];
     let error = '';
     if (!this.station(r.at)) error = 'Requires a nearby ' + r.at.toLowerCase() + '.';
     else if (Meals.needs(r) && !Meals.vessel(this, stock)) error = 'Bring a usable frying pan or stoneware pot.';
     else if (cost && tile == null) error = 'Supply live power or charge the building’s batteries.';
     else if (!items) error = 'Materials missing or in use.';
-    else if (r.at === 'Fire' && tile == null) error = 'Add fuel to keep the fire lit for the whole recipe.';
+    else if (r.at === 'Fire' && tile == null) error = 'Light a fire or stove first.';
     else if (r.at === 'Bench' && tile == null) {
       // A roll may break on its final use. Check all uses before spending
       // anything, switching to the next working roll as usual.
@@ -1919,7 +1912,7 @@ class Journey {
       }
       if (tools.length < count) error = 'Repair the tool roll or use a nearby bench.';
     }
-    return { req, items, runs, projects, n: unit.n * count, time, cost, tile, tools, error };
+    return { req, items, runs, projects, n: unit.n * count, cost, tile, tools, error };
   }
   craft(j, serials = null, count = 1) {
     const batch = this.craftBatch(j, count, serials);
@@ -1930,15 +1923,6 @@ class Journey {
     if (r.at === 'Bench') delete this.s.benchNotes;
     for (const o of batch.items) this.remove(o);
     for (const tool of batch.tools) this.wear(tool);
-    const falls = this.s.falls;
-    this.advance(batch.time);
-    // Time and materials were committed. Let the UI save and show the
-    // collapse instead of manufacturing the order at the recovery site.
-    if (falls !== this.s.falls) {
-      delete this.s.lastCraft;
-      this.log('Crafting interrupted.', 'warn');
-      return true;
-    }
     // Keep the exact batch on the survivor's snapshot. A shared serial
     // counter can move again before a guest's crafting animation finishes.
     const ids = [];
@@ -2040,7 +2024,6 @@ class Journey {
     this.service(p, this.get(p));
     if (k === 'relay') this.fitCell(this.get(p), items.find((o) => o.i === 'cell'));
     this.s.built++;
-    this.advance(24);
     this.log(plan[0] + ' built.', 'craft');
     return true;
   }
@@ -2061,7 +2044,6 @@ class Journey {
     if (f.k === 'chest') this.fitCell(f, input.find((o) => o.i === 'cell'));
     if (f.k === 'battery') f.expanded = true;
     this.change(p, f);
-    this.advance(45);
     this.log(r[0] + ' complete.', 'goal');
     return true;
   }
@@ -2086,7 +2068,6 @@ class Journey {
           60 + Math.floor(this.random() * 30)
         )
       );
-    this.advance(18);
     this.log('Stripped the ' + f.k + ' for parts.', 'repair');
     return true;
   }
@@ -2107,7 +2088,6 @@ class Journey {
       for (let j = 0; j < Math.ceil(n / 2); j++)
         this.give(this.create(i, 'Dismantled ' + f.k, 76, 70, 0, false));
     }
-    this.advance(10);
     this.emit('repair');
     return true;
   }
@@ -2124,6 +2104,7 @@ class Journey {
       s = this.s,
       z = this.world.site(p) >> 2;
     if (!f || f.k === 'clothesRack' || f.k === 'charger') return false;
+    if (f.relief && Coast.range(s.p, p) <= 1) this.finishTask('parcel:' + p);
     if (f.items?.length || (!f.pool && f.items)) {
       this.freshen(f);
       return true;

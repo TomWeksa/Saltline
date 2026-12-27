@@ -39,9 +39,16 @@ def choose(p, recipe):
     assert p.page.locator(".recipe-top .primary").get_attribute("data-a") == f"makeitem:{recipe}"
 
 
+def check_no_duration(p):
+    for selector in (".recipe-top", ".recipes .left .plan.sel"):
+        label = p.page.locator(selector).inner_text()
+        assert not re.search(r"\d+\s*(?:min(?:ute)?s?|sec(?:ond)?s?)\b", label, re.I), label
+
+
 def check_header(p, station):
     """Measure the action before a Playwright click could scroll it into view."""
     p.mode("craft")
+    check_no_duration(p)
     result = p.js("""station => {
         const pane = document.querySelector('.recipes .right');
         const detail = pane.querySelector(':scope > .scroll');
@@ -83,13 +90,17 @@ def check_quantity(p, repetitions, available):
     assert p.button("batch:plus").is_disabled() == (repetitions == available)
 
 
-def craft(p, recipe, yield_count, minutes):
+def craft(p, recipe, yield_count):
     before, made = p.js("""() => {
         // Each scene mounts one caption, no matter how many tool strokes it plays.
         window.scenes = [];
         window.sceneCheck = new MutationObserver(records => {
             for (const record of records) for (const el of record.addedNodes)
-                if (el.matches?.('.work-caption')) scenes.push(el.querySelector('h2').textContent);
+                if (el.matches?.('.work-caption')) scenes.push({
+                    title:el.querySelector('h2').textContent,
+                    caption:el.querySelector('.work-note').textContent,
+                    skip:!!el.querySelector('[data-a="skipwork"]')
+                });
         });
         sceneCheck.observe(document.querySelector('#work'), {childList:true});
         return [S.t, S.crafted];
@@ -97,13 +108,14 @@ def craft(p, recipe, yield_count, minutes):
     p.click(f"makeitem:{recipe}")
     p.mode("craft")
     scenes = p.js("() => { window.sceneCheck.disconnect(); return window.scenes; }")
-    assert len(scenes) == 1 and scenes[0].endswith(f" × {yield_count}"), scenes
+    assert len(scenes) == 1 and scenes[0]["title"].endswith(f" × {yield_count}"), scenes
+    assert scenes[0]["skip"] and not re.search(r"\d+\s*(?:min|sec)\b", scenes[0]["caption"], re.I), scenes
     assert p.js("[selected, S.lastCraft.key]") == [recipe, recipe]
-    assert p.js("[S.t, S.crafted]") == [before + minutes, made + yield_count]
+    assert p.js("[S.t, S.crafted]") == [before, made + yield_count]
     ids = p.js("S.lastCraft.ids")
     assert len(ids) == len(set(ids)) == yield_count
     assert p.js("j => S.lastCraft.ids.every(n => G.item(n)?.i === plans[j].i)", recipe)
-    assert f"{yield_count} carried" in p.page.locator(".craft-result").inner_text()
+    assert f"{yield_count} carried" in p.page.locator(".craft-result").text_content()
 
 
 def batches(p):
@@ -118,11 +130,12 @@ def batches(p):
         p.click(f"facility:{station}")
         assert p.page.locator(".recipe-top .primary").get_attribute("data-a") == f"place:{station}"
         assert not p.page.locator(".craft-quantity").count()
+        check_no_duration(p)
         p.click("craftBack")
         assert p.js("selected") == key
     p.click("close")
     p.js("""({fire, bench}) => {
-        G.change(fire, {k:'fire', action:'fire', built:true, items:[], fireUntil:S.t + 50});
+        G.change(fire, {k:'fire', action:'fire', built:true, items:[], fireUntil:S.t + 1});
         G.change(bench, {k:'bench', action:'bench', built:true, items:[]});
         G.reveal();
         play();
@@ -133,13 +146,13 @@ def batches(p):
         choose(p, jerky)
         check_header(p, "fire")
 
-    # Three portions are available but the fire can dry only two.
+    # Even one minute of fire is enough for all three portions.
     check_quantity(p, 1, 3)
     p.click("batch:plus")
     check_quantity(p, 2, 3)
     p.click("batch:plus")
     check_quantity(p, 3, 3)
-    assert p.button(f"makeitem:{jerky}").is_disabled()
+    assert p.button(f"makeitem:{jerky}").is_enabled()
     p.click("batch:minus")
     check_quantity(p, 2, 3)
     check_header(p, "fire")
@@ -152,7 +165,8 @@ def batches(p):
     replace(p, keep, swap)
     apply(p)
     check_quantity(p, 2, 3)
-    craft(p, jerky, 2, 46)
+    craft(p, jerky, 2)
+    assert p.js("q => G.fireRemaining(q)", setup["fire"]) == 1
     left = p.js("q => G.get(q).items.filter(o => o.i === 'meat').map(o => o.n)", setup["store"])
     assert sorted(left) == sorted([keep, setup["spare"]])
 
@@ -162,7 +176,7 @@ def batches(p):
     p.click("batch:plus")
     check_quantity(p, 2, 2)
     check_header(p, "bench")
-    craft(p, nails, 6, 20)
+    craft(p, nails, 6)
     assert p.js("q => !G.get(q).items.some(o => o.i === 'scrap')", setup["store"])
     assert p.button(f"makeitem:{nails}").is_disabled()
 

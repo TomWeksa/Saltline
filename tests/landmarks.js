@@ -41,10 +41,11 @@ function prepare(g, key) {
   assert.equal(version, revision + target);
   return { op: 'service', p: menu(g).p, key, parts, version };
 }
-function accept(g, key) {
+function accept(g, key, expectedMinutes) {
   const c = prepare(g, key);
   const { block, minutes } = offer(g, key);
   const before = g.s.t;
+  if (expectedMinutes !== undefined) assert.equal(minutes, expectedMinutes, key);
   assert(!block, key + ' blocked · ' + block);
   assert(execute(g, c), key);
   if (!g.s.rules?.coop) assert.equal(g.s.t, before + minutes, key);
@@ -63,7 +64,7 @@ function repair(g) {
   assert.equal(menu(g).online, id === 'diner');
   if (id !== 'diner') assert(jobs.length > 0, id);
   for (const [index, { key }] of jobs.entries()) {
-    const c = accept(g, key);
+    const c = accept(g, key, 0);
     assert(g.s.places[id].repairs.includes(key));
     assert.equal(menu(g).online, index === jobs.length - 1, id + ' power state');
     reject(g, c);
@@ -92,7 +93,7 @@ function journey() {
   assert(g.known(mill) && !g.visible(mill) && !g.s.contacts.mill.visited);
   assert.equal(g.snapshot().seen, seen);
   const old = prepare(g, 'soup');
-  accept(g, 'soup');
+  accept(g, 'soup', 0);
   const chowder = g.s.bag.find((o) => o.special === 'bowl');
   assert(chowder);
   const again = prepare(g, 'soup');
@@ -127,7 +128,7 @@ function journey() {
   accept(g, 'triage');
   assert(g.s.hp > 55 && !g.s.bleed && !menu(g).online);
   repair(g);
-  accept(g, 'dress');
+  accept(g, 'dress', 0);
   assert(g.s.bag.some((o) => o.special === 'dressing'));
 
   arrive(g, 'power');
@@ -165,17 +166,17 @@ function journey() {
   repair(g);
   const pine = Landmarks.timber(give(g, 'wood'), 'pine');
   const oak = Landmarks.timber(give(g, 'wood'), 'oak');
-  const cut = accept(g, 'cutoak');
+  const cut = accept(g, 'cutoak', 0);
   assert.equal(cut.parts[0], oak.n);
   assert(g.item(pine.n));
   const boards = g.s.bag.filter((o) => o.i === 'plank' && o.species === 'oak');
   assert.equal(boards.length, 2);
   assert(boards.every((o) => o.from === Traits.reference(oak)));
-  accept(g, 'seasonpine');
+  accept(g, 'seasonpine', 0);
   const dried = g.s.bag.find((o) => o.i === 'plank' && o.species === 'pine');
   assert(dried.finish === 'seasoned' && dried.q > pine.q && Landmarks.massFactor(dried) < 1);
   Landmarks.timber(give(g, 'wood'), 'ash');
-  accept(g, 'treatash');
+  accept(g, 'treatash', 0);
   const sealed = g.s.bag.find((o) => o.i === 'plank' && o.species === 'ash');
   assert(sealed.finish === 'treated' && Landmarks.wetFactor(sealed) < 1);
   assert.equal(menu(g).trust, 3);

@@ -243,9 +243,9 @@ class Session {
                 }
               : null;
           let minutes = 0;
-          const animated = this.execute.animated?.(c);
+          const timed = this.execute.timed?.(c);
           const defer = g.deferTime;
-          if (animated)
+          if (timed)
             g.deferTime = (n) => {
               minutes += n;
             };
@@ -253,11 +253,11 @@ class Session {
           try {
             result = this.execute(g, c, context);
           } finally {
-            if (animated) g.deferTime = defer;
+            if (timed) g.deferTime = defer;
           }
           if (result !== false) {
             if (c.op === 'step') who.walking = now + MINUTE;
-            if (animated && minutes > 0)
+            if (timed && minutes > 0)
               who.busy = now + Math.min(10000, Math.max(2000, 1650 + minutes * 135));
           }
           return result !== false;

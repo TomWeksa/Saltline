@@ -101,7 +101,7 @@
 
   function make(id, from) {
     const recipe = Stock.plans.findIndex((r) => r.i === id && (!from || r.req[from]));
-    if (Stock.plans[recipe]?.at === 'Fire' && game.fireMinutes(start, 3) < Stock.plans[recipe].time) {
+    if (Stock.plans[recipe]?.at === 'Fire' && !game.hasFire()) {
       stoke();
     }
     check(recipe >= 0 && game.craft(recipe), 'Cannot make ' + id + ' from ' + from);

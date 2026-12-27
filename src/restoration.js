@@ -31,26 +31,23 @@ const Restoration = (() => {
       note: 'The chain is rusted solid and both tyres are flat. A working bicycle saves energy on the road.',
       ready: 2,
       parts: [
-        ['Free the chain', 'The links have set hard around the cog.', { oil: 1, chain: 1 }, 30, 'turn'],
+        ['Free the chain', 'The links have set hard around the cog.', { oil: 1, chain: 1 }, 'turn'],
         [
           'Patch both tubes',
           'Ride roads, paths, hardstanding and bridges faster. Riding saves energy.',
           { rubber: 1, tape: 1 },
-          28,
           'turn',
         ],
         [
           'Rear panniers',
           'Two post bags. Carry 16 L up to 12 kg separately from your kit.',
           { leather: 2, cord: 2, wire: 1 },
-          55,
           'stitch',
         ],
         [
           'Hub dynamo',
           'A hundred ridden tiles tops up a carried shortwave receiver by ten points.',
           { coil: 1, bearings: 1, wire: 1 },
-          60,
           'weld',
         ],
       ],
@@ -68,21 +65,18 @@ const Restoration = (() => {
           'Seat the bearings',
           'The shaft has worn two long grooves in the mounting.',
           { bearings: 1, wire: 1 },
-          35,
           'turn',
         ],
         [
           'Line the barrel',
           'Turn it by hand to polish glass from the beaches.',
           { rubber: 1, resin: 1, plank: 1 },
-          55,
           'hammer',
         ],
         [
           'Wind the motor',
-          'Use live power or one stored unit for a quicker finish.',
+          'Use live power or one stored unit to gain 5 grade when polishing.',
           { coil: 1, belt: 1, fuse: 1 },
-          70,
           'weld',
         ],
       ],
@@ -100,42 +94,36 @@ const Restoration = (() => {
           'Sister the ribs',
           'A split runs from the stern to the centre thwart.',
           { plank: 3, nails: 2 },
-          100,
           'saw',
         ],
         [
           'Caulk the hull',
           'Seal the seams before the tide lifts her.',
           { resin: 3, cloth: 2, rope: 1 },
-          85,
           'stitch',
         ],
         [
           'Hang the rudder',
           'Launch under oars with a 36 L open hold and 28 kg capacity.',
           { plank: 2, scrap: 1, parts: 1 },
-          95,
           'hammer',
         ],
         [
           'Rig a patchwork sail',
           'Shorten crossings. The sail draws best outside storms.',
           { fabric: 3, rope: 2, wood: 2 },
-          140,
           'stitch',
         ],
         [
           'Fit a deck locker',
           'Keep cargo dry. Capacity rises to 96 L and 72 kg.',
           { plank: 3, sheet: 2, tape: 1, nails: 1 },
-          105,
           'hammer',
         ],
         [
           'Fit the outboard',
           'Motor through deep water in one minute per tile, even in a storm.',
           { motor: 1, parts: 1, oil: 1 },
-          95,
           'turn',
         ],
       ],
@@ -154,42 +142,36 @@ const Restoration = (() => {
           'Shore up the gallery',
           'The last stair and half the landing have gone.',
           { brickwork: 2, ingot: 1, plank: 3 },
-          120,
           'hammer',
         ],
         [
           'Free the carriage',
           'A broken bearing and a seized reduction gear.',
           { bearings: 2, parts: 2, oil: 2 },
-          100,
           'turn',
         ],
         [
           'Rebuild the optic',
           'Three sections of the Fresnel have fallen out of the frame.',
           { lens: 3, resin: 2, glass: 2 },
-          135,
           'turn',
         ],
         [
           'Connect the lamps',
           'Run on a charged bank or a reserve cell. Survey four extra tiles after dark in Last Light.',
           { accumulator: 1, cable: 2, fuse: 2, coil: 1 },
-          145,
           'weld',
         ],
         [
           'Commission the beacon',
           'Restore the 7,180 kHz identification signal while the lamp is operational.',
           { circuit: 2, wire: 2, cable: 1 },
-          105,
           'weld',
         ],
         [
           'Replace the solar roof',
           'Charge the reserve automatically by daylight.',
           { panel: 2, cable: 2, ingot: 1 },
-          180,
           'hammer',
         ],
       ],
@@ -358,7 +340,7 @@ const Restoration = (() => {
 
   // A cleared slot can be revisited indefinitely. Every action validates
   // again before removing real copies so recipe previews and costs agree.
-  function projectJob(g, a, name, icon, kind, minutes, req, apply) {
+  function projectJob(g, a, name, icon, kind, req, apply) {
     return {
       job: { p: a.p, site: label(a), name, icon, kind },
       run() {
@@ -371,7 +353,6 @@ const Restoration = (() => {
         for (const o of ingredients) g.remove(o);
         if (apply(ingredients, grade) === false) return false;
         g.log(name + ' · ' + designs[a.key].name, 'repair');
-        g.advance(minutes);
         return true;
       },
     };
@@ -381,9 +362,9 @@ const Restoration = (() => {
       d = designs[a.key],
       part = d.parts[n];
     if (!part) return;
-    const [name, , required, minutes, kind] = part;
+    const [name, , required, kind] = part;
     const req = a.motorRemoved && n === 2 ? { motor: 1, belt: 1, fuse: 1 } : required;
-    return projectJob(g, a, name, d.icon, kind, minutes, req, (items, grade) => {
+    return projectJob(g, a, name, d.icon, kind, req, (items, grade) => {
       a.parts.push({ day: g.day, grade, serials: items.map((o) => o.n) });
       if (a.key === 'light' && n === 3) a.reserve = 1440;
       if (a.key === 'cutter' && n === 2) a.hull.q = Math.max(65, grade);
@@ -392,7 +373,7 @@ const Restoration = (() => {
   }
   function glass(g, a, wrap) {
     if (!ready(a)) return;
-    const fast = !wrap && a.parts.length >= 3 && g.gridAvailable(a.p);
+    const powered = !wrap && a.parts.length >= 3 && g.gridAvailable(a.p);
     const i = wrap ? 'pendant' : 'cabochon';
     return projectJob(
       g,
@@ -400,10 +381,9 @@ const Restoration = (() => {
       wrap ? 'Wrap the pendant' : 'Polish sea glass',
       i,
       'turn',
-      wrap ? 15 : fast ? 12 : 50,
       wrap ? { cabochon: 1, wire: 1 } : { seaglass: 1 },
       (items, grade) => {
-        if (fast) g.drawPower(a.p, 1);
+        if (powered && g.drawPower(a.p, 1)) grade = Math.min(125, grade + 5);
         const first = items[0],
           o = g.create(i, 'Jubilee Row · from ' + first.h, grade, 100, 0, false);
         Traits.apply(o, Traits.preview({ i }, items));
@@ -416,7 +396,7 @@ const Restoration = (() => {
   }
   function salvage(g, a) {
     if (a.motorRemoved || a.parts.length >= 3) return;
-    return projectJob(g, a, 'Lift out the motor', 'motor', 'turn', 35, {}, () => {
+    return projectJob(g, a, 'Lift out the motor', 'motor', 'turn', {}, () => {
       g.give(g.create('motor', 'Jubilee Row · barrel polisher', 89, 67));
       a.motorRemoved = true;
     });
@@ -425,6 +405,7 @@ const Restoration = (() => {
     const offer = g.ingredients({ pendant: 1 });
     if (!offer || range(g.s.p, g.world.marks[6]) > 1 || !g.visible(g.world.marks[6])) return;
     g.remove(offer[0]);
+    g.finishTask('pendant');
     g.give(g.create('oil', 'Mill Wharf · exchanged for a pendant', 100, 100));
     for (let n = 0; n < 1 + (offer[0].bonuses?.trade || 0); n++)
       g.give(g.create('cell', 'Mill Wharf · exchanged for a pendant', 100, 100));
@@ -576,18 +557,18 @@ const Restoration = (() => {
   function actions(a) {
     const n = a.parts.length;
     if (a.key === 'tumbler') {
-      const fast = n >= 3 && G.gridAvailable(a.p);
+      const powered = n >= 3 && G.gridAvailable(a.p);
       const buttons = [];
-      if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor' + Airwaves.duration(35)));
+      if (n < 3 && !a.motorRemoved) buttons.push(btn('rstStrip', 'Salvage motor'));
       if (ready(a))
         buttons.push(
           btn(
             'rstGlass',
-            fast ? 'Polish' + Airwaves.duration(12) + ' · 1 unit' : 'Hand polish' + Airwaves.duration(50),
+            powered ? 'Polish · +5 grade · 1 power' : 'Hand polish',
             '',
             !G.ingredients({ seaglass: 1 })
           ),
-          btn('rstWire', 'Make pendant' + Airwaves.duration(15), '', !G.ingredients({ cabochon: 1, wire: 1 }))
+          btn('rstWire', 'Make pendant', '', !G.ingredients({ cabochon: 1, wire: 1 }))
         );
       return (
         (buttons.length ? row(...buttons) : '') +
@@ -617,11 +598,11 @@ const Restoration = (() => {
           btn(
             action + (cell?.n || 0),
             (a.fittedCell ? 'Swap cell' : 'Fit cell') +
-              (cell ? ' · ' + Stock.cellPercent(cell) + '%' : '') + Airwaves.duration(5),
+              (cell ? ' · ' + Stock.cellPercent(cell) + '%' : ''),
             '',
             !cell
           ),
-          a.fittedCell ? btn(action + '0', 'Remove cell' + Airwaves.duration(5)) : '',
+          a.fittedCell ? btn(action + '0', 'Remove cell') : '',
           Airwaves.button()
         ) +
         (!cell ? text('Bring a charged dry cell or put one in a nearby supply store.') : '')
@@ -654,7 +635,7 @@ const Restoration = (() => {
         row(
           btn(
             'rstHull',
-            'Patch hull · pitch + timber' + Airwaves.duration(40),
+            'Patch hull · pitch + timber',
             '',
             a.hull.d >= 100 || !G.ingredients({ resin: 1, wood: 1 })
           )
@@ -728,7 +709,7 @@ const Restoration = (() => {
       if (!near) details += row(btn('rstPin:' + a.key, svg('pin') + 'Mark location'));
       else details += actions(a);
       if (n < d.parts.length) {
-        const [name, why, materials, minutes] = d.parts[n];
+        const [name, why, materials] = d.parts[n];
         const req = a.motorRemoved && n === 2 ? { motor: 1, belt: 1, fuse: 1 } : materials;
         details += section(
           name + (ready(a) ? ' · optional' : ''),
@@ -737,7 +718,7 @@ const Restoration = (() => {
             row(
               mainBtn(
                 'rstFix:' + a.key,
-                near ? 'Fit parts' + Airwaves.duration(minutes) : 'Move closer to fit parts',
+                near ? 'Fit parts' : 'Move closer to fit parts',
                 !near || !G.ingredients(req)
               )
             )
@@ -804,7 +785,7 @@ const Restoration = (() => {
         break;
       case 'rstHull':
         if (a.key === 'cutter' && a.hull.d < 100 && ready(a))
-          return projectJob(g, a, 'Pitch the seams', 'resin', 'hammer', 40, { wood: 1, resin: 1 }, () => {
+          return projectJob(g, a, 'Pitch the seams', 'resin', 'hammer', { wood: 1, resin: 1 }, () => {
             a.hull.d = 100;
           });
         break;
@@ -812,7 +793,7 @@ const Restoration = (() => {
         if (a.key === 'light' && ready(a)) {
           const { expected, n } = cmd;
           const name = !n ? 'Remove cell' : expected ? 'Swap cell' : 'Fit cell';
-          return projectJob(g, a, name, 'cell', 'turn', 5, {}, () => {
+          return projectJob(g, a, name, 'cell', 'turn', {}, () => {
             if (expected !== (a.fittedCell?.n || 0) || !Number.isSafeInteger(n) || n < 0 || n === expected)
               return g.fail('Check the backup cell again.');
             const cell = n ? g.cellSupply(n) : null;
@@ -1106,6 +1087,7 @@ const Restoration = (() => {
   }
   return {
     init,
+    ready,
     advance,
     facts,
     draw,

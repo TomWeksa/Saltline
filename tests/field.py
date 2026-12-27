@@ -198,7 +198,7 @@ def furniture(p):
     p.mode("layout")
     t = js("S.t")
     click(f"haul:{target}")
-    assert js("S.t") == t + 6
+    assert js("S.t") == t
     key("g")
     assert js("building==='relocate'")
     key("Escape")
@@ -216,7 +216,7 @@ def furniture(p):
     for i, direction in enumerate(["w","d","s","a"]):
         key(direction)
         page.wait_for_function("!cam.hero.moving && cam.hero.p===S.p")
-        assert js("S.dir") == i and js("S.t") == t + 8 + 2*i
+        assert js("S.dir") == i and js("S.t") == t + 2*(i+1)
         capture(p, "cart-" + direction)
     click("unload")
     invalid = js("S.p")
@@ -224,7 +224,7 @@ def furniture(p):
         assert "Cannot place" in card.inner_text()
     page.wait_for_timeout(500)  # Begin a fresh pair of clicks on this tile.
     p.tile(invalid)
-    assert js("building==='relocate' && !!S.haul && S.t") == t + 14
+    assert js("building==='relocate' && !!S.haul && S.t") == t + 8
     pos = js("cam.buildTiles[0]")
     with p.held_tile(pos):
         page.wait_for_function("q=>cam.preview?.p===q", arg=pos)
@@ -232,7 +232,7 @@ def furniture(p):
     assert js("!!S.haul && building==='relocate'")
     page.wait_for_timeout(500)
     p.tile(pos)
-    assert js("S.t") == t + 20
+    assert js("S.t") == t + 8
     click("pause")
     placed = p.export_save()
     click("title")
@@ -374,11 +374,11 @@ def generator(p):
     t = js("S.t")
     click(f"restoregen:{target}")
     p.mode("structure")
-    assert js("S.t") == t+30
+    assert js("S.t") == t
     assert "Ready" in p.page.locator(".grid-readout").inner_text()
     capture(p, "running")
     click(f"generator:{target}")
-    assert js("S.t") == t+45 and js("q=>G.get(q).charge", bank) == 6
+    assert js("S.t") == t+15 and js("q=>G.get(q).charge", bank) == 6
     assert p.button(f"generator:{target}").is_disabled()
     click(f"station:{target}")
     p.mode("loot")
@@ -410,7 +410,7 @@ def dragging(p):
     assert js("$('#inspect').hidden")
     page.wait_for_function("!route.length && !S.haul")
     p.mode("play")
-    assert js("S.t") == before + 16
+    assert js("S.t") == before + 4
     assert js("""([start,end,serials])=>{
         const f=G.get(end);
         return !G.get(start) && f.nickname==='Pantry' && f.items.length===2 &&
@@ -436,17 +436,17 @@ def work(p):
     assert "Spares" in page.locator(".supply-origin").first.text_content()
     p.button(f"makeitem:{cable}").click()
     p.mode("work")
-    assert js("q=>cam.work.p===q && cam.work.kind==='weld' && cam.work.seconds>=2 && cam.work.seconds<=10",bench)
+    assert js("q=>cam.work.p===q && cam.work.kind==='weld' && cam.work.seconds===2",bench)
     page.wait_for_function("cam.work.progress>.22")
     capture(p,"work-weld")
     p.key("w")
     click("skipwork")
     p.mode("craft")
-    assert js("[S.crafted,S.t,S.p,G.get(S.p+1).items.length]") == [1,before+14,js("G.world.start"),2]
+    assert js("[S.crafted,S.t,S.p,G.get(S.p+1).items.length]") == [1,before,js("G.world.start"),2]
     click(f"choose:{bandage}")
     p.button(f"makeitem:{bandage}").click()
     p.mode("craft")
-    assert js("[S.crafted,S.t,G.get(S.p+1).items.length]") == [2,before+20,1]
+    assert js("[S.crafted,S.t,G.get(S.p+1).items.length]") == [2,before,1]
     click("close")
     js("opts.reduce=true; mix()")
     p.key("f")
@@ -455,7 +455,7 @@ def work(p):
     assert js("cam.work.kind==='dig' && cam.work.seconds===2")
     p.wait_for_work()
     p.mode("shore")
-    assert js("S.t") == before + 40
+    assert js("S.t") == before + 20
 
 
 def audio(p):

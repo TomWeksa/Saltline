@@ -1,0 +1,142 @@
+/* A ruled sheet in the journal, with the caller and bearing beside each job. */
+#task-pages {
+  background: #172628;
+  padding: 0 5px 0 0;
+  flex: 1;
+  border-radius: 2px;
+}
+.task-page {
+  --ink: #2b3636;
+  --rust: #913927;
+  min-height: 100%;
+  padding: 12px clamp(10px, 3vw, 36px) 24px;
+  background:
+    linear-gradient(100deg, #75492429, transparent 12% 94%, #945a1d14),
+    repeating-linear-gradient(transparent 0 23px, #49483114 23px 24px),
+    #e8d9b6;
+  border-left: 5px solid #bb714d;
+  color: var(--ink);
+}
+.task-blank,
+.task-heading,
+.task-mark {
+  display: flex;
+  align-items: center;
+}
+.task-blank {
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  color: #6a5944;
+}
+.task-blank svg {
+  width: 42px;
+  height: 42px;
+}
+.task-heading {
+  padding: 9px 0;
+  gap: 9px;
+  border-bottom: 2px solid #453d2f77;
+}
+.task-heading h3,
+.task-blank h3 {
+  font-size: 27px;
+  margin: 0;
+}
+.task-heading .tag {
+  margin-left: auto;
+  color: #564731;
+}
+.task-row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: start;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid #71604469;
+}
+.task-mark {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: #caaf8347;
+  border: 1px solid #a781547d;
+  border-radius: 3px;
+}
+.task-mark .pixel {
+  width: 34px;
+  height: 34px;
+}
+.task-row .tag {
+  color: var(--rust);
+  overflow-wrap: anywhere;
+}
+.task-row h3 {
+  margin: 4px 0;
+  font-size: clamp(21px, 2vw, 25px);
+}
+.task-page p {
+  margin: 0;
+  font: 16px/1.35 Barlow, sans-serif;
+  color: #343a38;
+}
+.task-row strong {
+  display: block;
+  font-size: 15px;
+  margin-top: 5px;
+  color: #25524b;
+}
+.task-done .task-mark {
+  background: #2c5b4f21;
+  color: #235a4d;
+  border-color: #35645588;
+}
+.task-point {
+  min-height: 44px;
+  color: #fce9c6;
+  background: #254543;
+  align-self: center;
+}
+.seller-advice {
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: #192527;
+  border-left: 3px solid #e7964d;
+}
+.seller-advice summary {
+  font: 21px Block, sans-serif;
+  cursor: pointer;
+  color: var(--gold);
+  padding-block: 5px;
+}
+.seller-advice p {
+  line-height: 1.35;
+  margin: 6px 0 10px;
+}
+.seller-advice button {
+  min-height: 44px;
+  color: var(--paper);
+  border-color: #dda16b84;
+}
+@media (max-width: 570px) {
+  #task-pages {
+    padding: 0;
+    scrollbar-gutter: auto;
+  }
+  .task-row {
+    grid-template-columns: 32px 1fr;
+    gap: 8px;
+  }
+  .task-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .task-mark .pixel {
+    width: 28px;
+    height: 28px;
+  }
+  .task-point {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

@@ -25,8 +25,8 @@ const Airwaves = (() => {
     recycle: ['rubber'],
   };
   Stock.plans.push(
-    { i: 'wireless', req: { coil: 1, wire: 2, circuit: 1, cell: 1, scrap: 1 }, time: 38, at: 'Bench', n: 1 },
-    { i: 'reelTape', req: { rubber: 1, wire: 1, tape: 1 }, time: 9, at: 'Bench', n: 2 }
+    { i: 'wireless', req: { coil: 1, wire: 2, circuit: 1, cell: 1, scrap: 1 }, at: 'Bench', n: 1 },
+    { i: 'reelTape', req: { rubber: 1, wire: 1, tape: 1 }, at: 'Bench', n: 2 }
   );
   const aerialReq = { wire: 3, pipe: 1, cable: 1 };
   const shoreWatch = [
@@ -237,6 +237,9 @@ const Airwaves = (() => {
     } else return g.fail('Only static. Try another frequency.');
     o.power = Math.round((power(o) - cost) * 100) / 100;
     air.last = entry;
+    if (entry.khz === 5740) g.hearTask('pendant', entry.title, 'Shortwave');
+    if (entry.khz === 6820) g.hearRepair('cutter', entry.title, 'Shortwave');
+    if (entry.khz === 5290 && entry.copy === shoreWatch[0]) g.hearRepair('cycle', entry.title, 'Shortwave');
     if (!tape) {
       air.log = [entry, ...air.log.filter((q) => q.khz !== entry.khz)];
     }
@@ -286,7 +289,6 @@ const Airwaves = (() => {
       pieces.forEach((o) => g.remove(o));
       base.aerial = true;
       g.log('Long wire aerial connected at ' + g.lotAt().label + '.', 'repair');
-      g.advance(55);
       return true;
     }
     const set = receiver(g);
@@ -444,7 +446,7 @@ const Airwaves = (() => {
         'Roof aerial',
         text('A permanent signal boost here. Use live generation or battery power to recharge.') +
           needs(aerialReq) +
-          row(btn('swInstall', 'Fit aerial' + duration(55), '', !G.ingredients(aerialReq)))
+          row(btn('swInstall', 'Fit aerial', '', !G.ingredients(aerialReq)))
       );
     else if (!base) log += text('At your own base you can fit a permanent roof aerial.');
     show(
@@ -501,5 +503,5 @@ const Airwaves = (() => {
     }
     return true;
   }
-  return { button, handle, item, perform, present, panel, receiver, aerialJob, duration, refreshRecording };
+  return { button, handle, item, perform, present, panel, receiver, aerialJob, refreshRecording };
 })();

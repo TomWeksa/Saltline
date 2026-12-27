@@ -687,6 +687,8 @@ function execute(g, c, context) {
       );
     case 'fill':
       return g.fill();
+    case 'meetSeller':
+      return g.meetSeller(n);
     case 'deal':
       return Number.isInteger(n) && n >= 0 && n < 7 && Number.isInteger(c.offer) && g.barter(n, c.offer);
     case 'deviceCell':
@@ -763,21 +765,12 @@ function execute(g, c, context) {
       return false;
   }
 }
-execute.animated = (c) => {
+// An animated action only occupies a survivor when it has a genuine time
+// cost, such as running a generator. Crafting and building commit on receipt.
+execute.timed = (c) => {
   if (c.op === 'service') return Landmarks.animated(c.key);
-  if (c.op === 'restore')
-    return ['rstFix', 'rstGlass', 'rstWire', 'rstStrip', 'rstHull', 'rstFill', 'swInstall'].includes(
-      c.action
-    );
-  if (c.op === 'coast') return ['coastOpen', 'coastComb', 'coastFit', 'powerQuay', 'piano'].includes(c.task);
-  if (c.op !== 'work') return ['hmheat', 'hmbrew'].includes(c.op);
-  if (c.task === 'base') return !['claim', 'stoke'].includes(c.key);
-  if (c.task === 'room') return ['curtain', 'rug', 'screen', 'quilt', 'pendant'].includes(c.key);
-  if (c.task !== 'craft') return true;
-  const plan = Number.isInteger(c.key) && Stock.plans[c.key];
-  if (!plan) return false;
-  const item = Stock.defs[plan.i];
-  return plan.at !== 'Hand' || !(item.use || ['Aid', 'Food'].includes(item.cat));
+  if (c.op === 'coast') return c.task === 'coastOpen' || c.task === 'coastComb';
+  return c.op === 'work' && (c.task === 'dig' || (c.task === 'generator' && !c.repair));
 };
 execute.range = radio.range;
 return execute;
@@ -1029,9 +1022,9 @@ class Session {
                 }
               : null;
           let minutes = 0;
-          const animated = this.execute.animated?.(c);
+          const timed = this.execute.timed?.(c);
           const defer = g.deferTime;
-          if (animated)
+          if (timed)
             g.deferTime = (n) => {
               minutes += n;
             };
@@ -1039,11 +1032,11 @@ class Session {
           try {
             result = this.execute(g, c, context);
           } finally {
-            if (animated) g.deferTime = defer;
+            if (timed) g.deferTime = defer;
           }
           if (result !== false) {
             if (c.op === 'step') who.walking = now + MINUTE;
-            if (animated && minutes > 0)
+            if (timed && minutes > 0)
               who.busy = now + Math.min(10000, Math.max(2000, 1650 + minutes * 135));
           }
           return result !== false;

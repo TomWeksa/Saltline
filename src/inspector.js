@@ -53,6 +53,7 @@ const TileInspector = (() => {
         : datum('Next delivery', 'In ' + Math.ceil(G.deliveryWait(f) / 60) + ' h');
     }
     if (f.action === 'trade') return datum('Standing', S.standing[f.s >> 2]);
+    if (f.vendor != null) return datum('Access', 'Private quarters');
     if (f.action === 'service') {
       const local = Landmarks.info(f.place);
       return datum(local.role, local.person) + datum('Counter', Landmarks.hours(f.place));
@@ -172,7 +173,8 @@ const TileInspector = (() => {
       } else if (!Paint.interactive(f)) facts += datum('Movement', 'Blocked', 'warn');
     }
 
-    if (raw !== 'h') {
+    if (f?.vendor != null || f?.action === 'trade') facts += datum('Shelter', 'Market roof');
+    else if (raw !== 'h') {
       if (c.camp) {
         facts += datum('Shelter', fieldStatus(c), 'good');
         hint = p === S.p ? 'Rest to sleep or pack up' : 'Step inside for cover';
@@ -211,6 +213,7 @@ const TileInspector = (() => {
       warning = false;
     }
     if (HistoryBook.at(G, p)) hint = 'Y · Look closer';
+    if (f?.vendor != null) hint = 'Speak to ' + G.merchant(f.vendor) + ' at the striped counter.';
     if (building) {
       warning = !cam.canPlace(p);
       hint = (warning ? 'Cannot place ' : distance > 1 ? 'Drag here and place ' : 'Place ') + placementName();

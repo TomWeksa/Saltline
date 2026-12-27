@@ -95,7 +95,7 @@
       g.s.pin = p;
       assert(g.haulFixture(p));
       assert.equal(g.s.haul.trail, p);
-      assert.equal(g.s.t, time + 6);
+      assert.equal(g.s.t, time);
       assert(!g.get(p));
       g = reload(g);
       assert(!g.get(p) && g.s.haul.source === p);
@@ -103,7 +103,7 @@
       const arrival = g.s.t;
       assert(g.buildSites().includes(destination));
       assert(g.setDown(destination));
-      assert.equal(g.s.t, arrival + 6);
+      assert.equal(g.s.t, arrival);
       g = reload(g);
       assert(!g.get(p) && !g.s.haul && !g.setDown(p));
       assert.equal(g.get(destination).k, k);
@@ -116,7 +116,7 @@
     const before = g.s.t;
     assert(g.salvage(seat - 1));
     assert(!g.get(seat - 1) && !g.s.haul && g.tool('wood') && g.tool('nails') && bar.d < 100);
-    assert.equal(g.s.t, before + 18);
+    assert.equal(g.s.t, before);
     rest(0);
   });
 
@@ -343,7 +343,7 @@
     give(g, 'pipe');
     const t = g.s.t;
     assert(g.craft(j));
-    assert.equal(g.s.t - t, Math.ceil((Stock.plans[j].time * 2) / 3));
+    assert.equal(g.s.t, t);
     give(g, 'radio');
     const relay = install(g, 'relay', p - 1);
     const expiry = relay.powerUntil;
@@ -361,11 +361,15 @@
     g.advance(60);
     assert.equal(hive.honey, 18);
     assert(g.setDown(p - W));
+    close(hive.honey, 18);
+    g.advance(6);
     close(hive.honey, 18 + 6 / 57.6);
     const pump = install(g, 'pump', p + W);
     pump.up = true;
     pump.last = g.s.t;
     assert(g.haulFixture(p + W) && g.setDown(p + W + 1));
+    assert.equal(g.harvestWait(pump), 720);
+    g.advance(12);
     assert.equal(g.harvestWait(pump), 720 - 12);
   });
 
@@ -432,7 +436,7 @@
       salvage
     );
     assert.equal(g.get(a).variant, Coast.hash(source));
-    assert.equal(g.s.t - repairTime, 30);
+    assert.equal(g.s.t, repairTime);
     build(g, 'machinery', b);
     assert.deepEqual(g.structures('machinery'), [a, b]);
     assert(!g.runGenerator(b));

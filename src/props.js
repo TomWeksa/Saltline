@@ -23,6 +23,7 @@ const Props = (() => {
   const teal = '#87eed1',
     amber = '#ffe283',
     paper = '#fff2d0';
+  const awnings = [sea, zinc, red, navy, gold, moss, rust];
   const cache = new Map();
   const pegs = [5, 12, 19, 26];
   const plum = ['#352741', '#4e3965', '#896099', '#c68eae', '#f7c7c4'];
@@ -39,6 +40,7 @@ const Props = (() => {
       return Math.floor((state / 4294967296) * n);
     };
     const wood = [pine, oak, pine, pine][v & 3];
+    const stripe = awnings[v];
 
     function r(x, y, w, h, col) {
       if (w < 1 || h < 1) return;
@@ -2461,9 +2463,117 @@ const Props = (() => {
         }
         break;
       }
+      case 'marketOffice':
+      case 'marketBerth': {
+        // Open cutaway from the quay. The shared zinc roof and back wall
+        // span both rooms, above the striped awning on the public side.
+        const office = key === 'marketOffice';
+        r(0, -24, 32, 56, ink);
+        planks(1, -16, 30, 47, pine);
+        r(1, -16, 30, 22, '#2a17297d');
+        post(office ? 0 : 28, -17, 49, oak);
+        post(office ? 29 : 0, -17, 49, pine);
+        for (let i = 0; i < 32; i += 4) {
+          r(i, -23, 4, 6, zinc[1]);
+          r(i, -23, 3, 5, zinc[2]);
+          r(i, -23, 1, 5, zinc[4]);
+        }
+        r(0, -18, 32, 3, ink);
+        r(0, -18, 32, 1, zinc[3]);
+        r(1, -15, 30, 2, '#2515238a');
+        if (office) {
+          // Invoices filed by colour, a radio and a lit green desk lamp.
+          r(5, -14, 23, 9, ink);
+          for (let i = 0; i < 4; ++i) {
+            const x = 6 + i * 3;
+            r(x, -13, 2, 6, [red, sea, gold, navy][i][2]);
+            r(x, -12, 2, 1, salt[3]);
+          }
+          r(19, -12, 8, 5, iron[1]);
+          r(20, -11, 6, 2, coal);
+          r(21, -11, 4, 1, teal);
+          dot(25, -8, amber);
+          r(5, -7, 23, 1, pine[4]);
+          box(4, -5, 25, 13, 9, oak);
+          r(5, -4, 22, 7, pine[2]);
+          r(7, -5, 13, 8, oak[0]);
+          for (let i = 0; i < 2; i++) {
+            const x = 7 + i * 7;
+            r(x, -5, 6, 7, salt[4]);
+            for (let y = -4; y < 2; y += 2) r(x + 1, y, 3 + rand(2), 1, zinc[2]);
+          }
+          line(19, 1, 22, -4, red[1]);
+          oval(22, -1, 5, 3, sea[0]);
+          r(24, -7, 1, 7, iron[0]);
+          oval(21, -8, 7, 5, sea[1]);
+          r(22, -7, 5, 2, sea[3]);
+          r(21, -5, 7, 1, amber);
+          halo(24, -4, 10, '#ffb83572');
+        } else {
+          // Porthole and tied curtains over the keeper's plaid bunk.
+          oval(11, -14, 11, 10, ink);
+          oval(12, -13, 9, 8, gold[2]);
+          oval(13, -12, 7, 6, zinc[0]);
+          r(14, -11, 5, 4, zinc[3]);
+          line(14, -9, 16, -11, paper);
+          for (const x of [5, 23]) {
+            r(x, -13, 4, 12, stripe[1]);
+            r(x + 1, -13, 2, 12, stripe[3]);
+            r(x, -7, 4, 1, amber);
+          }
+          box(4, -3, 25, 20, 14, oak);
+          cut(5, -2, 22, 13, salt[1]);
+          cut(5, -2, 22, 11, salt[3]);
+          cut(6, -1, 7, 10, salt[2]);
+          cut(6, -1, 6, 9, paper);
+          r(7, 6, 4, 1, salt[3]);
+          r(13, -2, 14, 16, stripe[1]);
+          r(13, -2, 14, 12, stripe[2]);
+          for (const x of [14, 22]) r(x, -2, 2, 16, stripe[3]);
+          for (const y of [0, 7]) r(13, y, 14, 1, salt[3]);
+          r(13, -2, 3, 16, salt[3]);
+          r(13, -2, 1, 16, salt[4]);
+          r(14, 10, 13, 1, '#30132672');
+          for (const x of [4, 26]) post(x, 8, 10, pine);
+        }
+        break;
+      }
+      case 'marketDoor': {
+        // The front wall has one private entrance with a brass padlock.
+        shade(1, 13, 31, 13, 30);
+        r(0, -13, 32, 38, ink);
+        planks(1, -12, 30, 36, oak);
+        post(28, -13, 37, pine);
+        trim(5, -8, 20, 32, pine);
+        r(7, -6, 16, 29, ink);
+        for (let i = 0; i < 5; i++) {
+          r(8 + i * 3, -5, 3, 27, stripe[1]);
+          r(8 + i * 3, -5, 2, 27, stripe[2]);
+        }
+        trim(9, -4, 12, 9, iron);
+        r(10, -3, 10, 7, gold[1]);
+        for (const x of [11, 16]) {
+          r(x, -3, 3, 7, amber);
+          r(x, -3, 3, 2, gold[3]);
+        }
+        r(10, 0, 10, 1, oak[2]);
+        r(8, 7, 14, 2, stripe[3]);
+        r(8, 19, 14, 2, stripe[3]);
+        r(17, 10, 9, 3, ink);
+        r(18, 10, 7, 1, iron[3]);
+        cut(18, 8, 5, 7, ink);
+        r(19, 9, 3, 4, iron[4]);
+        r(20, 10, 1, 3, ink);
+        latch(20, 12);
+        box(3, 21, 25, 6, 3, pine);
+        r(0, -13, 33, 4, ink);
+        r(0, -12, 32, 2, zinc[2]);
+        for (let x = 1; x < 32; x += 4) r(x, -12, 2, 1, zinc[4]);
+        halo(15, 0, 12, '#ffae3655');
+        break;
+      }
       case 'trader': {
         // Josie, Len, Kit, Dot, Arif, Val and Sid in district order.
-        const stripe = [sea, zinc, red, navy, gold, moss, rust][v];
         const coat = [navy, sea, iron, salt, sea, moss, zinc][v];
         const hair = [iron, oak, navy, pine, navy, oak, iron][v];
         const skin = [
@@ -2873,7 +2983,8 @@ const Props = (() => {
     if (key === 'piano') return HistoryBook.upright(ctx, x, y);
     if (key === 'mantel') key = 'shelf';
     // Most props have four visual states. Trader seeds are district numbers.
-    let variant = key === 'trader' ? Math.abs(seed | 0) % 7 : seed & 3;
+    const market = key === 'trader' || key.startsWith('market');
+    let variant = market ? Math.abs(seed | 0) % awnings.length : seed & 3;
     if (key === 'charger') {
       variant = chargerLights(items, time);
       opened = false;

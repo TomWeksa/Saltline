@@ -109,6 +109,9 @@ const Coast = (() => {
     bed: 'Bunk',
     pump: 'Rain barrel',
     trader: 'Trade stall',
+    marketOffice: 'Market office',
+    marketBerth: 'Sleeping quarters',
+    marketDoor: 'Private entrance',
     service: 'Service counter',
     terminal: 'Computer desk',
     logs: 'Stacked logs',
@@ -1092,6 +1095,26 @@ const Coast = (() => {
     if (north?.services) world.services = north.services;
     if (modern) Districts.settle(world, seed, put);
     for (const p of gaps) if (objects[p] === clearance) delete objects[p];
+
+    // Add the lock-ups after the seeded survey so widening a stand cannot
+    // redirect a road or change the region’s random rolls. The original
+    // counter faces the square. Saved changes still take priority on load.
+    for (let z = 0; z < 7; z++) {
+      const counter = marks[z * 4 + 2];
+      if (objects[counter]?.k !== 'trader') continue;
+      for (const [q, k] of [
+        [counter - W, 'marketOffice'],
+        [counter - W + 1, 'marketBerth'],
+        [counter + 1, 'marketDoor'],
+      ]) {
+        if (roofs[q] != null || beasts.some((b) => b.p === q)) continue;
+        if (objects[q] && !['tree', 'bush', 'rock'].includes(objects[q].k)) continue;
+        delete trim[q];
+        // A private berth is scenery. It never registers as a sleep station,
+        // a cabinet, a display surface or an item of movable furniture.
+        put(q, k, { vendor: z, decor: true });
+      }
+    }
     return world;
   }
   return {

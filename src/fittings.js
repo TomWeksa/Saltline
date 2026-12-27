@@ -12,7 +12,7 @@ const FittingQualities = (() => {
     extraPower: [1, (n) => '+' + n + ' unit per charcoal'],
     heaterSaving: [15, (n) => 'Uses ' + n + '% less power while heating'],
     relayRange: [12, (n) => '+' + n + ' tiles of relay range'],
-    batchTime: [15, (n) => n + '% less batch time, rounded up to minutes'],
+    batchGrade: [5, (n) => '+' + n + ' grade on items made here'],
     snareOdds: [8, (n) => '+' + n + ' points to catch chance, up to 96%'],
     bunkRest: [10, (n) => '+' + n + '% rest bonus under cover'],
     seatRest: [1.5, (n) => '+' + n + ' energy per hour during seated rest'],
@@ -40,18 +40,18 @@ const FittingQualities = (() => {
     relay: ['relayRange', { wire: copper, circuit: 'efficient precise conductive', wood: 'straight' }],
     heater: ['heaterSaving', { brickwork: 'dense', coil: wiring, cable: wiring }],
     // A stable frame, a cleanly running drive or heat-retaining lining
-    // shortens the time spent at the specific work station.
-    fire: ['batchTime', { wood: 'dense' }],
-    bench: ['batchTime', { wood: 'straight strong dense', nails: 'hard strong', scrap: 'hard strong tough' }],
-    loom: ['batchTime', { plank: 'straight', parts: gears, cord: 'fine strong' }],
+    // improves the quality of the finished items at that station.
+    fire: ['batchGrade', { wood: 'dense' }],
+    bench: ['batchGrade', { wood: 'straight strong dense', nails: 'hard strong', scrap: 'hard strong tough' }],
+    loom: ['batchGrade', { plank: 'straight', parts: gears, cord: 'fine strong' }],
     mill: [
-      'batchTime',
+      'batchGrade',
       { saw: 'sharp hard', parts: gears, belt: 'resilient supple strong', wood: 'straight' },
     ],
-    kiln: ['batchTime', { brick: 'dense', wood: 'dense' }],
-    forge: ['batchTime', { brickwork: 'dense', parts: gears }],
-    still: ['batchTime', { coil: 'conductive fine', pot: 'dense' }],
-    dryer: ['batchTime', { cloth: 'fine absorbent', rope: 'strong', plank: 'straight' }],
+    kiln: ['batchGrade', { brick: 'dense', wood: 'dense' }],
+    forge: ['batchGrade', { brickwork: 'dense', parts: gears }],
+    still: ['batchGrade', { coil: 'conductive fine', pot: 'dense' }],
+    dryer: ['batchGrade', { cloth: 'fine absorbent', rope: 'strong', plank: 'straight' }],
     // Home and food production
     bed: ['bunkRest', { cloth: padding, wood: 'straight springy', cord: 'strong supple' }],
     sofa: ['seatRest', { cloth: padding, foam: 'warm springy', spring: 'springy' }],
@@ -89,10 +89,18 @@ const FittingQualities = (() => {
     }
     return { traits: [...traits], bonuses };
   }
+  // A station built with precision parts before the clock change retains
+  // its craftsmanship bonus when placed, moved or restored from a save.
+  function batchGrade(station) {
+    const b = station?.bonuses;
+    return b?.batchGrade ?? (b?.batchTime ? upgrades.batchGrade[0] : 0);
+  }
   function describe(product) {
-    return Object.entries(product?.bonuses || {})
+    const bonuses = product?.bonuses || {};
+    const grade = batchGrade(product);
+    return Object.entries(grade ? { ...bonuses, batchGrade: grade } : bonuses)
       .filter(([key, value]) => Object.hasOwn(upgrades, key) && value > 0)
       .map(([key, value]) => upgrades[key][1](value));
   }
-  return { preview, describe };
+  return { preview, describe, batchGrade };
 })();

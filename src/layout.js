@@ -162,7 +162,7 @@ function layoutDetail(p) {
   const repairs =
     generator && !block
       ? section('Repair generator', needs(Stock.generatorRepair)) +
-        row(btn('restoregen:' + p, 'Repair · 30 min', '', !G.ingredients(Stock.generatorRepair)))
+        row(btn('restoregen:' + p, 'Repair', '', !G.ingredients(Stock.generatorRepair)))
       : '';
   const upgrade = Stock.improvements[G.fittingKind(f)];
   const improvement =
@@ -171,14 +171,14 @@ function layoutDetail(p) {
           'Upgrade to ' + upgrade[0],
           text(upgrade[2]) +
             needs(upgrade[1]) +
-            row(btn('improve:' + p, 'Upgrade · 45 min', '', !G.ingredients(upgrade[1])))
+            row(btn('improve:' + p, 'Upgrade', '', !G.ingredients(upgrade[1])))
         )
       : '';
   const strip = canUse && !loaded && f.decor && Stock.fittings[f.k];
   let controls = '';
   if (!close && G.canAlter(p)) controls = mainBtn('walkfixture:' + p, 'Walk closer');
   else if (canUse) {
-    if (!block) controls += mainBtn('haul:' + p, 'Drag · 6 min');
+    if (!block) controls += mainBtn('haul:' + p, 'Drag');
     if (f.pool && (!f.items || G.canSearchAgain(f)))
       controls += mainBtn('accessfixture:' + p, f.lock ? 'Unlock and search' : 'Search');
     else if (f.k === 'charger') controls += btn('accessfixture:' + p, 'Manage cells');
@@ -206,7 +206,7 @@ function layoutDetail(p) {
     contents +
     (description ? text(description) : '') +
     (f.built && !grid && !loaded ? line('Status', G.status(p)) : '') +
-    (canUse && !block ? text(hint) + line('Set down', '6 min') : '') +
+    (canUse && !block ? text(hint) : '') +
     repairs +
     improvement +
     '</div><div class="foot">' +
@@ -230,7 +230,7 @@ function stripFixture(p) {
           ? 'Uses your ' + defs[tool.i].name.toLowerCase() + '.'
           : 'Carry a wrecking bar, cleaver or boarding axe.'
       ) +
-      row(mainBtn('salvage:' + p, 'Strip · 18 min', !tool), btn('layout:' + p, 'Cancel')),
+      row(mainBtn('salvage:' + p, 'Strip', !tool), btn('layout:' + p, 'Cancel')),
     'compact'
   );
 }

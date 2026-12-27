@@ -34,6 +34,7 @@ for (const name of [
   'traits',
   'landmarks',
   'meals',
+  'tasks',
 ]) {
   const filename = join(__dirname, '..', 'src', name + '.js');
   runInContext(readFileSync(filename, 'utf8'), model, { filename });

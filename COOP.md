@@ -97,7 +97,9 @@ In the dashboard, **Set a custom join address** changes the invitation and QR co
 
 ## Time, rest and shared work
 
-The server runs one clock for weather, fires, crops, tides and animals. About 90 real minutes pass per game day at normal speed. Menus leave the world running. Other people can move while you craft. The server checks the selected materials when it commits the work. If two survivors try to use the same item, the first valid request wins.
+The server runs one clock for weather, fires, crops, tides and animals. About 90 real minutes pass per game day at normal speed. Menus leave the world running. Crafting, installation, repairs and building commit immediately. They never advance the shared clock or make a survivor wait for the animation to finish. Skip the scene on your own screen whenever you like. The server checks the selected materials when it commits the work. If two survivors try to use the same item, the first valid request wins.
+
+Each survivor starts **Journal → Tasks** by speaking to a market seller. Your messages and deliveries are personal. When a crew member claims a building, seals a roof, brings furniture inside or repairs a shared workshop, everyone tracking that task sees the result. One courier can fill a resident’s order each day.
 
 Choose **Rest** to propose a 15-minute wait or a rest of one, four or eight hours. Every connected survivor must agree to the same duration. A solo vote starts immediately. For longer sleep each survivor needs a bunk nearby or a tent on their tile. Anyone can decline, cancel or wake the whole crew. An unanswered vote expires after two real minutes. A join, departure, danger or injury interrupts the rest.
 

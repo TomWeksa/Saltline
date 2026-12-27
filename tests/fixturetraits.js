@@ -17,7 +17,7 @@
   assert.deepEqual(preview('pump', fluffy).bonuses, {});
   assert.deepEqual(preview('bed', fluffy, fluffy), { traits: ['fluffy'], bonuses: { bunkRest: 10 } });
   const mill = preview('mill', part('belt', 'resilient'), part('saw', 'sharp'));
-  assert.equal(mill.bonuses.batchTime, 15);
+  assert.deepEqual(mill.bonuses, { batchGrade: 5 });
   assert.equal(Traits.describe(mill).length, 1);
 
   // Work in the open, away from generated equipment. Confirm a deliberate
@@ -75,7 +75,7 @@
   assert(g.runGenerator(p - W));
   close(battery.charge, 7);
 
-  // Check actual draw, net output, station time and the cold-start limit.
+  // Check actual draw, net output, station grade and the cold-start limit.
   const sky = { ...g.climate(), weather: 'storm', wind: 4, sun: false, phase: 0, temp: 10 };
   const heater = place('heater', p + W, part('coil', 'insulated'));
   assert(Almanac.heaterReady(0.85, 60, heater));
@@ -86,9 +86,16 @@
   delete turbine.bonuses;
   g.tickBase(60, sky);
   close(battery.charge, 7 + 4 * 1.15 + 4 - 2 * 0.85);
-  place('mill', p - W - 1, part('belt', 'supple'));
+  const station = place('mill', p - W - 1, part('belt', 'supple'));
   const recipe = Stock.plans.find((r) => r.i === 'plank' && r.at === 'Mill');
-  assert.equal(g.project(recipe, null).time, Math.ceil(recipe.time * 0.85));
+  const baseline = g.project(recipe, null, null).q;
+  const improved = g.project(recipe, null);
+  assert.equal(improved.q, baseline + 5);
+  assert(!('time' in improved));
+  // Stations in older saves retain the benefit of their fitted parts.
+  station.bonuses = { batchTime: 15 };
+  assert.equal(g.project(recipe, null).q, improved.q);
+  assert.deepEqual(Traits.describe(station), Traits.describe(mill));
   place('relay', p + 2, part('wire', 'conductive'));
   assert.equal(g.links().find((n) => n.p === p + 2).r, 113);
   place('clothesRack', p + W + 1, part('cord', 'strong'));

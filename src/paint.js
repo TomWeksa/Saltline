@@ -1207,6 +1207,7 @@ const Paint = (() => {
   // Reject the whole particle when it crosses a roof or the edge of the
   // survey. Most drops occupy just one cell, even during storms.
   const soundTent = (f) => f?.k === 'tent' && f.roll?.d > 0;
+  const covered = (f) => f && (f.k === 'trader' || f.vendor != null || soundTent(f));
   function outside(world, mask, x0, y0, x1, y1) {
     const i0 = Math.floor(x0 / tile),
       j0 = Math.floor(y0 / tile);
@@ -1216,7 +1217,7 @@ const Paint = (() => {
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const q = id(i, j);
-        if (!mask[q] || world.roofs[q] != null || soundTent(world.objects[q])) return false;
+        if (!mask[q] || world.roofs[q] != null || covered(world.objects[q])) return false;
       }
     }
     return true;
@@ -1463,6 +1464,7 @@ const Paint = (() => {
     if (a?.relief) return 'Neighbourhood chest';
     if (a?.k === 'service') return serviceLabel(g, a.place);
     if (a?.k === 'trader') return g.merchant(a.s >> 2);
+    if (a?.vendor != null) return Coast.names[a.k] + ' · ' + g.merchant(a.vendor) + ' only';
     if (a?.k === 'tent') return Stock.defs.tent.name;
     if (a?.built && !a.up) return Stock.structures[a.k][0];
     if (a?.up) return g.fixtureName(a);
@@ -1841,7 +1843,7 @@ const Paint = (() => {
           const q = id(i, j),
             object = visible[q] ? world.objects[q] : null,
             roofGap = world.roofs[q] == null,
-            exposed = roofGap && !soundTent(object);
+            exposed = roofGap && !covered(object);
           if (sky) {
             if (visible[q] && exposed) {
               if (start < 0) start = i;
@@ -2090,7 +2092,7 @@ const Paint = (() => {
           v > -16 &&
           u < w + 16 &&
           v < h + 16 &&
-          !soundTent(g.get(q))
+          !covered(g.get(q))
         )
           wetSurface(c, k, u, v, a, time, sea, storm);
       }
@@ -2180,7 +2182,7 @@ const Paint = (() => {
           if (lit) lights.push([u, v - 6, true]);
         }
         if (f && !(job?.assemble && job.p === q)) {
-          if (f.k === 'trader') Props.draw(c, 'trader', u, v, f.s >> 2);
+          if (f.k === 'trader' || f.vendor != null) Props.draw(c, f.k, u, v, f.vendor ?? (f.s >> 2));
           else if (f.k === 'service') {
             const present = Landmarks.present(g, f.place),
               online = Landmarks.online(g, f.place);
@@ -2691,7 +2693,7 @@ const Paint = (() => {
       const site = g.lotAt(p)?.service;
       Locals.fitting(c, k, 0, 0, k === 'terminal' && site && Landmarks.online(g, site));
     } else if (k === 'tree') Props.draw(c, 'post', 0, 0, a);
-    else if (k === 'trader') Props.draw(c, k, 0, 0, f.s >> 2);
+    else if (k === 'trader' || f.vendor != null) Props.draw(c, k, 0, 0, f.vendor ?? (f.s >> 2));
     else if (k === 'relay') Props.draw(c, 'relay', 0, 0, 0, !g.radioOn(p));
     else if (f.northRun) dispatchBox(c, 0, 0);
     else if (k === 'pile' || k === 'bag' || k === 'corpse')

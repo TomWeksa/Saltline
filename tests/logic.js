@@ -864,7 +864,8 @@
       const copies = [...j.s.bag, ...(j.get(j.s.p)?.items || [])];
       const outputs = copies.filter((o) => j.s.lastCraft.ids.includes(o.n));
       assert(copies.includes(pack) && (!vessel || j.item(vessel.n)), 'Equipment consumed for ' + r.i);
-      assert(j.s.t === t + r.time && outputs.length === r.n, 'Wrong time or quantity for ' + r.i);
+      assert(!('time' in r) && j.s.t === t, 'Unexpected crafting duration for ' + r.i);
+      assert(outputs.length === r.n, 'Wrong quantity for ' + r.i);
       assert(new Set(outputs.map((o) => o.n)).size === r.n, 'Duplicate serials for ' + r.i);
       for (const item of outputs) {
         assert(item.i === r.i && item.d > 0 && item.q > 0, 'Invalid output ' + r.i);
@@ -1193,7 +1194,8 @@
       const plan = j.basePlans()[op];
       supply(j, plan.req);
       const before = j.s.t;
-      assert(j.fitBase(op) && j.s.t - before === plan.time, 'Failed project or time cost ' + op);
+      assert(j.fitBase(op), 'Failed project ' + op);
+      assert(!('time' in plan) && j.s.t === before, 'Unexpected project duration for ' + op);
     }
     improve('claim');
     assert(j.baseAt()?.p === leak && !j.fitBase('claim'), 'Claim missing or repeated');
@@ -1239,7 +1241,9 @@
     timber.w = 80;
     const dampBurn = j.logMinutes(timber);
     assert(dampBurn < dryBurn && dryBurn === 720, 'Damp or insulated fuel duration');
+    const beforeStoking = j.s.t;
     assert(j.fitBase('stoke') && !j.item(timber.n), 'Failed to light stove or retained fuel');
+    assert(j.s.t === beforeStoking, 'Stoking advanced the clock');
     assert(weather().hot && j.stoveMinutes() === dampBurn, 'Incorrect fuel reserve');
     const loaded = restore(j);
     assert(loaded.protectedAt() && loaded.inside && loaded.heated(bed), 'Lost completed works');
@@ -1293,17 +1297,20 @@
       let g = quiet();
       expandKit(g);
       const p = k === 'battery' ? indoorWorkshop(g) - 1 : g.world.start + 1;
+      const before = g.s.t;
       supply(g, Stock.structures[k][2]);
       assert(g.build(k, p), 'Cannot build ' + k);
+      assert(g.s.t === before, 'Building advanced the clock for ' + k);
       supply(g, upgrade[1]);
       assert(g.improve(p), 'Cannot improve ' + k);
+      assert(g.s.t === before, 'Upgrade advanced the clock for ' + k);
       g = restore(g);
       assert(g.get(p).up && !g.improve(p), 'Lost or duplicate upgrade ' + k);
       if (k === 'bench') {
         supply(g, { scrap: 1 });
         const r = plans[recipe('nails')],
           sim = g.project(r, g.ingredients(r.req));
-        assert(sim.time < r.time && sim.q > 110, 'Mill has no effect');
+        assert(!('time' in sim) && sim.q > 110, 'Bench upgrade should improve grade only');
       }
       if (k === 'chest') {
         const fish = give(g, 'fish');

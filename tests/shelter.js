@@ -114,7 +114,9 @@ function enter(g, lot) {
   const bag = give(g, 'sling');
   const { p } = g.s;
   const roll = give(g, 'tent');
+  const pitched = g.s.t;
   assert(g.pitchTent(roll));
+  assert.equal(g.s.t, pitched);
   const lamp = give(g, 'handlamp');
   const cover = give(g, 'blanket');
   assert(HomeLife.place(g, p, cover.n, 1) && HomeLife.place(g, p, lamp.n, 2));
@@ -128,7 +130,7 @@ function enter(g, lot) {
   for (let i = 0; i < needed; i++) give(g, 'cloth');
   assert(g.tentBundle(g.campAt()).reason && g.bagLoad(bag).used + ml > capacity);
   assert(g.packTent());
-  assert.equal(g.s.t - t, 3);
+  assert.equal(g.s.t, t);
   assert.equal(g.get(p + 1), chair);
   assert(!g.camps.has(p) && !g.displayed.has(p) && !g.lostPack(p));
   const a = new Journey(g.s.seed, copy(g.snapshot()));

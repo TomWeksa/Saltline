@@ -49,7 +49,7 @@ test('The bundled workshop has every finished product and 100 distinct copies of
   assert(cords.includes(carried) && cords.some((o) => locker.items.includes(o)));
   const before = s.t;
   assert(g.craft(rope));
-  assert.equal(s.t - before, Stock.plans[rope].time);
+  assert.equal(s.t, before);
   assert.equal(g.item(s.lastCraft.ids[0]).i, 'rope');
   assert(!s.bag.includes(carried));
   assert.equal(locker.items.filter((o) => o.i === 'cord').length, 99);

@@ -500,7 +500,11 @@ function guide() {
     ],
     [
       'Explore',
-      'Press and hold to inspect a tile. Release to hide the details. Double-click or double-tap to walk or interact. On a touchscreen you can also tap once and choose an action above the toolbar. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Point at a list to scroll with the wheel or arrows. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Time advances with actions. Live worlds also move one minute every three seconds while you stand still. Menus pause the clock.',
+      'Press and hold to inspect a tile. Release to hide the details. Double-click or double-tap to walk or interact. On a touchscreen you can also tap once and choose an action above the toolbar. Use View for zoom, quiet walking, markers and the optional walk pad. Hold an arrow to keep moving. Tap anywhere on the ground to interrupt a walk. On a keyboard, use WASD or arrows, E to interact and Space to attack. Point at a list to scroll with the wheel or arrows. Hold Tab to highlight objects. X toggles quiet steps. Esc stops a walk or pauses. Travel, rest and gathering advance time. Crafting and building are instant. Live worlds also move one minute every three seconds while you stand still. Solo menus pause the clock.',
+    ],
+    [
+      'Journal and tasks',
+      'Press J and choose Tasks. Start with a conversation at any market counter. Listen to residents and radio operators for requests. Use Map beside a task to check a bearing. You can read the original directions again after finishing a job.',
     ],
     [
       'Telling the time',
@@ -584,7 +588,7 @@ function guide() {
     ],
     [
       'Furnish your base',
-      'C opens Craft. Use the Structures filter for building work. Select a linked tool or ingredient to see its plan, then Back to return. Better stock yields better tools. Work within three squares of the station. In a building, press L to see repairs, fittings and upgrades together. Choose a fitting and select a highlighted tile. B opens the same list filtered to Structures. Use materials from storage within four tiles or anywhere inside your current base. Each recipe shows which supplies it will use. Skip or Esc shortens the work scene. The materials and game time are spent when you confirm. Set home beside a bunk. Interact with structures to upgrade them. Strip furniture with a wrecking bar or axe.',
+      'C opens Craft. Use the Structures filter for building work. Select a linked tool or ingredient to see its plan, then Back to return. Better stock yields better tools. Work within three squares of the station. In a building, press L to see repairs, fittings and upgrades together. Choose a fitting and select a highlighted tile. B opens the same list filtered to Structures. Use materials from storage within four tiles or anywhere inside your current base. Each recipe shows which supplies it will use. Skip or Esc shortens the work scene. Materials are spent when you confirm. Crafting and building do not advance the clock. Set home beside a bunk. Interact with structures to upgrade them. Strip furniture with a wrecking bar or axe.',
     ],
     [
       'Farming and trapping',
@@ -851,7 +855,7 @@ function paintHud() {
         : buildingLot
         ? 'Choose a highlighted space inside ' + buildingLot.label
         : building === 'relocate'
-          ? 'Choose a clear explored tile · 6 min to place. Cancel to keep dragging.'
+          ? 'Choose a clear explored tile. Cancel to keep dragging.'
           : 'Choose an empty square beside you'
     : G.threat
       ? 'Space to strike · X to sneak'
@@ -1315,9 +1319,7 @@ function recipeEquipment(r, preview, vessel) {
   let label = name;
   if (r.at === 'Fire') {
     ready = tile != null;
-    const fuel = !ready ? G.fireMinutes(S.p, 3)
-      : tile === G.lotAt()?.flue ? G.baseAt().heatUntil - S.t : G.fireRemaining(tile);
-    label = !fuel ? 'a lit fire' : (ready ? 'Fire' : 'fuel') + ' · ' + fuel + ' min left';
+    label = ready ? 'Lit fire' : 'a lit fire';
   } else if (r.at === 'Bench' && tile == null) {
     ready = present && (!items || tools.length === r.count);
     label = ready ? 'Tool roll' : 'bench or tool roll';
@@ -1342,7 +1344,7 @@ function recipeDetail({ single, flavours }, stock, count) {
   const preview = build ? null : IngredientChoice.batchPreview(single.k, count, stock);
   const first = preview?.projects[0];
   const sel = build ? single : {
-    ...single, count, req: preview.req, time: preview.time, n: preview.n,
+    ...single, count, req: preview.req, n: preview.n,
     colour: first?.colour, ok: !preview.error,
   };
   const parts = build ? IngredientChoice.selected(sel, stock) : preview.items;
@@ -1363,7 +1365,7 @@ function recipeDetail({ single, flavours }, stock, count) {
   const vessel = Meals.needs(sel) && Meals.vessel(G, stock);
   const quantity = build ? '' : batchControls(sel, stock);
   const method = build ? 'On site' : sel.at === 'Hand' ? 'By hand' : '';
-  const meta = [method, sel.time + ' min', !build && sel.n > count && sel.n / count + ' per batch'].filter(Boolean);
+  const meta = [method || sel.cat, !build && sel.n > count && sel.n / count + ' per batch'].filter(Boolean);
   return (
     '<div class="itemtop recipe-top">' +
     picture(sel.colour ? sel : sel.icon) +
@@ -1467,7 +1469,6 @@ function recipeList(
       req,
       desc,
       at: 'Site',
-      time: 24,
       n: 1,
       cat: 'Structures',
     })),
@@ -1475,7 +1476,6 @@ function recipeList(
   const groups = new Map();
   const stock = G.stock(),
     vessel = Meals.vessel(G, stock);
-  const fire = G.fireMinutes(S.p, 3);
   const stations = new Map();
   for (const r of recipes) {
     if (!['All', 'Ready', r.at, r.cat].includes(filter)) continue;
@@ -1505,7 +1505,7 @@ function recipeList(
     r.ready = !!parts;
     if (r.i && parts) Object.assign(r, G.project(r, parts));
     r.ok =
-      !!parts && stations.get(r.at) && (r.at !== 'Fire' || fire >= r.time) && (!Meals.needs(r) || !!vessel);
+      !!parts && stations.get(r.at) && (!Meals.needs(r) || !!vessel);
   }
   const list = [];
   for (const variants of groups.values()) {
@@ -1532,7 +1532,7 @@ function recipeList(
           '<span>' +
           a.name +
           (a.n > 1 ? ' ×' + a.n : '') +
-          tag(a.at + ' · ' + a.time + ' min' + (a.variant ? ' · ' + a.variant : '')) +
+          tag(a.at + (a.variant ? ' · ' + a.variant : '')) +
           '</span>' +
           (a.ok ? svg('check') : ''),
         'entry plan' + (sel === a ? ' sel' : '')
@@ -1691,6 +1691,48 @@ function coastList(z) {
     )
   );
 }
+function taskPages() {
+  const rows = G.taskRows();
+  if (!rows.length)
+    return '<div class="task-page task-blank">' + svg('log') + '<h3>No tasks yet</h3></div>';
+  function entry(r) {
+    const source = r.via + ' · ' + r.from + ' · Day ' + r.day;
+    const location = Number.isInteger(r.p) && r.p >= 0 && r.p < G.world.ground.length;
+    const route = location ? btn('point:' + r.p, svg('pin') + 'Map', 'task-point') : '';
+    const times = Number.isSafeInteger(r.times) && r.times > 1
+      ? ' · ' + r.times + (r.key.startsWith('parcel:') ? ' visits' : ' deliveries')
+      : '';
+    return (
+      '<article class="task-row' + (r.complete ? ' task-done' : '') + '">' +
+      '<div class="task-mark">' + (r.complete ? svg('check') : picture(r.icon)) + '</div>' +
+      '<div>' + tag(escapedText(source)) + '<h3>' + escapedText(r.title) + '</h3>' +
+      '<p>' + escapedText(r.description) + '</p>' +
+      (r.reward ? '<strong>In return · ' + escapedText(r.reward) + '</strong>' : '') +
+      (r.complete && Number.isSafeInteger(r.done) ? '<strong>Completed on day ' + r.done + times + '</strong>' : '') +
+      '</div>' + route + '</article>'
+    );
+  }
+  const open = rows.filter((r) => !r.complete);
+  const complete = rows.filter((r) => r.complete);
+  return (
+    '<div class="task-page">' +
+    '<div class="task-heading">' + svg('log') + '<h3>To do</h3>' + tag(open.length + ' open') + '</div>' +
+    (open.length ? open.map(entry).join('') : text('All caught up.')) +
+    (complete.length ? '<div class="task-heading">' + svg('check') + '<h3>Completed</h3>' +
+      tag(complete.length + ' done') + '</div>' + complete.map(entry).join('') : '') +
+    '</div>'
+  );
+}
+function syncJournalTasks() {
+  const page = $('#task-pages');
+  if (!page) return;
+  const html = taskPages();
+  if (html === page.lastTaskMarkup) return;
+  const offset = page.scrollTop;
+  page.innerHTML = html;
+  page.scrollTop = offset;
+  page.lastTaskMarkup = html;
+}
 function journal(where = 'status', z = G.zone) {
   tab = where;
   area = z;
@@ -1771,6 +1813,8 @@ function journal(where = 'status', z = G.zone) {
         section('Coast', districts) +
         '</div>'
     );
+  } else if (tab === 'tasks') {
+    body = '<div id="task-pages" class="scroll"></div>';
   } else if (tab === 'events') {
     body =
       '<div class="scroll">' +
@@ -1815,6 +1859,7 @@ function journal(where = 'status', z = G.zone) {
       tabList(
         [
           ['status', 'Overview'],
+          ['tasks', 'Tasks'],
           ['coast', 'Coast'],
           ['home', 'Structures'],
           ['events', 'Events'],
@@ -1825,6 +1870,8 @@ function journal(where = 'status', z = G.zone) {
       body,
     'wide'
   );
+  if (tab === 'tasks') syncJournalTasks();
+  $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function interact(p, direct = p === Trail.arrived()) {
   if (p < 0 || !G.visible(p)) return note('Nothing in reach. Select a nearby object.');
@@ -1887,7 +1934,7 @@ function interact(p, direct = p === Trail.arrived()) {
   }
   if (f.action === 'bed' || ['chair', 'sofa', 'table'].includes(f.k)) return bedMenu(p);
   if (f.action === 'bench') return recipeList(false, null, 'All');
-  if (f.action === 'trade') return trade(f.s >> 2);
+  if (f.action === 'trade') return visitMarket(f.s >> 2);
   if (f.action === 'service') return Venue.open(p);
   if (Coop.active) return Coop.open(p);
   if (f.action === 'store') {
@@ -2747,7 +2794,7 @@ document.addEventListener('keydown', (e) => {
   if (mode === 'work') {
     if (['escape', ' ', 'enter'].includes(k)) {
       e.preventDefault();
-      if (!e.repeat && !Coop.active) Work.end();
+      if (!e.repeat && (!Coop.active || Work.skippable)) Work.end();
     }
     return;
   }

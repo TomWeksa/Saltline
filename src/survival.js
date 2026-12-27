@@ -293,25 +293,19 @@ Object.assign(Journey.prototype, {
   },
   // Animate the actual station supplying the upgrade or power. A portable
   // tool roll and hand recipes have no fixed point in the world.
-  stationTile(at, minutes = 0, count = 1) {
+  stationTile(at, count = 1) {
     const action = at === 'Fire' ? 'fire' : at === 'Bench' ? 'bench' : Almanac.stations[at];
     if (!action) return null;
-    const sites = this.nearby(3).filter(([q, f]) => {
-      if (f.action !== action) return false;
-      if (action !== 'fire') return true;
-      // One fire must last the entire batch to supply its own upgrades.
-      const duration = Math.ceil(minutes * (1 - (f.bonuses?.batchTime || 0) / 100)) * count;
-      return this.fireReaches(q) && this.fireRemaining(q) >= duration;
-    });
+    const sites = this.nearby(3).filter(([q, f]) =>
+      f.action === action && (action !== 'fire' || this.fireReaches(q))
+    );
     if (sites.length > 1)
-      sites.sort(([, a], [, b]) => (b.bonuses?.batchTime || 0) - (a.bonuses?.batchTime || 0));
+      sites.sort(([, a], [, b]) => FittingQualities.batchGrade(b) - FittingQualities.batchGrade(a));
     const cost = Almanac.watts[at] * count;
     if (cost) return sites.find(([p]) => this.gridAvailable(p, cost))?.[0] ?? null;
     const site = sites.find(([, f]) => f.up) || sites[0];
     if (site) return site[0];
-    return at === 'Fire' && this.baseAt()?.heatUntil >= this.s.t + Math.max(1, minutes * count)
-      ? this.lotAt().flue
-      : null;
+    return at === 'Fire' && this.baseAt()?.heatUntil > this.s.t ? this.lotAt().flue : null;
   },
   // Reach is measured from Mae to the station. The cable run starts at
   // that station, even when Mae stands on the far side of its work area.
@@ -543,12 +537,8 @@ Object.assign(Journey.prototype, {
       return this.fail('That fuel is no longer available.');
     const duration = this.fuelMinutes(fuel);
     this.remove(fuel);
-    // Solo tending takes three minutes. Shared worlds advance on their own
-    // clock, so there is no extra three-minute allowance per log there.
-    const delay = this.deferTime ? 0 : 3;
-    f.fireUntil = this.s.t + Math.max(left, delay) + duration;
+    f.fireUntil = this.s.t + left + duration;
     this.change(p, f);
-    this.advance(3);
     this.log((left ? 'Added ' : 'Lit with ') + Stock.defs[fuel.i].name.toLowerCase() + '.', 'craft');
     return true;
   },

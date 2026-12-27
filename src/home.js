@@ -31,8 +31,8 @@ const HomeLife = (() => {
     recycle: ['glass', 'wire'],
   };
   Stock.plans.push(
-    { i: 'mug', req: { scrap: 1, resin: 1 }, time: 18, at: 'Bench', n: 1 },
-    { i: 'handlamp', req: { tinlid: 1, glass: 1, wire: 1, cell: 1 }, time: 28, at: 'Bench', n: 1 }
+    { i: 'mug', req: { scrap: 1, resin: 1 }, at: 'Bench', n: 1 },
+    { i: 'handlamp', req: { tinlid: 1, glass: 1, wire: 1, cell: 1 }, at: 'Bench', n: 1 }
   );
   Stock.structures.mantel = [
     'Display shelves',
@@ -508,9 +508,8 @@ const HomeLife = (() => {
         g.remove(herb[0]);
         o.liquid = 'tea';
       } else if (o.liquid !== 'tea') o.liquid = 'water';
-      o.hotUntil = g.s.t + 85;
+      o.hotUntil = g.s.t + 75;
       g.wear(o, 0.18);
-      g.advance(10);
       return true;
     } else if (op === 'sip' || op === 'empty') {
       if (!amount) return false;
@@ -529,11 +528,11 @@ const HomeLife = (() => {
   }
 
   const furnishing = {
-    curtain: ['Hang lined curtains', 'stitch', 'cloth', { cloth: 2, cord: 1 }, 21],
-    rug: ['Lay a woven rug', 'stitch', 'wool', { cloth: 2, wool: 1 }, 32],
-    screen: ['Divide the room', 'hammer', 'plank', { wood: 2, cord: 1, cloth: 3 }, 42],
-    quilt: ['Sew a quilt', 'stitch', 'wool', { wool: 2, cloth: 1 }, 39],
-    pendant: ['Wire a ceiling lamp', 'weld', 'lamp', { glass: 1, wire: 2, scrap: 1 }, 35],
+    curtain: ['Hang lined curtains', 'stitch', 'cloth', { cloth: 2, cord: 1 }],
+    rug: ['Lay a woven rug', 'stitch', 'wool', { cloth: 2, wool: 1 }],
+    screen: ['Divide the room', 'hammer', 'plank', { wood: 2, cord: 1, cloth: 3 }],
+    quilt: ['Sew a quilt', 'stitch', 'wool', { wool: 2, cloth: 1 }],
+    pendant: ['Wire a ceiling lamp', 'weld', 'lamp', { glass: 1, wire: 2, scrap: 1 }],
   };
   function homeAction(g, op) {
     const p = g.s.p,
@@ -545,7 +544,6 @@ const HomeLife = (() => {
     base.quarters ??= {};
     const r = (base.quarters[z] ??= {});
     const task = furnishing[op];
-    let minutes = 1;
     if (task) {
       if (op === 'screen' ? base.screen : op === 'quilt' ? !bed || bed[1].quilt : r[op] != null) return false;
       const stock = g.ingredients(task[3]);
@@ -557,7 +555,6 @@ const HomeLife = (() => {
         g.change(bed[0], bed[1]);
       } else if (op === 'rug' || op === 'pendant') r[op] = p;
       else r[op] = true;
-      minutes = task[4];
       g.emit('craft');
     } else if (op === 'window' && lot.windows[z] != null) r.open = !r.open;
     else if (op === 'curtains' && r.curtain) r.drawnBack = !r.drawnBack;
@@ -578,7 +575,7 @@ const HomeLife = (() => {
       }
     } else return false;
     g.homeSight = null;
-    g.advance(minutes);
+    if (!task && op !== 'moveRug') g.advance(1);
     if (op === 'wire') g.reveal();
     return true;
   }
@@ -615,7 +612,7 @@ const HomeLife = (() => {
         const use = (key, label, off = false) => btn('hm' + key + ':' + o.n, label, 'small', off);
         html += o.waterMl
           ? row(
-              use('heat', 'Boil · 10 min', !G.hasFire()),
+              use('heat', 'Boil', !G.hasFire()),
               o.liquid !== 'tea'
                 ? use(
                     'brew',
@@ -775,13 +772,13 @@ const HomeLife = (() => {
       ['Bunk rest', bed ? '+' + round(restBonus(G) * 100) + '%' : '—'],
     ];
     const fit = (op, detail) => {
-      const [name, , icon, req, minutes] = furnishing[op];
+      const [name, , icon, req] = furnishing[op];
       const parts = Object.entries(req)
         .map(([id, n]) => defs[id].name + ' ×' + n)
         .join(' · ');
       return btn(
         'hmfit:' + op,
-        picture(icon) + '<span>' + name + tag(parts) + tag(detail) + '</span><b>' + minutes + ' min</b>',
+        picture(icon) + '<span>' + name + tag(parts) + tag(detail) + '</span>',
         'entry home-fit',
         !G.ingredients(req)
       );

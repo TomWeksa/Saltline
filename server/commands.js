@@ -111,6 +111,8 @@ function execute(g, c, context) {
       );
     case 'fill':
       return g.fill();
+    case 'meetSeller':
+      return g.meetSeller(n);
     case 'deal':
       return Number.isInteger(n) && n >= 0 && n < 7 && Number.isInteger(c.offer) && g.barter(n, c.offer);
     case 'deviceCell':
@@ -187,21 +189,12 @@ function execute(g, c, context) {
       return false;
   }
 }
-execute.animated = (c) => {
+// An animated action only occupies a survivor when it has a genuine time
+// cost, such as running a generator. Crafting and building commit on receipt.
+execute.timed = (c) => {
   if (c.op === 'service') return Landmarks.animated(c.key);
-  if (c.op === 'restore')
-    return ['rstFix', 'rstGlass', 'rstWire', 'rstStrip', 'rstHull', 'rstFill', 'swInstall'].includes(
-      c.action
-    );
-  if (c.op === 'coast') return ['coastOpen', 'coastComb', 'coastFit', 'powerQuay', 'piano'].includes(c.task);
-  if (c.op !== 'work') return ['hmheat', 'hmbrew'].includes(c.op);
-  if (c.task === 'base') return !['claim', 'stoke'].includes(c.key);
-  if (c.task === 'room') return ['curtain', 'rug', 'screen', 'quilt', 'pendant'].includes(c.key);
-  if (c.task !== 'craft') return true;
-  const plan = Number.isInteger(c.key) && Stock.plans[c.key];
-  if (!plan) return false;
-  const item = Stock.defs[plan.i];
-  return plan.at !== 'Hand' || !(item.use || ['Aid', 'Food'].includes(item.cat));
+  if (c.op === 'coast') return c.task === 'coastOpen' || c.task === 'coastComb';
+  return c.op === 'work' && (c.task === 'dig' || (c.task === 'generator' && !c.repair));
 };
 execute.range = radio.range;
 module.exports = execute;

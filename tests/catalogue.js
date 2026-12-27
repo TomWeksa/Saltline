@@ -80,14 +80,14 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
       assert(g.sleep(5));
       record(supplies, 'naps');
     }
-    if (g.fireMinutes(s.p, 3) < 100) {
+    if (!g.hasFire()) {
       assert(g.fitBase('stoke'));
       record(supplies, 'wood');
     }
     assert.equal(s.falls, 0);
   }
-  // Process short-lived catches while they are fresh. The character must
-  // actually eat, drink, stoke the stove and sleep as the days pass.
+  // Process short-lived catches first. Only survival actions and travel
+  // advance the clock while working through the catalogue.
   const expiry = (r) => Math.min(...Object.keys(r.req).map((i) => Stock.defs[i].hours || Infinity));
   const route = Stock.plans.map((r, key) => ({ r, key })).sort((a, b) => expiry(a.r) - expiry(b.r));
   let fromLocker = 0,
@@ -103,7 +103,7 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
     const lockerBefore = locker.items.length;
     const fromStorage = parts.filter((o) => locker.items.includes(o)).length;
     assert(g.craft(key, ids), label);
-    assert.equal(s.t - before, project.time, label);
+    assert.equal(s.t, before, label);
     assert.equal(s.lastCraft.key, key, label);
     assert.equal(s.lastCraft.ids.length, project.n, label);
     assert.equal(lockerBefore - locker.items.length, fromStorage, label);
@@ -138,6 +138,7 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
       for (const p of route) assert(g.step(p));
     }
     const site = g.buildSites(lot, k)[0];
+    const before = s.t;
     assert(site != null && g.build(k, site, lot), k);
     assert.equal(g.get(site).k, k);
     built++;
@@ -146,6 +147,7 @@ test('Craft each input combination, then build, upgrade and dismantle every stru
       upgrades++;
     }
     assert(g.dismantle(site) && !g.get(site), 'Remove ' + k);
+    assert.equal(s.t, before, k);
     if (s.p !== origin) for (const p of g.path(origin, false, true)) assert(g.step(p));
   }
   assert.equal(s.falls, 0);

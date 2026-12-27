@@ -31,6 +31,14 @@ Press **Y** or choose **Life** on the toolbar. The fieldbook brings together the
 - **Find a long project.** Press **U** for workshop leads. Try looking for green glass around Glasshaven. Get the barrel polisher turning at Jubilee Row and take a finished pendant to Mill Wharf. Further afield, restore a bicycle, name and sail a dinghy, or bring East Pier light back into service. Each market can be wired to nearby storage and later solar power for lighting and a longer radio link.
 - **Spend an evening listening.** Open **Shortwave** from **V** or the fieldbook. Try the forecast on 6030 kHz. Reception depends on the set, aerial, weather, location and programme schedule. Make a cassette recording to replay later. A mesh set works separately. Its screen receives messages on its own. Sending or replying requires a phone or laptop.
 
+## Collecting tasks
+
+Open **J → Tasks** in the journal. The page starts blank, including in existing saves. Walk up to Josie Finch at Home Quay or speak to another market seller. Open **A place of your own** again at any counter to reread their advice. The lit office and bunk behind the counter belong to the seller.
+
+Your first three tasks are to claim an empty building, seal the roof and move some furniture in. Take a plastic sheet, twine and pine pitch for the roof. Large buildings need a second sheet and more twine. Hang wet clothes under cover and warm up by a fire. Long stretches in cold, wet clothes can make you ill. Each step dragging a piece of furniture costs an extra point of energy. Put it down to rest.
+
+Talk to residents during opening hours, keep a charged mesh radio in coverage or listen to shortwave programmes for more work. A request records who sent it, the directions and any payment. **Map** opens a bearing when you have one. Listening to a radio report still leaves the ground unexplored. A finished task moves to **Completed**. Returning customers can give you another order on a later day.
+
 ## Play offline
 
 Open **dist/Saltline.html** in a browser with mouse or touch input. If you have the source ZIP, extract it and open **Saltline/index.html**. Either version runs locally without a server, installation or network connection. Audio starts after your first interaction.
@@ -39,7 +47,7 @@ Select **New world**. Leave **World seed** blank for a fresh map. To revisit the
 
 Older saves use their original terrain so that explored areas, homes, placed structures and caches stay where you left them. Start a separate world to try the new geography.
 
-By default, moving and working advance the clock. The optional live clock also advances by one game minute every three seconds when you are standing still in the world. Menus pause it. You can choose peaceful wildlife, slower needs and whether to keep your pack after a collapse when creating a world.
+Travel, gathering and rest advance the clock. Crafting, repairs and construction finish immediately. The optional live clock also advances by one game minute every three seconds when you are standing still in the world. Menus pause it. You can choose peaceful wildlife, slower needs and whether to keep your pack after a collapse when creating a world.
 
 Three worlds autosave in this browser. Each browser, profile and local file path may use separate storage. Before changing files, clearing browser data or moving devices, choose **Pause → Export save**. Restore the JSON file from **Manage saves → Import a save** on the title screen. Selecting an occupied slot during import overwrites that world. Keep an exported copy for long runs, especially in private browsing and when browser storage is restricted.
 
@@ -193,7 +201,7 @@ Point at a fixture and press **G** or open **Move furniture** from **Craft → S
 1. Unlock and search a cabinet once. Leave its contents inside, including packed bags. Harvest planted beds and check baited traps before moving them.
 2. For a quick move, drag a neighbouring piece onto a clear explored tile. Mae walks it over and sets it down. On a touch screen, tap the piece once to select it, then drag from the selected tile. An initial swipe only inspects the ground.
 3. For a longer move, select **Drag**, then walk through doors or to another building. Choose **Place** or press **G** and pick a clear tile. Leave exits open. **Escape** cancels the route or placement and keeps the piece in tow. A blocked route or an animal can interrupt the walk.
-4. Starting and finishing a move each take six game minutes. Each step takes one extra minute and spends one extra energy. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
+4. Picking furniture up and putting it down are immediate. Each step takes one extra minute and spends one extra energy. Machines stop working in transit. Rain and shelter affect the load on its own tile, including the last step through a doorway.
 5. Your save keeps the piece, its contents, nickname, upgrades and charge. A home bunk moves the return point when placed. After a collapse with pack loss enabled, recover the furniture at the red marker after emptying the fallen pack.
 
 Salvaged cabinets become supply storage when placed. An icebox still slows spoilage. Build chairs, tables, sofas and cupboards from **B** or **L → Fittings**. For a short rest without a bunk or pitched tent, stand beside a chair or sofa for three extra energy per hour. Stand beside both the seat and a table for six extra energy per hour.
@@ -204,15 +212,15 @@ Open **C**, **B** or **L** to see the source of each ingredient. The game choose
 
 A supply chest, built cupboard or relocated cabinet shares its contents within four tiles. Inside a claimed building you also have access to storage in every room, including searched cabinets. At an unclaimed site only supplies you deliberately put in a searched cabinet count. In older saves, take those supplies out and put them back once, move the cabinet, or claim the building.
 
-When you have enough materials to repeat a recipe, use **−** and **+** to choose the number of batches. The **Craft** button shows the total output. Two batches of nails use two scraps and make six nails. The equipment links at the top show what’s ready and what’s missing. One fire must stay lit for the whole order. Select **Choose components** to check which pieces go into each batch.
+When you have enough materials to repeat a recipe, use **−** and **+** to choose the number of batches. The **Craft** button shows the total output. Two batches of nails use two scraps and make six nails. The equipment links at the top show what’s ready and what’s missing. Cooking needs a lit fire when you confirm the order. Select **Choose components** to check which pieces go into each batch.
 
-Each batch costs the usual time, materials, tool wear and power. Service notes improve only the first batch. One order can use up to 128 ingredients across up to 100 batches. The whole order plays one work scene. Structures are placed one at a time.
+Each batch uses the usual materials, tool wear and power. A work station with a rare parts bonus adds five points to output grade. A motorised barrel polisher gives the same bonus when powered. Service notes improve only the first batch. One order can use up to 128 ingredients across up to 100 batches. The whole order plays one work scene. Structures are placed one at a time.
 
-Confirm **Craft** or pick a valid building site to begin. Mae works at the station, a nearby surface or the selected site. The work scene takes 2–10 seconds. **Skip**, **Esc**, **Space** or **Enter** returns immediately. The game has already spent the time, materials and power for the job. Reduced motion shows a two-second still pose and progress bar. Hand-made consumables such as field dressings and first aid kits skip the scene.
+Confirm **Craft** or choose a valid building site. Your order completes immediately. A single two-second animation shows Mae working at the station, a nearby surface or the selected site. **Skip**, **Esc**, **Space** or **Enter** returns immediately. Reduced motion shows a still pose. Hand-made consumables such as field dressings and first aid kits skip the scene.
 
 ### Bring a workshop online
 
-Search a generator in a substation or machine shop. Choose **Move or repair**. Repair it with one gear set, two copper wires and one machine oil in 30 minutes. You can also build a charcoal generator from scratch.
+Search a generator in a substation or machine shop. Choose **Move or repair**. Repair it with one gear set, two copper wires and one machine oil. You can also build a charcoal generator from scratch.
 
 Stand beside a solid outer wall. In **Craft → Structures** or **Base → Fittings**, choose **Solar array** or **Wind turbine** and pick a highlighted wall tile. Keep windows, the flue and doorways clear. Arrays generate two units per hour in clear daylight. Turbines stop in calm air and give their strongest output in storms. Inspect a unit to see its current output.
 
@@ -305,16 +313,16 @@ Warm, dry sleep can clear an illness without medicine. Dry skin and clothes firs
 
 Walk into a campfire or stove, or select it from an adjacent tile. Add driftwood or charcoal straight from your pack or accessible stores. Each fuel choice shows how much time it adds. Damp fuel burns faster. The fire panel shows when the heat will end, whether you have eight hours of fuel and, at night, whether it will last until dawn.
 
-Put the fire within two tiles of your bunk on the same side of the wall. Moving a fire keeps the original burn deadline. Relight a cold hearth by adding fuel. Cooking checks you have enough burn time for the recipe before using any ingredients. A stove with a flue can heat the entire base.
+Put the fire within two tiles of your bunk on the same side of the wall. Moving a fire keeps the original burn deadline. Relight a cold hearth by adding fuel. A stove with a flue can heat the entire base.
 
 ## Camping away from home
 
 Craft a **Trail tent** from three canvas strips, rope and wood, or use the alternative recipe with two sheets, rope and foam. A warm or fluffy component can improve insulation. An old bivvy in your save works as a trail tent.
 
-1. Choose a clear tile on firm ground. Open **Rest** with **R**, or choose a specific tent in Items. The panel explains the spot before you spend six minutes pitching. Keep exits clear and stay off tidal flats, bridges, hazardous ground and other people’s property.
+1. Choose a clear tile on firm ground. Open **Rest** with **R**, or choose a specific tent in Items. The panel explains the spot before you pitch the tent. Keep exits clear and stay off tidal flats, bridges, hazardous ground and other people’s property.
 2. Pitch beside a standing maritime pine for a windbreak. A roofed tile inside an unowned building gives more warmth and keeps the canvas dry. A tent can also protect you under a roof gap. It leaves the leak itself in place.
 3. Step onto the tent to stay dry while you work or sleep. Rain wets the canvas without damaging it. A tent offers no defence against animals. Secure a building for that.
-4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside and select **Pack up** to put the tent and all attached furnishings into the first bag that fits the whole bundle. Rest shows their combined weight and volume. If the whole load will not fit, **Bundle here** leaves everything together on the same tile for you to collect. Packing takes three minutes. The same tent keeps its qualities and moisture.
+4. Leave it and walk away if you want a temporary camp. **Rest → Show tent** locates the nearest one you left behind. Step inside and select **Pack up** to put the tent and all attached furnishings into the first bag that fits the whole bundle. Rest shows their combined weight and volume. If the whole load will not fit, **Bundle here** leaves everything together on the same tile for you to collect. The same tent keeps its qualities and moisture.
 
 ## Changing clothes and drying gear
 

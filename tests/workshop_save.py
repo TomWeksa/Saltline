@@ -147,7 +147,7 @@ def workshop(browser, touch):
         page.wait_for_function("!document.querySelector('.parts-picker')")
         before = js("S.t")
         click(f"makeitem:{recipe}")
-        assert js("S.t") == before + js("i=>plans[i].time", recipe)
+        assert js("S.t") == before
         assert js("G.item(S.lastCraft.ids[0]).i==='rope'")
         changed = [98, 99, types * 100 - 3, 1]
         assert js(counts) == changed

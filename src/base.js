@@ -80,9 +80,7 @@ Object.assign(Journey.prototype, {
     this.change(p, null);
     s.stations = s.stations.filter((q) => q !== p);
     if (f.k === 'heater') f.active = false;
-    this.advance(6);
-    if (s.haul)
-      this.log('Dragging ' + this.fixtureName(f) + '. Choose Place or press G to set it down.', 'pack');
+    this.log('Dragging ' + this.fixtureName(f) + '. Choose Place or press G to set it down.', 'pack');
     return true;
   },
   ageHaul(exposure) {
@@ -140,6 +138,8 @@ Object.assign(Journey.prototype, {
     this.change(p, f);
     this.splitArray(p, f);
     delete s.haul;
+    const homeBase = this.baseAt(p);
+    if (homeBase && p !== haul.source) homeBase.movedIn = true;
     if (s.pin === haul.source) s.pin = p;
     if (haul.home && s.homeBunk == null) {
       const spots = [s.p, ...Coast.neighbours(p)].filter(
@@ -152,7 +152,6 @@ Object.assign(Journey.prototype, {
         this.log('Home moved with the bunk.', 'goal');
       }
     }
-    this.advance(6);
     this.log(this.fixtureName(f) + ' set down.', 'craft');
     return true;
   },
@@ -181,7 +180,6 @@ Object.assign(Journey.prototype, {
     f.variant ??= Coast.hash(p);
     this.change(p, f);
     this.service(p, f);
-    this.advance(30);
     this.log('Generator repaired. Connect an indoor battery bank.', 'craft');
     return true;
   },
@@ -256,7 +254,7 @@ Object.assign(Journey.prototype, {
     return this.s.bases?.[this.world.buildings?.[p]];
   },
   canAlter(p = this.s.p) {
-    return !this.lotAt(p)?.owner;
+    return !this.lotAt(p)?.owner && this.get(p)?.vendor == null;
   },
   // A wall fitting shares the wall tile, so mounting it never seals a path
   // or replaces the physical wall. The flue and window locations stay free.
@@ -428,35 +426,30 @@ Object.assign(Journey.prototype, {
       claim: {
         name: 'Claim building',
         icon: 'log',
-        time: 10,
         req: {},
         desc: 'Mark this property in your journal. You can keep several bases and choose one bunk as home.',
       },
       shutters: {
         name: 'Bar the doors',
         icon: 'nails',
-        time: 45,
         req: { wood: 2 * size, nails: size },
         desc: 'Latch the doors and board all wall gaps. Animals stay out. Doors close behind you, keeping the heat inside when the roof is intact and windows are shut.',
       },
       roof: {
         name: 'Seal the roof',
         icon: 'sheet',
-        time: 60,
         req: { sheet: size, cord: size, resin: 1 },
         desc: 'Cover every gap and line the rafters. Rain stays out, supplies dry in storage and the building gains 12 insulation.',
       },
       insulation: {
         name: 'Line the walls',
         icon: 'foam',
-        time: 45,
         req: { foam: 2, cloth: 2 * size },
         desc: 'Add 42 insulation to the whole building. Each log keeps the room warm twice as long.',
       },
       stove: {
         name: 'Fit a flue stove',
         icon: 'pipe',
-        time: 60,
         req: { brick: 2, scrap: 2, pipe: 1 },
         desc: 'Burn driftwood to cook, heat the whole building and dry gear in your pack and in storage. Keeps winter crops growing.',
       },
@@ -465,7 +458,6 @@ Object.assign(Journey.prototype, {
       plans.stoke = {
         name: 'Stoke the stove',
         icon: 'wood',
-        time: 3,
         req: { wood: 1 },
         desc:
           'A dry log gives ' +
@@ -476,7 +468,6 @@ Object.assign(Journey.prototype, {
       plans.clear = {
         name: 'Clear the floor',
         icon: 'water',
-        time: 35,
         req: { water: 1, cloth: 1 },
         desc: 'Wash out the chemical residue and clear sharp metal from every floor tile.',
       };
@@ -529,9 +520,7 @@ Object.assign(Journey.prototype, {
     if (op === 'claim') s.bases[lot.key] = { since: s.t, p: s.p };
     const base = s.bases[lot.key];
     if (op === 'stoke') {
-      base.heatUntil =
-        Math.max(s.t + (this.deferTime ? 0 : plan.time), base.heatUntil || 0) +
-        this.logMinutes(parts[0], base);
+      base.heatUntil = Math.max(s.t, base.heatUntil || 0) + this.logMinutes(parts[0], base);
     } else if (op !== 'claim') {
       base[op] = true;
     }
@@ -561,7 +550,6 @@ Object.assign(Journey.prototype, {
         '.',
       op === 'claim' ? 'goal' : 'craft'
     );
-    this.advance(plan.time);
     return true;
   },
 });

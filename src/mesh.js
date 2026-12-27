@@ -295,7 +295,8 @@ Object.assign(Journey.prototype, {
       'Next five hours look like ' + change.weather + ' and ' + change.temp + '°C.',
       'If you’re coming in, call ahead for the market list.',
     ][(watch + n.z) % 4];
-    this.remember(n, 'bulletin', local + ' ' + detail, n.p);
+    const ask = this.marketBulletin(n);
+    this.remember(n, 'bulletin', [local, detail, ask?.copy].filter(Boolean).join(' '), ask?.p ?? n.p);
     this.emit('radio', notify ? 'Channel 08 · ' + n.name + ' · Open radio to read' : '');
     return true;
   },
@@ -479,6 +480,9 @@ Object.assign(Journey.prototype, {
           ? 'Kit here. Heard you through the wall set. You’re on the North Run. '
           : 'Kit here. Box ' + run.number + ' is down. ') +
         run.label + ' at ' + run.place + '. Look for two orange straps. Bearing attached.';
+      this.hearTask('dispatch:' + run.number, NorthRun.name, 'Mesh', {
+        number: run.number, p: pin, label: run.label, note: 'Collect the whole box at ' + run.place + '. Look for two orange straps.',
+      });
     } else if (channel === 'farm') {
       const pieces = s.stations
         .filter(
@@ -525,6 +529,8 @@ Object.assign(Journey.prototype, {
             ? 'There’s still something in the box. We only fill an empty one.'
             : 'Next parcel due in about ' + Math.ceil(this.deliveryWait(f) / 60) + ' hours.';
       copy = Tales.sites[site][0] + '. ' + update;
+      if (f?.relief && (!f.opened || this.canSearchAgain(f) || f.items?.length))
+        this.hearTask('parcel:' + pin, n.name, 'Mesh', { p: pin, site, repeat: true });
     } else if (channel === 'weather') {
       copy =
         [0, 300, 600, 900]
@@ -587,6 +593,13 @@ Object.assign(Journey.prototype, {
             : 'Take something to pick the lock. ') +
         Districts.risk(this.world, pin) +
         ' risk. Marked on your chart.';
+      if (lot.service) {
+        const request = this.marketBulletin(n, lot.service);
+        if (request) {
+          pin = request.p;
+          copy += ' ' + request.copy;
+        }
+      }
     }
     const sent = this.remember(n, kind, outgoing, n.p, true, parent);
     this.spendTransmission(r, terminal, cost);

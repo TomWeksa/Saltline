@@ -55,7 +55,9 @@ test('Move the quay fire inside a claim, save in tow and cook beside it', () => 
   wood.protected = true;
   assert(!g.stokeFire(p, wood.n));
   delete wood.protected;
+  const before = g.s.t;
   assert(g.stokeFire(p, wood.n));
+  assert.equal(g.s.t, before);
   assert.equal(box.items.length, 0);
   assert.equal(g.get(p).fireUntil, expiry + 360);
   assert(g.fireMinutes() >= 480);
@@ -84,9 +86,14 @@ test('New fires use real fuel and stop warming, drying and cooking at expiry', (
   const fish = item(g, 'fish');
   assert(g.give(fish));
   const recipe = Stock.plans.findIndex((r) => r.i === 'smoked');
-  assert(!g.craft(recipe, [fish.n]));
-  assert(g.item(fish.n));
+  assert(g.craft(recipe, [fish.n]));
+  assert(!g.item(fish.n));
+  assert.equal(g.fireRemaining(p), 7);
+  const spare = item(g, 'fish');
+  assert(g.give(spare));
   g.advance(20);
+  assert(!g.craft(recipe, [spare.n]));
+  assert(g.item(spare.n));
   assert.equal(box.dryUntil, when);
   assert(!g.hasFire() && !g.conditions().hot && !g.dryingFire(g.s.p));
   assert.equal(g.stationTile('Fire'), null);
@@ -147,14 +154,14 @@ test('Crew spend one physical fuel item once and keep one shared deadline after 
   assert.equal(restored.coast.fireRemaining(p), other.fireRemaining(p));
 });
 
-test('An almost spent smokehouse cannot double a batch cooked over another fire', () => {
+test('An unlit smokehouse cannot double a batch but any lit smokehouse can', () => {
   const g = fresh();
   const p = g.s.p + 1;
   const recipe = Stock.plans.find((r) => r.i === 'smoked' && r.at === 'Fire');
-  g.change(p, { k: 'fire', action: 'fire', up: true, fireUntil: g.s.t + recipe.time - 1 });
-  assert.equal(g.stationTile('Fire', recipe.time), startFire(g));
+  g.change(p, { k: 'fire', action: 'fire', up: true, fireUntil: g.s.t });
+  assert.equal(g.stationTile('Fire'), startFire(g));
   assert.equal(g.project(recipe, null).n, recipe.n);
   g.get(p).fireUntil++;
-  assert.equal(g.stationTile('Fire', recipe.time), p);
+  assert.equal(g.stationTile('Fire'), p);
   assert.equal(g.project(recipe, null).n, recipe.n * 2);
 });

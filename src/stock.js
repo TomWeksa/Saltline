@@ -436,62 +436,62 @@ const Stock = (() => {
     'A deep canvas hold stretched over a steel frame. Keep it out of the shallows.',
     ['scrap', 'leather', 'rope']
   );
-  function plan(i, req, time, at = 'Hand', n = 1) {
-    plans.push({ i, req, time, at, n });
+  function plan(i, req, at = 'Hand', n = 1) {
+    plans.push({ i, req, at, n });
   }
-  plan('bandage', { cloth: 1 }, 6);
-  plan('salve', { herb: 1, resin: 1 }, 12);
-  plan('tonic', { pills: 1, tea: 1 }, 10);
-  plan('water', { brine: 1 }, 9, 'Fire');
-  plan('water', { brine: 1, filter: 1 }, 4);
-  plan('tea', { water: 1, herb: 1 }, 10, 'Fire');
-  plan('smoked', { fish: 1 }, 16, 'Fire');
-  plan('jerky', { meat: 1 }, 23, 'Fire');
-  plan('stew', { fish: 1, mushroom: 1, water: 1 }, 22, 'Fire', 2);
-  plan('cord', { cloth: 1 }, 6, 'Hand', 2);
-  plan('rope', { cord: 2 }, 12);
-  plan('tape', { resin: 1, cloth: 1 }, 12, 'Hand', 2);
-  plan('nails', { scrap: 1 }, 10, 'Bench', 3);
-  plan('hook', { bone: 1 }, 8, 'Hand', 2);
-  plan('hook', { wire: 1 }, 5, 'Hand', 2);
-  plan('charcoal', { wood: 1 }, 18, 'Fire', 2);
-  plan('filter', { charcoal: 1, cloth: 1 }, 8);
-  plan('bolt', { wood: 1, scrap: 1 }, 10, 'Hand', 5);
-  plan('torch', { wood: 1, cloth: 1, resin: 1 }, 10);
-  plan('flare', { cloth: 1, oil: 1, resin: 1 }, 12, 'Hand', 2);
-  plan('spring', { scrap: 1, wire: 1 }, 15, 'Bench');
-  plan('parts', { scrap: 2, nails: 1 }, 22, 'Bench');
-  plan('cable', { wire: 2, rubber: 1 }, 14, 'Bench');
-  plan('coil', { wire: 2, tape: 1 }, 21, 'Bench');
-  plan('fuse', { wire: 1, glass: 1 }, 12, 'Bench', 2);
-  plan('circuit', { scrap: 1, wire: 2, cell: 1 }, 30, 'Bench');
-  plan('lens', { glass: 3, resin: 1 }, 48, 'Bench');
-  plan('club', { wood: 1 }, 4);
-  plan('knife', { scrap: 1, cloth: 1 }, 12);
-  plan('bar', { scrap: 2 }, 14, 'Bench');
-  plan('spear', { wood: 1, scrap: 1, cord: 1 }, 14);
-  plan('axe', { wood: 1, scrap: 2, cord: 1 }, 23, 'Bench');
-  plan('bow', { wood: 2, spring: 1, rope: 1, parts: 1 }, 36, 'Bench');
-  plan('blade', { spring: 1, scrap: 2, leather: 1 }, 32, 'Bench');
-  plan('saw', { scrap: 1, nails: 1, wood: 1 }, 22, 'Bench');
-  plan('pick', { wire: 1, scrap: 1 }, 9);
-  plan('rod', { wood: 1, cord: 1, hook: 1 }, 12);
-  plan('trap', { spring: 1, wire: 1, cord: 1 }, 14);
-  plan('tent', { cloth: 3, rope: 1, wood: 1 }, 32);
-  plan('raft', { rubber: 2, rope: 1, wood: 2, tape: 1 }, 42, 'Bench');
-  plan('motor', { parts: 2, coil: 1, cable: 1, oil: 1 }, 50, 'Bench');
-  plan('toolkit', { parts: 1, cloth: 1, scrap: 2 }, 38, 'Bench');
-  plan('compass', { glass: 1, wire: 1, scrap: 1 }, 18, 'Bench');
-  plan('lamp', { wire: 1, cell: 1, glass: 1 }, 18, 'Bench');
-  plan('mask', { rubber: 1, filter: 1, cord: 1 }, 22);
-  plan('boots', { leather: 2, cord: 1 }, 18);
-  plan('waders', { rubber: 2, tape: 1, cloth: 1 }, 26);
-  plan('jumper', { cloth: 3, cord: 1 }, 20);
-  plan('coat', { cloth: 2, rubber: 1, resin: 1 }, 28);
-  plan('vest', { leather: 2, cloth: 1, scrap: 3, nails: 2 }, 45, 'Bench');
-  plan('sling', { cloth: 2, cord: 1 }, 12);
-  plan('pack', { leather: 1, cloth: 2, cord: 2 }, 24);
-  plan('frame', { scrap: 2, leather: 2, cloth: 2, rope: 1 }, 40, 'Bench');
+  plan('bandage', { cloth: 1 });
+  plan('salve', { herb: 1, resin: 1 });
+  plan('tonic', { pills: 1, tea: 1 });
+  plan('water', { brine: 1 }, 'Fire');
+  plan('water', { brine: 1, filter: 1 });
+  plan('tea', { water: 1, herb: 1 }, 'Fire');
+  plan('smoked', { fish: 1 }, 'Fire');
+  plan('jerky', { meat: 1 }, 'Fire');
+  plan('stew', { fish: 1, mushroom: 1, water: 1 }, 'Fire', 2);
+  plan('cord', { cloth: 1 }, 'Hand', 2);
+  plan('rope', { cord: 2 });
+  plan('tape', { resin: 1, cloth: 1 }, 'Hand', 2);
+  plan('nails', { scrap: 1 }, 'Bench', 3);
+  plan('hook', { bone: 1 }, 'Hand', 2);
+  plan('hook', { wire: 1 }, 'Hand', 2);
+  plan('charcoal', { wood: 1 }, 'Fire', 2);
+  plan('filter', { charcoal: 1, cloth: 1 });
+  plan('bolt', { wood: 1, scrap: 1 }, 'Hand', 5);
+  plan('torch', { wood: 1, cloth: 1, resin: 1 });
+  plan('flare', { cloth: 1, oil: 1, resin: 1 }, 'Hand', 2);
+  plan('spring', { scrap: 1, wire: 1 }, 'Bench');
+  plan('parts', { scrap: 2, nails: 1 }, 'Bench');
+  plan('cable', { wire: 2, rubber: 1 }, 'Bench');
+  plan('coil', { wire: 2, tape: 1 }, 'Bench');
+  plan('fuse', { wire: 1, glass: 1 }, 'Bench', 2);
+  plan('circuit', { scrap: 1, wire: 2, cell: 1 }, 'Bench');
+  plan('lens', { glass: 3, resin: 1 }, 'Bench');
+  plan('club', { wood: 1 });
+  plan('knife', { scrap: 1, cloth: 1 });
+  plan('bar', { scrap: 2 }, 'Bench');
+  plan('spear', { wood: 1, scrap: 1, cord: 1 });
+  plan('axe', { wood: 1, scrap: 2, cord: 1 }, 'Bench');
+  plan('bow', { wood: 2, spring: 1, rope: 1, parts: 1 }, 'Bench');
+  plan('blade', { spring: 1, scrap: 2, leather: 1 }, 'Bench');
+  plan('saw', { scrap: 1, nails: 1, wood: 1 }, 'Bench');
+  plan('pick', { wire: 1, scrap: 1 });
+  plan('rod', { wood: 1, cord: 1, hook: 1 });
+  plan('trap', { spring: 1, wire: 1, cord: 1 });
+  plan('tent', { cloth: 3, rope: 1, wood: 1 });
+  plan('raft', { rubber: 2, rope: 1, wood: 2, tape: 1 }, 'Bench');
+  plan('motor', { parts: 2, coil: 1, cable: 1, oil: 1 }, 'Bench');
+  plan('toolkit', { parts: 1, cloth: 1, scrap: 2 }, 'Bench');
+  plan('compass', { glass: 1, wire: 1, scrap: 1 }, 'Bench');
+  plan('lamp', { wire: 1, cell: 1, glass: 1 }, 'Bench');
+  plan('mask', { rubber: 1, filter: 1, cord: 1 });
+  plan('boots', { leather: 2, cord: 1 });
+  plan('waders', { rubber: 2, tape: 1, cloth: 1 });
+  plan('jumper', { cloth: 3, cord: 1 });
+  plan('coat', { cloth: 2, rubber: 1, resin: 1 });
+  plan('vest', { leather: 2, cloth: 1, scrap: 3, nails: 2 }, 'Bench');
+  plan('sling', { cloth: 2, cord: 1 });
+  plan('pack', { leather: 1, cloth: 2, cord: 2 });
+  plan('frame', { scrap: 2, leather: 2, cloth: 2, rope: 1 }, 'Bench');
   for (const args of [
     ['ingot', 'Billet steel', 'steel', 810, 200, 'Remelted rail. Tough enough for a permanent edge.'],
     ['plank', 'Planed timber', 'wood', 570, 940, 'Straight lumber from a powered mill.'],
@@ -674,44 +674,44 @@ const Stock = (() => {
     'A sealed hold on an alloy frame. Keeps everything inside dry on long crossings.',
     ['fabric', 'ingot', 'rope']
   );
-  plan('radio', { circuit: 1, cell: 1, wire: 2, scrap: 1 }, 38, 'Bench');
-  plan('phone', { circuit: 1, cell: 1, glass: 1, wire: 1, tape: 1 }, 45, 'Bench');
-  plan('laptop', { circuit: 1, cell: 1, glass: 1, cable: 1, scrap: 2 }, 52, 'Bench');
-  plan('lure', { wire: 1, hook: 1, scrap: 1 }, 12);
-  plan('watering', { scrap: 2, wire: 1 }, 18, 'Bench');
-  plan('seeds', { wheat: 1 }, 8, 'Hand', 3);
-  plan('seeds', { herb: 1, berries: 1 }, 8, 'Hand', 2);
+  plan('radio', { circuit: 1, cell: 1, wire: 2, scrap: 1 }, 'Bench');
+  plan('phone', { circuit: 1, cell: 1, glass: 1, wire: 1, tape: 1 }, 'Bench');
+  plan('laptop', { circuit: 1, cell: 1, glass: 1, cable: 1, scrap: 2 }, 'Bench');
+  plan('lure', { wire: 1, hook: 1, scrap: 1 });
+  plan('watering', { scrap: 2, wire: 1 }, 'Bench');
+  plan('seeds', { wheat: 1 }, 'Hand', 3);
+  plan('seeds', { herb: 1, berries: 1 }, 'Hand', 2);
   for (const i of ['eel', 'perch', 'cod', 'crab'])
-    plan('smoked', { [i]: 1 }, 15, 'Fire', i === 'cod' ? 2 : 1);
-  plan('bread', { wheat: 1, water: 1 }, 25, 'Fire', 2);
-  plan('stew', { onion: 1, potato: 1, kale: 1, water: 1 }, 25, 'Fire', 3);
-  plan('stew', { meat: 1, carrot: 1, water: 1 }, 22, 'Fire', 2);
-  plan('bearings', { scrap: 2, oil: 1 }, 25, 'Bench');
-  plan('belt', { rubber: 1, leather: 1, tape: 1 }, 24, 'Bench');
-  plan('rotor', { parts: 1, scrap: 2, nails: 1 }, 38, 'Bench');
-  plan('dynamo', { bearings: 1, coil: 1, parts: 1 }, 44, 'Bench');
-  plan('accumulator', { cell: 2, scrap: 1, wire: 2 }, 38, 'Bench');
-  plan('panel', { cell: 1, circuit: 2, glass: 2, cable: 1 }, 56, 'Bench');
-  plan('harness', { leather: 2, belt: 1, cord: 1 }, 34, 'Bench');
-  plan('pot', { brick: 1, charcoal: 1 }, 22, 'Kiln', 2);
-  plan('brickwork', { brick: 2, charcoal: 1 }, 34, 'Kiln', 2);
-  plan('plank', { wood: 2 }, 20, 'Mill', 4);
-  plan('wool', { cloth: 2 }, 15, 'Loom', 2);
-  plan('fabric', { cloth: 2, wax: 1, cord: 1 }, 23, 'Loom', 2);
-  plan('fabric', { cloth: 3, resin: 2 }, 26, 'Loom');
-  plan('ingot', { scrap: 3, charcoal: 1 }, 30, 'Forge', 2);
-  plan('cleaver', { ingot: 2, plank: 1, belt: 1 }, 56, 'Forge');
-  plan('pike', { ingot: 1, plank: 2, rope: 1 }, 45, 'Forge');
-  plan('repeater', { ingot: 2, bearings: 1, spring: 2, plank: 1 }, 85, 'Forge');
-  plan('oilcoat', { fabric: 3, wool: 2, ingot: 1, leather: 1 }, 65, 'Loom');
-  plan('snowboots', { fabric: 1, wool: 1, rubber: 2, tape: 1 }, 36, 'Loom');
-  plan('satchel', { fabric: 2, rope: 1, ingot: 1, leather: 2 }, 84, 'Loom');
-  plan('sextant', { lens: 1, ingot: 1, glass: 1 }, 37, 'Bench');
-  plan('salt', { brine: 1 }, 20, 'Still', 3);
-  plan('water', { brine: 1 }, 12, 'Still', 2);
-  plan('ration', { salt: 1, smoked: 1, potato: 1 }, 34, 'Dryer', 2);
-  plan('ration', { salt: 1, meat: 1, honey: 1 }, 34, 'Dryer', 3);
-  plan('ration', { salt: 1, wheat: 1, carrot: 1 }, 25, 'Dryer', 2);
+    plan('smoked', { [i]: 1 }, 'Fire', i === 'cod' ? 2 : 1);
+  plan('bread', { wheat: 1, water: 1 }, 'Fire', 2);
+  plan('stew', { onion: 1, potato: 1, kale: 1, water: 1 }, 'Fire', 3);
+  plan('stew', { meat: 1, carrot: 1, water: 1 }, 'Fire', 2);
+  plan('bearings', { scrap: 2, oil: 1 }, 'Bench');
+  plan('belt', { rubber: 1, leather: 1, tape: 1 }, 'Bench');
+  plan('rotor', { parts: 1, scrap: 2, nails: 1 }, 'Bench');
+  plan('dynamo', { bearings: 1, coil: 1, parts: 1 }, 'Bench');
+  plan('accumulator', { cell: 2, scrap: 1, wire: 2 }, 'Bench');
+  plan('panel', { cell: 1, circuit: 2, glass: 2, cable: 1 }, 'Bench');
+  plan('harness', { leather: 2, belt: 1, cord: 1 }, 'Bench');
+  plan('pot', { brick: 1, charcoal: 1 }, 'Kiln', 2);
+  plan('brickwork', { brick: 2, charcoal: 1 }, 'Kiln', 2);
+  plan('plank', { wood: 2 }, 'Mill', 4);
+  plan('wool', { cloth: 2 }, 'Loom', 2);
+  plan('fabric', { cloth: 2, wax: 1, cord: 1 }, 'Loom', 2);
+  plan('fabric', { cloth: 3, resin: 2 }, 'Loom');
+  plan('ingot', { scrap: 3, charcoal: 1 }, 'Forge', 2);
+  plan('cleaver', { ingot: 2, plank: 1, belt: 1 }, 'Forge');
+  plan('pike', { ingot: 1, plank: 2, rope: 1 }, 'Forge');
+  plan('repeater', { ingot: 2, bearings: 1, spring: 2, plank: 1 }, 'Forge');
+  plan('oilcoat', { fabric: 3, wool: 2, ingot: 1, leather: 1 }, 'Loom');
+  plan('snowboots', { fabric: 1, wool: 1, rubber: 2, tape: 1 }, 'Loom');
+  plan('satchel', { fabric: 2, rope: 1, ingot: 1, leather: 2 }, 'Loom');
+  plan('sextant', { lens: 1, ingot: 1, glass: 1 }, 'Bench');
+  plan('salt', { brine: 1 }, 'Still', 3);
+  plan('water', { brine: 1 }, 'Still', 2);
+  plan('ration', { salt: 1, smoked: 1, potato: 1 }, 'Dryer', 2);
+  plan('ration', { salt: 1, meat: 1, honey: 1 }, 'Dryer', 3);
+  plan('ration', { salt: 1, wheat: 1, carrot: 1 }, 'Dryer', 2);
 
   // Household salvage gives the first few miles their own equipment choices.
   for (const args of [
@@ -975,39 +975,39 @@ const Stock = (() => {
 
   // Hand work and easy substitutions come first. All weapon recipes expend
   // some of their inputs even if the result is immediately stripped for parts.
-  plan('shiv', { shard: 1, cloth: 1 }, 5);
-  plan('shiv', { shard: 1, tape: 1 }, 4);
-  plan('staff', { wood: 1, cord: 1 }, 6);
-  plan('nailbat', { bat: 1, nails: 1 }, 8);
-  plan('nailbat', { wood: 1, nails: 1, cord: 1 }, 13);
-  plan('maul', { pipe: 1, handle: 1, scrap: 2 }, 31, 'Bench');
-  plan('flail', { chain: 1, handle: 1, wire: 1 }, 18);
-  plan('billhook', { file: 1, handle: 1, tape: 1 }, 26, 'Bench');
-  plan('catapult', { wood: 1, rubber: 1, leather: 1 }, 16);
-  plan('pellet', { tinlid: 1 }, 4, 'Hand', 4);
-  plan('pellet', { scrap: 1 }, 10, 'Bench', 12);
-  plan('pellet', { bearings: 1 }, 3, 'Hand', 10);
-  plan('hood', { cloth: 1, foam: 1, sheet: 1 }, 19);
-  plan('poncho', { sheet: 1, cord: 1, tape: 1 }, 14);
-  plan('drybag', { sheet: 1, foam: 1, tape: 1, cord: 2 }, 29, 'Bench');
-  plan('cloth', { linen: 1 }, 7, 'Hand', 3);
-  plan('handle', { wood: 1 }, 12);
-  plan('shard', { pot: 1 }, 4, 'Hand', 3);
-  plan('scrap', { pipe: 1 }, 9, 'Bench');
-  plan('pick', { file: 1, wire: 1 }, 7, 'Bench');
-  plan('trap', { chain: 1, wire: 1, spring: 1 }, 13);
-  plan('lure', { tinlid: 1, hook: 1, wire: 1 }, 8);
-  plan('spear', { handle: 2, scrap: 1, tape: 1 }, 11);
-  plan('tent', { sheet: 2, rope: 1, foam: 1 }, 25);
-  plan('bandage', { linen: 1 }, 9, 'Hand', 3);
-  plan('firstaid', { linen: 1, spirit: 1 }, 16);
-  plan('firstaid', { bandage: 2, salve: 1, herb: 1 }, 19);
-  plan('porridge', { oats: 1, water: 1 }, 11, 'Fire');
-  plan('porridge', { oats: 1, milk: 1, water: 1 }, 14, 'Fire', 2);
-  plan('porridge', { wheat: 1, berries: 1, water: 1 }, 20, 'Fire');
-  plan('stew', { beans: 1, potato: 1, water: 1 }, 18, 'Fire', 2);
-  plan('stew', { fish: 1, kelp: 1, water: 1 }, 15, 'Fire', 2);
-  plan('ration', { oats: 1, berries: 1, honey: 1 }, 24, 'Dryer', 2);
+  plan('shiv', { shard: 1, cloth: 1 });
+  plan('shiv', { shard: 1, tape: 1 });
+  plan('staff', { wood: 1, cord: 1 });
+  plan('nailbat', { bat: 1, nails: 1 });
+  plan('nailbat', { wood: 1, nails: 1, cord: 1 });
+  plan('maul', { pipe: 1, handle: 1, scrap: 2 }, 'Bench');
+  plan('flail', { chain: 1, handle: 1, wire: 1 });
+  plan('billhook', { file: 1, handle: 1, tape: 1 }, 'Bench');
+  plan('catapult', { wood: 1, rubber: 1, leather: 1 });
+  plan('pellet', { tinlid: 1 }, 'Hand', 4);
+  plan('pellet', { scrap: 1 }, 'Bench', 12);
+  plan('pellet', { bearings: 1 }, 'Hand', 10);
+  plan('hood', { cloth: 1, foam: 1, sheet: 1 });
+  plan('poncho', { sheet: 1, cord: 1, tape: 1 });
+  plan('drybag', { sheet: 1, foam: 1, tape: 1, cord: 2 }, 'Bench');
+  plan('cloth', { linen: 1 }, 'Hand', 3);
+  plan('handle', { wood: 1 });
+  plan('shard', { pot: 1 }, 'Hand', 3);
+  plan('scrap', { pipe: 1 }, 'Bench');
+  plan('pick', { file: 1, wire: 1 }, 'Bench');
+  plan('trap', { chain: 1, wire: 1, spring: 1 });
+  plan('lure', { tinlid: 1, hook: 1, wire: 1 });
+  plan('spear', { handle: 2, scrap: 1, tape: 1 });
+  plan('tent', { sheet: 2, rope: 1, foam: 1 });
+  plan('bandage', { linen: 1 }, 'Hand', 3);
+  plan('firstaid', { linen: 1, spirit: 1 });
+  plan('firstaid', { bandage: 2, salve: 1, herb: 1 });
+  plan('porridge', { oats: 1, water: 1 }, 'Fire');
+  plan('porridge', { oats: 1, milk: 1, water: 1 }, 'Fire', 2);
+  plan('porridge', { wheat: 1, berries: 1, water: 1 }, 'Fire');
+  plan('stew', { beans: 1, potato: 1, water: 1 }, 'Fire', 2);
+  plan('stew', { fish: 1, kelp: 1, water: 1 }, 'Fire', 2);
+  plan('ration', { oats: 1, berries: 1, honey: 1 }, 'Dryer', 2);
 
   gear(
     'cardigan',
@@ -1033,8 +1033,8 @@ const Stock = (() => {
   );
   // The wardrobe module runs after the other recipe lists so their indexes stay stable.
   function addHomeRecipes() {
-    plan('cardigan', { wool: 2, cloth: 1 }, 36);
-    plan('socks', { wool: 1 }, 22);
+    plan('cardigan', { wool: 2, cloth: 1 });
+    plan('socks', { wool: 1 });
   }
 
   const cabinets = [
@@ -1241,7 +1241,7 @@ const Stock = (() => {
     bench: [
       'Machine shop',
       { parts: 2, oil: 1, wire: 2, spring: 1 },
-      'Craft in two thirds the time. Bench products gain 12 grade points. Repairs restore more condition.',
+      'Bench products gain 12 grade points. Repairs restore more condition.',
     ],
     pump: ['Cistern', { rubber: 1, filter: 1, parts: 1 }, 'Collect five bottles every twelve hours.'],
     bed: [
@@ -1265,7 +1265,7 @@ const Stock = (() => {
       'Grow all year, shelter crops from frost and retain moisture.',
     ],
   };
-  // Scenery is a secondary supply of components, at the cost of time and noise.
+  // Stripping furniture recovers a few components and makes noise.
   const fittings = {
     chair: 'wood nails',
     table: 'wood wood nails',

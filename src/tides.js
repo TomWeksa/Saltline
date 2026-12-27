@@ -9,9 +9,9 @@ const CoastLife = (() => {
     day = 1440,
     firstLow = 738,
     firstHigh = 366;
-  function item(i, name, material, m, v, desc, req, time, at = 'Bench') {
+  function item(i, name, material, m, v, desc, req, at = 'Bench') {
     Stock.defs[i] = { i, name, material, m, v, desc, cat: req ? 'Tools' : 'Salvage' };
-    if (req) Stock.plans.push({ i, req, time, at, n: 1 });
+    if (req) Stock.plans.push({ i, req, at, n: 1 });
   }
   item(
     'seaglass',
@@ -45,7 +45,6 @@ const CoastLife = (() => {
     720,
     'Place the staff at a tidal flat from your pack or fishing kit. Read the local depth or clip on a gauge.',
     { wood: 1, cord: 1, nails: 1 },
-    12,
     'Hand'
   );
   item(
@@ -55,8 +54,7 @@ const CoastLife = (() => {
     480,
     390,
     'Clips to a tide staff. A solar panel and a removable dry cell power the forecast and local radio feed.',
-    { panel: 1, circuit: 1, wire: 2, cell: 1 },
-    38
+    { panel: 1, circuit: 1, wire: 2, cell: 1 }
   );
   item(
     'creel',
@@ -65,10 +63,9 @@ const CoastLife = (() => {
     1320,
     2760,
     'Set this slatted pot in tidal water with worms, raw fish or meat. Look for red claws after high water.',
-    { wood: 2, wire: 2, cord: 1 },
-    29
+    { wood: 2, wire: 2, cord: 1 }
   );
-  Stock.plans.push({ i: 'lure', req: { strandfloat: 1, hook: 1, wire: 1 }, time: 7, at: 'Hand', n: 1 });
+  Stock.plans.push({ i: 'lure', req: { strandfloat: 1, hook: 1, wire: 1 }, at: 'Hand', n: 1 });
 
   item(
     'floatrig',
@@ -78,7 +75,6 @@ const CoastLife = (() => {
     102,
     'A balanced suspend-and-drift rig for shallows. Tie on under Catches. Gains two metres per reel.',
     { strandfloat: 1, hook: 1, cord: 1 },
-    11,
     'Hand'
   );
   item(
@@ -89,7 +85,6 @@ const CoastLife = (() => {
     74,
     'A weighted line for deeper water or eels at night. Reduces sudden pulls.',
     { scrap: 1, hook: 1, cord: 1 },
-    13,
     'Hand'
   );
   Stock.defs.saltfish = {
@@ -109,7 +104,6 @@ const CoastLife = (() => {
     Stock.plans.push({
       i: 'saltfish',
       req: { [i]: 1, salt: 1 },
-      time: 19,
       at: 'Hand',
       n: i === 'cod' ? 2 : 1,
     });
@@ -528,7 +522,6 @@ const CoastLife = (() => {
     }
     g.remove(part);
     delete part.bagId;
-    g.advance(16);
     g.log(
       i === 'creel' ? 'Crab pot set. Watch for red claws after high water.' : Stock.defs[i].name + ' set.',
       'craft'
@@ -1336,7 +1329,7 @@ const CoastLife = (() => {
       choices =
         (!staff.dial
           ? usable(G, 'buoyreader')
-            ? mainBtn('coastFit:' + p + ':buoyreader', 'Fit gauge · 16 min')
+            ? mainBtn('coastFit:' + p + ':buoyreader', 'Fit gauge')
             : btn('recipe:' + projectId('buoyreader'), 'Make tide gauge')
           : '') + btn('coastTake:' + p + ':' + staff.gear.n, 'Lift staff · 7 min');
     } else if (d) {

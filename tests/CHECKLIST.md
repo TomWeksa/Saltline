@@ -4,6 +4,13 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Tasks, market stalls and instant crafting
+
+- [ ] Run `node --test tests/tasks.js tests/market-stands.js` and `python3 tests/tasks_ui.py dist/Saltline.html`. Check a new coast, Workshop and a legacy save. Before the first market conversation, the page must stay blank through mesh, shortwave, map browsing and other conversations. Open the seller’s advice, revisit it, complete the three home tasks in any order and reload. Repeat with a second survivor doing the building.
+- [ ] Walk up to each of the seven stalls from the quay. Inspect the vendor desk, light, door and bunk in rain and at night, including at low zoom. Check saved furniture, market access, map markers, collisions, shelter and attempts to sleep, claim, loot, alter, build over or move the vendor’s things.
+- [ ] Compare a flat cell, no link and a live mesh watch. Check shortwave broadcasts, recorded programmes, a salvage reply, relief chest, pendant exchange and North Run box against the actual message. Confirm the bearing leaves fog intact and never signs a contact. Check shift changes, shared repairs, daily order rollover, duplicate messages, directions after inbox eviction, completed entries and touch scrolling on a small screen.
+- [ ] Run the instant work checks in `tests/{catalogue,logic,fixturetraits,facilities,shelter,coastlife,landmarks,homestead,workshop-save,fires}.js` and `python3 tests/field.py dist/Saltline.html`. Confirm no time jump or work lock for construction, upgrades, repairs, pitching or packing, moving furniture, stoking, processing or making a batch. Check real travel, generating power, fishing and shared rest still take time. Compare rare parts on a saved bench and powered polishing against the +5 grade preview.
+
 ### Bedtime, particles and maintenance
 
 - [ ] Run `node --test tests/bedtime.js`, `python3 tests/bedtime_ui.py dist/Saltline.html` and the rest cases in `tests/play.py`. Check 20:59, 21:00, 23:00 and 23:01 with and without a clock. Compare seated rest, a nap, an eight-hour night, an interrupted sleep, a torn tent and reloading the morning save. Verify the 15% saving, meal replacement, mug volume and protected, spoiled or shared tea.
@@ -15,7 +22,7 @@ Add new checks here during development. Wait for the player to request a simulat
 ### Batch crafting and recipe controls
 
 - [ ] Run `node --test tests/craft-batches.js tests/coop-model.js`, `python3 tests/batch_crafting.py dist/Saltline.html`, `python3 tests/choices.py dist/Saltline.html` and `python3 tests/workshop_save.py dist/Saltline.html`. Try the smallest portrait and landscape sizes. Scroll to the bottom of a long recipe and confirm the quantity, Craft button and required equipment remain visible and usable.
-- [ ] Check two runs of dried game on a 50-minute fire, then three runs without adding fuel. Repeat with a second fire, an upgraded smoker and a flue stove. Confirm exact ingredient counts, fuel, elapsed minutes and total output. Test a machine on bank power, a nearly broken tool roll, protected components and two different garment colours. Check component choices while increasing and decreasing the count.
+- [ ] Check two and then three batches of dried game with a single minute of fire left. Let the fire go out and check that a new order is refused without spending supplies. Repeat with a second fire, an upgraded smoker and a flue stove. Confirm exact ingredient counts and output, an unchanged fire deadline and no clock jump. Test a machine on bank power, a nearly broken tool roll, protected components and two different garment colours. Check component choices while increasing and decreasing the count.
 - [ ] In solo and co-op, craft two and then ten batches. Confirm exactly one work scene and one completion, with the total in its caption. Check Skip, reduced motion, hand-made medicine with no animation, a shared chest race and a full bag. Verify a structure still places once, recipe links and Back preserve the order size and Just made uses the new items.
 
 ### Paper doll condition and wetness

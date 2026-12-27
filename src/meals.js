@@ -53,7 +53,7 @@ const Meals = (() => {
     energy: 10,
   };
   const family = { tea: 'Tea & broth', smoked: 'Smoked fish', stew: 'Stew', supper: 'Cooked catch or game' };
-  function add(i, req, time, n = 1) {
+  function add(i, req, n = 1) {
     if (
       !plans.some(
         (r) =>
@@ -62,15 +62,15 @@ const Meals = (() => {
           Object.keys(req).every((k) => r.req[k] === req[k])
       )
     )
-      plans.push({ i, req, time, at: 'Fire', n });
+      plans.push({ i, req, at: 'Fire', n });
   }
-  for (const i of Object.keys(drinks)) add('tea', { water: 1, [i]: 1 }, 10);
+  for (const i of Object.keys(drinks)) add('tea', { water: 1, [i]: 1 });
   for (const i of catchFood) {
-    if (i !== 'tins') add('supper', { [i]: 1 }, 14, i === 'cod' ? 2 : 1);
+    if (i !== 'tins') add('supper', { [i]: 1 }, i === 'cod' ? 2 : 1);
     // All catches accept the same vegetables, including the old chowder
     // combinations. Never silently spend a different vegetable on commit.
     for (const veg of ['mushroom', 'kelp', 'carrot', 'potato', 'onion', 'kale'])
-      add('stew', { [i]: 1, [veg]: 1, water: 1 }, 22, 2);
+      add('stew', { [i]: 1, [veg]: 1, water: 1 }, 2);
   }
   function vessel(g, stock = g.stock()) {
     const cookware = stock.filter(

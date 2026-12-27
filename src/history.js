@@ -281,9 +281,9 @@ const HistoryBook = (() => {
     return true;
   }
   const pianoSteps = [
-    ['Dry the action', 'wood', { wood: 2, cloth: 1 }, 45, 'turn'],
-    ['Restring the bass', 'wire', { wire: 3, parts: 1 }, 80, 'turn'],
-    ['Carve a replacement key', 'bone', { bone: 1, resin: 1 }, 38, 'saw'],
+    ['Dry the action', 'wood', { wood: 2, cloth: 1 }, 'turn'],
+    ['Restring the bass', 'wire', { wire: 3, parts: 1 }, 'turn'],
+    ['Carve a replacement key', 'bone', { bone: 1, resin: 1 }, 'saw'],
   ];
   function heirloom(p) {
     const f = G.get(p);
@@ -301,7 +301,7 @@ const HistoryBook = (() => {
       ) +
       (task
         ? needs(task[2]) +
-          row(btn('piano:' + p, task[0] + ' · ' + task[3] + ' min', '', !G.ingredients(task[2])))
+          row(btn('piano:' + p, task[0], '', !G.ingredients(task[2])))
         : row(btn('piano:' + p, 'Play piano')))
     );
   }
@@ -333,9 +333,9 @@ const HistoryBook = (() => {
     }
   }
   const lighting = [
-    ['Run the cable', { cable: 2, wood: 3, nails: 2 }, 80],
-    ['Fit a switchboard', { fuse: 1, circuit: 1, lamp: 1 }, 94],
-    ['Wire a solar roof', { panel: 2, wire: 3, parts: 2 }, 130],
+    ['Run the cable', { cable: 2, wood: 3, nails: 2 }],
+    ['Fit a switchboard', { fuse: 1, circuit: 1, lamp: 1 }],
+    ['Wire a solar roof', { panel: 2, wire: 3, parts: 2 }],
   ];
   function quay() {
     const z = G.zone,
@@ -378,7 +378,7 @@ const HistoryBook = (() => {
           ? section(part[0], needs(part[1])) +
             fittingBenefit(FittingQualities.preview('quayside', G.ingredients(part[1]) || [])) +
             (near
-              ? mainBtn('powerQuay', part[0] + ' · ' + part[2] + ' min', !G.ingredients(part[1]))
+              ? mainBtn('powerQuay', part[0], !G.ingredients(part[1]))
               : text('Work from beside the trade stall in ' + location + '.'))
           : text('The solar roof is complete.')) +
         section('Harbours', grid) +
@@ -392,7 +392,6 @@ const HistoryBook = (() => {
     const parts = G.ingredients(task[1]);
     if (!parts) return false;
     parts.forEach((o) => G.remove(o));
-    G.advance(task[2]);
     const a = (S.archive.grid[z] ??= { stage: 0, reserve: 0 });
     const result = FittingQualities.preview('quayside', parts);
     if (result.traits.length) {
@@ -523,7 +522,6 @@ const HistoryBook = (() => {
     parts.forEach((o) => G.remove(o));
     f.tuned = (f.tuned || 0) + 1;
     G.change(n, f);
-    G.advance(task[3]);
     G.log(task[0] + ' · Upright piano', 'craft');
     return true;
   }
@@ -593,7 +591,7 @@ const HistoryBook = (() => {
           if (!finish()) layoutPanel(n);
           break;
         }
-        const job = { p: n, site: 'Upright piano', name: task[0], kind: task[4], icon: task[1] };
+        const job = { p: n, site: 'Upright piano', name: task[0], kind: task[3], icon: task[1] };
         if (command) Work.shared(job, { ...command, stage: f.tuned || 0 }, () => layoutPanel(n));
         else
           Work.custom(

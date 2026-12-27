@@ -33,16 +33,16 @@ function workshop() {
   return g;
 }
 
-test('Dried meat uses one fire for the full batch with its actual yield and rounded cooking time', () => {
+test('The last minute of a lit smokehouse supports a full batch without consuming game time', () => {
   const g = workshop();
   const j = recipe('jerky', 'meat');
   const { t, p, crafted } = g.s;
-  const fire = { k: 'fire', action: 'fire', up: true, bonuses: { batchTime: 10 }, fireUntil: t + 41 };
+  const fire = { k: 'fire', action: 'fire', up: true, fireUntil: t };
   g.change(p + 1, fire);
   const box = { k: 'chest', action: 'store', items: [piece(g, 'meat')], wet: 0 };
   g.change(p + 2, box);
   const parts = [give(g, 'meat'), box.items[0]];
-  assert.match(g.craftBatch(j, 2).error, /fuel/i);
+  assert.match(g.craftBatch(j, 2).error, /fire/i);
   assert(!g.craft(j, ids(parts), 2));
   assert.equal(g.s.t, t);
   assert(g.item(parts[0].n) && box.items.includes(parts[1]));
@@ -50,16 +50,18 @@ test('Dried meat uses one fire for the full batch with its actual yield and roun
   const fallback = g.craftBatch(j, 2);
   assert.equal(fallback.tile, p - 1);
   assert.equal(fallback.n, 2);
-  assert.equal(fallback.time, 46);
+  assert(!('time' in fallback));
   fire.fireUntil++;
   const preview = g.craftBatch(j, 2, ids(parts));
   assert.equal(preview.error, '');
   assert.equal(preview.tile, p + 1);
   assert.equal(preview.req.meat, 2);
   assert.equal(preview.n, 4);
-  assert.equal(preview.time, 42);
+  assert(preview.projects.every((project) => !('time' in project)));
   assert(g.craft(j, ids(parts), 2));
-  assert.equal(g.s.t, t + preview.time);
+  assert.equal(g.s.t, t);
+  assert.equal(g.fireRemaining(p + 1), 1);
+  assert(!g.item(parts[0].n));
   assert.equal(g.s.crafted, crafted + 4);
   assert.equal(box.items.length, 0);
   assert.equal(new Set(g.s.lastCraft.ids).size, 4);
@@ -157,6 +159,7 @@ test('A mill draws the full cost once and rejects an underpowered order without 
   bank.charge++;
   assert(g.craft(j, null, 2));
   assert.equal(bank.charge, 0);
+  assert(parts.every((o) => !g.item(o.n)));
   assert.equal(g.s.lastCraft.ids.length, 8);
 });
 
@@ -175,19 +178,21 @@ test('A single usable pan supports every portion, and old commands still default
   assert.equal(g.s.lastCraft.ids.length, 1);
 });
 
-test('An interrupted order does not produce the batch at the recovery site', () => {
+test('Crafting urgent bandages does not tick a bleeding survivor into collapse', () => {
   const g = workshop();
   const j = recipe('bandage');
-  const before = g.s.crafted;
-  give(g, 'cloth');
-  give(g, 'cloth');
+  const { t, crafted, falls } = g.s;
+  const cloth = [give(g, 'cloth'), give(g, 'cloth')];
   g.s.hp = 0.01;
   g.s.bleed = 10;
-  assert(g.craft(j, null, 2));
-  assert.equal(g.s.falls, 1);
-  assert.equal(g.s.crafted, before);
-  assert(!g.s.lastCraft);
-  assert(!g.tool('bandage'));
+  assert(g.craft(j, ids(cloth), 2));
+  assert.equal(g.s.t, t);
+  assert.equal(g.s.falls, falls);
+  assert.equal(g.s.hp, 0.01);
+  assert.equal(g.s.bleed, 10);
+  assert.equal(g.s.crafted, crafted + 2);
+  assert.deepEqual(results(g).map((o) => o.i), ['bandage', 'bandage']);
+  assert(cloth.every((o) => !g.item(o.n)));
 });
 
 test('When no bag is equipped, every completed output is traceable in the overflow pile', () => {
@@ -204,11 +209,10 @@ test('When no bag is equipped, every completed output is traceable in the overfl
   assert.deepEqual(ids(pile.items), Array.from(g.s.lastCraft.ids));
 });
 
-test('One co-op order commits three runs once and has a single busy period, even on retry', () => {
+test('Co-op commits a batch once and accepts the next order immediately, even after a retry', () => {
   const { World } = require('../server/world');
   const { Session } = require('../server/session');
-  let now = 0;
-  const session = new Session({ mode: 'dedicated', seed: 3, World, execute, now: () => now, save() {} });
+  const session = new Session({ mode: 'dedicated', seed: 3, World, execute, now: () => 0, save() {} });
   const { id, ticket } = session.join({ name: 'Lee' }, false);
   const g = session.world.active.get(id);
   give(g, 'frame');
@@ -217,17 +221,38 @@ test('One co-op order commits three runs once and has a single busy period, even
   const command = { op: 'work', task: 'craft', key: recipe('jerky'), parts: meat.slice(0, 3), count: 3 };
   const packet = { id, ticket, seq: 1, command };
   const before = g.s.crafted;
+  const start = session.world.time;
   const reply = session.sync(packet);
-  assert(reply.ok && reply.busy >= 2000 && reply.busy <= 10000);
+  assert(reply.ok);
+  assert.equal(reply.busy, 0);
   assert.equal(reply.events.filter(([kind]) => kind === 'craft').length, 1);
   assert.equal(reply.patch.lastCraft.ids.length, 3);
-  now = reply.busy - 1;
   assert.deepEqual(session.sync(packet), reply);
   assert.equal(g.s.crafted, before + 3);
   const next = { ...command, count: 1, parts: [meat[3]] };
-  assert(!session.sync({ id, ticket, seq: 2, command: next }).ok);
-  assert(g.item(meat[3]));
-  now++;
-  assert(session.sync({ id, ticket, seq: 3, command: next }).ok);
+  const again = session.sync({ id, ticket, seq: 2, command: next });
+  assert(again.ok);
+  assert.equal(again.busy, 0);
+  assert(!g.item(meat[3]));
+
+  // Follow the cooking orders with a build and its upgrade on the same tick.
+  const [p] = g.buildSites(null, 'bench');
+  assert(Number.isInteger(p));
+  for (const [seq, task, req] of [
+    [3, 'build', Stock.structures.bench[2]],
+    [4, 'improve', Stock.improvements.bench[1]],
+  ]) {
+    for (const [i, count] of Object.entries(req)) for (let n = 0; n < count; n++) give(g, i);
+    const inputs = g.ingredients(req);
+    const command = { op: 'work', task, p, key: 'bench' };
+    const result = session.sync({ id, ticket, seq, command });
+    assert(result.ok, task);
+    assert.equal(result.busy, 0);
+    assert(inputs.every((o) => !g.item(o.n)));
+  }
+  assert.equal(g.get(p).k, 'bench');
+  assert(g.get(p).up);
+  assert.equal(g.s.t, start);
+  assert.equal(session.world.time, start);
   assert.equal(g.s.crafted, before + 4);
 });

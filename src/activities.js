@@ -241,7 +241,7 @@ function passage(p) {
           'Upgrade to ' + improve[0],
           text(improve[2]) +
             needs(improve[1]) +
-            row(btn('improve:' + p, 'Upgrade · 45 min', '', !G.ingredients(improve[1])))
+            row(btn('improve:' + p, 'Upgrade', '', !G.ingredients(improve[1])))
         )
       : '';
   if (HomeLife.capacity(f)) {
@@ -356,7 +356,7 @@ function firePanel(p) {
             'Upgrade to ' + upgrade[0],
             text(upgrade[2]) +
               needs(upgrade[1]) +
-              row(btn('improve:' + p, 'Upgrade · 45 min', '', !reachable || !G.ingredients(upgrade[1])))
+              row(btn('improve:' + p, 'Upgrade', '', !reachable || !G.ingredients(upgrade[1])))
           ))
     : '';
   show(
@@ -369,7 +369,7 @@ function firePanel(p) {
       text(
         'Warms sleepers and dries gear within two tiles on this side of the wall. Damp fuel burns faster.'
       ) +
-      section((left ? 'Add fuel' : 'Light the fire') + (Coop.active ? '' : ' · 3 min'), choice) +
+      section(left ? 'Add fuel' : 'Light the fire', choice) +
       details +
       (f.items?.length ? row(btn('station:' + p, 'Open contents')) : '') +
       '</div>' +
@@ -480,7 +480,33 @@ function linePanel() {
     'compact'
   );
 }
-function trade(z, remote = false) {
+// Only an in-person conversation can start a survivor's task list. Looking
+// at a bearing or checking the market over the mesh never calls this.
+function visitMarket(z) {
+  const first = !S.tasks;
+  if (Coop.active) {
+    const screen = mode;
+    stop();
+    return Coop.send({ op: 'meetSeller', n: z }, (ok) => {
+      if (ok && mode === screen) trade(z, first);
+    });
+  }
+  if (!G.meetSeller(z)) return note('Move up to the market counter.');
+  queueSave();
+  trade(z, first);
+}
+function marketAdvice(first) {
+  return (
+    '<details class="seller-advice"' + (first ? ' open' : '') + '>' +
+    '<summary>A place of your own</summary>' +
+    text('“See the empty houses up the road? If nobody’s living there, you can take one. Step inside and choose <b>Claim building</b> in Base. This little office and the bed out back are mine, mind.”') +
+    text('“I’d <b>seal the roof</b> first. A wet coat’s no good once the wind gets up. Stay soaked and cold too long and you’ll catch a cold. Hang your gear up and warm yourself by a fire.”') +
+    text('“If you see a table or a bunk you like in an empty place, drag it home. Watch your <b>energy</b> on the way. Put it down and catch your breath before you’re spent.”') +
+    btn('tab:tasks', svg('log') + 'Journal · Tasks') +
+    '</details>'
+  );
+}
+function trade(z, first = false) {
   const offers = G.offers(z),
     d = Tales.sites[z * 4 + 2],
     standing = S.standing[z];
@@ -504,7 +530,7 @@ function trade(z, remote = false) {
           defs[o.a].name +
           '</span>',
         'entry deal',
-        !o.left || !ok || remote
+        !o.left || !ok
       );
     })
     .join('');
@@ -513,6 +539,7 @@ function trade(z, remote = false) {
     heading(d[1], d[0] + ' · Local market', 'sling') +
       '<div class="scroll">' +
       text(d[2]) +
+      marketAdvice(first) +
       line('Trust', standing < 4 ? standing + ' / 4 to unlock rare trades' : 'Regular customer') +
       section('Give  →  Receive', goods) +
       text(
@@ -552,9 +579,7 @@ function roofGuide(lot, base, roof, ready) {
     '<div class="roof-repair"><h3>' +
     svg('water') +
     roof.name +
-    '<span>' +
-    roof.time +
-    ' min</span></h3>' +
+    '</h3>' +
     text(
       (base ? '' : '<strong>Claim this building first.</strong> ') +
         'One repair from anywhere inside ' +
@@ -655,7 +680,6 @@ function basePanel(selected, filter = 'All') {
   buildingList(lot, selected, filter);
 }
 // One list covers work on the shell, new fixtures and individual upgrades.
-// Each entry keeps its original simulation operation and time cost.
 function buildingProjects(lot) {
   const base = S.bases[lot.key],
     work = [];
@@ -687,7 +711,6 @@ function buildingProjects(lot) {
       icon: kind === 'chest' ? 'storeBox' : icon,
       req,
       desc,
-      time: 24,
       count: installed[kind]?.length || 0,
     });
   }
@@ -696,7 +719,7 @@ function buildingProjects(lot) {
     if (!spec) continue;
     const [name, req, desc] = spec;
     const units = installed[fitting.code] || [];
-    const upgrade = { name, icon: fitting.icon, req, desc, time: 45, kind: fitting.code };
+    const upgrade = { name, icon: fitting.icon, req, desc, kind: fitting.code };
     if (!units.length) add('Upgrades', 'up-' + fitting.code, upgrade, 'Build or move in · ' + fitting.name);
     for (const target of units) {
       const block = G.upgradeBlock(target);
@@ -765,7 +788,7 @@ function heatDuration(m) {
 }
 
 function projectDescription(lot, base, plan) {
-  const { code, group, name, desc, req, time, supplied, kind, target, block } = plan;
+  const { code, group, name, desc, req, supplied, kind, target, block } = plan;
   if (block === 'Complete' || block === 'Installed')
     return (
       '<div class="roof-done" role="status">' +
@@ -807,9 +830,7 @@ function projectDescription(lot, base, plan) {
   return (
     '<div class="work-info"><h3>' +
     name +
-    '<span>' +
-    time +
-    ' min</span></h3>' +
+    '</h3>' +
     text(desc) +
     supplies +
     extra +
@@ -818,13 +839,13 @@ function projectDescription(lot, base, plan) {
 }
 
 function projectAction(lot, base, plan) {
-  const { code, group, name, block, ready, time, target, kind } = plan;
+  const { code, group, name, block, ready, target, kind } = plan;
   if (G.lotAt() !== lot) return mainBtn('enterbase', 'Step inside');
   if (group === 'Building' && !base) {
     const why = G.projectBlock(lot, 'claim');
     return (
       (why ? '<p class="warn">' + why + '</p>' : '') +
-      mainBtn('basework:claim', 'Claim building · 10 min', !!why)
+      mainBtn('basework:claim', 'Claim building', !!why)
     );
   }
   if (block === 'Complete' || block === 'Installed') return '';
@@ -836,17 +857,17 @@ function projectAction(lot, base, plan) {
       : room ? 'Choose a highlighted tile beside you.' : 'Move beside a clear indoor tile first. Keep the doorway open.';
     return (
       '<p class="' + (room ? 'fine' : 'warn') + '">' + prompt + '</p>' +
-      mainBtn('place:' + code, 'Place ' + name + ' · ' + time + ' min', !ready || !room)
+      mainBtn('place:' + code, 'Place ' + name, !ready || !room)
     );
   }
   if (group === 'Upgrades') {
     if (target == null) return mainBtn('baseplan:' + kind, 'View ' + structures[kind][0]);
     if (range(S.p, target) > 1) return mainBtn('approachbase:' + target, 'Walk to ' + structures[kind][0]);
-    return mainBtn('baseupgrade:' + target, 'Upgrade · ' + time + ' min', !ready);
+    return mainBtn('baseupgrade:' + target, 'Upgrade', !ready);
   }
   return (
     (block ? '<p class="warn">' + block + '</p>' : '') +
-    mainBtn('basework:' + code, name + ' · ' + time + ' min', !ready)
+    mainBtn('basework:' + code, name, !ready)
   );
 }
 
@@ -883,10 +904,7 @@ function buildingList(lot, selected, filter) {
         r.name +
         tag(status) +
         '</span>' +
-        (r.ready ? svg('check') : '') +
-        '<small>' +
-        (['Complete', 'Installed'].includes(status) ? '✓' : r.time + ' min') +
-        '</small>',
+        (r.ready || ['Complete', 'Installed'].includes(status) ? svg('check') : ''),
       'entry plan' + (r === choice ? ' sel' : '')
     );
   }

@@ -227,23 +227,23 @@ const Landmarks = (() => {
   }
   const projects = {
     power: [
-      ['cooling', 'Restart cooling pumps', { rubber: 1, pipe: 1 }, 24, 'pipe', 'turn'],
-      ['turbine', 'Rebuild the turbine', { bearings: 1, oil: 1, parts: 1 }, 45, 'bearings', 'weld'],
-      ['switch', 'Connect the switchyard', { cable: 1, fuse: 1 }, 28, 'cable', 'turn'],
+      ['cooling', 'Restart cooling pumps', { rubber: 1, pipe: 1 }, 'pipe', 'turn'],
+      ['turbine', 'Rebuild the turbine', { bearings: 1, oil: 1, parts: 1 }, 'bearings', 'weld'],
+      ['switch', 'Connect the switchyard', { cable: 1, fuse: 1 }, 'cable', 'turn'],
     ],
     net: [
-      ['supply', 'Wire the standby supply', { wire: 1, cell: 1 }, 14, 'cell', 'turn'],
-      ['server', 'Recover the local server', { parts: 1, fuse: 1 }, 20, 'laptop', 'turn'],
+      ['supply', 'Wire the standby supply', { wire: 1, cell: 1 }, 'cell', 'turn'],
+      ['server', 'Recover the local server', { parts: 1, fuse: 1 }, 'laptop', 'turn'],
     ],
     mill: [
-      ['belts', 'Fit the drive belt', { belt: 1 }, 18, 'belt', 'hammer'],
-      ['shaft', 'Service the shaft', { oil: 1, parts: 1 }, 20, 'parts', 'turn'],
+      ['belts', 'Fit the drive belt', { belt: 1 }, 'belt', 'hammer'],
+      ['shaft', 'Service the shaft', { oil: 1, parts: 1 }, 'parts', 'turn'],
     ],
     hospital: [
-      ['water', 'Connect the ward tank', { pipe: 1, filter: 1 }, 15, 'filter', 'turn'],
-      ['sterile', 'Restore the steriliser', { wire: 1, fuse: 1 }, 16, 'wire', 'weld'],
+      ['water', 'Connect the ward tank', { pipe: 1, filter: 1 }, 'filter', 'turn'],
+      ['sterile', 'Restore the steriliser', { wire: 1, fuse: 1 }, 'wire', 'weld'],
     ],
-    rescue: [['mast', 'Repair the weather mast', { wire: 1, parts: 1 }, 20, 'wire', 'hammer']],
+    rescue: [['mast', 'Repair the weather mast', { wire: 1, parts: 1 }, 'wire', 'hammer']],
   };
   function needed(g, id) {
     const list = projects[id] || [];
@@ -342,6 +342,7 @@ const Landmarks = (() => {
       mine.visited = true;
       g.log(people[id].person + ' · Added to Journal → Address book.', 'discovery');
     }
+    g.hearCounter(id);
     return true;
   }
   function annotate(g, id, value) {
@@ -362,6 +363,10 @@ const Landmarks = (() => {
   function paymentFor(id) {
     const payment = deliveries[id][4].map((i) => specials[i]?.[0] || Stock.defs[i].name);
     return payment.length === 2 && payment[1] === payment[0] ? '2 × ' + payment[0] : payment.join(' + ');
+  }
+  function delivery(id) {
+    const [item, description, request] = deliveries[id];
+    return { item, description, request, reward: paymentFor(id) };
   }
   function entry(g, id) {
     const mine = contact(g, id);
@@ -482,7 +487,7 @@ const Landmarks = (() => {
         specials[item][0],
         detail,
         req,
-        8,
+        0,
         specials[item][1],
         kind,
         () => {
@@ -690,7 +695,7 @@ const Landmarks = (() => {
             label + ' · ' + name,
             detail,
             req,
-            mode === 'cut' ? 15 : 26,
+            0,
             'plank',
             'saw',
             () => {
@@ -784,7 +789,7 @@ const Landmarks = (() => {
           ? 'Use the café’s soldering station to recover a precision circuit.'
           : 'Use the winding table to make insulated cable.',
         network ? { wire: 1, parts: 1 } : { wire: 2, rubber: 1 },
-        16,
+        0,
         goods,
         network ? 'weld' : 'turn',
         () => {
@@ -805,7 +810,7 @@ const Landmarks = (() => {
         'Rebuild a dynamo',
         'Salvage the old motor windings for a generator.',
         { coil: 1, bearings: 1 },
-        28,
+        0,
         'dynamo',
         'weld',
         () => {
@@ -885,7 +890,7 @@ const Landmarks = (() => {
         s.heat >= 99 && Math.max(s.damp, g.wetClothing()) < 4 ? 'Already warm and dry.' : ''
       );
     }
-    for (const [part, label, req, time, icon, kind] of needed(g, id)) {
+    for (const [part, label, req, icon, kind] of needed(g, id)) {
       if (a.repairs.includes(part)) {
         fact(label, 'Complete');
         continue;
@@ -895,7 +900,7 @@ const Landmarks = (() => {
         label,
         'Permanent repair for everyone in this world.',
         req,
-        time,
+        0,
         icon,
         kind,
         () => {
@@ -921,6 +926,7 @@ const Landmarks = (() => {
       'turn',
       () => {
         a.delivery = g.day;
+        g.finishTask('order:' + id);
         for (const key of rewards) {
           let reward;
           if (key === 'cable') {
@@ -1042,6 +1048,7 @@ const Landmarks = (() => {
     const earned = a.credit && trust(g, id) < 3;
     if (earned) mine.trust = trust(g, id) + 1;
     g.s.places[id].rev++;
+    if (online(g, id)) g.finishTask('repair:' + id);
     if (a.minutes) g.advance(a.minutes);
     g.log(result + (earned ? ' · Trust ' + mine.trust + '/3' : ''), a.kind ? 'craft' : 'discovery');
     return true;
@@ -1049,6 +1056,8 @@ const Landmarks = (() => {
   return {
     ids,
     order,
+    delivery,
+    report,
     entry,
     info,
     init,

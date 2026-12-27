@@ -36,7 +36,7 @@ The source lists in [traits.js](traits.js) describe eligible finds. A roll deriv
 
 `traits` holds the properties of a copy. A selected recipe passes on only compatible properties, with explicit conversions for processing. `bonuses` records the benefits on the finished copy. Each matching rule runs once per batch. Every output has its own arrays and retains the names, serials and qualities of the inputs. Stripping can recover a compatible property once. Damage, wetness, mutable condition and grade remain separate.
 
-The [picker](choice.js) and completed recipe share the same preview rules. A chosen order sends the recipe, batch count and ingredient serials. Each batch inherits properties from its own ingredients. Journey checks the exact ingredient counts, access, equipment, protection and condition again before spending materials, time or power. Without an explicit selection it favours ordinary pieces, breaking ties by effective quality. Protect an item to exclude it from automatic and manual choices.
+The [picker](choice.js) and completed recipe share the same preview rules. A chosen order sends the recipe, batch count and ingredient serials. Each batch inherits properties from its own ingredients. Journey checks the exact ingredient counts, access, equipment, protection and condition again before spending materials or power. Without an explicit selection it favours ordinary pieces, breaking ties by effective quality. Protect an item to exclude it from automatic and manual choices.
 
 ## Containers and buildings
 
@@ -54,6 +54,10 @@ The [clothes panel](clothes.js) keeps a temporary preview. The save retains only
 
 A clothes rack owns up to four items. Their order determines the world art. [HomeLife](home.js) tracks loaded racks through clock steps, even off screen. A rack under cover gets twice the normal evaporation rate. Active heat accelerates drying further. Rain, snow and shallow water reaching the fabric cancel both benefits. When hauling, use the trailing tile for exposure. Racks bypass ordinary cabinet catch-up and the crafting stock list.
 
+## Tasks
+
+[Tasks](tasks.js) starts a personal record with a validated, adjacent market conversation. Reports, broadcasts, repeat deliveries and counter conversations all go through `hearTask`. A radio request can post a map bearing. Signing the address book requires meeting the resident. Keep the record with the survivor in multiplayer saves. `taskRows` checks shared buildings, repairs and supplies when the journal opens or receives a world update. The journal can therefore credit a crewmate’s work without sharing their radio traffic.
+
 ## Time, saves and costs
 
 - The action clock and the optional live clock call the same world update. The live clock advances one game minute every three seconds of idle play. Menus and unfocused tabs pause it. Drawing frames never consumes fuel.
@@ -64,7 +68,7 @@ A clothes rack owns up to four items. Their order determines the world art. [Hom
 - A heater reaches five tiles within its own building or outdoors. The doors project also boards original wall gaps. A continuous perimeter, intact roof, secured doors and closed windows extend heating to the whole building. Warmth, crop growth, displays and storage use the same electric heat check.
 - A fixture in transit stays in the save with its nested contents and previous tile. [Furniture movement](towing.js) travels one step at a time. [The simulation](base.js) ages the items against shelter, water and heat at the load's tile. In-transit fixtures leave the station and material lists until placement.
 - [Supply selection](journey.js) uses the same copies for preview and commit. It scans the four-tile neighbourhood and the player's current claim, deduplicating by tile. A searched cabinet outside a claim supplies only deliberately deposited items. Withdrawing them clears the deposit flag.
-- [Work scenes](work.js) start only after a successful action. A batch order plays one scene for the entire order. The simulation charges time, consumes resources, creates output and queues a save once. Playback uses the display clock and deterministic drawing functions. Skip only changes the time spent watching. A collapse takes priority over playback.
+- [Work scenes](work.js) start only after a successful action. A batch order plays one scene for the entire order. Crafting, placing and repairing commit without advancing the simulation clock. The simulation consumes resources, creates output and queues a save once. Playback uses the display clock and deterministic drawing functions. Skip only changes the time spent watching. A collapse takes priority over playback.
 - The moisture rule integrates wetness over the interval, including the expiry of a seal. The damage rule applies this exposure only during saltwater immersion. Rust, corrosion and wet wear are material-specific descriptions of the resulting damage. The cumulative waterWear field records actual condition points lost, even across repairs. Older saves begin that history at the first update with this version.
 - Inspecting a copy projects one hour in its present surroundings. A change of weather, clothing or container during the coming hour can change the result.
 - Fuel, condition, moisture and timers persist. Descriptions and filters are recomputed. The game models controlled torch combustion. Fire does not spread through arbitrary items, buildings or terrain.

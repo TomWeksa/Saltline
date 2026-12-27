@@ -1,7 +1,7 @@
 'use strict';
 
-// The simulation commits a job once, using the normal model action. The
-// camera and tool cycles replay that time without ticking the live clock.
+// One action commits the whole order. The visual work scene has no game
+// clock of its own, and skipping it never changes a job’s result.
 const Work = (() => {
   const panel = document.getElementById('work');
   const rhythms = {
@@ -77,8 +77,13 @@ const Work = (() => {
     stop();
     TileInspector.clear();
     const minutes = S.t - before;
-    const seconds =
-      duration != null ? max(2, duration / 1000) : opts.reduce ? 2 : min(10, max(2, 1.65 + minutes * 0.135));
+    // Only genuinely timed activities (e.g. running a generator) can
+    // occupy a crew member after the server has accepted the action.
+    const skippable = !duration;
+    let seconds = 2;
+    if (duration) seconds = max(2, duration / 1000);
+    else if (minutes && !opts.reduce) seconds = min(10, max(2, 1.65 + minutes * 0.135));
+    const elapsed = duration ? ceil(seconds) + ' sec' : minutes ? minutes + ' min' : '';
     const side = x(S.p) > x(job.p) ? -1 : 1;
     const left = job.p - side,
       right = job.p + side;
@@ -88,7 +93,7 @@ const Work = (() => {
     current = {
       ...job,
       back,
-      minutes,
+      skippable,
       seconds,
       cycles,
       messages,
@@ -108,13 +113,13 @@ const Work = (() => {
       '<div class="work-detail"><div class="work-note">' +
       '<span>' +
       escapedText(job.site) +
-      '</span><span>' +
-      (duration != null ? ceil(seconds) + ' sec' : minutes + ' min') +
-      '</span></div>' +
+      '</span>' +
+      (elapsed ? '<span>' + elapsed + '</span>' : '') +
+      '</div>' +
       '<h2>' +
       escapedText(job.name) +
       '</h2></div>' +
-      (duration != null ? '' : btn('skipwork', 'Skip' + key('Esc'), 'small')) +
+      (skippable ? btn('skipwork', 'Skip' + key('Esc'), 'small') : '') +
       '<div class="work-track"><span></span></div>' +
       '<div class="work-stage" aria-live="polite"></div></div>';
     panel.hidden = false;
@@ -214,7 +219,7 @@ const Work = (() => {
     const free = at === 'Hand' && (defs[i].use || ['Aid', 'Food'].includes(defs[i].cat));
     let job = null;
     if (!free) {
-      const station = G.stationTile(at, recipe.time, count);
+      const station = G.stationTile(at, count);
       // A hand project can use a work surface without making it a requirement.
       const surface =
         station == null
@@ -569,6 +574,9 @@ const Work = (() => {
   }
 
   return {
+    get skippable() {
+      return !!current?.skippable;
+    },
     shared,
     custom: run,
     craft,

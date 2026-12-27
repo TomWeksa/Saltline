@@ -110,7 +110,7 @@ const Venue = (() => {
   function open(p, retain = false) {
     const v = Landmarks.view(G, p);
     if (!v) return play();
-    if (v.present && !S.contacts[v.id]?.met) {
+    if (v.present && (!S.contacts[v.id]?.met || (S.tasks && !retain))) {
       const cmd = { op: 'service', key: 'meet', p };
       if (Coop.active) Coop.send(cmd);
       else if (Landmarks.perform(G, cmd)) queueSave();

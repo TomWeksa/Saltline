@@ -501,8 +501,8 @@ function tentControls(roll) {
     controls =
       text(names + ' · ' + grams / 1000 + ' kg · ' + volume(ml)) +
       destination +
-      row(btn('packtent:' + S.p + ':' + o.n, label + ' · 3 min', '', !!G.threat));
-  } else controls = row(mainBtn('pitch:' + o.n, 'Pitch here · 6 min', !!caution), locate);
+      row(btn('packtent:' + S.p + ':' + o.n, label, '', !!G.threat));
+  } else controls = row(mainBtn('pitch:' + o.n, 'Pitch here', !!caution), locate);
   return (
     '<section class="trail-camp"><div>' +
     picture(f ? 'pitchedTent' : 'tent') +

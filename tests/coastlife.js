@@ -248,8 +248,9 @@
     glass.marking = caption;
     const t = g.s.t;
     Restoration.handle('rstGlass');
-    assert.equal(g.s.t - t, 50);
+    assert.equal(g.s.t, t);
     const stone = g.s.bag.find((o) => o.i === 'cabochon');
+    assert.equal(stone.q, Math.round(100 * Stock.quality(glass)));
     assert(stone.traits.includes('clear'));
     assert(stone.from.includes('#' + glass.n));
     gear('wire');
@@ -616,10 +617,12 @@
     const b = tumbler.p + 1;
     g.change(b, { k: 'battery', charge: 1, built: true, items: [] });
     g.s.stations.push(b);
-    gear('seaglass');
+    const glass = gear('seaglass');
     const start = g.s.t;
     Restoration.handle('rstGlass');
-    assert.equal(g.s.t - start, 12);
+    assert.equal(g.s.t, start);
+    const polished = g.s.bag.find((o) => o.i === 'cabochon' && o.from.includes('#' + glass.n));
+    assert.equal(polished.q, Math.round(100 * Stock.quality(glass)) + 5);
     assert.equal(g.get(b).charge, 0);
     const saved = clone(g.s.restorations.sites);
     reload();
