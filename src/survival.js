@@ -303,7 +303,7 @@ Object.assign(Journey.prototype, {
     if (cost) return sites.find(([p]) => this.gridAvailable(p, cost))?.[0] ?? null;
     const site = sites.find(([, f]) => f.up) || sites[0];
     if (site) return site[0];
-    return at === 'Fire' && this.baseAt()?.heatUntil > this.s.t ? this.lotAt().flue : null;
+    return at === 'Fire' && this.roomHeatUntil() > this.s.t ? this.stoveSite() : null;
   },
   // Reach is measured from Mae to the station. The cable run starts at
   // that station, even when Mae stands on the far side of its work area.
@@ -462,7 +462,7 @@ Object.assign(Journey.prototype, {
     });
   },
   heated(p = this.s.p) {
-    return this.baseAt(p)?.heatUntil > this.s.t || this.heaterAt(p);
+    return this.roomHeatUntil(p) > this.s.t || this.heaterAt(p);
   },
   // An absolute deadline travels with each fixture, even in tow. Only fires
   // standing in the world supply heat. The map is a derived clock index.
@@ -506,9 +506,9 @@ Object.assign(Journey.prototype, {
     return this.fireRemaining(q, time) > 0 && this.lotAt(q) === this.lotAt(p);
   },
   // Separate fires burn concurrently. The last one to go out determines
-  // the length of cover, including the flue stove throughout its building.
+  // the length of cover, including a household stove throughout its building.
   fireMinutes(p = this.s.p, radius = 2, time = this.s.t, includeFlue = true) {
-    let minutes = includeFlue ? Math.max(0, (this.baseAt(p)?.heatUntil || 0) - time) : 0;
+    let minutes = includeFlue ? Math.max(0, this.roomHeatUntil(p) - time) : 0;
     for (const q of this.fires) {
       const left = this.fireRemaining(q, time);
       if (left > minutes && Coast.range(p, q) <= radius && this.lotAt(q) === this.lotAt(p)) minutes = left;
@@ -516,10 +516,14 @@ Object.assign(Journey.prototype, {
     return minutes;
   },
   dryingFire(p, time = this.s.t) {
-    return this.fireMinutes(p, 2, time, false) > 0;
+    // Fixed flues set dryUntil directly. A movable stove can leave the
+    // building, so only count the intervals it actually spent here.
+    return (!this.baseAt(p)?.stove && this.roomHeatUntil(p) > time) ||
+      this.fireMinutes(p, 2, time, false) > 0;
   },
-  fuelMinutes(item) {
-    if (item.i === 'wood') return this.logMinutes(null);
+  fuelMinutes(item, p = null) {
+    const base = p != null && this.get(p)?.k === 'stove' ? this.baseAt(p) : null;
+    if (item.i === 'wood') return this.logMinutes(base);
     if (item.i === 'charcoal') return Math.round(this.logMinutes(null) / 3);
     return 0;
   },
@@ -533,7 +537,7 @@ Object.assign(Journey.prototype, {
     const fuel = stock.find((o) => o.n === n);
     if (!fuel || !this.fuelMinutes(fuel) || !this.available(fuel, stock))
       return this.fail('That fuel is no longer available.');
-    const duration = this.fuelMinutes(fuel);
+    const duration = this.fuelMinutes(fuel, p);
     this.remove(fuel);
     f.fireUntil = this.s.t + left + duration;
     this.change(p, f);

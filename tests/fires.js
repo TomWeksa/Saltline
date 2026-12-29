@@ -104,7 +104,7 @@ test('New fires use real fuel and stop warming, drying and cooking at expiry', (
   assert(g.give(charcoal) && g.stokeFire(p, charcoal.n));
   assert.equal(g.fireRemaining(p), 120);
   assert(g.boosted('fire'));
-  assert(g.fuelMinutes(item(g, 'wood', 80)) < g.fuelMinutes(item(g, 'wood')));
+  assert.equal(g.fuelMinutes(item(g, 'wood', 80)), g.fuelMinutes(item(g, 'wood')));
 });
 
 test('Legacy furniture regains its action once and adjacent fires burn in parallel', () => {

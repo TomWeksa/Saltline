@@ -1882,19 +1882,20 @@ class Journey {
     );
     return true;
   }
-  buildSites(lot = null, k = null) {
+  buildSites(lot = null, k = null, moving = false) {
     // Placement can reach the four diagonals as well as walking directions.
     const sites = [];
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const p = this.s.p + dx + dy * Coast.W;
-        if (p >= 0 && p < this.world.ground.length && this.canBuild(p, lot, k)) sites.push(p);
+        if (p >= 0 && p < this.world.ground.length && this.canBuild(p, lot, k, moving)) sites.push(p);
       }
     }
     return sites;
   }
-  canBuild(p, lot = null, k = null) {
-    return Coast.range(p, this.s.p) === 1 && this.visible(p) && this.placementClear(p, lot, k);
+  canBuild(p, lot = null, k = null, moving = false) {
+    return Coast.range(p, this.s.p) === 1 && this.visible(p) &&
+      (moving || !this.duplicateBunk(k, p)) && this.placementClear(p, lot, k);
   }
   placementClear(p, lot = null, k = null) {
     return (
@@ -1915,6 +1916,9 @@ class Journey {
   build(k, p, lot = null, serials = null) {
     if (lot && (this.lotAt(p) !== lot || this.lotAt() !== lot))
       return this.fail('Choose a space inside this building.');
+    // Recheck the target building even for a general Craft request or
+    // when another survivor has just finished placing the first bunk.
+    if (this.duplicateBunk(k, p)) return this.fail('This building already has a bunk.');
     const plan = Stock.structures[k],
       items = this.ingredients(plan[2], null, this.stock(), serials);
     if (!items) return this.fail('Missing supplies.');

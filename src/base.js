@@ -114,7 +114,7 @@ Object.assign(Journey.prototype, {
     if (!this.canAlter(p)) return this.fail('This building is occupied.');
     if (this.blocksExit(p)) return this.fail('Leave the doorway and a clear route out.');
     const f = haul.object;
-    if (!this.canBuild(p, null, f.k)) return this.fail(this.placementHint(f.k));
+    if (!this.canBuild(p, null, f.k, true)) return this.fail(this.placementHint(f.k));
     if (f.items) this.freshen(f);
     if (f.pool) this.detachSalvage(f);
     if (this.isHearth(f)) {
@@ -221,6 +221,12 @@ Object.assign(Journey.prototype, {
           if (world.roofs[p] != null && world.roofs[p] !== key) continue;
           world.buildings[p] = key;
           lot.tiles.push(p);
+          // Some older rooms treated a bed as scenery until its first move.
+          const f = this.get(p);
+          if (f?.k === 'bed' && f.decor) {
+            delete f.decor;
+            f.action = 'bed';
+          }
           if (world.ground[p] === 'h') continue;
           const edge = !i || !j || i === width - 1 || j === height - 1;
           if (edge) lot.gates.push(p);
@@ -350,8 +356,48 @@ Object.assign(Journey.prototype, {
     const base = this.baseAt(p);
     return (base?.roof ? 12 : 0) + (base?.insulation ? 42 : 0);
   },
+  // A fitted flue is permanent. An iron stove belongs to its tile and takes
+  // its fire with it when moved. Never copy its timer into the building.
+  stoveSite(lot = this.lotAt()) {
+    if (!lot) return;
+    if (this.s.bases[lot.key]?.stove) return lot.flue;
+    // The room's light index includes cold hearths and follows furniture
+    // through moves, reloads and shared world updates. Prefer the longest burn.
+    let site, best = -Infinity;
+    for (const p of lot.lights || lot.tiles || []) {
+      const f = this.get(p);
+      if (f?.k !== 'stove') continue;
+      const until = f.fireUntil || 0;
+      if (until > best || (until === best && p < site)) {
+        site = p;
+        best = until;
+      }
+    }
+    return site;
+  },
+  stoveUntil(lot = this.lotAt()) {
+    if (!lot) return 0;
+    const base = this.s.bases[lot.key];
+    if (base?.stove) return base.heatUntil || 0;
+    const site = this.stoveSite(lot);
+    return site == null ? 0 : this.get(site).fireUntil || 0;
+  },
+  roomHeatUntil(p = this.s.p) {
+    const base = this.baseAt(p);
+    if (!base) return 0;
+    if (base.stove) return base.heatUntil || 0;
+    return base.roof ? this.stoveUntil(this.lotAt(p)) : 0;
+  },
+  // A bunk is a single building project. Moving existing furniture is
+  // independent of construction, including in houses found with several beds.
+  hasBunk(lot = this.lotAt()) {
+    return !!lot?.tiles.some((p) => this.get(p)?.k === 'bed');
+  },
+  duplicateBunk(k, p) {
+    return k === 'bed' && this.hasBunk(this.lotAt(p) ?? null);
+  },
   stoveMinutes(p = this.s.p) {
-    const remaining = this.baseAt(p)?.heatUntil - this.s.t;
+    const remaining = this.roomHeatUntil(p) - this.s.t;
     return remaining > 0 ? remaining : Infinity;
   },
   settleDrying(f) {
@@ -393,17 +439,18 @@ Object.assign(Journey.prototype, {
     if (!lot) return 'Step inside a building first.';
     if (lot.owner) return 'This property belongs to ' + lot.owner + '.';
     const base = this.s.bases[lot.key];
+    if (base?.[op]) return 'Complete';
+    if (op === 'stove' && this.stoveSite(lot) != null) return 'Installed';
     if (op !== 'claim' && !base) return 'Claim this building first.';
     if (op === 'claim' && base) return 'Already claimed.';
     if (op === 'claim' || op === 'shutters') {
       const hostile = this.occupants(lot).find((b) => b.type !== 'hare' && (!this.s.rules?.peace || b.anger));
       if (hostile) return 'Drive the ' + (hostile.type === 'dog' ? 'hound' : 'boar') + ' outside first.';
     }
-    if (base?.[op]) return 'Complete';
     if ((op === 'insulation' || op === 'stove') && !base.roof) return 'Seal the roof first.';
     if (op === 'stoke') {
-      if (!base.stove) return 'Fit a stove first.';
-      if (base.heatUntil - this.s.t > 12 * 60) return 'The firebox is full.';
+      if (this.stoveSite(lot) == null) return 'Fit a stove first.';
+      if (this.stoveUntil(lot) - this.s.t > 12 * 60) return 'The firebox is full.';
     }
     if (op === 'clear' && !lot.hazards) return 'The floors are clear.';
     return '';
@@ -415,6 +462,7 @@ Object.assign(Journey.prototype, {
     if (!lot) return {};
     const size = lot.width * lot.height > 110 ? 2 : 1;
     const base = this.s.bases[lot.key];
+    const stove = this.stoveSite(lot);
     const plans = {
       claim: {
         name: 'Claim building',
@@ -441,15 +489,21 @@ Object.assign(Journey.prototype, {
         desc: 'Add 42 insulation to the whole building. Each log keeps the room warm twice as long.',
       },
       stove: {
-        name: 'Fit a flue stove',
+        name: stove == null ? 'Fit a flue stove' : base?.stove ? 'Flue stove' : 'Iron stove',
+        target: stove,
         icon: 'pipe',
         req: { brick: 2, scrap: 2, pipe: 1 },
-        desc: 'Burn driftwood to cook, heat the whole building and dry clothes in your pack and in storage. Keeps winter crops growing.',
+        desc: stove != null && !base?.stove
+          ? 'The iron stove keeps its fuel when moved. ' + (base?.roof
+            ? 'While lit it heats this building, dries clothes and lets you cook.'
+            : 'Claim the building and seal the roof to extend its heat to every room.')
+          : 'Burn driftwood to cook, heat the whole building and dry clothes in your pack and in storage. Keeps winter crops growing.',
       },
     };
-    if (base?.stove)
+    if (base && stove != null)
       plans.stoke = {
         name: 'Stoke the stove',
+        target: stove,
         icon: 'wood',
         req: { wood: 1 },
         desc: 'One log gives ' + (base.insulation ? '12' : '6') + ' hours of heat.',
@@ -509,7 +563,13 @@ Object.assign(Journey.prototype, {
     if (op === 'claim') s.bases[lot.key] = { since: s.t, p: s.p };
     const base = s.bases[lot.key];
     if (op === 'stoke') {
-      base.heatUntil = Math.max(s.t, base.heatUntil || 0) + this.logMinutes(base);
+      const until = Math.max(s.t, this.stoveUntil(lot)) + this.logMinutes(base);
+      if (base.stove) base.heatUntil = until;
+      else {
+        const f = this.get(plan.target);
+        f.fireUntil = until;
+        this.change(plan.target, f);
+      }
     } else if (op !== 'claim') {
       base[op] = true;
     }

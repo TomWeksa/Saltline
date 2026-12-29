@@ -251,6 +251,10 @@ To heat a whole building, claim it and **Bar the doors**. This also boards gaps 
 
 ### Find and seal leaks
 
+In **Base**, a green tick means the work is complete or a fitting is already there. **Ready** lists new work you have the materials for. A bunk or iron stove you find or move inside counts immediately. Move the last one out to make its project available again. Each bunk can still become a **Warm berth** once. Choose **Place another** for extra storage, battery banks or other repeatable fittings.
+
+With a claimed building and a sealed roof, an iron stove heats the whole building. Add fuel at the stove or choose **Stoke the stove** in Base. Both use the same fire. The remaining fuel travels with the stove when you move it. A campfire heats its immediate surroundings and leaves the flue stove project available.
+
 A hollow blue drop marks a gap even on a clear day. In rain, look for falling drops and ripples. Snow leaves slush. Check the weather readout to see whether you're under cover on your current tile. In a roofless ruin, the floor plan shades the entire exposed area blue.
 
 Select **Fix roof** inside the building, or press **L**. The survey shows the gaps, the materials you have and where to find missing supplies. Claim the building first if it's vacant. Gather plastic sheet, twine and pine pitch. Larger buildings need more sheet and twine. Materials in storage throughout the building count too. Choose **Seal the roof** from anywhere inside. This seals every gap and clears the warning.

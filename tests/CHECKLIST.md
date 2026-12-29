@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Installed building upgrades
+
+- [ ] Run `node --test tests/base-upgrades.js tests/fires.js` and the furnishing and base cases in `tests/play.py`. Check the Workshop, Home Quay stores and net loft on desktop and touch. Confirm only existing work is ticked, and the Ready filter excludes installed work even with a full stash.
+- [ ] Fuel an iron stove from its tile and from Base. Compare remaining fuel, cooking, warmth and drying after lining the walls, moving it mid-burn, saving and reloading. Check a campfire leaves the flue project available.
+- [ ] Keep Base open while a second player builds, upgrades or moves a bunk. Check the tick follows it, a simultaneous second request costs nothing, and each existing bunk can take one Warm berth upgrade. Confirm extra storage and batteries still work.
+
 ### Home Quay and worn equipment
 
 - [ ] Run `node --test tests/home-quay.js`. Check the four unlocked stores against the seller’s directions, the roof task and the Base menu. Bring everything home, seal a large roof, revisit each empty container and reload. Check a second survivor sees the same stock.

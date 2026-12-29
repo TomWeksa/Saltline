@@ -610,6 +610,7 @@ def furnishing(browser):
     for code in ("roof", "bed", "chest", "up-bed"):
         assert p.button(f"baseplan:{code}").count()
     click("basefilter:Ready")
+    assert not p.button("baseplan:bed").locator("svg").count()
     click("baseplan:bed")
     click("place:bed")
     p.mode("play")
@@ -618,11 +619,19 @@ def furnishing(browser):
     assert js("q=>G.get(q)?.built && G.get(q).k==='bed'", target)
     supply("Stock.improvements.bed[1]")
     click("base")
-    click("basefilter:Upgrades")
+    assert "Installed" in p.button("baseplan:bed").text_content()
+    assert p.button("baseplan:bed").locator("svg").count()
+    click("baseplan:bed")
+    assert not p.button("place:bed").count()
     click(f"baseplan:up-{target}")
     click(f"baseupgrade:{target}")
     p.mode("base")
     assert js("q=>G.get(q).up", target)
+    assert "Installed" in p.button(f"baseplan:up-{target}").text_content()
+    assert not p.button(f"baseupgrade:{target}").count()
+    click("basefilter:Ready")
+    assert not p.button("baseplan:bed").count()
+    assert not p.button(f"baseplan:up-{target}").count()
     print("Doorway preview, unified building list, bunk placement and warm berth upgrade passed.", flush=True)
     p.page.close()
 
@@ -676,6 +685,11 @@ def base_building(browser):
         click(f"baseplan:{op}")
         click(f"basework:{op}")
         p.mode("base")
+        if op != "stoke":
+            assert "Complete" in p.button(f"baseplan:{op}").text_content()
+            assert not p.button(f"basework:{op}").count()
+        else:
+            assert p.button("basework:stoke").count()
     assert js("G.protectedAt() && G.inside && G.conditions().hot && G.baseWarmth()===54")
     assert js("G.baseAt().heatUntil - S.t") > 600
     assert js("G.station('Fire')")

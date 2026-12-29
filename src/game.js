@@ -223,7 +223,7 @@ function scene() {
     window: G ? !!G.baseAt() : false,
     tideHigh: !!G?.tide,
     shoreline: G ? G.onWater() : false,
-    stove: G ? G.baseAt()?.heatUntil > G.s.t : false,
+    stove: G ? G.roomHeatUntil() > G.s.t : false,
     clock: G ? !!G.tool('watch') : false,
     danger: G ? max(G.threat ? 1 : 0, 1 - S.hp / 100) : 0,
   });
@@ -929,7 +929,7 @@ function play() {
   cam.buildTiles = CoastLife.placing(building)
     ? CoastLife.sites(G, building)
     : building
-      ? G.buildSites(buildingLot, building === 'relocate' ? S.haul?.object.k : building)
+      ? G.buildSites(buildingLot, building === 'relocate' ? S.haul?.object.k : building, building === 'relocate')
       : [];
   cam.draw(tick, opts.markers, route, opts.reduce);
   paintHud();
@@ -1380,7 +1380,7 @@ function recipeDetail({ single, flavours }, stock, count) {
     quantity +
     mainBtn(
       build ? 'place:' + sel.k : 'makeitem:' + sel.k,
-      build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
+      sel.installed ? 'Already installed' : build ? 'Choose site' : 'Craft' + (sel.n > 1 ? ' ×' + sel.n : ''),
       !sel.ok
     ) +
     '</div></div>' +
@@ -1504,10 +1504,11 @@ function recipeList(
       .join(' + ');
     const parts = IngredientChoice.selected(r, stock);
     if (!stations.has(r.at)) stations.set(r.at, G.station(r.at) && G.powered(r.at));
-    r.ready = !!parts;
+    r.installed = r.k === 'bed' && G.hasBunk();
+    r.ready = !r.installed && !!parts;
     if (r.i && parts) Object.assign(r, G.project(r, parts));
     r.ok =
-      !!parts && stations.get(r.at) && (!Meals.needs(r) || !!vessel);
+      r.ready && stations.get(r.at) && (!Meals.needs(r) || !!vessel);
   }
   const list = [];
   for (const variants of groups.values()) {
@@ -1534,7 +1535,7 @@ function recipeList(
           '<span>' +
           a.name +
           (a.n > 1 ? ' ×' + a.n : '') +
-          tag(a.at + (a.variant ? ' · ' + a.variant : '')) +
+          tag(a.installed ? 'Installed' : a.at + (a.variant ? ' · ' + a.variant : '')) +
           '</span>' +
           (a.ok ? svg('check') : ''),
         'entry plan' + (sel === a ? ' sel' : '')

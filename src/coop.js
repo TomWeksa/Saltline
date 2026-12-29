@@ -183,6 +183,7 @@ const Coop = (() => {
     if (!entry && mode === 'clothes') Clothes.sync();
     if (!entry && mode === 'charger' && (patch.t || patch.changes || patch.bag || patch.kit)) refreshCharger();
     if (!entry && mode === 'fire' && (patch.t || patch.changes || patch.bag)) refreshFirePanel();
+    if (mode === 'base' && (patch.bases || patch.changes)) syncBuildingList();
     if (mode === 'radio') CrewRadio.refresh();
   }
   async function poll(link) {

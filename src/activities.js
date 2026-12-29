@@ -285,7 +285,7 @@ function fireFuelRows(p, lit) {
   const stores = G.stores();
   const groups = new Map();
   for (const o of stock) {
-    const minutes = G.fuelMinutes(o);
+    const minutes = G.fuelMinutes(o, p);
     if (!minutes || !G.available(o, stock)) continue;
     const [q, f] = stores.find(([, f]) => f.items.includes(o)) || [];
     const origin = f
@@ -367,7 +367,9 @@ function firePanel(p) {
       '">' +
       fireForecast(left) +
       text(
-        'Warms sleepers and dries clothes within two tiles on this side of the wall.'
+        f.k === 'stove' && G.baseAt(p)?.roof && G.stoveSite(G.lotAt(p)) === p
+          ? 'Heats this building and dries clothes throughout it. The fire travels with the stove.'
+          : 'Warms sleepers and dries clothes within two tiles on this side of the wall.'
       ) +
       section(left ? 'Add fuel' : 'Light the fire', choice) +
       details +
@@ -658,7 +660,8 @@ function buildingProjects(lot) {
   for (const o of all) if (G.available(o, all)) stock[o.i] = (stock[o.i] || 0) + 1;
   const add = (group, code, plan, block = '') => {
     const supplied = Object.entries(plan.req).every(([i, n]) => stock[i] >= n);
-    work.push({ group, code, ...plan, block, supplied, ready: !block && supplied });
+    const done = block === 'Complete' || block === 'Installed';
+    work.push({ group, code, ...plan, block, done, supplied, ready: !block && supplied });
   };
   for (const [op, plan] of Object.entries(G.basePlans(lot))) {
     if (op === 'claim' && base) continue;
@@ -676,13 +679,16 @@ function buildingProjects(lot) {
   rest.sort((a, b) => structures[a][0].localeCompare(structures[b][0]));
   for (const kind of [...fittings, ...rest]) {
     const [name, icon, req, desc] = structures[kind];
+    // An iron stove can take a smokehouse upgrade, but isn't a campfire.
+    const sites = (installed[kind] || []).filter((p) => G.get(p).k === kind);
     add('Fittings', kind, {
       name,
       icon: kind === 'chest' ? 'storeBox' : icon,
       req,
       desc,
-      count: installed[kind]?.length || 0,
-    });
+      count: sites.length,
+      target: kind === 'bed' ? sites.find((p) => !G.get(p).up) ?? sites[0] : undefined,
+    }, kind === 'bed' && G.hasBunk(lot) ? 'Installed' : '');
   }
   for (const fitting of work.filter((r) => r.group === 'Fittings')) {
     const spec = Stock.improvements[fitting.code];
@@ -711,7 +717,7 @@ function buildingProjects(lot) {
 }
 
 function buildingSurvey(lot, base, project) {
-  const heated = base?.heatUntil > S.t;
+  const fuel = G.stoveUntil(lot) - S.t;
   const cells = G.structures('battery').filter((p) => G.lotAt(p) === lot).map((p) => G.get(p));
   const capacity = cells.reduce((n, f) => n + Almanac.bankCapacity(f), 0);
   const grid = G.gridLive(lot.tiles[0]);
@@ -723,7 +729,7 @@ function buildingSurvey(lot, base, project) {
     const f = G.get(p);
     return f && !f.lock && (f.action === 'store' || (f.opened && Stock.cabinets.includes(f.k)));
   }).length;
-  const bunk = lot.tiles.some((p) => G.get(p)?.action === 'bed');
+  const bunk = G.hasBunk(lot);
   return (
     '<div class="base-survey"><div class="base-map"><canvas id="floor-plan" width="360" height="176" aria-label="Survey of the current building"></canvas><div>' +
     (lot === G.lotAt() ? tag('● You') : '') +
@@ -747,8 +753,8 @@ function buildingSurvey(lot, base, project) {
       (capacity ? ' · ' + floor(Almanac.reserve(cells)) + '/' + capacity : ' · no storage')) : '') +
     (heaters.length ? line('Heater', powered ? reach : 'Inactive') : '') +
     line('Insulation', '+' + G.baseWarmth(lot.tiles[0])) +
-    line('Stove', heated ? heatDuration(base.heatUntil - S.t) : base?.stove ? 'Cold' : 'Unfitted') +
-    line('Bunk', G.lotAt(S.home) === lot ? 'Home' : bunk ? 'Available' : 'None') +
+    line('Stove', fuel > 0 ? heatDuration(fuel) : G.stoveSite(lot) != null ? 'Cold' : 'Unfitted') +
+    line('Bunk', !bunk ? 'None' : G.lotAt(S.homeBunk ?? S.home) === lot ? 'Home' : 'Available') +
     line('Storage', storage) +
     '</div></div>'
   );
@@ -759,13 +765,18 @@ function heatDuration(m) {
 
 function projectDescription(lot, base, plan) {
   const { code, group, name, desc, req, supplied, kind, target, block } = plan;
-  if (block === 'Complete' || block === 'Installed')
+  if (plan.done)
     return (
       '<div class="roof-done" role="status">' +
       svg('check') +
-      (code === 'roof' ? 'Roof sealed · Rain stays out' : name + ' · Complete') +
+      (code === 'roof' ? 'Roof sealed · Rain stays out' : name + ' · ' + block) +
       '</div>' +
-      text(desc)
+      text(desc) +
+      (code === 'bed' && target != null
+        ? row(btn('baseplan:up-' + target, G.get(target).up ? 'View warm berth' : 'Upgrade to warm berth'),
+            G.near('bed', 1) ? btn('rest', 'Rest at nearby bunk') : '')
+        : '') +
+      (code === 'stove' && base ? row(btn('baseplan:stoke', 'Stoke the stove')) : '')
     );
   const stockNote = storageNote();
   if (code === 'roof' && lot.holes) return roofGuide(lot, base, plan, supplied) + stockNote;
@@ -777,7 +788,6 @@ function projectDescription(lot, base, plan) {
     const parts = G.ingredients(req);
     if (parts) extra += fittingBenefit(FittingQualities.preview(code, parts));
     extra += row(btn('facility:' + code, 'Choose components' + svg('next'), 'small'));
-    if (code === 'bed' && G.near('bed', 1)) extra += row(btn('rest', 'Rest at nearby bunk'));
   } else if (group === 'Upgrades') {
     extra = line(
       'Upgrades',
@@ -785,9 +795,10 @@ function projectDescription(lot, base, plan) {
     );
   } else if (code === 'stoke') {
     if (supplied) extra += line('Heat added', heatDuration(G.logMinutes(base)));
-    if (base.heatUntil > S.t)
+    const fuel = G.stoveUntil(lot) - S.t;
+    if (fuel > 0)
       extra +=
-        fireForecast(base.heatUntil - S.t) +
+        fireForecast(fuel) +
         row(btn('crafttab:Fire', 'Cook on stove'), btn('weather', 'Check warmth'));
   }
   const supplies = Object.keys(req).length
@@ -818,7 +829,7 @@ function projectAction(lot, base, plan) {
       mainBtn('basework:claim', 'Claim building', !!why)
     );
   }
-  if (block === 'Complete' || block === 'Installed') return '';
+  if (plan.done) return '';
   if (group === 'Fittings') {
     const room = G.buildSites(lot, code).length;
     const wall = ['solar', 'windmill', 'relay'].includes(code);
@@ -827,7 +838,7 @@ function projectAction(lot, base, plan) {
       : room ? 'Choose a highlighted tile beside you.' : 'Move beside a clear indoor tile first. Keep the doorway open.';
     return (
       '<p class="' + (room ? 'fine' : 'warn') + '">' + prompt + '</p>' +
-      mainBtn('place:' + code, 'Place ' + name, !ready || !room)
+      mainBtn('place:' + code, (plan.count ? 'Place another · ' : 'Place ') + name, !ready || !room)
     );
   }
   if (group === 'Upgrades') {
@@ -841,17 +852,36 @@ function projectAction(lot, base, plan) {
   );
 }
 
+// Only redraw an open crew menu when this building changes. Unrelated
+// world updates must not interrupt scrolling or a tap on an upgrade.
+function buildingProgress(lot) {
+  const base = S.bases[lot.key];
+  const progress = [lot.key, !!base, base?.shutters, base?.roof, base?.insulation,
+    base?.clear, base?.stove, G.stoveUntil(lot)];
+  for (const p of lot.tiles) {
+    const f = G.get(p);
+    if (f) progress.push(p, f.k, !!f.up);
+  }
+  return progress.join('/');
+}
+function syncBuildingList() {
+  const panel = $('.base-room'), lot = buildingInRange();
+  if (!panel || !lot || panel.dataset.progress === buildingProgress(lot)) return;
+  const selected = panel.querySelector('.left .sel')?.dataset.a.split(':')[1];
+  const filter = panel.querySelector('.tabs .on')?.dataset.a.split(':')[1];
+  basePanel(selected, filter);
+}
 function buildingList(lot, selected, filter, received = false) {
   const base = S.bases[lot.key];
   const projects = buildingProjects(lot);
   const matches = projects.filter(
-    (r) => filter === 'All' || (filter === 'Ready' ? r.ready : filter === r.group)
+    (r) => filter === 'All' || (filter === 'Ready' ? r.ready && !r.count : filter === r.group)
   );
   const choice =
     matches.find((r) => r.code === selected) ||
     (lot.holes && matches.find((r) => r.code === 'roof')) ||
-    matches.find((r) => r.ready) ||
-    matches.find((r) => r.block !== 'Complete' && r.block !== 'Installed') ||
+    matches.find((r) => r.ready && !r.count) ||
+    matches.find((r) => !r.done && !r.count) ||
     matches[0];
   const tabs = tabList(
     ['All', 'Ready', 'Building', 'Fittings', 'Upgrades'].map((t) => [t, t]),
@@ -866,7 +896,8 @@ function buildingList(lot, selected, filter, received = false) {
       list +=
         '<div class="sub">' + tag(group) + tag(matches.filter((p) => p.group === group).length) + '</div>';
     }
-    const status = r.block || (r.supplied ? 'Ready' : 'Need supplies');
+    const status = r.block || (r.count ? 'In place · ' + r.count : r.supplied ? 'Ready' : 'Need supplies');
+    const checked = r.done || r.count > 0;
     list += btn(
       'baseplan:' + r.code,
       picture(r.icon) +
@@ -874,14 +905,14 @@ function buildingList(lot, selected, filter, received = false) {
         r.name +
         tag(status) +
         '</span>' +
-        (r.ready || ['Complete', 'Installed'].includes(status) ? svg('check') : ''),
-      'entry plan' + (r === choice ? ' sel' : '')
+        (checked ? svg('check') : ''),
+      'entry plan' + (checked ? ' installed' : '') + (r === choice ? ' sel' : '')
     );
   }
   const survey = buildingSurvey(lot, base, choice);
   const action = choice ? projectAction(lot, base, choice) : '';
   const materials =
-    choice && Object.keys(choice.req).length && !['Complete', 'Installed'].includes(choice.block)
+    choice && Object.keys(choice.req).length && !choice.done
       ? IngredientChoice.requirements(choice, G.stock())
       : '';
   const detail =
@@ -917,6 +948,7 @@ function buildingList(lot, selected, filter, received = false) {
     'wide base-room',
     mode === 'base'
   );
+  $('.base-room').dataset.progress = buildingProgress(lot);
   $('.base-room .right .scroll').scrollTop = 0;
   $('.base-room .left .sel')?.scrollIntoView({ block: 'nearest' });
   $('.base-room .tabs .on').scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -951,6 +983,11 @@ function drawFloorPlan(lot, target) {
     if (terrain === 'h') {
       box('#ccb891', a + 1, b + 1, grid - 1, grid - 1);
       box('#977f5f', a + 1, b + grid - 3, grid - 1, 3);
+      if (p === target) {
+        c.strokeStyle = '#ffba61';
+        c.lineWidth = 2;
+        c.strokeRect(a + 1, b + 1, grid - 2, grid - 2);
+      }
       continue;
     }
     const gap = G.world.roofs[p] == null;

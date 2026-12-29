@@ -226,14 +226,15 @@ const HomeLife = (() => {
     const gust =
       (aperture ? (curtain ? 1 : 3) : 0) + (!closed && other.open ? 1 : 0) + (door ? 1 : 0) + (leaks ? 1 : 0);
     const draft = hole ? 5 : min(5, gust + (gust && climate.weather === 'storm' ? 1 : 0));
-    const fire = base.heatUntil > time;
-    const stoveReach = closed && bay(lot, lot.flue) !== z ? 0.35 : 1;
+    const until = g.roomHeatUntil(p);
+    const fire = until > time;
+    const stoveReach = closed && until && bay(lot, g.stoveSite(lot)) !== z ? 0.35 : 1;
     const heater = g.heaterAt(p);
     // Once the stove burns down, masonry continues to radiate a
     // little heat. Lined bays cool more slowly, especially with windows shut.
     const cooling =
-      base.heatUntil && !fire
-        ? 4 * Math.exp(((base.heatUntil - time) * (1 + draft)) / (base.insulation ? 150 : 55))
+      until && !fire
+        ? 4 * Math.exp(((until - time) * (1 + draft)) / (base.insulation ? 150 : 55))
         : 0;
     const heat = !hole ? max((fire ? 12 : cooling) * stoveReach, heater ? 9 : 0) : 0;
     let damp = 0;
@@ -270,6 +271,7 @@ const HomeLife = (() => {
       temp,
       humidity,
       heat,
+      fire,
       heater,
       carpet,
       curtain,
@@ -285,8 +287,8 @@ const HomeLife = (() => {
     return (
       ((a.carpet ? 1 : 0) + (a.curtain ? 1 : 0) + (a.sunlight ? 0.5 : 0) - a.draft * 1.3) * 0.007 -
       (a.humidity > 85 ? 0.005 : 0) -
-      (a.closed && g.baseAt(p).heatUntil > g.s.t && a.heat < 6 ? 0.2 : 0) +
-      (a.heat < 6 && g.baseAt(p).heatUntil <= g.s.t ? a.heat * 0.009 : 0)
+      (a.closed && a.fire && a.heat < 6 ? 0.2 : 0) +
+      (a.heat < 6 && !a.fire ? a.heat * 0.009 : 0)
     );
   }
   function restBonus(g) {
@@ -312,7 +314,7 @@ const HomeLife = (() => {
     const wet = max(rain, wading ? 90 : 0);
     // Rain pauses evaporation on an exposed rack. Hanging a dry layer
     // outside never soaks it, even during a storm.
-    const heat = !wet && (g.dryingFire(p, time) || g.heaterAt(p) || g.baseAt(p)?.heatUntil > time);
+    const heat = !wet && (g.dryingFire(p, time) || g.heaterAt(p) || g.roomHeatUntil(p) > time);
     let source = sheltered ? 'Hanging under cover' : 'Hanging outside';
     if (heat) source = 'Near heat';
     if (rain) source = g.roofGap(p) ? 'Roof leak' : climate.weather === 'snow' ? 'Snow' : 'Rain';
@@ -349,7 +351,7 @@ const HomeLife = (() => {
       }
       for (let start = previousTime; start < s.t; ) {
         const period = Almanac.weatherPeriod;
-        const deadline = g.baseAt(p)?.heatUntil;
+        const deadline = g.roomHeatUntil(p);
         const end = min(
           s.t,
           (floor(start / period) + 1) * period,

@@ -3921,6 +3921,9 @@ body[data-mode='weather'] .roof-alert {
 .base-room .plan svg {
   width: 16px;
 }
+.base-room .plan.installed .tag {
+  color: var(--good);
+}
 .base-room .right {
   min-width: 0;
 }
