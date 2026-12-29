@@ -36,7 +36,7 @@ const Districts = (() => {
     works: ['works', 'ingot bearings spring'],
     house: ['house', 'fabric wool seeds'],
     lab: ['lab', 'radio cell wire'],
-    boat: ['boat', 'rod lure hook'],
+    boat: ['boat', 'rod cord hook'],
     shed: ['timber', 'plank oil belt'],
     clinic: ['clinic', 'pills tonic glass'],
     store: ['food', 'seeds seeds apple'],
@@ -51,7 +51,7 @@ const Districts = (() => {
     house: 'wool fabric manual watch',
     store: 'honey ration tea seeds',
     inn: 'manual honey ration phone',
-    boat: 'drybag rope lure rod',
+    boat: 'drybag rope cord rod',
     shed: 'belt saw bearings pick',
   };
   function windfall(kind, rng) {
@@ -96,7 +96,7 @@ const Districts = (() => {
     'Drainage and pumping',
     'Ironworking',
     'Bleaching and salt',
-    'Wireless and signals',
+    'Radios and signals',
   ];
   const districtTypes = ['Industrial', 'Residential', 'Quayside', 'Salt marsh'];
   function district(world, p) {

@@ -496,8 +496,8 @@ function credits() {
 function guide() {
   const a = [
     [
-      'Life on the Wash',
-      'Press Y for your fieldbook. O opens the tide table and U opens restoration projects. Explore the strand at low water and add your own notes to the chart. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
+      'Around the quay',
+      'Open Journal for notes, tides and catch records. O opens the tide table and U opens restoration projects. Explore the strand at low water and add your own notes to the chart. Protect belongings in inventory to keep them out of recipes. The Household page lets you display objects and arrange a workshop.',
     ],
     [
       'Explore',
@@ -509,7 +509,7 @@ function guide() {
     ],
     [
       'Telling the time',
-      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a waterproof wristwatch in luggage or a writing desk, or carry a charged radio for exact time. Tap the radio display below the weather to open the newest unread message.',
+      'Without a timepiece, you judge the time by the light. The ≈ mark means an estimate. Darkness and bad weather make it harder to judge. Find a wristwatch in luggage or a writing desk, or carry a charged mesh radio for exact time. Choose Wear on wrist or Clip on in Items to keep them outside your bags. Tap the radio display below the weather to open the newest unread message.',
     ],
     [
       'Change clothes',
@@ -537,7 +537,7 @@ function guide() {
     ],
     [
       'Item effects',
-      'Press K or select Effects in inventory. Rain affects warmth and comfort. It does not damage gear. Salt water can damage items while wading. Oil or pitch seals a surface for three days. A waterproof bag protects its contents.',
+      'Press K or select Effects in inventory. Rain and wading can wet the clothes you wear. Change into dry layers or take shelter. The rest of your gear stays dry.',
     ],
     [
       'Keeping warm overnight',
@@ -569,7 +569,7 @@ function guide() {
     ],
     [
       'Weather and shelter',
-      'Each icon around the figure has a condition bar. Shorter means more worn. A blue drop fills as that item gets wetter. The tall gauges show body warmth on the left and wetness on the right. Tap the figure to compare layers, inspect an item or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Check your bag for waterproofing. Wet gear dries under cover, even in storage. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
+      'Blue drops show wet clothing. The tall gauges show body warmth on the left and wetness on the right. Arrows show the direction of change. A dash means steady. A red down arrow by health means an ongoing effect is hurting you. Tap the figure to compare layers, inspect an item or switch to the map. Warm, dry walks cost 15% less energy. Press Q for shelter and weather. Below 60% condition, oilskins and ponchos leak. Use a canvas strip to repair the seams. Being cold or soaked in the open costs extra energy. Pitch a trail tent from Rest on clear, dry ground. A standing pine shields it from wind and a roof keeps the canvas dry. Walk back onto it to sleep or pack up. Wear waders to cross the shallows. Take wet clothes off to dry, or hang them near heat. A powered heater warms the whole building with secure doors, continuous walls, an intact roof and shut windows.',
     ],
     [
       'Improvised arms',
@@ -581,7 +581,7 @@ function guide() {
     ],
     [
       'Live off the shore',
-      'Look for wrack, parcels and tidal pools on the map. Approach one to search it. Press F for your fishing kit, or cast at the water with a rod and bait. Set a crab pot on highlighted water and bait it before high tide. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health.',
+      'Look for wrack, parcels and tidal pools on the map. Approach one to search it. Carry a sea rod beside water and tap Fish or press F. The percentage is your chance of a bite. A rod comes ready to cast. Set a crab pot on highlighted water and bait it before high tide. Reel in a catch by balancing line tension. Collect runoff with R and boil it by a fire. Rain barrels refill daily. Dress bleeding early. Bunks and portable bivvies restore energy and health.',
     ],
     [
       'Claim a building',
@@ -597,7 +597,7 @@ function guide() {
     ],
     [
       'Shore mesh',
-      'V opens the radio. Find a transceiver at a substation or craft one at a bench. Read incoming broadcasts and sent messages on its display. Carry a working phone or laptop to write, reply or request reports. Build repeaters to reach distant operators and check nearby crops and traps. After visiting a market, listen on Channel 08 or try 6610 kHz on shortwave for requests from the north. All traffic stays in this game.',
+      'V opens the radio. Find a transceiver at a substation or craft one at a bench. Read incoming broadcasts and sent messages on its display. Carry a working phone or laptop to write, reply or request reports. Build repeaters to reach distant operators and check nearby crops and traps. After visiting a market, listen on Channel 08 for requests from the north. All traffic stays in this game.',
     ],
     [
       'Enduring workshops',
@@ -609,7 +609,7 @@ function guide() {
     ],
     [
       'Inspect the ground',
-      'Press a tile to see walking time, exposure and hazards. Slide across the ground to compare tiles. Release to hide details. Hold still briefly before sliding across furniture to avoid dragging it. On touch, select a piece of furniture before dragging it. To attack an animal, choose Attack. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore to fish or collect water.',
+      'Press a tile to see walking time, exposure and hazards. Slide across the ground to compare tiles. Release to hide details. Hold still briefly before sliding across furniture to avoid dragging it. On touch, select a piece of furniture before dragging it. To attack an animal, choose Attack. Costs are per tile with your current kit. Inspect a building for leaks, or a chest to see whether you have searched it. A folding coracle lets you cross deep water. Press F at the shore with a sea rod to fish. Collect runoff from Rest.',
     ],
     [
       'Go further',
@@ -633,7 +633,7 @@ function guide() {
     ],
     [
       'Living on the coast',
-      'Seasons run for 21 days each. Winter has shorter daylight, snow and frost. Visit local markets for rotating trades. J opens your journal. Empty outdoor salvage piles wash back after three days. Buildings stay looted. Oil or resin seals equipment for three days. Food can spoil in unopened buildings.',
+      'Seasons run for 21 days each. Winter has shorter daylight, snow and frost. Visit local markets for rotating trades. J opens your journal. Empty outdoor salvage piles wash back after three days. Buildings stay looted. Food can spoil in unopened buildings.',
     ],
   ];
   show(
@@ -653,7 +653,7 @@ const bars = [
   ['energy', 'energy', 'Energy', '#bbce80'],
   ['heat', 'heat', 'Warmth', '#e29862'],
 ];
-function bar(k, ic, title, colour) {
+function bar(k, ic, title, colour, trend = 0) {
   const n = round(sat(S[k]));
   const illness = G.illness();
   const tired = k === 'energy' && illness.extra > 0;
@@ -666,7 +666,7 @@ function bar(k, ic, title, colour) {
       ? ' · Illness alone stops at ' + illness.floor + '%'
       : '';
   return (
-    '<div class="bar' +
+    '<div data-stat="' + k + '" class="bar' +
     (n <= 20 ? ' low-need' : '') +
     (tired ? ' fever' : limit ? ' ill-health' : '') +
     '" style="--meter:' +
@@ -684,6 +684,8 @@ function bar(k, ic, title, colour) {
     '<i><u style="width:' +
     n +
     '%"></u></i><span>' +
+    (trend ? '<em class="meter-trend" data-trend="' + (trend < 0 ? 'down' : 'up') +
+      '" aria-hidden="true">' + (trend < 0 ? '↓' : '↑') + '</em>' : '') +
     (n <= 20
       ? '<b>' +
         ({ hp: 'Injured', energy: 'Tired', water: 'Thirsty', hunger: 'Hungry', heat: 'Cold' }[k] || 'Low') +
@@ -733,6 +735,7 @@ function paintHud() {
   const torch = G.burningTorch();
   const effects = carriedEffects();
   const loss = healthWarning(effects.c);
+  const direction = { hp: loss ? -1 : 0, heat: BodyReading.trends(effects.c).heat };
   const triage = loss
     ? '<span class="health-loss"><strong>Losing health</strong>' + loss.causes.join(' · ') + '</span>'
     : S.hp < 99.5 || S.bleed || S.sick > 0
@@ -750,7 +753,7 @@ function paintHud() {
   $('#status').innerHTML =
     btn(
       'aid',
-      bars.map((a) => bar(...a)).join('') + triage,
+      bars.map((a) => bar(...a, direction[a[0]])).join('') + triage,
       'bars',
       false,
       'Health and first aid' +
@@ -793,11 +796,9 @@ function paintHud() {
     ['attack', torch ? 'litTorch' : hand?.i || 'club', 'Space', 'Attack'],
     ['pack', 'pack', 'I', 'Items'],
     ['craft', 'toolkit', 'C', 'Craft'],
-    ['shore', 'rod', 'F', CoastLife.ready(G) ? 'Fish' : 'Fishing kit'],
     ...(workshop && !workshop.owner ? [['base', 'house', 'L', 'Base']] : []),
     ['map', 'chart', 'M', 'Map'],
     ['book', 'log', 'J', 'Journal'],
-    ['fieldbook', 'fieldbook', 'Y', 'Life'],
     ['radio', 'radio', 'V', 'Radio'],
     ['rest', 'pitchedTent', 'R', 'Rest'],
     ['pause', null, 'Esc', Coop.active ? 'Crew · ' + Coop.players.length : 'Menu'],
@@ -840,13 +841,13 @@ function paintHud() {
                 : ''),
             'use haul-action'
           )
-        : target >= 0
+        : (target >= 0
           ? btn(
               'act:' + target,
               key('E') + (CoastLife.label(G, target) || namedContainer(Paint.here(G, target), G.get(target))),
               'use'
             )
-          : CoastLife.prompt(G);
+          : '') + CoastLife.prompt(G);
   const first = G.get(G.world.start - W - 1);
   $('#guide').innerHTML = building
     ? CoastLife.placing(building)
@@ -989,7 +990,7 @@ function strength(o) {
   const d = defs[o.i],
     q = 0.36 + 0.64 * quality(o);
   const list = [];
-  if (['body', 'head', 'feet', 'face', 'bag'].includes(d.slot)) {
+  if (Stock.clothing(o)) {
     const cover = Stock.leaky(o) ? 'Leaky seams' : Stock.waterproof(o) ? 'Waterproof' : 'Not waterproof';
     list.push(line('Water protection', cover));
     if (d.waterproof && !o.d) list.push(tag('Repair to restore waterproofing'));
@@ -1093,7 +1094,6 @@ function itemDesc(o, f = null, controls = '') {
     (Number.isSafeInteger(o.colourFrom) && Stock.colourSource(o)
       ? line('Colour from', defs[Stock.colourSource(o)].name + ' #' + o.colourFrom)
       : '') +
-    (o.waterWear >= 0.005 ? line('Total wet wear', fmt(o.waterWear) + ' pts') : '') +
     (!controls && Stock.cellDevice(o) ? line('Cell', devicePowerLabel(o)) : '') +
     (o.i === 'cell' ? line('Charge', cellLevel(o)) : '') +
     strength(o) +
@@ -1130,7 +1130,8 @@ function source(i) {
     meat: 'Hunt or set a snare',
     leather: 'Hunt boar or search cars',
     wood: 'Timber crates or a tree',
-    resin: 'Fell a tree or search stores',
+    resin: 'Home Quay · Stores crates (SE) or fell a tree',
+    sheet: 'Home Quay · Cottage cupboard (NE) or public house crates (SW)',
     wire: 'Workshops and substations',
     scrap: 'Rubble or workshops',
     glass: 'Cars and substations',
@@ -1138,7 +1139,7 @@ function source(i) {
     rubber: 'Boats and cars',
     cloth: 'Homes or outdoor salvage',
     oil: 'Boatyards and workshops',
-    cord: 'Net lofts or strip canvas',
+    cord: 'Home Quay · Net loft crates (NW) or braid cloth',
   };
   const pool = Object.keys(Coast.pools).find((k) => Coast.pools[k].includes(i));
   return (
@@ -1631,7 +1632,7 @@ function bedMenu(p = -1, roll = G.tool('tent')) {
       baseLink() +
       section(
         'Shoreline',
-        row(btn('shore', 'Fishing'), btn('dig', 'Dig bait'), btn('fill', 'Collect runoff', '', !water))
+        row(btn('dig', 'Dig worms for traps'), btn('fill', 'Collect runoff', '', !water))
       ) +
       row(btn('quiet', S.stealth ? 'Walk normally' : 'Move quietly'), btn('wait', 'Wait 15 min')) +
       '</div>',
@@ -1827,6 +1828,10 @@ function journal(where = 'status', z = G.zone) {
           )
         ) +
         btn('weather', skyIcon(G.conditions()) + ' Weather & shelter', 'entry') +
+        section('Field notes',
+          row(btn('notesHere', 'Notes'), btn('coast:tides', 'Tide table'), btn('coast:catch', 'Catch records')) +
+          row(btn('hmbook', 'Collection'), btn('powerBook', 'Quay lights'))
+        ) +
         section('Coast', districts) +
         '</div>'
     );
@@ -1848,6 +1853,7 @@ function journal(where = 'status', z = G.zone) {
           'Select a structure to find it on the chart. Check distant equipment by placing a mesh repeater at your base.'
         )
       ) +
+      row(btn('homelife', 'Household'), btn('hmsurfaces', 'Furnish'), btn('rstShow', 'Restoration')) +
       btn('findhome', svg('pin') + 'Home bunk', 'entry') +
       baseIndex() +
       S.stations
@@ -2218,6 +2224,12 @@ function respond(a) {
   if (k === 'coop') return Lobby.open();
   if (G && k.startsWith('venue')) return Venue.act(k, n, u);
   if (G && k === 'contacts' && G.world.services) return roadContacts(v, u);
+  if (k === 'cast') {
+    if (building) return note('Finish placing your item first.', 'warn');
+    const why = CoastLife.castError(G);
+    if (why) return note(why, 'warn');
+    stop();
+  }
   if (Lobby.handle(k, v, u)) return;
   if (Coop.active && Coop.handle(k, v, u)) return;
   if (TouchWorld.handle(k, v, u)) return;
@@ -2442,11 +2454,10 @@ function respond(a) {
     case 'ignite':
     case 'extinguish':
     case 'repair':
-    case 'treat':
     case 'drop':
     case 'recycle': {
       if (k === 'store') G.stash(lootP, o);
-      if (o && ['equip', 'ignite', 'extinguish', 'repair', 'treat', 'drop', 'recycle'].includes(k)) G[k](o);
+      if (o && ['equip', 'ignite', 'extinguish', 'repair', 'drop', 'recycle'].includes(k)) G[k](o);
       if (!finish()) {
         if (k === 'ignite' && o?.lit) {
           inventory(n, lootP);
@@ -2673,14 +2684,13 @@ function respond(a) {
 const moveKeys = { arrowup: 0, w: 0, arrowright: 1, d: 1, arrowdown: 2, s: 2, arrowleft: 3, a: 3 };
 const shortcuts = {
   t: 'clothes',
-  y: 'fieldbook',
   u: 'rstShow',
   o: 'coast',
   q: 'weather',
   l: 'base',
   g: 'unload',
   k: 'effects',
-  f: 'shore',
+  f: 'cast',
   v: 'radio',
   i: 'pack',
   c: 'craft',
@@ -2920,7 +2930,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  if (mode === 'line' || mode === 'shore') drawFishing(tick);
+  if (mode === 'line') drawFishing(tick);
   if (mode === 'play') {
     TouchWorld.pulse();
     if (mode !== 'play') return requestAnimationFrame(frame);

@@ -20,7 +20,6 @@ for (const script of [
   'sight',
   'tides',
   'home',
-  'airwaves',
   'restoration',
   'history',
   'wardrobe',

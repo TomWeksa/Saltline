@@ -314,7 +314,7 @@ const Coop = (() => {
         return send({ op: k, n, offer: Number(u) }, () => trade(n));
       case 'cast':
       case 'reel':
-        return send({ op: k, key: v }, shore);
+        return send({ op: k, key: v }, linePanel);
       case 'sow':
       case 'irrigate':
       case 'feed':

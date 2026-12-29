@@ -1,32 +1,26 @@
 // Units for physical stock are grams, millilitres and game minutes. Each copy
 // travels through the world independently, including the ones left on shelves.
 const Stock = (() => {
-  // Wet wear is daily condition loss during saltwater immersion at full saturation.
-  const material = (name, wetWear, useWear, damage = 'wetWear') => ({
-    name,
-    wetWear,
-    useWear,
-    damage,
-  });
+  const material = (name, useWear) => ({ name, useWear });
   const materials = {
-    steel: material('Carbon steel', 6, 3, 'rusting'),
-    iron: material('Cast iron', 8, 4, 'rusting'),
-    polymer: material('Polymer', 0.18, 2),
-    copper: material('Copper', 3, 3, 'corroding'),
-    electrical: material('Electronics', 18, 4, 'contactWear'),
-    wood: material('Timber', 1, 4),
-    fibre: material('Plant fibre', 1.8, 4),
-    cotton: material('Cotton', 1, 3),
-    wool: material('Wool', 0.6, 3),
-    hide: material('Hide', 1.2, 2.5),
-    rubber: material('Rubber', 0.1, 1.8),
-    glass: material('Glass', 0, 5),
-    stone: material('Ceramic', 0, 3),
-    liquid: material('Sealed liquid', 0, 0),
-    food: material('Provisions', 1, 0),
-    paper: material('Paper', 16, 6, 'softening'),
-    drug: material('Medicine', 4, 0),
-    wax: material('Pitch', 0, 1),
+    steel: material('Carbon steel', 3),
+    iron: material('Cast iron', 4),
+    polymer: material('Polymer', 2),
+    copper: material('Copper', 3),
+    electrical: material('Electronics', 4),
+    wood: material('Timber', 4),
+    fibre: material('Plant fibre', 4),
+    cotton: material('Cotton', 3),
+    wool: material('Wool', 3),
+    hide: material('Hide', 2.5),
+    rubber: material('Rubber', 1.8),
+    glass: material('Glass', 5),
+    stone: material('Ceramic', 3),
+    liquid: material('Sealed liquid', 0),
+    food: material('Provisions', 0),
+    paper: material('Paper', 6),
+    drug: material('Medicine', 0),
+    wax: material('Pitch', 1),
   };
   const defs = {},
     plans = [];
@@ -103,13 +97,13 @@ const Stock = (() => {
     ['nails', 'Box of nails', 'steel', 155, 100, 'A handful of straight nails.'],
     ['charcoal', 'Charcoal', 'wood', 180, 350, 'For purifying filters and cook fires.'],
     ['spring', 'Coil spring', 'steel', 150, 160, 'Strong enough to trip a trap.'],
-    ['oil', 'Machine oil', 'liquid', 275, 300, 'Holds back rust on working parts.'],
+    ['oil', 'Machine oil', 'liquid', 275, 300, 'Lubricates motors, bearings and generators.'],
     ['cell', 'Dry cell', 'electrical', 185, 135, 'Powers portable equipment. Top up a flat or partly charged cell in a battery charger. Recipes need a full cell.'],
     ['parts', 'Gear set', 'steel', 490, 350, 'Teeth salvaged from a small gearbox.'],
-    ['circuit', 'Control board', 'electrical', 190, 310, 'Sensitive to salt. Keep it dry.'],
+    ['circuit', 'Control board', 'electrical', 190, 310, 'Salvaged electronics for radios and powered equipment.'],
     ['filter', 'Carbon filter', 'fibre', 210, 425, 'An insert for a respirator or a clean water supply.'],
     ['bolt', 'Steel bolt', 'steel', 65, 80, 'Crossbow ammunition. Spent when fired.'],
-    ['hook', 'Barbed hook', 'steel', 15, 20, 'Filed to a point. For a rod or trap.'],
+    ['hook', 'Barbed hook', 'steel', 15, 20, 'Bind this to driftwood with twine to make a sea rod.'],
     ['rope', 'Hawser', 'fibre', 690, 1160, 'Braided line for heavy work.'],
     ['cable', 'Armoured cable', 'copper', 460, 405, 'Power cable with a rubber sleeve.'],
     ['fuse', 'Ceramic fuse', 'stone', 95, 80, 'An electrical weak link by design.'],
@@ -126,7 +120,7 @@ const Stock = (() => {
     'wool',
     960,
     1740,
-    'Cream wool with a little gold anchor woven into the indigo stripe. Spread it on a bunk, sofa or tent bedroll to keep warm while resting. Dry wool works best.',
+    'Cream wool with a little gold anchor woven into the indigo stripe. Spread it on a bunk, sofa or tent bedroll to keep warm while resting.',
     { cat: 'Tools', slot: 'tool', stats: {}, recycle: ['wool', 'cloth'] }
   );
   def('flare', 'Distress flare', 'polymer', 250, 350, 'Frightens nearby animals for several turns.', {
@@ -147,7 +141,7 @@ const Stock = (() => {
     def(i, name, mat, m, v, desc, {
       cat: slot === 'hand' ? 'Arms' : slot === 'tool' ? 'Tools' : slot === 'bag' ? 'Bags' : 'Wear',
       slot,
-      waterproof,
+      ...(waterproof ? { waterproof } : {}),
       hardSoles,
       stats,
       recycle,
@@ -164,7 +158,7 @@ const Stock = (() => {
       cat: 'Tools',
       slot: 'hand',
       stats: { damage: 9, reach: 1, cost: 3, noise: 2 },
-      burn: { minutes: 120, light: 4, maxWet: 35 },
+      burn: { minutes: 120, light: 4 },
       recycle: ['wood'],
     }
   );
@@ -260,7 +254,7 @@ const Stock = (() => {
     890,
     940,
     { catch: 2 },
-    'A well-kept rod brings in more line with each turn.',
+    'Line and hook included. Carry this rod beside water and choose Fish. No bait needed.',
     ['hook', 'cord']
   );
   tool(
@@ -313,9 +307,10 @@ const Stock = (() => {
     'steel',
     78,
     75,
-    { timepiece: 1, waterproof: true },
-    'Carry this mechanical watch to read the exact time. Its sealed case is waterproof.'
+    { timepiece: 1 },
+    'A mechanical watch keeps exact time without a battery. Wear it on your wrist to free space in your bag.'
   );
+  defs.watch.slot = 'wrist';
   tool(
     'compass',
     'Survey compass',
@@ -389,7 +384,7 @@ const Stock = (() => {
     1230,
     'body',
     { warm: 25, waterproof: true, armour: 12 },
-    'A hooded rain jacket. Sound seams keep your inner layers dry. Your pack needs its own cover.',
+    'A hooded rain jacket. Sound seams keep your inner layers dry.',
     ['cloth', 'rubber']
   );
   gear(
@@ -411,7 +406,7 @@ const Stock = (() => {
     640,
     'bag',
     { litres: 5 },
-    'An old mail bag with a wide shoulder strap. Rain passes through the canvas.',
+    'An old mail bag with a wide shoulder strap.',
     ['cloth', 'cord']
   );
   gear(
@@ -422,7 +417,7 @@ const Stock = (() => {
     1230,
     'bag',
     { litres: 13 },
-    'A roomy hide pack. Rain gets through the flap.',
+    'A roomy hide pack.',
     ['leather', 'cloth', 'cord']
   );
   gear(
@@ -433,7 +428,7 @@ const Stock = (() => {
     1720,
     'bag',
     { litres: 23 },
-    'A deep canvas hold stretched over a steel frame. Keep it out of the shallows.',
+    'A deep canvas hold stretched over a steel frame.',
     ['scrap', 'leather', 'rope']
   );
   function plan(i, req, at = 'Hand', n = 1) {
@@ -507,7 +502,7 @@ const Stock = (() => {
     ['panel', 'Solar panel', 'electrical', 1660, 2300, 'Use two to build a wall-mounted solar array.'],
     ['accumulator', 'Deep-cycle cell', 'electrical', 2140, 1190, 'Stores the turbine output in a bank.'],
     ['dynamo', 'Dynamo', 'electrical', 1210, 930, 'A generator salvaged from an old capstan.'],
-    ['bait', 'Earthworms', 'food', 60, 105, 'Dig in soft ground. Feed fish or bait a trap.'],
+    ['bait', 'Earthworms', 'food', 60, 105, 'Dig in soft soil or sand. Bait a snare or crab pot.'],
     ['seeds', 'Seed packet', 'fibre', 26, 50, 'Mixed kitchen seeds. Select the crop when sowing.'],
   ])
     def(...args);
@@ -540,9 +535,10 @@ const Stock = (() => {
     420,
     350,
     { mesh: 1 },
-    'A powered set shows the time and unread messages. Press V to read them. Carry a phone or laptop to send and reply.',
+    'Clip it on to free bag space. A powered set shows the time and unread messages. Press V to read them. Carry a phone or laptop to send and reply.',
     ['circuit', 'wire', 'cell']
   );
+  defs.radio.slot = 'radio';
   tool(
     'phone',
     'Mobile phone',
@@ -583,10 +579,6 @@ const Stock = (() => {
     'Study the diagrams for a better finish on your next bench project.',
     ['cloth']
   );
-  tool('lure', 'Casting spoon', 'steel', 58, 40, { lure: 1 }, 'A reusable lure for river and sea fishing.', [
-    'hook',
-    'wire',
-  ]);
   tool(
     'watering',
     'Watering can',
@@ -670,14 +662,13 @@ const Stock = (() => {
     1880,
     1850,
     'bag',
-    { litres: 37, waterproof: true },
-    'A sealed hold on an alloy frame. Keeps everything inside dry on long crossings.',
+    { litres: 37 },
+    'A reinforced hold on an alloy frame for long crossings.',
     ['fabric', 'ingot', 'rope']
   );
   plan('radio', { circuit: 1, cell: 1, wire: 2, scrap: 1 }, 'Bench');
   plan('phone', { circuit: 1, cell: 1, glass: 1, wire: 1, tape: 1 }, 'Bench');
   plan('laptop', { circuit: 1, cell: 1, glass: 1, cable: 1, scrap: 2 }, 'Bench');
-  plan('lure', { wire: 1, hook: 1, scrap: 1 });
   plan('watering', { scrap: 2, wire: 1 }, 'Bench');
   plan('seeds', { wheat: 1 }, 'Hand', 3);
   plan('seeds', { herb: 1, berries: 1 }, 'Hand', 2);
@@ -963,13 +954,13 @@ const Stock = (() => {
   );
   gear(
     'drybag',
-    'Roll-top dry bag',
+    'Roll-top bag',
     'polymer',
     675,
     980,
     'bag',
-    { litres: 10, waterproof: true },
-    'Keeps its contents dry on your back or in storage.',
+    { litres: 10 },
+    'A compact roll-top bag for a separate supply of tools or food.',
     ['sheet', 'foam']
   );
 
@@ -996,7 +987,6 @@ const Stock = (() => {
   plan('scrap', { pipe: 1 }, 'Bench');
   plan('pick', { file: 1, wire: 1 }, 'Bench');
   plan('trap', { chain: 1, wire: 1, spring: 1 });
-  plan('lure', { tinlid: 1, hook: 1, wire: 1 });
   plan('spear', { handle: 2, scrap: 1, tape: 1 });
   plan('tent', { sheet: 2, rope: 1, foam: 1 });
   plan('bandage', { linen: 1 }, 'Hand', 3);
@@ -1183,7 +1173,7 @@ const Stock = (() => {
       'Campfire',
       'wood',
       { wood: 2 },
-      'Cook, dry gear and warm a bunk within two tiles. Add driftwood or charcoal to keep it lit.',
+      'Cook, dry clothes and warm a bunk within two tiles. Add driftwood or charcoal to keep it lit.',
     ],
     bench: [
       'Work bench',
@@ -1195,7 +1185,7 @@ const Stock = (() => {
       'Bunk',
       'jumper',
       { wood: 2, cloth: 2, cord: 1 },
-      'Sleep and set your return point. Build under cover to keep bedding dry.',
+      'Sleep and set your return point. Build under cover to stay dry.',
     ],
     pump: [
       'Rain barrel',
@@ -1290,7 +1280,8 @@ const Stock = (() => {
   for (const k of Object.keys(fittings)) fittings[k] = fittings[k].split(' ');
   const clamp = (n, a = 0, b = 100) => Math.max(a, Math.min(b, n));
   function quality(o) {
-    return clamp((o.q / 100) * (0.32 + (0.68 * o.d) / 100) * (1 - 0.002 * o.w), 0.05, 1.25);
+    const damp = clothing(o) ? o.w || 0 : 0;
+    return clamp((o.q / 100) * (0.32 + (0.68 * o.d) / 100) * (1 - 0.002 * damp), 0.05, 1.25);
   }
   // Keep the intrinsic rating of a copy separate from its mutable grade.
   // A +2 edge is still worth +2 after sharpening. Broken gear stays inert.
@@ -1307,7 +1298,7 @@ const Stock = (() => {
     return k === 'kg' ? base + bonus : base;
   }
   // Cells in older saves were single-use and always carried a full charge.
-  const portableDevices = new Set(['lamp', 'handlamp', 'radio', 'wireless', 'phone', 'laptop', 'buoyreader']);
+  const portableDevices = new Set(['lamp', 'handlamp', 'radio', 'phone', 'laptop', 'buoyreader']);
   const cellDevice = (o) => portableDevices.has(o?.i) || o?.k === 'relay' || (o?.k === 'chest' && !!o.up);
   const cellCharge = (o) => clamp(o.cellCharge ?? 100);
   // Use the same whole percent for the readout and the lamps. Compensate for
@@ -1339,12 +1330,16 @@ const Stock = (() => {
   // A full mug weighs more. Weather never changes the carrying limit or
   // the projected mass of a transfer.
   const mass = (o) => dryMass(o) + (o.waterMl || 0);
-  // Only rain shells rely on a network of stitched seams. Bags and waders
-  // retain their full seal until they break, regardless of grade.
+  // Only clothing can carry moisture. A lamp in the head slot and a
+  // respirator in the face slot are equipment, even while in use.
+  function clothing(o) {
+    const d = defs[o?.i];
+    return d?.slot === 'body' || d?.slot === 'feet' || (d?.slot === 'head' && d.stats?.warm > 0);
+  }
   const seamLimit = 60;
   const rainShell = (o) => !!o && defs[o.i]?.slot === 'body' && defs[o.i].waterproof === true;
   const leaky = (o) => rainShell(o) && o.d > 0 && o.d < seamLimit;
-  const waterproof = (o) => !!o && o.d > 0 && defs[o.i]?.waterproof === true && !leaky(o);
+  const waterproof = (o) => clothing(o) && o.d > 0 && defs[o.i]?.waterproof === true && !leaky(o);
   function rainIngress(o, weather) {
     if (!leaky(o)) return waterproof(o) ? 0 : 1;
     // Water forced through worn stitching in wind-driven rain reaches the
@@ -1480,11 +1475,9 @@ const Stock = (() => {
   }
   const hardSoles = (o) => !!o && o.d > 0 && defs[o.i]?.hardSoles === true;
   const wetLabel = (wet = 0) => (wet < 0.5 ? 'Dry' : wet < 35 ? 'Damp' : wet < 70 ? 'Wet' : 'Soaked');
-  // Earlier saves recorded trace moisture even in dry cupboards.
-  const storageDamp = (f) => f?.wet > 7;
   // Unattended stock catches up in one elapsed-time step.
-  function age(o, now, wet = 0, chill = 1) {
-    return ItemEffects.advance(o, now, { wet, chill });
+  function age(o, now, { chill = 1 } = {}) {
+    return ItemEffects.advance(o, now, { chill });
   }
   return {
     defs,
@@ -1522,7 +1515,7 @@ const Stock = (() => {
     craftColour,
     colourRelevant,
     wetLabel,
-    storageDamp,
+    clothing,
     volumeOf,
     mass,
     age,

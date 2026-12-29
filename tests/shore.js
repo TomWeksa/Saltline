@@ -92,6 +92,41 @@ function searches() {
   assert.equal(cargo.get(p).items.length, 2);
   console.log('PASS · Illustrated wrack, rock pools, local cargo and seeded meal bonus');
 }
+function casting() {
+  const g = new Journey(3);
+  empty(g);
+  openWater(g);
+  const before = g.s.t;
+  assert(!execute(g, { op: 'cast' }));
+  assert.equal(g.s.t, before);
+  const rod = supply(g, 'rod');
+  assert(CoastLife.ready(g));
+  execute(g, { op: 'cast' });
+  assert(rod.d < 100 && g.s.t > before);
+  if (g.s.line) {
+    assert(!CoastLife.ready(g));
+    execute(g, { op: 'reel', key: 'cut' });
+  }
+  assert(!g.s.line);
+
+  // Convert pre-update tackle in place without losing a labelled part.
+  const retired = ['lure', 'leger', 'floatrig'];
+  const parts = retired.map(() => supply(g, 'hook').n);
+  const old = JSON.parse(JSON.stringify(g.snapshot()));
+  old.coast.rig = parts[1];
+  old.line = { target: 'eel', dist: 28, strain: 38, force: 8, rig: 'leger' };
+  for (const [j, i] of retired.entries()) {
+    const item = old.bag.find((o) => o.n === parts[j]);
+    Object.assign(item, { i, personal: 'Pier', bonuses: { tackle: 2 } });
+  }
+  const saved = new Journey(old.seed, old);
+  for (const n of parts) {
+    const item = saved.item(n);
+    assert(item.i === 'hook' && item.personal === 'Pier' && !item.bonuses);
+  }
+  assert(!saved.s.coast.rig && !saved.s.line.rig && saved.s.line.target === 'eel');
+  console.log('PASS · Rod-only fishing and saved tackle migration');
+}
 function tackle() {
   const g = new Journey(3);
   empty(g);
@@ -99,12 +134,14 @@ function tackle() {
   const p = openWater(g);
   assert(!CoastLife.sites(g, 'tidepost').includes(p));
   assert(!CoastLife.ready(g));
-  supply(g, 'rod');
-  assert(!CoastLife.ready(g));
-  const worm = supply(g, 'bait');
+  const rod = supply(g, 'rod');
   assert(CoastLife.ready(g));
-  worm.protected = true;
+  rod.d = 0;
   assert(!CoastLife.ready(g));
+  rod.d = 100;
+  const worm = supply(g, 'bait');
+  worm.protected = true;
+  assert(CoastLife.ready(g));
   const other = supply(g, 'creel'),
     pot = supply(g, 'creel');
   assert(!CoastLife.install(g, p, 'creel', [pot.n, worm.n]));
@@ -163,5 +200,6 @@ function shared() {
 }
 
 searches();
+casting();
 tackle();
 shared();

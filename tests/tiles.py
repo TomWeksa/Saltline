@@ -42,9 +42,12 @@ def coast(u):
 
 def crossings(u):
     js, key = u.js, u.key
-    key("f")
-    u.mode("shore")
     before = js("S.t")
+    key("f")
+    u.mode("play")
+    assert js("S.t") == before and not u.button("cast").count()
+    key("r")
+    u.mode("rest")
     u.click("fill")
     assert js("!!G.tool('brine')") and js("S.t") == before + 3
     key("r")
@@ -150,7 +153,7 @@ def survey(u):
         js("play()")
         if job == "roof":
             assert "Rain protection" not in inspect_tile(u, hole, "Under cover")
-    js("S.heat=42; G.tool('cloth').w=60; play()")
+    js("S.heat=42; S.damp=60; play()")
     inspect_tile(u, hole, "Warmth · heated", "Warming")
     for label in ("Under cover", "Warming", "Drying"):
         assert label in page.locator("#env").text_content()

@@ -68,8 +68,7 @@ const HomeLife = (() => {
   function insulation(f) {
     const o = blanket(f);
     if (!o?.d) return 0;
-    // The wool loses loft as it wets through. It regains it as it dries.
-    return round(24 * (1 - clamp(o.w || 0) / 100));
+    return 24;
   }
   function blanketWarmth(g, activity, at) {
     if (activity === 'sit') {
@@ -303,32 +302,22 @@ const HomeLife = (() => {
     const outside = !fly && g.world.roofs[p] == null,
       wet = rain(climate);
     const a = outside ? null : air(g, p, climate, time);
-    const source = fly
-      ? 'Under the tent fly'
-      : outside
-        ? wet
-          ? 'Exposed to rain'
-          : 'Outside'
-        : 'On display';
     const heat = (!outside || !wet) && (g.dryingFire(p, time) || a?.heat >= 8 || (!a && g.heated(p)));
-    // Humidity still affects comfort, but gear left under an intact roof
-    // dries the same way it would in a cupboard.
-    const moisture = outside && wet ? (climate.weather === 'storm' ? 95 : 72) : 0;
-    return { wet: moisture, heat, chill: 1, source, quench: 'On display' };
+    return { heat, chill: 1, source: 'On display', quench: 'On display' };
   }
   function rackEnvironment(g, p, climate = g.climate(), time = g.s.t, rack = g.get(p)) {
     const sheltered = g.world.roofs[p] != null;
     const rain = sheltered ? 0 : Almanac.precipitation[climate.weather] || 0;
     const wading = g.groundAt(p) === 'm';
     const wet = max(rain, wading ? 90 : 0);
-    // Falling water reaches the fabric directly. Moving the rack one tile
-    // under a sound roof lets the stove or heater help again.
+    // Rain pauses evaporation on an exposed rack. Hanging a dry layer
+    // outside never soaks it, even during a storm.
     const heat = !wet && (g.dryingFire(p, time) || g.heaterAt(p) || g.baseAt(p)?.heatUntil > time);
     let source = sheltered ? 'Hanging under cover' : 'Hanging outside';
     if (heat) source = 'Near heat';
     if (rain) source = g.roofGap(p) ? 'Roof leak' : climate.weather === 'snow' ? 'Snow' : 'Rain';
     if (wading) source = 'Shallow water';
-    return { sheltered, wet, heat, source, airflow: wet ? 1 : 2 * (1 + (rack?.bonuses?.rackAir || 0) / 100) };
+    return { sheltered, wet, heat, source, airflow: wet ? 0 : 2 * (1 + (rack?.bonuses?.rackAir || 0) / 100) };
   }
   function advance(g, previousTime, sky = g.climate(previousTime)) {
     const s = g.s;
@@ -682,7 +671,7 @@ const HomeLife = (() => {
       rows.push(
         line(
           'Anchor blanket',
-          ItemStatus.moisture(cover) + ' · ' + (insulation(f) ? 'Extra warmth' : 'No warmth')
+          insulation(f) ? 'Extra warmth' : 'No warmth'
         )
       );
       buttons.push(btn('hmtake:' + p + ':' + cover.n, 'Take blanket', 'small'));
@@ -730,7 +719,7 @@ const HomeLife = (() => {
       '<div class="scroll">' +
       html +
       '</div>' +
-      row(btn('fieldbook', 'Fieldbook'), btn('build', 'Craft furniture'));
+      row(btn('book', 'Journal'), btn('build', 'Craft furniture'));
     show('household', body, 'guide home-panel', keep);
   }
   function menu(keep = false) {
@@ -930,7 +919,7 @@ const HomeLife = (() => {
     const details = things
       .sort((a, b) => a.displaySlot - b.displaySlot)
       .map((o) => {
-        let info = ItemStatus.moisture(o);
+        let info = Stock.clothing(o) ? ItemStatus.moisture(o) : ItemStatus.condition(o);
         let action = '';
         if (o.i === 'handlamp') {
           const left = lanternTime(o, S.t);
@@ -942,10 +931,7 @@ const HomeLife = (() => {
             !o.d
           );
         } else if (o.i === 'mug') info = liquidName(o) + (o.waterMl ? ' · ' + o.waterMl + ' ml' : '');
-        else if (o.i === 'wireless' && o.d > 0) {
-          info = devicePowerLabel(o);
-          action = btn('swSelect:' + o.n, 'Tune', 'small');
-        } else {
+        else {
           const moisture = G.itemEffects(o, null, f).find(({ id }) => id === 'wetting' || id === 'drying');
           if (moisture) info += ' · ' + moisture.label;
         }
@@ -965,8 +951,8 @@ const HomeLife = (() => {
       })
       .join('');
     let body = '<div class="home-slots">' + slots + '</div>' + details;
-    if (things.some((o) => o.w > 0))
-      body += text('Damp gear dries on any surface in warm, dry air. A roof keeps rain off it.');
+    if (things.some((o) => Stock.clothing(o) && o.w > 0))
+      body += text('Damp clothes dry faster near heat.');
     if (empty) {
       const rows = S.bag
         .filter((o) => displayable(G, o) && fitsSlot(f, o, empty))
@@ -1226,7 +1212,7 @@ const HomeLife = (() => {
     const cx = tent ? -2 : sofa ? (o.displaySlot === 1 ? -5 : 5) : 0;
     const cy = tent ? 7 : sofa ? -3 : -1;
     const w = tent ? 7 : sofa ? 6 : 10;
-    const wool = o.w >= 35 ? '#c4b9a6' : '#f6e8c7';
+    const wool = '#f6e8c7';
     px('#171e27', cx - w - 1, cy - 7, w * 2 + 3, 15);
     px('#aa8f77', cx - w, cy - 6, w * 2 + 1, 14);
     px(wool, cx - w, cy - 6, w * 2, 13);

@@ -26,7 +26,6 @@ for (const name of [
   'sight',
   'tides',
   'home',
-  'airwaves',
   'restoration',
   'history',
   'wardrobe',
@@ -42,7 +41,7 @@ for (const name of [
 
 module.exports = runInContext(
   `({ Journey, Coast, North, Stock, Almanac, ItemEffects, Exchange, CoastLife,
-      HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Airwaves, Landmarks, Meals,
+      HomeLife, Restoration, HistoryBook, Wardrobe, Traits, FittingQualities, Landmarks, Meals,
       Tales, Districts, Interiors, ignitionBlock })`,
   model
 );

@@ -50,6 +50,7 @@ const ItemStatus = (() => {
     );
   }
   function moisture(o) {
+    if (!Stock.clothing(o)) return '';
     const label = Stock.wetLabel(o.w);
     return (
       '<span class="item-moisture' + (label === 'Dry' ? ' dry' : '') + '">' + wet(o.w) + label + '</span>'
@@ -61,7 +62,7 @@ const ItemStatus = (() => {
 // Body temperature is a shared core reading. Fabric colours come from the
 // individual items worn now, independent of wet spares in the pack.
 const BodyReading = (() => {
-  const parts = { head: 'Head', face: 'Face', body: 'Body', waist: 'Waist', hand: 'In hand', feet: 'Feet' };
+  const parts = { head: 'Head', face: 'Face', body: 'Body', waist: 'Waist', hand: 'In hand', feet: 'Feet', wrist: 'Wrist', radio: 'Radio clip' };
   const uncovered = { head: 'No headwear', face: 'No mask', body: 'Shirt only', feet: 'Bare feet' };
   function fabric(slot) {
     const item = G.equipped(slot);
@@ -152,28 +153,26 @@ const BodyReading = (() => {
     }
   }
   // Fixed locations make a missing layer and a worn one distinguishable.
-  // Keep the item's art, remaining condition and water in the same tile.
+  // Durability is available on inspection. Only damp clothing gets a drop here.
   const conditionValue = (o) => o.d > 0 ? Math.max(1, Math.round(Stock.clamp(o.d))) : 0;
   function itemGauge(slot, x, y) {
     const o = G.equipped(slot);
     if (!o) return '';
-    const { colour, label } = ItemStatus.state(o);
-    const value = conditionValue(o);
-    const width = value ? Math.max(1, Math.round(24 * value / 100)) : 0;
-    const wet = o.w >= 0.5;
+    const wet = Stock.clothing(o) && o.w >= 0.5;
     const name = escapedText(Stock.defs[o.i].name);
-    const description = [parts[slot], name, 'Condition ' + label, Stock.wetLabel(o.w)].join(' · ');
+    const description = [parts[slot], name, wet && Stock.wetLabel(o.w)].filter(Boolean).join(' · ');
     return `<g data-slot="${slot}" transform="translate(${x} ${y})">
       <title>${description}</title>
       <rect width="26" height="23" fill="#21383e"/>
-      <image href="${Icons.url(o.lit ? 'litTorch' : o)}" x="${wet ? 0 : 4}" width="18" height="18" style="image-rendering:pixelated"/>
-      ${wet ? '<g data-channel="wetness" transform="translate(17 3) scale(.51)">' + ItemStatus.drop(o.w) + '</g>' : ''}
-      <g data-channel="condition" data-value="${value}">
-        <rect x="1" y="18" width="24" height="4" fill="#071417"/>
-        <rect x="1" y="18" width="${width}" height="4" fill="${colour}"/>
-        <path fill="#081a20" opacity=".7" d="M7 18h1v4H7zm6 0h1v4h-1zm6 0h1v4h-1z"/>
-      </g>
+      <image href="${Icons.url(o.lit ? 'litTorch' : o)}" x="${wet ? 0 : 2}" y="${wet ? 2 : 0}" width="${wet ? 18 : 22}" height="${wet ? 18 : 22}" style="image-rendering:pixelated"/>
+      ${wet ? '<g data-channel="wetness" transform="translate(15 5) scale(.66)">' + ItemStatus.drop(o.w) + '</g>' : ''}
     </g>`;
+  }
+  function trends(c, feel = G.comfort(c)) {
+    return {
+      heat: c.heatRate > 0 && S.heat < 100 ? 1 : c.heatRate < 0 && S.heat > 0 ? -1 : 0,
+      wet: feel.wetting ? 1 : feel.drying ? -1 : 0,
+    };
   }
   function portrait(c) {
     const heat = S.heat;
@@ -193,20 +192,25 @@ const BodyReading = (() => {
       mask = fabric('face'),
       coat = fabric('body'),
       feet = fabric('feet');
-    function gauge(x, value, ink, icon) {
-      const h = Math.round((44 * Stock.clamp(value)) / 100);
+    const change = trends(c);
+    function gauge(x, value, ink, icon, direction) {
+      const h = Math.round((41 * Stock.clamp(value)) / 100);
+      const arrow = direction > 0 ? 'M2 6L7 1l5 5H9v4H5V6z'
+        : direction < 0 ? 'M2 5l5 5 5-5H9V1H5v4z' : 'M3 4h8v3H3z';
       return (
         '<g transform="translate(' +
         x +
         ' 0)" fill="' +
         ink +
-        '"><rect x="4" y="8" width="5" height="44" fill="#3b5050"/>' +
+        '" data-gauge="' + icon + '" data-trend="' + (direction > 0 ? 'up' : direction < 0 ? 'down' : 'steady') + '">' +
+        '<path d="' + arrow + '" fill="' + (direction ? ink : '#789493') + '"/>' +
+        '<rect x="4" y="12" width="5" height="41" fill="#3b5050"/>' +
         '<rect x="4" y="' +
-        (52 - h) +
+        (53 - h) +
         '" width="5" height="' +
         h +
         '"/>' +
-        '<path d="M1 8h2v1H1zm0 11h2v1H1zm0 11h2v1H1zm0 11h2v1H1zm0 10h2v1H1z"/>' +
+        '<path d="M1 12h2v1H1zm0 10h2v1H1zm0 10h2v1H1zm0 10h2v1H1zm0 10h2v1H1z"/>' +
         '<path transform="translate(0 55) scale(.54)" fill="none" stroke="' +
         ink +
         '" stroke-width="3" d="' +
@@ -217,7 +221,7 @@ const BodyReading = (() => {
     return `<svg class="body-reading" viewBox="-15 0 126 73" aria-hidden="true" shape-rendering="crispEdges">
       <path fill="#102128" d="M-15 0h126v73H-15z"/>
       <path stroke="#283e42" d="M20 17h56M20 37h56M20 57h56"/>
-      ${gauge(11, heat, core, 'heat')}${gauge(72, wet, '#74d6ed', 'water')}
+      ${gauge(11, heat, core, 'heat', change.heat)}${gauge(72, wet, '#74d6ed', 'water', change.wet)}
       <g stroke="none">
       <path fill="#08151a" d="M30 66h36v3H30z"/>
       <path fill="${skin}" d="M41 8h14v8h-2v3h-3v5h-5v-5h-2v-3h-2z"/>
@@ -231,6 +235,8 @@ const BodyReading = (() => {
       <path fill="${coat?.tone || '#b9b5a6'}" d="M40 20h16v2h6v3h3v5h3v6h2v5h-7v-4h-2v-5h-2v6h2v6H35v-6h2v-6h-2v5h-2v4h-7v-5h2v-6h3v-5h3v-3h6z"/>
       <path opacity=".28" fill="#193039" d="M55 23h4v15h2v6h-6zM35 28h2v9h-2zm4 8h6v5h-6zm12 0h6v5h-6z"/>
       ${trim(coat)}
+      ${G.equipped('wrist') ? '<g data-slot="wrist"><path fill="#112329" d="M63 39h7v4h-7z"/><path fill="#ffdb94" d="M65 39h3v3h-3z"/></g>' : ''}
+      ${G.equipped('radio') ? '<g data-slot="radio"><path fill="#0a1a22" d="M36 26h8v11h-8zm1-5h2v5h-2z"/><path fill="#89bcb0" d="M37 28h6v3h-6z"/><path fill="#697983" d="M38 33h4v1h-4z"/></g>' : ''}
       </g>
       <path fill="${core}" d="M43 19h10v2H43z"/>
       ${itemGauge('head', -14, 1)}
@@ -256,15 +262,17 @@ const BodyReading = (() => {
         parts[slot],
         Stock.shade(item)?.name,
         Stock.defs[item.i].name,
-        'condition ' + ItemStatus.state(item).label,
-        Stock.wetLabel(item.w),
+        Stock.clothing(item) && Stock.wetLabel(item.w),
       ]
         .filter(Boolean)
         .join(' ');
     });
+    const change = trends(c, feel);
     const title = map
       ? 'Show body warmth and wetness'
-      : [feel.warmth, feel.moisture, ...worn, 'Tap to inspect layers'].filter(Boolean).join(' · ');
+      : [feel.warmth, warmthTrend(c), feel.moisture,
+          change.wet > 0 ? 'Getting wetter' : change.wet < 0 ? 'Drying' : 'Wetness steady',
+          ...worn, 'Tap to inspect layers'].filter(Boolean).join(' · ');
     const flip = toggle.querySelector('.view-flip');
     if (flip) flip.hidden = !map;
     toggle.title = title;
@@ -381,5 +389,5 @@ const BodyReading = (() => {
       '</p>'
     );
   }
-  return { hud, panel, portrait, insulation };
+  return { hud, panel, portrait, insulation, trends };
 })();

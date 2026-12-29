@@ -178,7 +178,7 @@ function journey() {
   Landmarks.timber(give(g, 'wood'), 'ash');
   accept(g, 'treatash', 0);
   const sealed = g.s.bag.find((o) => o.i === 'plank' && o.species === 'ash');
-  assert(sealed.finish === 'treated' && Landmarks.wetFactor(sealed) < 1);
+  assert(sealed.finish === 'treated' && sealed.traits.includes('strong'));
   assert.equal(menu(g).trust, 3);
   const claim = accept(g, 'gift');
   const saw = g.s.bag.find((o) => o.special === 'mill');

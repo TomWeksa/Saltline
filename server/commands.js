@@ -98,7 +98,7 @@ function execute(g, c, context) {
       s.pin = p;
       return true;
     case 'cast':
-      return g.cast(key);
+      return g.cast();
     case 'reel':
       return ['cut', 'reel', 'hold', 'ease'].includes(key) && g.reel(key);
     case 'pitch':

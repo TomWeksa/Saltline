@@ -728,7 +728,6 @@ def conditions(browser):
     click(f"repair:{jacket}")
     assert js("n=>!G.item(n) && G.conditions().rainproof && !G.conditions().leaky", strip)
     click("close")
-    assert js("G.give(G.create('cloth','Drying fixture',100,100))")
     # The HUD reports this square's exposure separately from the building.
     js("""S.p=G.world.lots[9].tiles.find(q => G.roofGap(q) && G.pass(q)); G.reveal(); play()""")
     status = page.locator("#env")
@@ -739,7 +738,7 @@ def conditions(browser):
     assert js("G.equip(G.tool('coat'))")
     js("play()")
     assert js("!G.conditions().rainproof && G.conditions().soak > 0 && G.conditions().heatRate < 0")
-    for label in ("Roof leaking here", "No cover", "Getting wetter", "Cooling"):
+    for label in ("Roof leaking here", "No cover", "Getting wet", "Cooling"):
         assert label in status.text_content(), status.text_content()
     key("q")
     weather = page.locator("main").text_content()
@@ -752,41 +751,39 @@ def conditions(browser):
     assert page.locator(".roof-repair").is_visible()
     click("close")
     weight = js("G.load()")
-    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); G.tool('cloth').w=55; play()")
+    js("S.p=G.lotAt().tiles.find(q => G.pass(q) && !G.roofGap(q)); S.damp=55; play()")
     assert js("G.load()") == weight
     assert js("G.conditions().sheltered && !G.conditions().soak")
     assert "Under cover" in status.text_content() and "Drying" in status.text_content()
-    assert "Getting wetter" not in status.text_content() and "No cover" not in status.text_content()
-    js("G.tool('cloth').w=0")
+    assert "Getting wet" not in status.text_content() and "No cover" not in status.text_content()
+    js("S.damp=0")
     assert js("G.load()") == weight
     assert not page.locator("#env.roof-gap").count() and p.button("baseplan:roof").count()
     assert js("G.equip(G.tool('coat'))")
     js("S.p=G.world.start; play()")
-    # The oilskin keeps Mae dry while the ordinary satchel lets rain reach its contents.
+    # The oilskin protects Mae, and supplies in either bag remain dry.
     js("S.t=6600; S.hp=43; S.bleed=5; play()")
     dressing = js("G.tool('bandage').n")
-    protection = "['bandage','water'].map(i => G.itemWeather(G.tool(i)).shield)"
-    before, water = js(protection)
+    forecast = "['bandage','water'].map(i => G.itemWeather(G.tool(i)).wet)"
     key("q")
     p.mode("weather")
     assert "Rain" in page.locator(".forecast").text_content() and js("!G.conditions().soak")
     assert "Waterproof" in page.locator("main").text_content()
-    assert before is False and water is False
-    click(f"gear:{dressing}")
+    assert "Spare clothes" in page.locator("main").text_content()
+    assert not p.button(f"gear:{dressing}").count()
+    click("close")
+    assert js(forecast) == [0, 0]
+    js("n => inventory(n)", dressing)
     p.mode("pack")
-    info = page.locator(".itemWeather").text_content()
-    assert "Getting wetter" in info and "% wet" not in info, info
+    info = page.locator(".right .itemWeather")
+    assert "Getting wetter" not in info.text_content() and not info.locator(".item-moisture").count()
     click("close")
     assert js("G.give(G.create('drybag','Fixture',100,100))")
-    bag = js("G.tool('drybag').n")
-    assert js(protection) == [False, False]
     assert js("G.moveItem(G.tool('bandage'), G.tool('drybag'))")
-    assert js(protection) == [True, False]
-    click("weather")
-    click(f"openbag:{bag}")
-    p.mode("pack")
-    click(f"inspect:{dressing}")
-    assert "Roll-top dry bag" in page.locator(".itemWeather").text_content()
+    assert js(forecast) == [0, 0]
+    js("n => inventory(n)", dressing)
+    assert "Roll-top bag" in info.text_content()
+    assert "waterproof" not in info.text_content().lower()
     click("close")
 
     key("ArrowLeft")  # Bunk at the quay.
@@ -804,7 +801,7 @@ def conditions(browser):
     click("sleep:4")
     p.mode("play")
     assert gain > 0 and js("[S.t, Math.round(S.hp)]") == [now + 240, hp + gain]
-    print("Rain, dry bag protection, first aid and the four-hour recovery preview passed.", flush=True)
+    print("Rain, dry supplies, first aid and the four-hour recovery preview passed.", flush=True)
     page.close()
 
 
@@ -812,21 +809,21 @@ def item_effects(browser):
     p = Player(browser, touch=True)
     page, js, click = p.page, p.js, p.click
     p.start()
-    # At the quay fire, a wet knife dries without taking saltwater damage.
-    js("G.tool('knife').w=80")
+    # At the quay fire, a damp jumper dries while stored in the pack.
+    assert js("G.give(G.create('jumper','Fixture',100,100,80))")
     assert js("G.give(G.create('torch','Fixture',100,100))")
-    knife, torch, start = js("[G.tool('knife').n,G.tool('torch').n,S.t]")
+    jumper, torch, start = js("[G.tool('jumper').n,G.tool('torch').n,S.t]")
     click("pack")
-    click(f"inspect:{knife}")
+    click(f"inspect:{jumper}")
     assert page.locator('.right [data-effect="drying"]').first.is_visible()
     assert not page.locator('.right [data-effect="rusting"]').count()
     click("effects")
     p.mode("effects")
-    summary = p.button(f"gear:{knife}").locator(".effect-flags").text_content().lower()
+    summary = p.button(f"gear:{jumper}").locator(".effect-flags").text_content().lower()
     assert "drying" in summary and "rusting" not in summary
-    click(f"gear:{knife}")
+    click(f"gear:{jumper}")
     p.mode("pack")
-    assert js("n => selected===n && G.item(n).w===80", knife)
+    assert js("n => selected===n && G.item(n).w===80", jumper)
     assert js("S.t") == start, "Viewing effects advanced the clock"
 
     click(f"inspect:{torch}")
@@ -840,10 +837,10 @@ def item_effects(browser):
     page.wait_for_function("S.p===G.world.start+1")
     elapsed = js("S.t") - lit_at
     assert elapsed > 0 and js("G.burningTorch().fuel") == fuel - elapsed
-    assert js("G.tool('knife').w < 80 && G.tool('knife').d === 97")
+    assert js("G.tool('jumper').w < 80 && G.tool('jumper').d === 100")
     click("effectfilter:drying")
     p.mode("effects")
-    assert p.button(f"gear:{knife}").count()
+    assert p.button(f"gear:{jumper}").count()
     click("pack")
     click(f"inspect:{torch}")
     assert burning.first.is_visible()
@@ -851,7 +848,7 @@ def item_effects(browser):
     p.mode("pack")
     assert not burning.count() and js("!G.burningTorch()")
     assert not p.errors, p.errors
-    print("Touch inspection, drying without corrosion, torch fuel and extinguishing passed.", flush=True)
+    print("Touch inspection, drying clothes, torch fuel and extinguishing passed.", flush=True)
     page.close()
 
 
@@ -1073,17 +1070,17 @@ def activities(browser):
     assert not p.button(f"checktrap:{trap}").count()
     click("close")
 
-    key("f")
-    click("dig")
-    click("dig")
-    click("close")
+    assert not p.page.locator('#toolbar [data-a="cast"], #toolbar [data-a="shore"]').count()
     for _ in range(4):
         key("ArrowDown")
     key("ArrowLeft")
-    assert js("G.onWater()")
-    key("f")
-    for _ in range(4):
-        click("cast:bait")
+    assert js("CoastLife.ready(G)")
+    for attempt in range(8):
+        assert p.page.locator('#action [data-a="cast"]').is_visible()
+        if attempt:
+            key("f")
+        else:
+            click("cast")
         if js("!!S.line"):
             break
     p.mode("line")
@@ -1092,9 +1089,8 @@ def activities(browser):
             break
         pull = js("S.line.strain + S.line.force")
         click("reel:reel" if pull < 76 else "reel:ease")
-    p.mode("shore")
+    p.mode("play")
     assert js("!S.line && S.bag.some(o=>o.h.startsWith('Caught at '))")
-    click("close")
 
     for _ in range(4):
         key("ArrowUp")

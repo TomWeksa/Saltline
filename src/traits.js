@@ -175,7 +175,7 @@ const Traits = (() => {
   const wear = 'boots waders jumper coat vest hood poncho cardigan socks oilcoat snowboots';
   const packs = 'sling pack frame satchel drybag';
   const tools =
-    'pick saw rod tent raft motor toolkit lamp mask watering mug handlamp phone laptop radio wireless reelTape tidepost buoyreader creel';
+    'pick saw rod tent raft motor toolkit lamp mask watering mug handlamp phone laptop radio tidepost buoyreader creel';
   use(arms, 'hard sharp dense springy', 'damage', 3);
   use('spear staff pike bow repeater catapult', 'straight precise balanced', 'damage', 2);
   use('nailbat', 'balanced', 'damage', 2);
@@ -187,15 +187,15 @@ const Traits = (() => {
   use('torch', 'dense waxy adhesive', 'fuel', 25);
   use('flare', 'pure waxy fine', 'scare', 8);
   use('rod', 'springy strong', 'catch', 1);
-  use('rod lure floatrig leger', 'sharp fine reflective buoyant balanced light', 'tackle', 6);
-  use('rod lure floatrig leger', 'hard', 'durability', 14);
+  use('rod', 'sharp fine reflective buoyant balanced light', 'tackle', 6);
+  use('rod', 'hard', 'durability', 14);
   use('creel', 'straight fine strong', 'crab', 20);
   use('mask', 'porous fine clean', 'filter', 8);
   use('lamp', 'clear reflective pure', 'light', 1);
   use('compass sextant', 'clear pure precise fine', 'survey', 1);
-  use('radio wireless', 'efficient conductive pure fine', 'efficiency', 15);
+  use('radio', 'efficient conductive pure fine', 'efficiency', 15);
   use(
-    'radio wireless phone laptop lamp handlamp buoyreader reelTape',
+    'radio phone laptop lamp handlamp buoyreader',
     'insulated precise efficient',
     'durability',
     15
@@ -206,7 +206,7 @@ const Traits = (() => {
   use(wear, 'fluffy warm', 'warm', 6);
   use('oilcoat snowboots', 'fine', 'warm', 3);
   use(wear + ' ' + packs + ' harness tent raft', 'strong tough resilient waxy adhesive', 'durability', 14);
-  use('jumper cardigan socks hood boots tent pack frame sling', 'fine light', 'drying', 20);
+  use('jumper cardigan socks hood boots', 'fine light', 'drying', 20);
   use('boots vest coat waders hood snowboots oilcoat', 'hard dense springy', 'armour', 3);
   use(packs, 'strong supple light', 'litres', 1);
   use('harness', 'strong supple resilient', 'kg', 1);

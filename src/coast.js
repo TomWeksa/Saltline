@@ -827,7 +827,7 @@ const Coast = (() => {
             'ingot bearings spring laptop',
             'fabric wool seeds',
             'radio cell wire',
-            'rod lure hook',
+            'rod cord hook',
             'plank oil belt',
             'pills tonic glass',
             'seeds seeds apple',
@@ -1114,6 +1114,19 @@ const Coast = (() => {
         // a cabinet, a display surface or an item of movable furniture.
         put(q, k, { vendor: z, decor: true });
       }
+    }
+    // These four Home Quay bays share a clear aisle in every layout.
+    // Mark the original container, so moving another crate into its place
+    // can never create more supplies. Saved searches still take priority.
+    for (const [key, bottom, supplies] of [
+      [8, true, ['cord', 'cord']],       // Net loft, freight crates
+      [9, false, ['sheet']],             // Cottage cupboard
+      [10, true, ['sheet', 'cord']],     // Public house, freight crates
+      [11, false, ['resin', 'resin']],   // Stores, freight crates
+    ]) {
+      const { X, Y, height } = lots[key];
+      const f = objects[id(X + 1, Y + (bottom ? height - 2 : 1))];
+      if (f?.pool && !f.lock && !f.renew) f.roofStock = supplies;
     }
     return world;
   }

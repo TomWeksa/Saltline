@@ -397,29 +397,26 @@
     assert(s.steps > 100 && !s.falls && s.hp > 0 && s.hunger < 90 && s.water < 92, 'Trip costs or survival');
   });
 
-  test('Rain and drying change moisture without damaging material or changing carried mass', () => {
+  test('Worn fabric can absorb rain without changing mass, while other materials stay dry', () => {
     const j = quiet();
     const metal = j.create('scrap', 'Jetty', 100, 100),
       stepped = { ...metal };
-    const cloth = j.create('cloth', 'Cottage', 100, 100),
+    const cloth = j.create('jumper', 'Cottage', 100, 100),
       before = Stock.mass(cloth),
       copy = { ...cloth };
     const t = j.s.t;
-    Stock.age(metal, t + 1440, 95);
-    for (let m = 10; m <= 1440; m += 10) Stock.age(stepped, t + m, 95);
-    assert(
-      metal.w > 0 && !metal.waterWear && metal.d === 100 && stepped.d === 100 &&
-        Math.abs(metal.w - stepped.w) < 1e-8,
-      'Lazy ageing diverged'
-    );
-    Stock.age(cloth, t + 720, 90);
+    const rain = { worn: true, wet: 95 };
+    ItemEffects.advance(metal, t + 1440, rain);
+    for (let m = 10; m <= 1440; m += 10) ItemEffects.advance(stepped, t + m, rain);
+    assert(!metal.w && !stepped.w && metal.d === 100 && stepped.d === 100, 'Metal absorbed rain');
+    ItemEffects.advance(cloth, t + 720, rain);
     const wet = Stock.mass(cloth);
     assert(
       cloth.w > 0 && wet === before && Stock.mass(copy) === before && !copy.w,
       'Rain changed the weight or affected a separate item'
     );
     assert(Stock.quality(cloth) < Stock.quality(copy), 'Moisture had no effect on material quality');
-    Stock.age(cloth, t + 2160, 0);
+    Stock.age(cloth, t + 2160);
     assert(Stock.mass(cloth) === wet && cloth.w < 1, 'Cloth failed to dry');
     const mug = j.create('mug', 'Cabin');
     const empty = Stock.mass(mug);
@@ -430,7 +427,7 @@
     const fish = { ...j.create('fish', 'Shore'), catchGrams: 736, w: 100 };
     assert(Stock.mass(fish) === 736, 'Individual catch weight changed with moisture');
     const old = { ...cloth };
-    Stock.age(cloth, t + 200, 100);
+    Stock.age(cloth, t + 200);
     equal(cloth, old, 'Rewinding clock changed item');
   });
 
@@ -549,12 +546,12 @@
     verifyCarry(j);
   });
 
-  test('Bags and waders stay sealed until broken, while worn rain shells begin to leak', () => {
+  test('Waders stay waterproof until broken and worn rain shells begin to leak', () => {
     const j = quiet();
-    for (const i of ['waders', 'snowboots', 'drybag', 'satchel']) {
+    for (const i of ['waders', 'snowboots']) {
       const item = j.create(i, 'Rain', 45, 1);
       assert(Stock.waterproof(item) === true, i + ' lost its protection before breaking');
-      Stock.age(item, j.s.t + 60, 95);
+      ItemEffects.advance(item, j.s.t + 60, { worn: true, wet: 95 });
       assert(!item.w, i + ' got wet while intact');
       item.d = 0;
       assert(Stock.waterproof(item) === false, i + ' stayed waterproof when broken');
@@ -574,7 +571,7 @@
       shell.d = 0;
       assert(!Stock.leaky(shell) && Stock.rainIngress(shell, 'rain') === 1, i + ' still sheds rain');
     }
-    for (const i of ['jumper', 'vest', 'hood', 'boots', 'sling', 'pack', 'frame'])
+    for (const i of ['jumper', 'vest', 'hood', 'boots', 'sling', 'pack', 'frame', 'drybag', 'satchel', 'watch', 'radio'])
       assert(Stock.waterproof(j.create(i, 'Rain', 100, 100)) === false, i + ' gave unintended protection');
     equal(
       [0, 0.5, 35, 70, 100].map((n) => Stock.wetLabel(n)),
@@ -604,11 +601,11 @@
     for (const o of [coat, hood])
       assert(j.itemEnvironment(o, c).wet === c.soak, o.i + ' missed seepage');
     assert(
-      j.itemEnvironment(hand, c).wet === c.water && j.itemEnvironment(damp, c).wet === c.water,
+      !j.itemEnvironment(hand, c).wet && !j.itemEnvironment(damp, c).wet,
       'Outer exposure'
     );
     j.advance(60, 'walk');
-    assert(j.s.damp > 0 && coat.w > 0 && hood.w > 0 && damp.w > 0 && damp.w === hand.w, 'Wet kit');
+    assert(j.s.damp > 0 && coat.w > 0 && hood.w > 0 && !damp.w && !hand.w, 'Wet kit');
     assert(!coat.waterWear && j.load().kg === mass, 'Rain damage or water weight');
     const saved = restore(j);
     equal(saved.equipped('body'), coat, 'Loading altered the wet jacket');
@@ -631,34 +628,33 @@
     j.change(p + 1 - W, null);
     const climate = { ...j.climate(), weather: 'rain' };
     j.climate = () => climate;
-    assert(!j.conditions().soak && j.itemWeather(cloth).wet > 0, 'Coat covered the canvas bag');
+    assert(!j.conditions().soak && !j.itemWeather(cloth).wet, 'Sound coat leaked');
     j.world.ground[p] = 'm';
     j.world.coastal.top[p] = -200;
-    assert(j.conditions().soak === 90 && j.itemWeather(cloth).loss > 0, 'Missed wading exposure');
+    assert(j.conditions().soak === 90 && !j.itemWeather(cloth).wet, 'Wading exposure');
     assert(j.equip(give(j, 'waders')) && j.conditions().waders, 'Cannot use waders');
-    assert(!j.conditions().soak && j.itemWeather(cloth).loss > 0, 'Waders covered the canvas bag');
-    const dry = give(j, 'drybag');
-    assert(j.itemWeather(cloth).loss > 0, 'Carrying a dry bag waterproofed the other bag');
-    assert(j.moveItem(cloth, dry) && j.bagShield(dry) && !j.itemWeather(cloth).loss, 'Dry bag did not prevent damage');
+    assert(!j.conditions().soak && !j.itemWeather(cloth).wet, 'Waders leaked');
+    const bag = give(j, 'drybag');
+    assert(j.moveItem(cloth, bag) && !j.itemWeather(cloth).wet, 'Moving soaked a dry spare');
     assert(j.equip(j.equipped('feet')) && j.conditions().soak > 0, 'Waders remained active');
-    assert(!j.itemWeather(cloth).wet, 'Removed waders affected the dry bag');
+    assert(!j.itemWeather(cloth).wet, 'Removing waders exposed the bag');
   });
 
-  test('Rain wets exposed radios without damage and lost equipment leaves the bag equipped', () => {
+  test('All radios stay dry and lost equipment leaves the bag equipped', () => {
     const j = quiet();
     const radio = give(j, 'radio');
     j.change(j.world.start + 1 - W, null);
     const storm = { ...j.climate(), weather: 'storm' };
     j.climate = () => storm;
     const exposed = j.itemWeather(radio);
-    assert(!exposed.shield && exposed.wet > 0 && !exposed.loss && !exposed.wear, 'Radio forecast');
+    assert(!exposed.wet && !exposed.loss, 'Radio forecast');
     j.advance(60);
-    assert(radio.w > 0 && radio.d === 100 && !radio.waterWear, 'Rain damaged the radio');
+    assert(!radio.w && radio.d === 100 && !radio.waterWear, 'Rain damaged the radio');
     const pack = give(j, 'satchel');
     const second = give(j, 'radio');
     assert(j.moveItem(second, pack), 'Could not move the other radio into the dry pack');
     j.advance(60);
-    assert(!second.w && j.itemWeather(second).shield && second.d === 100, 'Dry pack leaked');
+    assert(!second.w && !j.itemWeather(second).wet && second.d === 100, 'Dry pack leaked');
     j.rescue();
     verifyCarry(j);
     const contents = j.get(j.world.start).items;
@@ -1232,19 +1228,17 @@
     assert(!weather().hot, 'Unfuelled stove heats the room');
     supply(j, Stock.structures.bed[2]);
     assert(j.build('bed', bed) && j.restMode() === 'sleep', 'Indoor bunk unavailable');
-    const wet = give(j, 'cloth');
+    const wet = give(j, 'jumper');
     wet.w = 95;
     assert(j.stash(box, wet), 'Could not store damp clothing');
     j.s.heat = 20;
     const timber = give(j, 'wood');
-    const dryBurn = j.logMinutes(timber);
-    timber.w = 80;
-    const dampBurn = j.logMinutes(timber);
-    assert(dampBurn < dryBurn && dryBurn === 720, 'Damp or insulated fuel duration');
+    const burn = j.logMinutes();
+    assert(burn === 720 && j.logMinutes(null) === 360, 'Insulated fuel duration');
     const beforeStoking = j.s.t;
     assert(j.fitBase('stoke') && !j.item(timber.n), 'Failed to light stove or retained fuel');
     assert(j.s.t === beforeStoking, 'Stoking advanced the clock');
-    assert(weather().hot && j.stoveMinutes() === dampBurn, 'Incorrect fuel reserve');
+    assert(weather().hot && j.stoveMinutes() === burn, 'Incorrect fuel reserve');
     const loaded = restore(j);
     assert(loaded.protectedAt() && loaded.inside && loaded.heated(bed), 'Lost completed works');
     const storage = loaded.get(box);
@@ -1376,100 +1370,41 @@
     assert(!j.pitchTent(roll) && j.item(roll.n) === roll, 'Tent pitched in shallow water');
   });
 
-  test('A dry bag protects its contents, and item forecasts respect wear, seals and storage', () => {
+  test('Only the worn copy gets wetter, and a change lets it dry in any bag', () => {
     const j = quiet();
+    expandKit(j);
     j.change(j.world.start + 1 - W, null);
-    const storm = { ...j.climate(), weather: 'storm', sun: true };
+    const storm = { ...j.climate(), weather: 'storm' };
     j.climate = () => storm;
-    const held = j.equipped('hand');
-    const spare = give(j, 'knife');
-    const sealed = give(j, 'knife');
-    sealed.seal = j.s.t + 120;
-    const unlined = j.create('knife', 'Chest', 100, 100);
-    const exposed = j.itemWeather(spare);
-    const bag = give(j, 'drybag');
-    assert(j.equipped('bag2') === bag && j.moveItem(spare, bag), 'Could not stow knife in dry bag');
-    const protection = j.conditions();
-    const before = JSON.stringify(j.s);
-    const packed = j.itemWeather(spare);
-    const worn = j.itemWeather(held);
-    const treated = j.itemWeather(sealed);
-    const stored = j.itemWeather(unlined, protection, { k: 'chest', wet: 90, items: [unlined] });
-    assert(JSON.stringify(j.s) === before, 'Inspecting an object changed its state');
-    assert(
-      worn.worn && !worn.shield && !packed.worn && packed.shield === true,
-      'Missing protection or liner applied to held equipment'
-    );
-    assert(stored.wet > 0 && worn.wet > 0 && !packed.wet && !packed.loss, 'Unexpected material exposure');
-    assert(
-      exposed.wet === worn.wet && !exposed.shield && !exposed.loss && !stored.loss,
-      'Wrong exposure before changing bags'
-    );
-    assert(
-      treated.sealed && treated.shield === true && !treated.wet && !treated.loss,
-      'Seal ignored in preview'
-    );
-    const load = j.load();
-    j.advance(60);
-    assert(held.w > 0 && !spare.w && !sealed.w && sealed.d === 100, 'Wrong item aged during storm');
-    equal(j.load(), load, 'Rain altered carried mass');
-    assert(!held.waterWear && !unlined.w, 'Rain damage or preview mutated a stored knife');
-    bag.d = 15;
-    assert(j.itemWeather(spare).shield, 'Protection changed at low condition');
-    bag.d = 0;
-    assert(
-      !j.itemWeather(spare).shield && j.itemWeather(spare).wet > 0,
-      'Broken bag still protected its contents'
-    );
-    bag.w = 60;
-    assert(j.repair(bag) && j.itemWeather(spare).shield && !bag.w, 'Repair failed to restore bag protection');
-    assert(
-      j.equip(spare) && !j.itemWeather(spare).shield && j.moveItem(held, bag) && j.itemWeather(held).shield,
-      'Liner persisted after unpacking'
-    );
+    const knit = give(j, 'jumper'),
+      spare = give(j, 'jumper');
+    assert(j.equip(knit), 'Could not wear the first jumper');
+    assert(active(j, knit).has('wetting') && !active(j, spare).has('wetting'), 'Garment forecast');
+    j.advance(30);
+    const before = knit.w;
+    assert(before > 0 && !spare.w, 'Storm reached an unworn layer');
+    assert(j.equip(spare) && active(j, knit).has('drying'), 'Stowed garment should dry');
+    j.advance(30);
+    assert(knit.w > 0 && knit.w < before && spare.w > 0, 'Wrong layer dried after swapping');
   });
 
-  test('A waterproof outer bag protects a nested pouch even in damp storage', () => {
+  test('Clothes dry in storage, regardless of the condition of containing bags', () => {
     const j = quiet();
     const outer = j.create('drybag', 'Store'),
       pouch = j.create('sling', 'Store'),
-      inner = j.create('cloth', 'Store');
-    const items = [outer, pouch, inner];
-    const box = { k: 'chest', wet: 90, items };
-    assert(
-      j.moveItem(inner, pouch, items, items) && j.moveItem(pouch, outer, items, items),
-      'Nesting failed'
-    );
-    assert(j.bagShield(pouch, items) && j.bagCover(inner, items), 'Water reached a nested pouch');
-    assert(
-      j.itemWeather(inner, null, box).shield && j.storedWet(inner, box) === 0,
-      'Stored pouch lost outer protection'
-    );
-    assert(j.moveItem(pouch, null, box.items, box.items), 'Could not unpack the inner bag');
-    assert(
-      !j.itemWeather(inner, null, box).shield && j.storedWet(inner, box) > 0,
-      'Contents kept stale protection'
-    );
-    box.wet = 7;
-    assert(j.storedWet(inner, box) === 0, 'Ordinary dry storage wets gear');
+      inner = j.create('jumper', 'Store', 100, 100, 60),
+      loose = j.create('jumper', 'Store', 100, 100, 60);
+    pouch.bagId = outer.n;
+    inner.bagId = pouch.n;
+    const box = { k: 'chest', items: [outer, pouch, inner, loose] };
+    assert(active(j, inner, box).has('drying'), 'No forecast in nested bag');
+    outer.d = 0;
+    j.advance(60);
+    j.freshen(box);
+    assert(inner.w > 0 && inner.w < 60 && inner.w === loose.w, 'Bag changed drying rate');
   });
 
-  test('A temporary seal protects only the treated surface', () => {
-    const j = quiet(),
-      sling = j.tool('sling'),
-      cloth = j.tool('cloth');
-    const storm = { ...j.climate(), weather: 'storm' };
-    j.climate = () => storm;
-    j.change(j.world.start + 1 - W, null);
-    const resin = give(j, 'resin');
-    assert(!j.treat(j.equipped('body')) && j.item(resin.n), 'A surface seal was offered for leaking seams');
-    j.equipped('body').d = 97;
-    assert(!j.treat(j.equipped('body')) && j.item(resin.n), 'Waterproof coat used up sealant');
-    assert(j.moveItem(cloth, sling) && j.treat(sling), 'Could not seal a canvas satchel');
-    assert(!sling.w && cloth.w > 0 && !j.bagShield(sling), 'Surface seal affected the contents');
-  });
-
-  test('Legacy moisture clears only on intact waterproof gear and preserves the wear ledger', () => {
+  test('Legacy moisture clears from gear and intact shells, preserving damp garments', () => {
     const j = quiet(),
       coat = j.equipped('body');
     const drybag = j.create('drybag', 'Cache'),
@@ -1479,20 +1414,21 @@
     coat.w = 70;
     coat.waterWear = 2;
     drybag.w = 80;
+    drybag.seal = j.s.t + 60;
     const p = j.s.p - 1;
     j.change(p, { k: 'chest', items: [drybag, broken, knit], wet: 7 });
     const saved = restore(j);
     const loaded = saved.item(coat.n);
     assert(
-      !loaded.w && loaded.d === coat.d && loaded.waterWear === 2,
+      !loaded.w && loaded.d === coat.d && !Object.hasOwn(loaded, 'waterWear'),
       'Loading lost an oilskin’s wear history'
     );
     const items = saved.get(p).items;
-    assert(!items[0].w && items[0].n === drybag.n, 'A stored waterproof bag retained moisture');
+    assert(!items[0].w && !items[0].seal && items[0].n === drybag.n, 'A stored bag retained moisture or treatment');
     equal(items.slice(1), [broken, knit], 'Loading changed wet or broken clothing');
   });
 
-  test('Dry bags keep protecting only their contents in a wet stash after reload', () => {
+  test('Removing a radio from a nested bag after reload keeps the rest of the stash intact', () => {
     const g = quiet();
     const bag = g.create('drybag', 'Store'),
       exposed = g.create('radio', 'Store', 100, 100),
@@ -1506,9 +1442,9 @@
     j.freshen(pile);
     const radio = (n) => pile.items.find((o) => o.n === n);
     assert(
-      !radio(covered.n).w && radio(exposed.n).w > 0 &&
+      !radio(covered.n).w && !radio(exposed.n).w &&
         radio(covered.n).d === 100 && radio(exposed.n).d === 100,
-      'Stored liner ignored'
+      'Radio absorbed moisture'
     );
     assert(
       j.take(j.world.start, covered.n) && j.item(covered.n).bagId === j.equipped('bag').n,
@@ -1529,36 +1465,24 @@
     return ids;
   }
 
-  test('Properties combine material damage and moisture direction without changing the world', () => {
+  test('Forecasts are read-only and salt water does not reach metal equipment', () => {
     const j = quiet();
     j.change(j.world.start + 1 - W, null);
     const storm = { ...j.climate(), weather: 'storm' };
     j.climate = () => storm;
-    const blade = give(j, 'knife'),
-      spare = give(j, 'knife'),
-      wire = give(j, 'wire'),
-      scrap = give(j, 'scrap');
-    blade.w = spare.w = 35;
-    wire.w = scrap.w = 80;
-    const before = JSON.stringify(j.s);
-    const outside = active(j, blade);
-    assert(outside.has('wetting') && !outside.has('rusting'), 'Storm rusted steel');
-    assert(!active(j, wire).has('corroding') && !active(j, scrap).has('rusting'), 'Storm damaged metal');
-    assert(JSON.stringify(j.s) === before, 'Viewing properties changed the world');
-    j.advance(30);
-    assert(blade.w > 35 && blade.d === 100 && wire.d === 100, 'Storm preview disagreed with play');
-    j.world.ground[j.s.p] = 'm';
-    j.world.coastal.top[j.s.p] = -200;
-    const copper = active(j, wire);
-    assert(copper.has('corroding') && !copper.has('rusting'), 'Copper treated as iron');
-    assert(active(j, scrap).has('rusting') && active(j, blade).has('rusting'), 'Missed salt damage');
-    j.advance(30);
-    assert(blade.d < 100 && wire.d < 100, 'Wading preview disagreed with play');
-    give(j, 'oil');
-    assert(j.treat(blade), 'Could not protect knife');
-    const treated = active(j, blade);
-    assert(treated.has('sealed') && !treated.has('wetting') && !treated.has('rusting'), 'Seal ignored');
-    assert(active(j, spare).has('rusting'), 'Sealing one knife affected another');
+    const metal = ['knife', 'wire', 'scrap'].map((i) => give(j, i));
+    for (const ground of ['g', 'm']) {
+      j.world.ground[j.s.p] = ground;
+      j.world.coastal.top[j.s.p] = -200;
+      const before = JSON.stringify(j.s);
+      for (const o of metal) {
+        const effects = active(j, o);
+        assert(!['wetting', 'drying', 'corroding', 'rusting'].some((id) => effects.has(id)), o.i);
+      }
+      assert(JSON.stringify(j.s) === before, 'Viewing properties changed the world');
+      j.advance(30);
+      assert(metal.every((o) => !o.w && o.d === 100), 'Metal affected by exposure');
+    }
   });
 
   test('Stored properties use the container climate and stop reporting spoilage once food spoils', () => {
@@ -1568,12 +1492,12 @@
     const cache = { k: 'chest', wet: 95, items: [knife, fish] };
     const before = JSON.stringify(cache);
     const metal = active(j, knife, cache);
-    assert(metal.has('wetting') && !metal.has('rusting'), 'Stored blade used the nearby fire');
+    assert(!metal.has('wetting') && !metal.has('rusting'), 'Stored blade used the nearby fire');
     assert(active(j, fish, cache).has('spoiling'), 'Raw fish lost its spoilage property');
     assert(JSON.stringify(cache) === before, 'Property lookup aged stored supplies');
     j.advance(12 * 60 + 1, 'sleep');
     j.freshen(cache);
-    assert(knife.w > 40 && knife.d === 100, 'Wet storage damaged the blade');
+    assert(!knife.w && knife.d === 100, 'Wet storage damaged the blade');
     const rotten = active(j, fish, cache);
     assert(!fish.d && rotten.has('spoiled') && !rotten.has('spoiling'), 'Rotten fish still spoiling');
   });
@@ -1631,37 +1555,25 @@
     );
   });
 
-  test('Salt damage recorded on a copy survives drying, repair and a reload', () => {
+  test('Repair restores only the selected blade and remains after reload', () => {
     const j = quiet();
     const blade = give(j, 'knife', 100, 70);
     const twin = give(j, 'knife');
-    blade.w = 80;
-    twin.seal = j.s.t + 60;
-    j.world.ground[j.s.p] = 'm';
-    j.world.coastal.top[j.s.p] = -200;
-    j.advance(30);
-    j.world.ground[j.s.p] = 'g';
-    const loss = blade.waterWear;
-    assert(loss > 0 && Math.abs(70 - blade.d - loss) < 1e-8 && !twin.waterWear, 'Wrong wet wear ledger');
-    give(j, 'oil');
     give(j, 'scrap');
-    assert(j.treat(blade) && j.repair(blade), 'Could not seal and repair blade');
-    assert(blade.d > 70 && !blade.w && blade.waterWear === loss, 'Repair lost exposure history');
-    assert(restore(j).item(blade.n).waterWear === loss, 'Save lost exposure history');
+    assert(j.repair(blade), 'Cannot repair blade');
+    assert(blade.d > 70 && twin.d === 100, 'Wrong blade repaired');
+    assert(restore(j).item(blade.n).d === blade.d, 'Repair lost on save');
   });
 
-  test('A new burnable item can set its own ignition threshold, fuel and light in data', () => {
+  test('A new burnable item can set its own fuel and light in data', () => {
     const j = quiet();
     const night = { ...j.climate(), sun: false };
     j.climate = () => night;
     const dark = j.visibility;
     const id = 'fixtureLight';
-    defs[id] = { ...defs.torch, i: id, name: 'Test light', burn: { minutes: 11, maxWet: 9, light: 2 } };
+    defs[id] = { ...defs.torch, i: id, name: 'Test light', burn: { minutes: 11, light: 2 } };
     try {
       const light = give(j, id);
-      light.w = 9;
-      assert(active(j, light).has('tooWet') && !j.ignite(light), 'Custom wetness threshold ignored');
-      light.w = 8;
       assert(j.ignite(light) && j.visibility === dark + 2 && light.fuel === 11, 'Custom light failed');
       j.advance(10);
       assert(active(j, light).has('burning') && light.fuel === 1, 'Custom fuel rate ignored');
@@ -1672,13 +1584,10 @@
     }
   });
 
-  test('Lighting and stowing respect dampness, ignition sources, equipment and rest', () => {
+  test('Lighting and stowing respect ignition sources, equipment and rest', () => {
     const j = quiet(),
       knife = j.equipped('hand'),
       torch = give(j, 'torch');
-    torch.w = 100;
-    assert(!j.ignite(torch) && j.equipped('hand') === knife, 'Saturated torch displaced knife');
-    torch.w = 0;
     const [p, fire] = j.near('fire');
     j.change(p, null);
     assert(!j.ignite(torch) && !torch.lit, 'Ignition without a flame');
@@ -1774,7 +1683,7 @@
     assert(j.conditions().warm > pine.warm, 'Roof insulation missing');
     delete j.world.roofs[p];
     j.advance(60);
-    assert(roll.w > 0 && j.s.damp < 4, 'Canvas did not take the rain');
+    assert(!roll.w && j.s.damp < 4, 'Tent failed to keep the rain out');
     const loaded = new Journey(3, JSON.parse(JSON.stringify(j.snapshot())));
     loaded.s.beasts = [];
     assert(loaded.camps.has(p) && loaded.campAt().roll.n === roll.n);
@@ -1796,10 +1705,9 @@
     assert(g.s.energy < 79.5, 'Shivering used no extra energy');
     const roll = give(g, 'tent');
     assert(g.pitchTent(roll) && !g.conditions().shivering);
-    roll.w = 95;
     roll.d = 0.0001;
     const preview = g.previewRest(4);
-    assert(!preview.torn && roll.d === 0.0001, 'Rain predicted a tear or preview changed the tent');
+    assert(preview && roll.d === 0.0001, 'Preview changed the tent');
     checkRest(g, 4);
     assert(roll.d === 0.0001 && g.conditions().sheltered && g.restMode() === 'bivvy', 'Rain tore the tent');
     roll.d = 0;
@@ -1833,18 +1741,6 @@
       'Preview triggered or missed collapse'
     );
     assert(j.sleep(4) && j.s.falls === 1, 'Predicted collapse did not occur');
-  });
-
-  test('Sealant protects gear for three days and then expires', () => {
-    const g = quiet(),
-      knife = g.equipped('hand');
-    const oil = give(g, 'oil');
-    assert(g.treat(knife) && !g.item(oil.n), 'Oil was not used');
-    const condition = knife.d;
-    ItemEffects.advance(knife, knife.seal, { wet: 95, saltwater: true });
-    assert(knife.w === 0 && knife.d === condition, 'Protected blade rusted');
-    ItemEffects.advance(knife, knife.seal + 720, { wet: 95, saltwater: true });
-    assert(knife.w > 50 && knife.d < condition, 'Seal never expired');
   });
 
   test('An axe can strip a fixture once and the change survives a reload', () => {
@@ -2365,7 +2261,9 @@
     assert(g.reelDistance() > worn, 'Rod condition ignored');
     g.s.line = { target: 'perch', dist: 27, strain: 5, force: 10 };
     const gain = g.reelDistance();
-    g.reel('reel');
+    const next = g.reelMove('reel');
+    assert(!next.risk && g.reel('reel'));
+    equal(g.s.line.strain, next.strain, 'Tension preview differs');
     equal(g.s.line.dist, 27 - gain, 'Distance preview differs from catch');
   });
 
@@ -2373,8 +2271,7 @@
     const g = quiet();
     g.s.p = g.world.start + 4 * W - 1;
     give(g, 'rod');
-    give(g, 'lure');
-    for (let j = 0; j < 12 && !g.s.line; j++) g.cast('lure');
+    for (let j = 0; j < 12 && !g.s.line; j++) g.cast();
     assert(g.s.line, 'Expected a bite');
     const other = restore(g);
     equal(other.s.line, g.s.line, 'Lost line state');

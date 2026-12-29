@@ -146,6 +146,8 @@ const TouchWorld = (() => {
     const a = order(p);
     const choices = [];
     if (a.action) choices.push(btn('tileOrder:' + p + ':' + a.action, a.label, 'touch-primary'));
+    if (!building && ['w', 'm'].includes(a.terrain) && range(S.p, p) <= 1 && CoastLife.ready(G))
+      choices.push(btn('cast', 'Fish'));
     if (a.onFoot) choices.push(btn('tileOrder:' + p + ':walk', 'Walk here'));
     if (a.move) choices.push(btn('tileOrder:' + p + ':move', 'Move'));
     if (!a.action && !building && p !== S.p) choices.push(btn('tileOrder:' + p + ':pin', 'Pin bearing'));

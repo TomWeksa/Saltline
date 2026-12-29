@@ -158,10 +158,9 @@ function beginPackingDrag(start, row, panel, rail) {
       name = plainName(name);
       if (!error && dest) {
         const { after, capacity } = bagProjection(dest, to, size, parents);
-        name += ' · ' + volume(capacity - after) + ' left · ' + packingCover(dest, to);
+        name += ' · ' + volume(capacity - after) + ' left';
         chip.style.setProperty('--filled', (capacity ? (after / capacity) * 100 : 0) + '%');
       }
-      if (!error && to !== S.bag && G.roofGap(lootP)) name += ' · Under a roof gap';
       // Pin an automatic target to the same serial that was previewed.
       targets.set(chip, { id: dest?.n ?? id, name, error, unchanged, impact: to === S.bag ? inbound : stored });
       chip.classList.add(error ? 'blocked' : 'available');

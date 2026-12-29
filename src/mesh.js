@@ -41,7 +41,7 @@ const Exchange = (() => {
       ['parts', 1, 'belt', 1],
       ['oil', 1, 'rod', 1],
       ['scrap', 3, 'rope', 1],
-      ['smoked', 2, 'lure', 1],
+      ['smoked', 2, 'creel', 1],
     ],
     [
       ['herb', 2, 'oil', 2],
@@ -148,7 +148,7 @@ const NorthRun = (() => {
       const place = landmark ? landmark.name : Tales.sites[4 * z][0];
       const number = index + 1;
       const items = cargo.map((i) => g.create(i, 'North Run · ' + place, 115, 100));
-      g.change(p, { k: 'pile', items, northRun: number, wet: 0 });
+      g.change(p, { k: 'pile', items, northRun: number });
       s.northRun = { number, label, place, p, next: s.t + 3 * 1440, serials: items.map((o) => o.n) };
       return s.northRun;
     }
@@ -214,6 +214,13 @@ Object.assign(Journey.prototype, {
     return true;
   },
   radio() {
+    // Prefer the clipped set while it has power. A charged spare still
+    // takes over if its cell runs flat or is removed for charging.
+    const clipped = this.equipped('radio');
+    if (clipped?.d > 0 && (clipped.battery ?? 100) > 0) {
+      clipped.battery ??= 100;
+      return clipped;
+    }
     const set = this.s.bag
       .filter((o) => o.i === 'radio' && o.d > 0)
       .sort(
@@ -421,6 +428,9 @@ Object.assign(Journey.prototype, {
         relay: true,
         service: 'rescue',
       });
+    const beacon = s.restorations?.sites?.light;
+    if (beacon?.parts.length >= 5 && Restoration.lightReserve(beacon) > 0)
+      nodes.push({ p: beacon.p, r: 145, name: 'East Pier beacon', relay: true, service: 'pier' });
     for (let z = 0; z < 7; z++) {
       const gain = HistoryBook.gridState(this, z) ? 40 : 0;
       nodes.push({ p: this.world.marks[z * 4 + 2], r: 160 + gain, gain, z, name: this.merchant(z) });
@@ -580,7 +590,7 @@ Object.assign(Journey.prototype, {
       if (/\b(fish|fishing|bait|rod|eel|cod)\b/i.test(outgoing))
         copy = this.night
           ? 'Try for eels while it’s dark. Take a lamp.'
-          : 'Try worms on the turn of the tide. First and last light are best.';
+          : 'Carry a sea rod to the bank. First and last light are best.';
       else if (/\b(farm|plot|grow|seeds?|crops?)\b/i.test(outgoing))
         copy =
           this.climate().phase === 1

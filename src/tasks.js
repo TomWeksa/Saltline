@@ -98,7 +98,24 @@ Object.assign(Journey.prototype, {
   // One actionable request per received bulletin. The operator gives a
   // bearing, never a sight mask, service access or an address-book signature.
   marketBulletin(operator, requested = null) {
-    if (!this.s.tasks || !this.world.services) return null;
+    if (!this.s.tasks) return null;
+    // A local project gets one chance to lead a watch. Explicit requests
+    // about a particular counter always keep their original destination.
+    if (!requested) {
+      const { z, name } = operator;
+      const project = z === 0 ? 'cycle' : z === 4 ? 'cutter' : null;
+      const site = project && this.s.restorations?.sites[project];
+      if (site && !Restoration.ready(site) && this.hearTask(project, name, 'Mesh', { p: site.p }))
+        return {
+          p: site.p,
+          copy: project === 'cycle'
+            ? 'The post bicycle at Ropewalk needs a chain and tyre patches. Bearing attached.'
+            : 'The red dinghy at Breakers Quay needs repairs before she can sail. Bearing attached.',
+        };
+      if (z === 1 && this.hearTask('pendant', name, 'Mesh'))
+        return { p: operator.p, copy: 'Len at Mill Wharf offers a cell and oil for a sea-glass pendant. Try the polisher at Jubilee Row.' };
+    }
+    if (!this.world.services) return null;
     const here = operator.p;
     const distance = (id) => Coast.range(here, this.world.services[id].anchor);
     const ids = Landmarks.ids.filter((id) => (!requested || requested === id) && Landmarks.present(this, id));
@@ -137,7 +154,7 @@ Object.assign(Journey.prototype, {
           const dry = bases.find((b) => b.roof);
           const gift = this.housewarming();
           add(dry ? 'pan' : 'sheet', 'Keep the rain out',
-            'In a claimed building, choose Seal the roof in Base. Bring a plastic sheet, twine and pine pitch. Change wet gear and warm up before a cold sets in.',
+            'In a claimed building, choose Seal the roof in Base. ' + this.roofLead(),
             dry, (dry || first)?.p, gift === 'given'
               ? 'Housewarming frying pan received. Use it over a lit fire or stove.'
               : gift === 'waiting'
@@ -162,7 +179,7 @@ Object.assign(Journey.prototype, {
             ...task, key, title: 'The night watch · White Tor', icon: 'radio', p: hut.anchor,
             complete: online, done: s.places.rescue.ridgeDay, cargo,
             description: online
-              ? 'Both ridge crews have checked in. White Tor now relays mesh traffic and broadcasts weather on Channel 08 and 6610 kHz.'
+              ? 'Both ridge crews have checked in. White Tor now relays mesh traffic and broadcasts weather on Channel 08.'
               : 'Find Kit Moss at White Tor Rescue, across the runway from the hangar at the northern airstrip. Take supplies to the counter in your bags. You can split the load between trips or crew members.',
             ready: !online && ready,
             reward: online ? '' : 'A public ridge repeater and weather reports. The last courier gets two White Tor flares.',

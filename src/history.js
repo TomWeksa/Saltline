@@ -13,12 +13,12 @@ const HistoryBook = (() => {
   Stock.fittings.piano = ['wood', 'wire', 'bearings', 'plank'];
   Coast.names.piano = 'Upright piano';
   const supplies = {
-    house: ['hook', 'cord', 'lure', 'wireless', 'wire', 'reelTape', 'seeds', 'carrot', 'mug', 'linen'],
+    house: ['hook', 'cord', 'rod', 'watch', 'wire', 'cell', 'seeds', 'carrot', 'mug', 'linen'],
     clinic: ['bandage', 'herb', 'spirit'],
-    lab: ['wireless', 'wire', 'reelTape', 'bearings', 'parts', 'oil'],
-    works: ['bearings', 'parts', 'oil', 'wireless', 'wire', 'reelTape'],
-    boat: ['hook', 'cord', 'lure', 'bearings', 'parts', 'oil'],
-    inn: ['mug', 'tea', 'oats', 'reelTape', 'linen'],
+    lab: ['radio', 'wire', 'cell', 'bearings', 'parts', 'oil'],
+    works: ['bearings', 'parts', 'oil', 'circuit', 'wire', 'cell'],
+    boat: ['hook', 'cord', 'rod', 'bearings', 'parts', 'oil'],
+    inn: ['mug', 'tea', 'oats', 'honey', 'linen'],
     store: ['seeds', 'carrot', 'mug', 'tea', 'oats'],
     shed: ['bearings', 'parts', 'oil'],
   };
@@ -48,16 +48,17 @@ const HistoryBook = (() => {
   const code = (seed, n) => hash((seed ^ Math.imul(n + 237, 2654435761)) >>> 0) >>> 0;
   // Called before inventory packing, including on the separate personal
   // records of offline co-op survivors. Never renumber retained possessions.
-  const retired = new Set(['postcard', 'print', 'negative', 'boxcamera', 'blankfilm']);
+  const retired = new Set(['postcard', 'print', 'negative', 'boxcamera', 'blankfilm', 'reelTape']);
   const places = new Set([...Tales.sites.map(([name]) => name), ...Tales.outposts.flat()]);
   function cleanMark(value) {
     if (value === 'G · WKS / 86') return 'G · WKS / B6';
     return CoastLife.clearedMark(value);
   }
   function migrate(s) {
-    const air = s.restorations?.air;
-    Airwaves.refreshRecording(air?.last);
-    for (const entry of air?.log || []) Airwaves.refreshRecording(entry);
+    if (s.restorations) delete s.restorations.air;
+    for (const home of Object.values(s.bases || {})) delete home.aerial;
+    for (const task of Object.values(s.tasks?.entries || {}))
+      if (task?.via === 'Shortwave') task.via = 'Radio';
     const removed = new Set();
     const notes = s.archive?.notes;
     const saved = new Set();
@@ -66,8 +67,21 @@ const HistoryBook = (() => {
       saved.add(o.n + '-' + copy);
       notes.push({ copy, p: o.p ?? s.p, t: o.t ?? s.t ?? 0, place: 'Saved inscription' });
     }
+    // An old rig yields its hook. Keep the serial, bag and any personal notes.
+    if (s.coast) delete s.coast.rig;
+    if (s.line) delete s.line.rig;
     function keep(o) {
-      if (o.recording) Airwaves.refreshRecording(o.recording);
+      if (o.i === 'lure' || o.i === 'floatrig' || o.i === 'leger') {
+        o.i = 'hook';
+        delete o.bonuses;
+      }
+      // Convert retired sets in place. A fitted cell, serial and charge travel
+      // together. An empty socket must stay empty, including in shared stores.
+      if (o.i === 'wireless') {
+        o.i = 'radio';
+        o.battery = o.fittedCell === null ? 0 : (o.power ?? 100);
+        delete o.power;
+      }
       if (retired.has(o.i)) {
         removed.add(o.n);
         preserve(o, o.personal);
@@ -146,7 +160,7 @@ const HistoryBook = (() => {
     if (s.journal)
       s.journal = s.journal.filter(
         ({ text }) =>
-          !/^(The shutter clicked\.|A print emerges\.)|\b(Postcard|Photograph|Box camera|Exposed film|Roll film)\b/.test(
+          !/^(The shutter clicked\.|A print emerges\.)|\b(Postcard|Photograph|Box camera|Exposed film|Roll film|Shortwave receiver|Pocket cassette|Long wire aerial)\b/.test(
             text
           )
       );
@@ -223,7 +237,7 @@ const HistoryBook = (() => {
     if (!d) return;
     if (
       d.slot ||
-      ['mug', 'pot', 'wireless', 'handlamp', 'watch', 'pan', 'knife', 'belt', 'bottle'].includes(o.i)
+      ['mug', 'pot', 'radio', 'handlamp', 'watch', 'pan', 'knife', 'belt', 'bottle'].includes(o.i)
     ) {
       const choices = makers[d.material];
       if (choices) o.make = pick(choices, n >>> 9);
@@ -247,8 +261,7 @@ const HistoryBook = (() => {
         i,
         lot.label,
         n % 3 === 2 ? 114 : 78 + (n % 22),
-        72 + (n % 25),
-        Math.min(25, f.wet ?? 5)
+        72 + (n % 25)
       );
       o.cabinetStock = true;
       f.items.push(o);
@@ -383,7 +396,7 @@ const HistoryBook = (() => {
           : text('The solar roof is complete.')) +
         section('Harbours', grid) +
         '</div>' +
-        row(btn('fieldbook', 'Fieldbook')),
+        row(btn('book', 'Journal')),
       'guide'
     );
   }
@@ -441,7 +454,7 @@ const HistoryBook = (() => {
         false,
         'Keep out of crafting and trade'
       ) +
-      (o.i === 'mug' || o.i === 'wireless' || o.i === 'handlamp'
+      (o.i === 'mug' || o.i === 'handlamp'
         ? btn('showUse', 'Object controls', 'small')
         : '') +
       '</div>'
@@ -470,50 +483,10 @@ const HistoryBook = (() => {
       'notes',
       heading('Field notes', 'Day ' + G.day + ' · ' + G.location(), 'fieldbook') +
         '<div class="scroll"><textarea id="scribble" aria-label="Field note" maxlength="420" rows="4" placeholder="What did you notice here?"></textarea>' +
-        row(mainBtn('writeHere', 'Note this place'), btn('fieldbook', 'Fieldbook')) +
+        row(mainBtn('writeHere', 'Note this place'), btn('book', 'Journal')) +
         old +
         '</div>',
       'guide'
-    );
-  }
-  function fieldbook() {
-    const loc = G.location(),
-      time = when(S.t);
-    const card = (action, i, heading, copy, hot = '') =>
-      btn(
-        action,
-        picture(i) +
-          '<span><strong>' +
-          heading +
-          '</strong>' +
-          tag(copy) +
-          '</span>' +
-          (hot ? key(hot) : svg('next')),
-        'life-card'
-      );
-    const close = G.nearby(1).find(([p, f]) => f.heirloom && G.visible(p));
-    const note = close
-      ? row(btn('layout:' + close[0], svg('next') + ' Examine ' + G.fixtureName(close[1])))
-      : '';
-    show(
-      'fieldbook',
-      heading('Life on the Wash', loc + ' · Day ' + G.day + ' · ' + time, 'fieldbook') +
-        '<div class="scroll">' +
-        note +
-        '<div class="life-pages">' +
-        card('coast:tides', 'tidepost', 'Tide table', 'Crossings and gauges') +
-        card('shore', 'rod', 'Fishing', 'Bait and casting', 'F') +
-        card('coast:catch', 'strandfloat', 'Angling book', 'Rig a line and record catches') +
-        card('homelife', 'mug', 'Household', 'Rooms, lighting and warmth') +
-        card('hmsurfaces', 'handlamp', 'Furnish the room', 'Shelves, tools and drying') +
-        card('rstShow', 'bearings', 'Restoration', 'Workshop, travel and light', 'U') +
-        card('swRadio', 'wireless', 'Shortwave', 'Tune, listen and record') +
-        card('powerBook', 'lamp', 'Quayside lighting', 'Connect the markets') +
-        card('hmbook', 'pennant', 'Collection', 'Objects put on display') +
-        card('notesHere', 'fieldbook', 'Field notes', 'Write on your chart') +
-        '</div></div>' +
-        row(btn('book', 'Journal'), btn('map', 'Chart'), btn('radio', 'Shore mesh')),
-      'life-panel'
     );
   }
   function tune(G, n, f, task) {
@@ -569,9 +542,6 @@ const HistoryBook = (() => {
   function handle(k, v, u, command) {
     const n = Number(v);
     switch (k) {
-      case 'fieldbook':
-        fieldbook();
-        break;
       case 'notesHere':
         notebook();
         break;
@@ -586,7 +556,7 @@ const HistoryBook = (() => {
         if (f?.heirloom !== 'piano' || range(n, S.p) > 1 || !G.visible(n)) break;
         const task = pianoSteps[f.tuned || 0];
         if (!task) {
-          Sound.shortwave(1, [262, 330, 392, 523, 494, 392, 330, 294, 262]);
+          Sound.piano([262, 330, 392, 523, 494, 392, 330, 294, 262]);
           if (!command) G.advance(4);
           if (!finish()) layoutPanel(n);
           break;

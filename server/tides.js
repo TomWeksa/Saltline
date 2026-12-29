@@ -8,13 +8,6 @@ module.exports = function tides(g, c) {
       return false;
   } else if (!Number.isSafeInteger(n) || n < 0) return false;
   switch (task) {
-    case 'coastRig': {
-      const o = g.item(n);
-      if (n && (!o || !['leger', 'floatrig'].includes(o.i) || !g.available(o))) return false;
-      g.s.coast.rig = n;
-      g.emit('pack');
-      return true;
-    }
     case 'coastWrite': {
       const reading = g.timeReading();
       const hh = Math.floor(reading.minutes / 60) % 24;

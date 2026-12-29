@@ -9,7 +9,7 @@ The household uses the same item records as storage, the same material rules as 
 - [ ] Place ingredients on a supply chest, then stash identical ingredients inside it. Only the stashed copies should go into a recipe or trade. Repeat with dry cells, charcoal and a glass pendant. Take the displayed copies into your equipped bag. Verify serial, contents, nickname and protected status.
 - [ ] Move the whole shelf between buildings. Compare the appearance, serials, positions and charge before and after dragging, collapse, export, import and a reload. Check both take controls with a full pack. Verify a full surface cannot be stripped.
 - [ ] Add a personal note to a collection entry using quotes and angle brackets. Test cancel, edit, clear, phone keyboard and save. Display the same object again. Its entry and note should follow it without duplicates. A second object of the same type should make its own entry.
-- [ ] Tune a displayed receiver using its own serial with another receiver nearby.
+- [ ] Display a transceiver next to a carried one. Check that only the carried radio receives mesh messages and loses charge.
 
 ## Small useful objects
 

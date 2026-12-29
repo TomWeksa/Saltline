@@ -291,7 +291,7 @@ function fireFuelRows(p, lit) {
     const origin = f
       ? namedContainer(G.fixtureName(f), f) + (containerLabel(f) ? '' : ' · ' + x(q) + ' / ' + y(q))
       : 'Carried';
-    const info = origin + ' · ' + ItemStatus.moisture(o) + (o.traits?.length ? ' · ' + traitNames(o) : '');
+    const info = origin + (o.traits?.length ? ' · ' + traitNames(o) : '');
     const key = [o.i, info, minutes].join('/');
     if (!groups.has(key)) groups.set(key, { o, minutes, info, count: 0 });
     groups.get(key).count++;
@@ -367,7 +367,7 @@ function firePanel(p) {
       '">' +
       fireForecast(left) +
       text(
-        'Warms sleepers and dries gear within two tiles on this side of the wall. Damp fuel burns faster.'
+        'Warms sleepers and dries clothes within two tiles on this side of the wall.'
       ) +
       section(left ? 'Add fuel' : 'Light the fire', choice) +
       details +
@@ -393,74 +393,21 @@ function refreshFirePanel() {
       .find((el) => el.dataset.a === focus)
       ?.focus({ preventScroll: true });
 }
-function shore() {
-  if (S.line) return linePanel();
-  const ready = G.onWater(),
-    bait = Almanac.bait.filter((i) => G.fishingBait(i));
-  const waters = G.waters();
-  const forecast = Almanac.waters[waters] + ' waters · ' + (G.tide ? 'High' : 'Low') + ' tide · ' + when(S.t);
-  const options = bait
-    .map((i) => {
-      const a = G.stockFish(i);
-      return btn(
-        'cast:' + i,
-        picture(i) +
-          '<span>' +
-          defs[i].name +
-          tag([...new Set(a.shoal)].map((k) => defs[k].name).join(' · ')) +
-          '</span><b>' +
-          a.chance +
-          '%</b>' +
-          svg('next'),
-        'entry'
-      );
-    })
-    .join('');
-  const cast = !ready
-    ? text('Walk to the edge of a river or the sea. A coracle lets you fish out in deep water.')
-    : !G.tool('rod')
-      ? text('Carry a working sea rod. You can make one by hand.') + knowHow('rod')
-      : !bait.length
-        ? text('Dig in soil or sand for worms. You can also use bread, berries, raw meat or a reusable lure.')
-        : section('Choose bait · chance of a bite', options);
-  show(
-    'shore',
-    heading('Fishing', forecast, 'rod') +
-      '<div class="scroll">' +
-      fishingView +
-      CoastLife.fishingInfo(G, false) +
-      CoastLife.kit(G) +
-      cast +
-      text(
-        'A cast takes 18 minutes. Dawn and dusk bring fish to the surface. Eels feed at night. Try meat on the flats or a lure offshore.'
-      ) +
-      row(
-        btn('coast:tides', 'Tide table' + key('O')),
-        btn('dig', 'Dig bait · 20 min'),
-        btn('fill', 'Collect runoff', '', !ready),
-        knowHow('lure')
-      ) +
-      '</div>',
-    'guide'
-  );
-}
+// Casting happens on the map. Only a bite needs a separate view.
 function linePanel() {
   const l = S.line;
+  if (!l) return play();
   const meter = '<div class="gauge"><i style="width:' + pct(l.strain) + '"></i></div>';
-  const gauge = (id, verb, diff, dist) =>
-    btn(
+  const move = (id, verb) => {
+    const { metres, dist, strain, risk } = G.reelMove(id);
+    const outcome = dist <= 0 && !risk ? 'Land catch' : metres > 0 ? 'Gain ' + metres + ' m' : 'Lose ' + -metres + ' m';
+    return btn(
       'reel:' + id,
-      '<span>' +
-        verb +
-        tag(dist) +
-        '</span><b class="' +
-        (l.strain + l.force + diff >= 100 || l.strain + l.force + diff < 0 ? 'warn' : 'good') +
-        '">' +
-        (l.force + diff >= 0 ? '+' : '') +
-        (l.force + diff) +
-        '</b>',
+      '<span>' + verb + tag(outcome) + '</span><b class="' + (risk ? 'warn' : 'good') +
+      '">' + (risk || 'Tension ' + strain) + '</b>',
       'entry'
     );
+  };
   show(
     'line',
     heading('On the line', Almanac.waters[G.waters()] + ' · ' + when(S.t), 'rod') +
@@ -468,14 +415,10 @@ function linePanel() {
       line('Distance to land', l.dist + ' m') +
       line('Line tension', l.strain + ' / 100') +
       meter +
-      text(
-        'The fish pulls with ' +
-          l.force +
-          ' strength. Each move shows the change in tension. Keep it between 0 and 99 while reeling the fish in.'
-      ) +
-      gauge('reel', 'Reel in', 24, 'Gain ' + G.reelDistance() + ' m') +
-      gauge('hold', 'Hold steady', -10, 'Gain 4 m') +
-      gauge('ease', 'Give line', -43, 'Lose 3 m') +
+      text('Each choice shows the result of the next pull. Reel in when safe. Give line to ease tension.') +
+      move('reel', 'Reel in') +
+      move('hold', 'Hold steady') +
+      move('ease', 'Give line') +
       row(btn('reel:cut', 'Cut line')),
     'compact'
   );
@@ -518,13 +461,14 @@ function marketAdvice(first) {
     '<details class="seller-advice"' + (first ? ' open' : '') + '>' +
     '<summary>A place of your own</summary>' +
     text('“See the empty houses up the road? If nobody’s living there, you can take one. Step inside and choose <b>Claim building</b> in Base. This little office and the bed out back are mine, mind.”') +
-    text('“I’d <b>seal the roof</b> first. A wet coat’s no good once the wind gets up. Stay soaked and cold too long and you’ll catch a cold. Hang your gear up and warm yourself by a fire.”') +
+    text('“I’d <b>seal the roof</b> first. ' + G.roofLead() + '”') +
+    text('“A wet coat’s no good once the wind gets up. Stay soaked and cold too long and you’ll catch a cold. Hang your clothes up and warm yourself by a fire.”') +
     (G.housewarming() === 'promised'
       ? text('“Once you’ve got a dry roof, I’ll send round my spare <b>frying pan</b>. A housewarming present. You’ll want something hot after all that work.”')
       : '') +
     text('“If you see a table or a bunk you like in an empty place, drag it home. Watch your <b>energy</b> on the way. Put it down and catch your breath before you’re spent.”') +
     (G.world.services?.rescue && !Landmarks.ridgeOnline(G)
-      ? text('“If you get a set working, keep an ear on Channel 08. We pass on calls from up north. Try 6610 on shortwave if you’re out of range.”')
+      ? text('“If you get a set working, keep an ear on Channel 08. We pass on calls from up north. Try the harbour if you’re out of range.”')
       : '') +
     btn('tab:tasks', svg('log') + 'Journal · Tasks') +
     '</details>'
@@ -609,12 +553,13 @@ function roofGuide(lot, base, roof, ready) {
       (base ? '' : '<strong>Claim this building first.</strong> ') +
         'One repair from anywhere inside ' +
         scope +
-        ', keeps storage dry and adds 12 insulation.'
+        ', shelters clothes on the rack and adds 12 insulation.'
     ) +
     '<div class="roof-needs">' +
     (ready ? '<span class="good">Materials ready</span>' : '<span class="warn">Materials missing</span>') +
     '<span>Have / need</span></div>' +
     needs(roof.req) +
+    (!ready && lot.key >= 8 && lot.key <= 11 ? text(G.roofLead()) : '') +
     '</div>'
   );
 }
@@ -839,7 +784,7 @@ function projectDescription(lot, base, plan) {
       structures[kind][0] + (target == null ? '' : ' · ' + x(target) + ' / ' + y(target))
     );
   } else if (code === 'stoke') {
-    if (supplied) extra += line('Heat added', heatDuration(G.logMinutes(G.ingredients(req)[0], base)));
+    if (supplied) extra += line('Heat added', heatDuration(G.logMinutes(base)));
     if (base.heatUntil > S.t)
       extra +=
         fireForecast(base.heatUntil - S.t) +
@@ -948,7 +893,7 @@ function buildingList(lot, selected, filter, received = false) {
     row(
       btn('homelife', 'Household', 'small'),
       btn('rstShow', 'Restoration', 'small'),
-      btn('fieldbook', 'Fieldbook', 'small')
+      btn('hmsurfaces', 'Furnish', 'small')
     ) +
     (choice ? projectDescription(lot, base, choice) : text('Gather supplies or check the other projects.')) +
     '</div>' +
@@ -1061,7 +1006,6 @@ function activities(k, v, u) {
         if (view === 'tent') return bedMenu(p);
         if (view === 'surface') return HomeLife.arrangement(p);
         if (view === 'structure') return passage(p);
-        if (view === 'shortwave') return Airwaves.panel();
         if (view === 'mesh') return mesh();
         inventory(selected, lootP, currentTab, true);
       };
@@ -1168,16 +1112,13 @@ function activities(k, v, u) {
       }
       break;
     }
-    case 'shore':
-      shore();
-      break;
     case 'cast':
-      G.cast(v);
-      if (!finish()) shore();
+      G.cast();
+      if (!finish()) linePanel();
       break;
     case 'reel':
       G.reel(v);
-      if (!finish()) shore();
+      if (!finish()) linePanel();
       break;
     case 'dig':
       Work.dig();

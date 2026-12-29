@@ -125,7 +125,7 @@ test('Legacy hands retain the equipped tool and repack each other serial exactly
     [watch.n, wire.n]
   );
   for (const o of [wire, watch]) assert.equal(loaded.item(o.n).bagId, bag.n);
-  assert(Stock.waterproof(loaded.item(watch.n)));
+  assert(!Stock.clothing(loaded.item(watch.n)) && !Stock.waterproof(loaded.item(watch.n)));
   assert.equal(loaded.item(watch.n).w, 0);
 });
 
@@ -204,7 +204,7 @@ test('Only completed hauling steps cost the extra point of energy', () => {
 
 test('Basic trades stay available at two for one when the special slot opens and after reload', () => {
   for (const row of [...Exchange.goods.flat(), ...Exchange.rare])
-    assert(!['radio', 'wireless'].includes(row[2]));
+    assert.notEqual(row[2], 'radio');
   let g = fresh();
   const market = g.world.marks[2];
   g.s.p = Coast.neighbours(market).find((q) => g.pass(q, false));
@@ -215,7 +215,7 @@ test('Basic trades stay available at two for one when the special slot opens and
     assert.equal(deal.n, 2);
     assert.equal(deal.m, 1);
     assert.equal(deal.left, Infinity);
-    assert(!['radio', 'wireless'].includes(deal.a));
+    assert.notEqual(deal.a, 'radio');
   }
   const key = basics.find((o) => o.i === 'scrap' && o.a === 'wire').key;
   assert(!g.offers(0).some((o) => o.key === 4));

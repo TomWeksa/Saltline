@@ -38,7 +38,7 @@ const patch = () => {
 };
 console.log('PASS · Shared coast with independent survivors and detached browser snapshots');
 
-// Notebooks and device settings are personal. A physical tide post can
+// Notebooks are personal. A physical tide post can
 // be retrieved by the other player, exactly once.
 assert(coast(a, { task: 'coastWrite', text: 'The gulls returned' }));
 assert(coast(a, { task: 'writeHere', text: 'Home quay' }));
@@ -47,14 +47,12 @@ assert.equal(b.s.coast.notes.length, 0);
 assert.equal(b.s.archive.notes.length, 0);
 assert.equal(a.s.archive.grid, b.s.archive.grid);
 assert.equal(a.s.restorations.sites, b.s.restorations.sites);
-a.s.restorations.air.frequency = 6150;
-assert.notEqual(b.s.restorations.air.frequency, 6150);
 b.s.coast.posts[start] = { gear: a.create('tidepost', 'Fixture') };
 assert(coast(b, { task: 'coastTake', n: start }));
 assert(!coast(a, { task: 'coastTake', n: start }));
 assert(!a.s.coast.posts[start]);
 assert.equal(world.time, initial);
-console.log('PASS · Shared tide gear, personal notebooks and receiver settings');
+console.log('PASS · Shared tide gear and personal notebooks');
 
 // Only the authenticated survivor's chart is editable, even at an uncharted
 // coordinate. Crafting serials, active pins and the shared clock are separate.
@@ -202,7 +200,6 @@ assert.equal(a2.s.chartInk.marks[0].label, 'Salvage');
 assert.equal(a2.s.chartInk.strokes[0].id, 1);
 assert.equal(b2.s.chartInk.marks.length + b2.s.chartInk.strokes.length, 0);
 assert.equal(a2.s.coast.notes[0].copy, 'The gulls returned');
-assert.equal(a2.s.restorations.air.frequency, 6150);
 assert.equal(b2.s.coast.notes.length, 0);
 assert(!b2.s.haul);
 assert(b2.create('cloth', 'New supply').n > saved.shared.serial);

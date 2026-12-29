@@ -140,7 +140,6 @@ module.exports = function packing(g, c) {
     case 'ignite':
     case 'extinguish':
     case 'repair':
-    case 'treat':
     case 'drop':
     case 'recycle': {
       const o = serial(n) && g.item(n);

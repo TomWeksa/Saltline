@@ -37,7 +37,6 @@ class ItemSimulation {
 // Lighting and the field guide share the same per-copy eligibility check.
 function ignitionBlock(item) {
   if (!item.fuel) return 'spent';
-  if (item.w >= Stock.defs[item.i].burn.maxWet) return 'tooWet';
   return null;
 }
 
@@ -49,105 +48,39 @@ const ItemEffects = (() => {
       ? whole + ' min'
       : Math.floor(whole / 60) + ' h' + (whole % 60 ? ' ' + (whole % 60) + ' min' : '');
   };
-  const rate = (n) => (n < 0.01 ? 'under 0.01' : String(Number(n.toFixed(2))));
-
   const moisture = {
     types: {
       wetting: type(
         'Getting wetter',
         'water',
-        'Get under cover, leave the shallows or put the item in a waterproof bag.'
+        'Find cover, leave the shallows or change into dry clothes.'
       ),
       drying: type(
         'Drying out',
         'good',
-        'Fire and powered heaters speed drying. Rain and drying leave condition unchanged.'
-      ),
-      sealed: type(
-        'Sealed',
-        'good',
-        'The seal protects this item for three days. Use a waterproof bag to protect its contents.'
+        'Wet clothes dry after you take them off. Use a sheltered rack or heat to speed drying.'
       ),
     },
-    advance(step) {
-      const { item, material, environment, minutes } = step;
-      step.wetMinutes = 0;
-      if (Stock.waterproof(item) || !material.wetWear) {
+    advance({ item, environment, minutes }) {
+      if (!Stock.clothing(item) || Stock.waterproof(item)) {
         item.w = 0;
         return;
       }
-      const protectedTime = Math.min(minutes, Math.max(0, (item.seal || 0) - item.t));
-      const dt = minutes - protectedTime;
-      if (protectedTime) item.w = 0;
-      if (!dt) return;
-      // Approach equilibrium continuously. Integrate moisture over the
-      // interval so a long wait causes the same wear as many short ones.
-      const target = Math.max(0, environment.wet - (environment.heat ? 42 : 0));
-      // Air can circulate on both sides of a hanging garment. Airflow
-      // speeds evaporation without accelerating rain or shortening seals.
-      const k =
-        target > item.w
-          ? 1 / 65
-          : ((environment.airflow ?? 1) * (1 + (item.bonuses?.drying || 0) / 100)) /
-            (environment.heat ? 42 : 190);
-      const diff = item.w - target;
-      step.wetMinutes = Math.max(0, target * dt - (diff * Math.expm1(-dt * k)) / k);
-      item.w = Stock.clamp(target + diff * Math.exp(-dt * k));
+      // Only a worn layer can get wetter. A garment that has been taken
+      // off keeps its current dampness and can dry at its new location.
+      const target = environment.worn ? Math.max(0, environment.wet - (environment.heat ? 42 : 0)) : 0;
+      const k = target > item.w
+        ? 1 / 65
+        : ((environment.airflow ?? 1) * (1 + (item.bonuses?.drying || 0) / 100)) /
+          (environment.heat ? 42 : 190);
+      item.w = Stock.clamp(target + (item.w - target) * Math.exp(-minutes * k));
     },
-    describe({ item, material, now, next, environment }, add) {
-      if (Stock.waterproof(item) || !material.wetWear) return;
-      if (item.seal > now) return add('sealed', duration(item.seal - now) + ' remaining');
+    describe({ item, next, environment }, add) {
+      if (!Stock.clothing(item) || Stock.waterproof(item)) return;
       const change = next.w - item.w;
       if (Math.abs(change) < 0.5) return;
       const cause = change < 0 && environment.heat ? 'Near heat' : environment.source || 'Conditions here';
       add(change > 0 ? 'wetting' : 'drying', cause);
-    },
-  };
-  const surface = {
-    types: {
-      rusting: type(
-        'Rusting',
-        'warn',
-        'Salt water attacks exposed steel and iron. Leave the shallows or use a waterproof bag.'
-      ),
-      corroding: type(
-        'Corroding',
-        'warn',
-        'Salt water attacks copper. Leave the shallows or keep it in a waterproof bag.'
-      ),
-      contactWear: type(
-        'Contact damage',
-        'warn',
-        'Salt water damages electronics. Use a waterproof bag or seal the device with machine oil.'
-      ),
-      softening: type(
-        'Softening',
-        'warn',
-        'Submerged paper loses condition quickly. Keep it in a waterproof bag while wading.'
-      ),
-      wetWear: type(
-        'Water damage',
-        'warn',
-        'Salt water damages exposed material. Leave the shallows or use waterproof gear.'
-      ),
-    },
-    advance({ item, material, wetMinutes, environment }) {
-      if (!environment.saltwater) return;
-      const loss = Math.min(
-        item.d,
-        (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * wetMinutes) / (100 * 1440)
-      );
-      if (loss > 0) {
-        item.d -= loss;
-        // A repair restores condition but keeps the copy's exposure history.
-        item.waterWear = (item.waterWear || 0) + loss;
-      }
-    },
-    describe({ item, material, now, environment }, add) {
-      if (!environment.saltwater) return;
-      if (!item.d || Stock.waterproof(item) || item.seal > now || item.w < 0.5 || !material.wetWear) return;
-      const daily = (material.wetWear * Stock.wearRate(item) * Landmarks.wetFactor(item) * item.w) / 100;
-      add(material.damage, rate(daily) + '% condition lost per day in salt water');
     },
   };
   const freshness = {
@@ -189,7 +122,6 @@ const ItemEffects = (() => {
         'muted',
         'The pitch has burned away. Strip the handle for wood or keep it as a club.'
       ),
-      tooWet: type('Too wet to light', 'water', 'Dry the torch near a campfire before trying to light it.'),
     },
     advance({ item, def, environment, minutes }) {
       if (!def.burn || !item.lit) return;
@@ -205,7 +137,6 @@ const ItemEffects = (() => {
       else {
         const block = ignitionBlock(item);
         if (block === 'spent') add(block, 'No pitch left');
-        if (block === 'tooWet') add(block, 'Dry it before lighting.');
       }
     },
   };
@@ -230,5 +161,5 @@ const ItemEffects = (() => {
       add(item.d ? 'damaged' : 'broken', Math.ceil(item.d) + '% condition');
     },
   };
-  return new ItemSimulation([moisture, surface, freshness, combustion, durability]);
+  return new ItemSimulation([moisture, freshness, combustion, durability]);
 })();

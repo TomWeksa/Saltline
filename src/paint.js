@@ -845,7 +845,7 @@ const Paint = (() => {
     }
     if (emblems[lot.emblem]) {
       if (base && wx === 1) c.drawImage(landmark(lot.emblem, 'sign'), X, Y - 4);
-      if (top && lot.flue === p && !room?.stove && !room?.aerial)
+      if (top && lot.flue === p && !room?.stove)
         c.drawImage(landmark(lot.emblem, 'sign'), X, Y - 49);
     }
   }
@@ -2327,7 +2327,7 @@ const Paint = (() => {
         if (fade) c.globalAlpha = 1;
         if (room || f?.quilt || HomeLife.capacity(f) || (!f && g.wetTracks.length && range(p, q) < 11))
           HomeLife.draw(c, g, q, u, v, time, lights, true, minute, f, pane);
-        if (room?.aerial || Restoration.occupies(g, q)) Restoration.draw(c, g, q, u, v, time);
+        if (Restoration.occupies(g, q)) Restoration.draw(c, g, q, u, v, time);
         if (g.harbourPositions.has(q)) HistoryBook.draw(c, g, q, u, v, time, lights);
         if (actors[q]) {
           const [b, r] = actors[q],

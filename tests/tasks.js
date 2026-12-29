@@ -41,7 +41,7 @@ test('Only talking to a nearby seller opens Tasks. Repeat visits and reloading p
   const operator = { p: g.world.services.net.anchor, name: 'Harbour watch' };
   counter(g, 'diner');
   assert.equal(g.marketBulletin(operator), null);
-  assert(!g.hearTask('pendant', 'Music hour', 'Shortwave'));
+  assert(!g.hearTask('pendant', 'Harbour watch', 'Mesh'));
   assert(!meet(g, 6) && !meet(g, '0') && !meet(g, -1));
   g.s.p = g.world.marks[2] + Coast.W;
   g.reveal();
@@ -56,8 +56,22 @@ test('Only talking to a nearby seller opens Tasks. Repeat visits and reloading p
   assert.equal(g.s.tasks.seller, 0);
   const loaded = new Journey(3, structuredClone(g.snapshot()));
   assert.deepEqual(loaded.taskRows(), g.taskRows());
-  assert(!loaded.hearTask('pendant', 'Music hour', 'Shortwave'));
+  assert(!loaded.hearTask('pendant', 'Harbour watch', 'Mesh'));
   assert.equal(loaded.taskRows().length, 4);
+});
+
+test('Local mesh watches pass on unfinished projects only once', () => {
+  const g = new Journey(3);
+  g.s.t = 600;
+  g.s.beasts = [];
+  market(g);
+  for (const [z, key] of [[0, 'cycle'], [1, 'pendant'], [4, 'cutter']]) {
+    const operator = { p: g.world.marks[z * 4 + 2], z, name: g.merchant(z) };
+    const lead = g.marketBulletin(operator);
+    assert.equal(lead.p, key === 'pendant' ? operator.p : g.s.restorations.sites[key].p);
+    assert.equal(row(g, key).via, 'Mesh');
+    assert.notEqual(g.marketBulletin(operator)?.copy, lead.copy);
+  }
 });
 
 test('The crew can finish a shared home while each survivor collects their own leads', () => {

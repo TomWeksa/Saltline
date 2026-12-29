@@ -79,24 +79,6 @@ assert.equal(b.s.messages[0].parent, incoming.id);
 assert.equal(a.operator(a.unread()[0]), -1);
 console.log('PASS · Paired sending, receive-only handset, charge, separate logs and replies');
 
-// Shortwave tuning belongs to the operator, while recordings travel with the cassette.
-const set = give(a, 'wireless'),
-  tape = give(a, 'reelTape');
-const battery = sender.battery;
-assert.equal(send('Lee', 'restore', 'swRecord', { expected: -1 }), false);
-assert(!tape.recording);
-assert(send('Lee', 'restore', 'swRecord', { expected: set.n }));
-assert.equal(tape.recording.khz, 6030);
-assert.equal(sender.battery, battery);
-assert.equal(b.s.restorations.air.log.length, 0);
-assert(send('Lee', 'restore', 'swTune', { value: 10 }));
-assert.equal(a.s.restorations.air.frequency, 6040);
-assert.equal(b.s.restorations.air.frequency, 6030);
-assert(send('Lee', 'restore', 'swPlay', { value: tape.n }));
-assert.equal(a.s.restorations.air.last.copy, tape.recording.copy);
-assert(a.s.restorations.air.last.playback);
-console.log('PASS · Separate receiver tuning, cassette recording and playback');
-
 // Move both operators to the same project so range does not mask a seat conflict.
 const cycle = a.s.restorations.sites.cycle;
 const road = a.world.ground.findIndex((k) => 'drbc'.includes(k));

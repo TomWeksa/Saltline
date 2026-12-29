@@ -84,34 +84,32 @@
   min-height: 44px;
   flex: 1 1 auto;
 }
-.tidal-kit {
-  border-top: 1px solid #658a814f;
-  margin-top: 16px;
-}
-.tidal-kit .entry {
+/* Casting can share the bank with a parcel, pot or tide staff. */
+#action:has(.cast-action) {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 18px);
+}
+#action .use:has(+ .cast-action) {
+  min-width: 0;
   white-space: normal;
 }
-.tidal-kit .entry > span {
-  flex: 1;
+#action .cast-action {
+  flex: none;
+  border-color: #7cac9d;
+  background: #183739f5;
 }
-.tidal-kit > summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  cursor: pointer;
-  color: #edd9ab;
+#action .cast-action small {
+  font: 13px Mono, monospace;
+  color: #9de1ce;
 }
-.tidal-kit > summary::-webkit-details-marker {
-  display: none;
+#action .cast-action:is(:hover, :focus-visible) {
+  background: #2a504d;
+  color: #fff1d8;
 }
-.tidal-kit > summary > span {
-  flex: 1;
-}
-.tidal-kit[open] > summary svg {
-  transform: rotate(90deg);
+@media (max-width: 540px) {
+  #action .use + .cast-action small {
+    display: none;
+  }
 }

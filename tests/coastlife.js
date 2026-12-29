@@ -58,7 +58,7 @@
   const beside = (p) => go(neighbours(p).find((q) => g.pass(q, false)));
   Object.assign(globalThis, {
     finish: () => true, // commands should stop before redrawing the menu
-    Sound: { shortwave() {} },
+    Sound: { piano() {} },
     play: () => {},
     note: () => {},
     Work: { custom: (_scene, action) => action() },
@@ -189,42 +189,34 @@
     assert(!g.s.archive.notes.some((entry) => entry.copy === card.copy));
   });
 
-  test('A shortwave broadcast survives a reload, station closure and independent mesh activity', () => {
+  test('Retired sets retain serials, cells, inscriptions and packet history when converted', () => {
     clearPack();
     go(g.world.start);
     const radio = gear('radio');
-    const receiver = gear('wireless');
-    receiver.bonuses = { efficiency: 15 };
-    const protectedTape = gear('reelTape');
-    protectedTape.protected = true;
-    const tape = gear('reelTape');
-    assert(!g.night);
-    g.s.restorations.air.frequency = 5290;
-    Airwaves.handle('swRecord');
-    assert(tape.recording);
-    assert(!protectedTape.recording);
-    assert.equal(receiver.power, 95.75);
-    assert.equal(radio.battery, 100);
+    const empty = gear('radio');
     assert(g.listen(true));
     const mail = clone(g.s.messages);
-    const label = tape.recording.copy;
     g.s.restorations.sites.cutter.name = caption;
     g.s.archive.notes.push({ p: g.s.p, copy: caption });
+    const old = save();
+    const set = old.bag.find((o) => o.n === radio.n);
+    const spare = old.bag.find((o) => o.n === empty.n);
+    const cell = ++old.serial;
+    Object.assign(set, { i: 'wireless', power: 29, fittedCell: { n: cell, i: 'cell', d: 100 } });
+    Object.assign(spare, { i: 'wireless', fittedCell: null });
+    old.restorations.air = { frequency: 0, log: [] };
+    old.bag.push({ i: 'reelTape', n: ++old.serial, personal: 'Keep this note' });
+    reload(old);
     reload();
     assert.equal(g.s.restorations.sites.cutter.name, caption);
-    assert.equal(g.s.archive.notes.at(-1).copy, caption);
-    const t = g.s.t;
-    Airwaves.handle('swRecord');
-    assert.equal(g.s.t, t);
-    g.s.t = 22 * 60;
-    assert(g.night);
-    Airwaves.handle('swListen');
-    assert.equal(g.s.t, 22 * 60);
-    Airwaves.handle('swPlay', tape.n);
-    assert.equal(g.s.restorations.air.last.copy, label);
-    assert(g.s.restorations.air.last.playback);
-    assert.equal(g.item(receiver.n).power, 94.05);
-    assert.equal(g.item(radio.n).battery, 100);
+    assert.equal(g.s.restorations.air, undefined);
+    assert.equal(g.item(radio.n).i, 'radio');
+    assert.equal(g.deviceCharge(g.item(radio.n)), 29);
+    assert.equal(g.cellId(g.item(radio.n)), cell);
+    assert.equal(g.item(empty.n).battery, 0);
+    assert(!g.hasCell(g.item(empty.n)));
+    assert(g.s.archive.notes.some((entry) => entry.copy === caption));
+    assert.equal(g.s.archive.notes.filter((entry) => entry.copy === 'Keep this note').length, 1);
     assert.deepEqual(g.s.messages, mail);
   });
 
@@ -369,11 +361,11 @@
       rag.protected = false;
       assert(CoastLife.castOff(g, pack));
       assert(!g.item(pack.n) && !g.item(rag.n));
-      parcels.push({ bag: pack.n, contents: rag.n, i, mass: Stock.mass(rag) });
+      parcels.push({ bag: pack.n, contents: rag.n, mass: Stock.mass(rag) });
     }
     tide(g.s.t + 6 * 744);
     reload();
-    for (const { bag, contents, i, mass } of parcels) {
+    for (const { bag, contents, mass } of parcels) {
       const [q] = Object.entries(g.s.coast.parcels).find(([, v]) => v.items?.some((o) => o.n === bag));
       spring();
       go(+q);
@@ -384,7 +376,7 @@
       const rag = bundle.find((o) => o.n === contents);
       assert.equal(rag.bagId, bag);
       assert.equal(Stock.mass(rag), mass);
-      assert.equal(rag.w > 0, i === 'pack');
+      assert.equal(rag.w, 0);
     }
   });
 
@@ -497,11 +489,10 @@
     }
     assert.equal(a.parts.length, 6);
     hour(21);
-    const radio = gear('wireless');
-    g.s.restorations.air.frequency = 7180;
+    gear('radio');
+    const beacon = () => g.links().find((node) => node.service === 'pier');
     a.reserve = 0;
-    Airwaves.handle('swListen');
-    assert.equal(radio.power ?? 100, 100);
+    assert(!beacon());
     assert.equal(Restoration.light(g), 0);
     const battery = a.p + 1;
     g.change(battery, { k: 'battery', charge: 2, built: true, items: [] });
@@ -512,8 +503,9 @@
     assert.equal(g.get(battery).charge, 1);
     assert.equal(a.reserve, 300);
     assert.equal(Restoration.light(g), 4);
-    Airwaves.handle('swListen');
-    assert.equal(g.s.restorations.air.last.khz, 7180);
+    assert.equal(beacon().hop, 1);
+    assert.equal(beacon().p, a.p);
+    assert(beacon().relay);
     go(g.world.marks[22]);
     assert.equal(Restoration.light(g), 0);
     hour(12);
@@ -573,8 +565,8 @@
       Restoration.handle('rstFix', 'cycle');
     }
     assert.equal(cycle.parts.length, 4);
-    const receiver = gear('wireless');
-    receiver.power = 20;
+    const receiver = gear('radio');
+    receiver.battery = 20;
     const road = (q) => 'drbc'.includes(g.world.ground[q]);
     const p = [cycle.p, ...neighbours(cycle.p)].find(road);
     go(p);
@@ -583,11 +575,11 @@
     const q = neighbours(p).find(road);
     assert(Number.isInteger(q));
     for (let n = 0; n < 10; n++) Restoration.move(g, n % 2 ? p : q);
-    assert.equal(receiver.power, 21);
+    assert.equal(receiver.battery, 21);
     receiver.fittedCell = null;
-    receiver.power = 0;
+    receiver.battery = 0;
     for (let n = 0; n < 10; n++) Restoration.move(g, n % 2 ? p : q);
-    assert.equal(receiver.power, 0);
+    assert.equal(receiver.battery, 0);
     const off = neighbours(p).find((v) => !road(v)) ?? neighbours(q).find((v) => !road(v));
     Restoration.move(g, off);
     assert(!Restoration.riding(g));
@@ -633,13 +625,10 @@
     clearPack();
     const p = g.world.coastal.pools[0].find((q) => neighbours(q).some((v) => g.world.ground[v] === 'w'));
     go(p);
-    const rod = gear('rod'),
-      rig = gear('leger'),
-      lure = gear('lure');
-    g.s.coast.rig = rig.n;
+    const rod = gear('rod');
     const cast = () => {
-      const f = { target: 'cod', dist: 38, rig: 'leger', force: 8, strain: 38 };
-      CoastLife.hooked(g, f, 'lure');
+      const f = { target: 'cod', dist: 38, force: 8, strain: 38 };
+      CoastLife.hooked(g, f);
       return f;
     };
     // Look for a trophy by sampling the deterministic bite stream.
@@ -660,13 +649,13 @@
     reload();
     g.advance(1);
     for (let n = 0; n < 20; n++) {
-      if (!g.cast('lure')) continue;
+      if (!g.cast()) continue;
       if (g.s.line.specimen.trophy) break;
       g.reel('cut');
     }
     assert.equal(g.s.line.specimen.marking, f.specimen.marking);
     assert.equal(g.s.line.specimen.escapes, 1);
-    for (const id of [rod.n, rig.n, lure.n]) assert(g.item(id).d < 100);
+    assert(g.item(rod.n).d < 100);
     for (let j = 0; j < 80 && g.s.line; j++) {
       const tension = g.s.line.force + g.s.line.strain;
       g.reel(tension < 76 ? 'reel' : tension < 100 ? 'hold' : 'ease');
@@ -678,9 +667,9 @@
     assert.equal(Stock.mass(catchItem), f.specimen.catchGrams);
     assert.equal(Stock.volumeOf(catchItem), f.specimen.catchMl);
     assert.equal(Object.keys(g.s.coast.escaped).length, 0);
-    assert.match(CoastLife.fishingInfo(g, false), /Recently fished/);
+    assert.match(CoastLife.fishingInfo(g), /Recently fished/);
     tide(g.s.t + 600);
-    assert.match(CoastLife.fishingInfo(g, false), /Rested water/);
+    assert.match(CoastLife.fishingInfo(g), /Rested water/);
   });
 
   // One action may consume multiple units. The fullest linked bank can change

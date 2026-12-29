@@ -26,7 +26,7 @@ function fieldStatus(c) {
   return c.sheltered ? 'Under cover' : 'No cover';
 }
 // The HUD uses the same heat rate and individual item effects as the clock
-// and the Effects screen. Different containers can dry and take on water at once.
+// and the Effects screen. A stowed jumper can dry as a worn layer gets wetter.
 function fieldChanges(c, counts) {
   const tags = [];
   const add = (label, tone) => tags.push('<b class="' + tone + '">' + label + '</b>');
@@ -41,17 +41,16 @@ function fieldChanges(c, counts) {
   }
   if (c.shallows) add('Wading', 'damp');
   const feel = G.comfort(c);
-  add(feel.moisture, feel.moisture === 'Dry' ? 'safe' : 'damp');
-  add(feel.warmth, S.heat <= 20 ? 'wear' : S.heat < 60 ? 'cold' : 'warm');
+  const change = BodyReading.trends(c, feel);
+  const arrow = (sign) => sign > 0 ? ' ↑' : sign < 0 ? ' ↓' : '';
+  add(feel.moisture + arrow(change.wet), feel.moisture === 'Dry' ? 'safe' : 'damp');
+  add(feel.warmth + arrow(change.heat), S.heat <= 20 ? 'wear' : S.heat < 60 ? 'cold' : 'warm');
   const trend = warmthTrend(c);
   if (trend !== feel.warmth) add(trend, trend === 'Steady' ? 'steady' : c.heatRate > 0 ? 'warm' : 'cold');
   if (feel.drying) add('Drying off', 'safe');
   if (feel.wetting) add('Getting wet', 'damp');
-  if (counts.drying) add('Kit · Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
-  if (counts.wetting) add('Kit · Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
-  for (const k of ['rusting', 'corroding', 'softening', 'contactWear', 'wetWear']) {
-    if (counts[k]) add(ItemEffects.catalog[k].label, 'wear');
-  }
+  if (counts.drying) add('Clothes · Drying' + (counts.wetting ? ' ×' + counts.drying : ''), 'safe');
+  if (counts.wetting) add('Clothes · Getting wetter' + (counts.drying ? ' ×' + counts.wetting : ''), 'damp');
   if (G.ground === 't') add('Mist · ' + pct(G.stat('filter')) + ' filtered', 'wear');
   if (G.ground === 'j') add(Stock.hardSoles(G.equipped('feet')) ? 'Feet protected' : 'Cut hazard', 'outside');
   return tags.join(' ');
@@ -197,14 +196,14 @@ function weatherBar(time, { c, counts }) {
 }
 function weatherConsequences(c) {
   const sky = {
-    rain: 'Rain wets exposed gear and waters outdoor plots. Fish bite more often.',
+    rain: 'Rain wets exposed clothing and waters outdoor plots. Fish bite more often.',
     storm:
-      'Driving rain soaks gear. Storms cut effective radio range by 20%. Turbines generate more power and fish bite less often.',
+      'Driving rain soaks exposed clothing. Storms cut effective radio range by 20%. Turbines generate more power and fish bite less often.',
     clear: c.sun
-      ? 'Daylight and dry air help you travel. Damp kit dries gradually away from water.'
+      ? 'Daylight and dry air help you travel. Damp clothing dries gradually away from water.'
       : 'Darkness limits how far you can survey. Light a pitch torch, equip a head torch or wait for daylight.',
     fog: 'Fog reduces new surveys by three tiles, down to a minimum of four. Explored ground stays visible. A survey compass extends your mapping radius.',
-    snow: 'Snow wets exposed kit. Cold drains warmth faster. Winter frost stops most crops without a heater or glasshouse.',
+    snow: 'Snow wets exposed clothing. Cold drains warmth faster. Winter frost stops most crops without a heater or glasshouse.',
   };
   const notes = [];
   if (c.shallows)
@@ -229,8 +228,8 @@ function weatherConsequences(c) {
   if (c.hot)
     notes.push(
       G.heaterAt() && G.enclosed()
-        ? 'A powered heater warms the whole building and dries gear in your pack and in storage.'
-        : 'Nearby heat warms you and dries gear.'
+        ? 'A powered heater warms the whole building and dries clothes in your pack and in storage.'
+        : 'Nearby heat warms you and dries clothes.'
     );
   const lot = G.lotAt();
   if (c.camp) notes.push(campDescription(c.camp));
@@ -246,34 +245,19 @@ function weatherConsequences(c) {
         ? 'You are under cover here. The blue drops mark gaps elsewhere in this roof.'
         : 'You are standing under a gap. For cover, move to a roofed tile away from the blue drops.'
     );
-  } else if (c.sheltered) notes.push('This roof keeps precipitation off you and your gear.');
+  } else if (c.sheltered) notes.push('This roof shelters you from the weather.');
   else if (!c.hot && (c.rain || c.heatRate < 0))
     notes.push(
-      'Get under a roof to stop the weather reaching your gear. A fire or powered heater speeds drying.'
+      'Get under a roof to keep your clothes dry. A fire or powered heater speeds drying.'
     );
   return notes.join(' ');
-}
-function weatherBag(bag) {
-  const { used, capacity } = G.bagLoad(bag);
-  return btn(
-    'openbag:' + bag.n,
-    picture(bag.i) +
-      '<span>' +
-      bagName(bag) +
-      tag(volume(used) + ' / ' + volume(capacity)) +
-      '</span><b>' +
-      packingCover(bag, S.bag) +
-      '</b>' +
-      svg('next'),
-    'entry'
-  );
 }
 function statusItem(data) {
   const { o, effects } = data;
   const parent = o.bagId && G.item(o.bagId);
   const trend = effects.find((e) => e.id === 'wetting' || e.id === 'drying');
   const location = parent ? bagName(parent) : data.worn ? 'Worn' : 'Slung';
-  const detail = data.sealed ? 'Sealed' : trend?.label || (data.shield ? 'Protected' : '');
+  const detail = trend?.label;
   return btn(
     'gear:' + o.n,
     picture(o.lit ? 'litTorch' : o) +
@@ -308,10 +292,9 @@ function weatherPanel() {
   const c = G.conditions();
   const feel = G.comfort(c);
   const exposure = S.bag
-    .filter((o) => !G.worn(o))
+    .filter((o) => Stock.clothing(o) && !G.worn(o))
     .map((o) => ({ o, ...G.itemWeather(o, c) }))
-    .sort((a, b) => b.loss - a.loss || b.wet - a.wet);
-  const bags = G.containers();
+    .sort((a, b) => b.wet - a.wet);
   const lot = G.lotAt();
   const base = G.baseAt();
   const conditions =
@@ -350,7 +333,7 @@ function weatherPanel() {
           'Shivering costs extra energy. Get under cover or beside heat to stop it. Exposed sleep cannot heal you while you shiver.'
         )
       : '') +
-    (c.sealedRoom ? text('Out of the draught. Clothes and gear dry faster here.') : '') +
+    (c.sealedRoom ? text('Out of the draught. Clothes dry faster here.') : '') +
     row(
       btn('rest', c.camp ? 'Rest or pack tent' : G.tool('tent') ? 'Pitch tent…' : 'Rest & shelter'),
       btn('findhome', 'Show home on map')
@@ -377,26 +360,19 @@ function weatherPanel() {
         )
       : '') +
     line('Survey radius', G.visibility + ' tiles') +
-    section(
-      bags.length === 1 ? 'Equipped bag' : 'Equipped bags · ' + bags.length + ' / ' + G.bagLimit,
-      text(
-        'Rain makes gear wet without damaging it. A waterproof bag keeps supplies dry and protects them from salt water while wading.'
-      ) + bags.map(weatherBag).join('')
-    ) +
     btn('wear', 'Browse clothing', 'small');
   const details =
     '<div class="scroll">' +
-    '<div class="sub"><h3>Carried gear</h3>' +
+    '<div class="sub"><h3>Spare clothes</h3>' +
     btn('effects', svg('effects') + 'Effects', 'small') +
     '</div>' +
-    text('Wet gear dries under cover. Heat speeds it up. Select an item to check its condition.') +
-    exposure.map(statusItem).join('') +
+    text('Only the clothes you wear can get wet. Wet clothes keep drying after you take them off. A sheltered rack or heat speeds this up.') +
+    (exposure.map(statusItem).join('') || text('No spare clothing in your bags.')) +
     '</div>' +
     '<div class="foot">' +
     row(
       btn('clothes', 'Change clothes'),
-      btn('crafttab:Wear', 'Craft protection'),
-      btn('crafttab:Bags', 'Craft bags')
+      btn('crafttab:Wear', 'Craft clothing')
     ) +
     '</div>';
   show(
@@ -406,10 +382,8 @@ function weatherPanel() {
   );
 }
 function itemProtection(o, f) {
-  const c = G.conditions(),
-    d = defs[o.i],
-    m = materials[d.material];
-  const a = G.itemWeather(o, c, f);
+  const d = defs[o.i];
+  const a = G.itemWeather(o, G.conditions(), f);
   const items = f ? f.items || [] : S.bag;
   const parent = o.bagId && G.container(o.bagId, items);
   const place = parent
@@ -426,27 +400,7 @@ function itemProtection(o, f) {
           : 'Worn'
         : 'Slung';
   const details = [];
-  if (parent && a.shield && !Stock.waterproof(o) && !a.sealed) {
-    const layer = G.rainLayer(parent, items);
-    if (layer) details.push('Protected by ' + bagName(layer, items));
-  }
-  if (!f && a.shield && G.wornClothing(o) && !Stock.waterproof(o) && !a.sealed)
-    details.push('Protected by your outerwear');
-  if (G.isBag(o)) details.push(G.bagShield(o, items) ? 'Contents protected' : 'Contents exposed');
-  if (f && f === G.get(lootP) && G.roofGap(lootP)) details.push('Stored under a roof gap');
-  if (o.w >= 0.5 && m.wetWear && !a.sealed && !Stock.waterproof(o)) {
-    if (a.wear) details.push('Salt water damages exposed gear');
-    if (effective(o, 'damage') < effective({ ...o, w: 0 }, 'damage')) details.push('Weaker strike');
-  }
   if (Stock.leaky(o)) details.push('Patch the seams with a canvas strip to restore waterproofing.');
-  if (a.sealed) details.push('Seal expires on day ' + day(o.seal) + ' · ' + when(o.seal));
-  else if (!f && d.slot && !Stock.waterproof(o) && !Stock.rainShell(o)) {
-    details.push(
-      (G.isBag(o) ? 'Seal the outside with ' : 'Seal with ') +
-        defs[G.treatment(o)].name.toLowerCase() +
-        ' for 3 days'
-    );
-  }
   return (
     '<div class="itemWeather">' +
     '<div class="sub">' +
@@ -466,8 +420,8 @@ function medicalOptions() {
   return aids.map(treatmentButton).join('');
 }
 function campDescription(site) {
-  if (site.roof) return 'Under a roof. The canvas stays dry and traps extra warmth.';
-  if (site.pine) return 'A standing pine breaks the wind. Extra warmth and less rain on the canvas.';
+  if (site.roof) return 'Under a roof. The tent traps extra warmth.';
+  if (site.pine) return 'A standing pine breaks the wind for extra warmth.';
   return 'Rain stays outside. Pitch beside a standing pine or under a roof for extra warmth.';
 }
 function tentControls(roll) {
@@ -484,7 +438,7 @@ function tentControls(roll) {
   const o = f ? f.roll : roll;
   const title = f ? 'Pitched tent' : 'Trail tent';
   const detail =
-    ItemStatus.condition(o) + ' · ' + ItemStatus.moisture(o) + (o.bonuses?.bedding ? ' · Insulated' : '');
+    ItemStatus.condition(o) + (o.bonuses?.bedding ? ' · Insulated' : '');
   const caution = !f
     ? G.pitchError(roll)
     : !o.d
@@ -679,8 +633,7 @@ function sleepOption(hours, tea = Bedtime.selected()) {
       tag(preview.warmth) +
       tag(preview.moisture) +
       illness +
-      duration +
-      (preview.torn ? '<b class="warn">Tent will tear</b>' : ''),
+      duration,
     'sleep' + (hours === 8 && G.bedtime() ? ' on-time' : '')
   );
 }
@@ -690,17 +643,10 @@ const effectIcon = (id) =>
     {
       burning: 'flame',
       spent: 'flame',
-      tooWet: 'water',
       wetting: 'water',
       drying: 'clear',
-      sealed: 'shield',
-      rusting: 'rust',
-      corroding: 'rust',
-      contactWear: 'energy',
       spoiling: 'clock',
       spoiled: 'hunger',
-      softening: 'book',
-      wetWear: 'water',
       broken: 'tools',
       damaged: 'tools',
     }[id] || 'effects'
@@ -740,16 +686,7 @@ function carriedEffects() {
   return { c, counts, entries };
 }
 function effectAlert(counts) {
-  const id = [
-    'broken',
-    'contactWear',
-    'softening',
-    'rusting',
-    'corroding',
-    'spoiled',
-    'wetting',
-    'drying',
-  ].find((k) => counts[k]);
+  const id = ['broken', 'spoiled', 'wetting', 'drying'].find((k) => counts[k]);
   if (!id) return '';
   const { label, tone } = ItemEffects.catalog[id];
   return btn(
@@ -836,7 +773,7 @@ function effectsPanel(filter = 'all') {
     row(
       btn('pack', 'Inventory'),
       btn('weather', 'Weather'),
-      filter === 'burning' || filter === 'spent' || filter === 'tooWet'
+      filter === 'burning' || filter === 'spent'
         ? btn('recipe:' + projectId('torch'), 'Craft torch')
         : btn('crafttab:Bags', 'Craft bags')
     ) +

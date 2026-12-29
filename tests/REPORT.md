@@ -34,7 +34,7 @@ Both routes built two structures, repaired a generator, crafted ten items includ
 | --- | --- |
 | [Core](logic.js) · 81 | Includes connectivity on 32 seeds, recipes, exploration, weather, navigation, radio, health, time, farming and fishing. |
 | [Facilities](facilities.js) · 17 and [storage](storage.js) · 3 | Loaded moves, collapse recovery, nested cargo, supply access, station reach, power, shelter and whole-building heat. |
-| [Coast and settlements](coastlife.js) · 19 | Tides, fish, pressure recovery, wrecks, creels, drift cargo, heirlooms, photos, shortwave broadcasts, four restoration projects, solar and linked banks. |
+| [Coast and settlements](coastlife.js) · 19 | Tides, fish, pressure recovery, wrecks, creels, drift cargo, heirlooms, four restoration projects, solar and linked banks. |
 | [Clothing](wardrobe.js) · 10 and [comfort](comfort.js) | Clothing identity, swaps at capacity, wetness, dry storage, heat, racks, old saves and recovery. |
 | [Materials](traits.js), [item bonuses](bonuses.js) and [fixture bonuses](fixturetraits.js) | 143 recipe variants, 83 material profiles and 35 distinct qualities. Every recipe accepted ordinary materials without a bonus, had a compatible special input and yielded only positive bonus values. Also checked exact serials, stale choices, separate batch copies, inherited qualities and useful effects. |
 | [Districts](districts.js) and [wildlife](wildlife.js) | Settlement layout and evidence on seeds 3, 47 and 4,294,967,295. Separate checks for patrols, pursuit, inland encounters, rests and save continuity. |

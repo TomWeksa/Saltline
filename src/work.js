@@ -177,7 +177,7 @@ const Work = (() => {
       at === 'Loom' ||
       d?.cat === 'Bags' ||
       d?.cat === 'Wear' ||
-      ['cord', 'rope', 'cloth', 'tape', 'line', 'lure', 'tent', 'net', 'bed', 'loom'].includes(id)
+      ['cord', 'rope', 'cloth', 'tape', 'line', 'tent', 'net', 'bed', 'loom'].includes(id)
     )
       return 'stitch';
     if (
@@ -329,7 +329,7 @@ const Work = (() => {
     run(
       { p: S.p, site: Coast.labels[G.ground] || 'Shore', name: 'Dig for bait', icon: 'bait', kind: 'dig' },
       () => G.dig(),
-      shore,
+      play,
       { op: 'work', task: 'dig' }
     );
   }

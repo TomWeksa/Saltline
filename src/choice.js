@@ -75,8 +75,13 @@ const IngredientChoice = (() => {
     if (d.use) return supplyControl(o, action + 'use');
     if (p != null) return btn(action + 'pile', 'View pile');
     if (G.isBag(o)) return btn('openbag:' + o.n, 'Open bag');
-    if (['radio', 'laptop', 'phone'].includes(o.i)) return btn('radio', 'Open radio');
-    if (o.i === 'rod') return btn('shore', 'Fishing');
+    if (o.i === 'radio') {
+      const clipped = G.worn(o);
+      return btn(action + 'equip', clipped ? 'Clipped on' : 'Clip on', '', clipped) +
+        btn('radio', 'Open radio');
+    }
+    if (['laptop', 'phone'].includes(o.i)) return btn('radio', 'Open radio');
+    if (o.i === 'rod' && CoastLife.ready(G)) return btn('cast', 'Fish');
     if (CoastLife.placing(o.i)) return btn('coastPlace:' + o.n, 'Set ' + d.name.toLowerCase() + '…');
     if (o.i === 'tent') return btn('campmenu:' + o.n, 'Pitch tent…');
     if (o.i === 'trap') return btn('facility:net', 'Build snare');

@@ -1601,9 +1601,9 @@ const Actors = (() => {
   function covers(b, tent, fabric, hem) {
     const w = tent ? 7 : 10, x = 16 - w;
     const { rect, dot, line } = b;
-    if (fabric === 'anchor' || fabric === 'damp') {
+    if (fabric === 'anchor') {
       // Fold the throw over the footboard or out over the tent skirt.
-      const wool = fabric === 'damp' ? '#c4b9a6' : '#f6e8c7';
+      const wool = '#f6e8c7';
       const y = hem + 2;
       rect(x - 1, hem, 2 * w + 2, 12, '#');
       rect(x, hem + 1, 2 * w, 11, wool);
@@ -1680,7 +1680,7 @@ const Actors = (() => {
     const head = top + round(lift - (cup?.tip || 0));
     const closed = down > 0.4 || lift > 0.83 || (t > 0.95 && t < 1.03);
     const hem = (tent ? 37 : 28) - round((tent ? 2 : 4) * down) + breath;
-    const fabric = blanket ? (blanket.w >= 35 ? 'damp' : 'anchor')
+    const fabric = blanket ? 'anchor'
       : quilt ? 'quilt' : tent ? 0 : (seed & 3) % 3;
     const mx = round(16 + 2 * (1 - lift) + (tent ? 4 : 12) * set);
     const rim = head + 12 + (tent ? 4 : 7) * (1 - lift);

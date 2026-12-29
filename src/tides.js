@@ -23,11 +23,11 @@ const CoastLife = (() => {
   );
   item(
     'strandfloat',
-    'Painted fishing float',
+    'Painted cork float',
     'wood',
     112,
     240,
-    'A sanded cork float with a painted band. Still buoyant enough for a rig.'
+    'A cork marker from a longshore net. Its painted band and stamp identify the fleet.'
   );
   item(
     'seashell',
@@ -43,7 +43,7 @@ const CoastLife = (() => {
     'wood',
     590,
     720,
-    'Place the staff at a tidal flat from your pack or fishing kit. Read the local depth or clip on a gauge.',
+    'Place the staff at a tidal flat from your pack. Read the local depth or clip on a gauge.',
     { wood: 1, cord: 1, nails: 1 },
     'Hand'
   );
@@ -64,28 +64,6 @@ const CoastLife = (() => {
     2760,
     'Set this slatted pot in tidal water with worms, raw fish or meat. Look for red claws after high water.',
     { wood: 2, wire: 2, cord: 1 }
-  );
-  Stock.plans.push({ i: 'lure', req: { strandfloat: 1, hook: 1, wire: 1 }, at: 'Hand', n: 1 });
-
-  item(
-    'floatrig',
-    'Cork float rig',
-    'fibre',
-    61,
-    102,
-    'A balanced suspend-and-drift rig for shallows. Tie on under Catches. Gains two metres per reel.',
-    { strandfloat: 1, hook: 1, cord: 1 },
-    'Hand'
-  );
-  item(
-    'leger',
-    'Ledger rig',
-    'steel',
-    103,
-    74,
-    'A weighted line for deeper water or eels at night. Reduces sudden pulls.',
-    { scrap: 1, hook: 1, cord: 1 },
-    'Hand'
   );
   Stock.defs.saltfish = {
     ...Stock.defs.smoked,
@@ -436,7 +414,7 @@ const CoastLife = (() => {
       g.log('A brass plate reads ' + name + '.', 'discovery');
     } else if (parcel && d.items) {
       bundle = d.items;
-      g.freshen({ items: bundle, wet: 90 });
+      g.freshen({ items: bundle });
     } else {
       const i = items[r % items.length];
       const name = parcel ? 'Washed from ' + Tales.districts[src] : a.pool ? 'Rock pool' : 'Strand';
@@ -488,7 +466,7 @@ const CoastLife = (() => {
   }
   function potBait(g) {
     for (const i of ['bait', 'meat', 'fish', 'perch', 'eel', 'cod']) {
-      const o = g.fishingBait(i);
+      const o = g.s.bag.find((part) => part.i === i && g.available(part));
       if (o) return o;
     }
     return null;
@@ -551,7 +529,7 @@ const CoastLife = (() => {
       for (let j = 0; j < catchCount; j++) {
         const catchItem = g.create('crab', 'Creel · ' + Tales.sites[g.site][0], 100, 100);
         catchItem.t = catchItem.b = pot.due;
-        g.give(Stock.age(catchItem, g.s.t, 28));
+        g.give(Stock.age(catchItem, g.s.t));
       }
     }
     g.advance(7);
@@ -583,79 +561,20 @@ const CoastLife = (() => {
     const depth = [1.4, 2.1, 5.7][site] + (site === 0 ? 0 : level(g) / 100) + (hash(k) % 14) * 0.1;
     return { k, temp, bed, depth, pressure };
   }
-  function rig(g) {
-    const part = g.item(g.s.coast.rig);
-    return part && ['leger', 'floatrig'].includes(part.i) && g.available(part) ? part : null;
-  }
-  function useRig(g) {
-    const part = rig(g);
-    if (!part) return null;
-    g.wear(part, part.i === 'leger' ? 2 : 8);
-    return part.i;
-  }
-  function rigBox(g) {
-    const current = rig(g);
-    const lines = g.s.bag.filter((o) => ['leger', 'floatrig'].includes(o.i) && g.available(o));
-    let output = lines
-      .map((o) =>
-        btn(
-          'coastRig:' + o.n,
-          picture(o) +
-            '<span>' +
-            Stock.defs[o.i].name +
-            tag(
-              'No. ' +
-                o.n +
-                ' · ' +
-                cond(o) +
-                ' · ' +
-                (o.i === 'leger' ? 'Deeper water · softer pulls' : 'Shallows · faster retrieval') +
-                (o.bonuses?.tackle ? ' · +' + o.bonuses.tackle + ' pts to bite chance' : '')
-            ) +
-            '</span>' +
-            (current === o ? svg('check') : 'Tie on'),
-          'entry',
-          current === o
-        )
-      )
-      .join('');
-    if (current) output += row(btn('coastRig:0', 'Remove rig'));
-    output += row(
-      btn('recipe:' + projectId('leger'), 'Tie ledger rig'),
-      btn('recipe:' + projectId('floatrig'), 'Tie float rig'),
-      btn('recipe:' + projectId('saltfish'), 'Cure fish')
-    );
-    return section('Fishing tackle', output);
-  }
-  function shoal(g, fish, bait) {
+  function shoal(g, fish) {
     const w = conditions(g);
-    if (w.bed === 'Soft mud' && bait === 'bait') fish.push('eel');
+    if (w.bed === 'Soft mud') fish.push('eel');
     if (g.waters() && w.bed === 'Shell reef') fish.push('crab');
     if (w.depth > 4.5 && w.temp < 12) fish.push('cod', 'cod');
     if (!g.waters() && w.bed === 'Weed beds') fish.push('perch');
-    // Use the exact three pieces that cast() is about to wear. The
-    // fishing menu and the cast share this forecast and its 97% cap.
-    const selected = rig(g);
-    const kit = selected?.i;
-    const tackle =
-      (selected?.bonuses?.tackle || 0) +
-      (g.tool('rod')?.bonuses?.tackle || 0) +
-      (bait === 'lure' ? g.fishingBait(bait)?.bonuses?.tackle || 0 : 0);
-    let rigBonus = 0;
-    if (kit === 'floatrig') {
-      fish.push(g.waters() ? 'fish' : 'perch');
-      rigBonus = w.depth < 3.5 ? 11 : -2;
-    } else if (kit === 'leger') {
-      fish.push(g.night ? 'eel' : g.waters() === 2 ? 'cod' : g.waters() ? 'crab' : 'perch');
-      rigBonus = w.depth >= 3.5 || g.night ? 11 : -2;
-    }
-    return round(rigBonus + tackle + (w.temp >= 8 && w.temp <= 16 ? 3 : 0) - min(31, w.pressure * 6));
+    const tackle = g.tool('rod')?.bonuses?.tackle || 0;
+    return round(tackle + (w.temp >= 8 && w.temp <= 16 ? 3 : 0) - min(31, w.pressure * 6));
   }
-  function hooked(g, f, i) {
+  function hooked(g, f) {
     const w = conditions(g),
       r = hash(g.s.seed ^ w.k ^ Math.imul(g.s.t, 1101));
     const lost = g.s.coast.escaped[w.k];
-    if (lost && lost.due <= g.s.t && lost.specimen.bait === i && r % 3 !== 0) {
+    if (lost && lost.due <= g.s.t && r % 3 !== 0) {
       f.specimen = { ...lost.specimen, escapes: lost.times };
       f.target = lost.i;
       f.dist = lost.i === 'cod' ? 46 : 36;
@@ -681,7 +600,6 @@ const CoastLife = (() => {
       catchMl: round(d.v * ratio ** 2.15),
       marking: mark,
       ageYears: round(1 + ratio ** 2 + (r % 4)),
-      bait: i,
       waterTemp: w.temp,
       ground: w.bed,
       trophy: giant,
@@ -698,12 +616,12 @@ const CoastLife = (() => {
         Stock.defs[f.target].name.toLowerCase() +
         ' · ' +
         f.specimen.marking +
-        '. Try the same bait here later.',
+        '. Try this bank again later.',
       'warn'
     );
   }
   function landed(g, f, o) {
-    if (!f.specimen) hooked(g, f, 'bait');
+    if (!f.specimen) hooked(g, f);
     Object.assign(o, f.specimen);
     const c = g.s.coast,
       w = conditions(g);
@@ -716,7 +634,6 @@ const CoastLife = (() => {
       grams: o.catchGrams,
       t: g.s.t,
       p: g.s.p,
-      bait: o.bait,
       mark: o.marking,
       depth: round(w.depth * 10),
       water: w.temp,
@@ -725,7 +642,7 @@ const CoastLife = (() => {
     if (c.ledger.length > 40) c.ledger.length = 40;
     if (!c.records[o.i] || c.records[o.i].grams < r.grams) c.records[o.i] = r;
   }
-  function fishingInfo(g, showButton = true) {
+  function fishingInfo(g) {
     if (!g.onWater()) return '';
     const w = conditions(g);
     return (
@@ -737,7 +654,6 @@ const CoastLife = (() => {
       w.depth.toFixed(1) +
       ' m · ' +
       (w.pressure >= 3 ? 'Thinned shoal' : w.pressure >= 1 ? 'Recently fished' : 'Rested water') +
-      (showButton ? btn('coast:catch', rig(g) ? Stock.defs[rig(g).i].name : 'Rigs & log', 'small') : '') +
       '</div>'
     );
   }
@@ -843,9 +759,15 @@ const CoastLife = (() => {
     const c = g.s.coast;
     return !!(c.posts[p] || c.pots[p] || prize(g, p));
   }
-  function ready(g) {
-    return !!(!g.s.line && g.onWater() && g.tool('rod') && Almanac.bait.some((i) => g.fishingBait(i)));
+  function castError(g) {
+    if (g.s.line) return 'Bring in your line first.';
+    if (g.s.haul) return 'Set down the furniture to fish.';
+    if (!g.tool('rod')) return 'Carry a working sea rod. Make one with wood, twine and a hook.';
+    if (!g.onWater()) return 'Stand beside water to fish.';
+    if (g.threat) return 'Move away from danger before casting.';
+    return '';
   }
+  const ready = (g) => !castError(g);
   function label(g, p) {
     if (!Number.isInteger(p) || p < 0 || p >= g.world.ground.length || !g.visible(p) || g.get(p)) return '';
     const c = g.s.coast;
@@ -873,7 +795,10 @@ const CoastLife = (() => {
     return candidates.find((p) => p === g.s.p + Coast.directions[g.s.dir]) ?? candidates[0] ?? null;
   }
   function prompt(g) {
-    return !g.threat && ready(g) ? btn('shore', key('F') + 'Fish', 'use') : '';
+    if (!ready(g)) return '';
+    const chance = g.stockFish().chance;
+    return btn('cast', key('F') + 'Fish <small>' + chance + '% bite</small>', 'use cast-action',
+      false, 'Fish (F) · ' + chance + '% chance of a bite · 18 min');
   }
   function itemInfo(o) {
     if (o.catchGrams)
@@ -881,7 +806,7 @@ const CoastLife = (() => {
         line(o.i === 'crab' ? 'Carapace' : 'Length', o.length + ' cm · ' + o.catchGrams + ' g') +
         line('Estimated age', o.ageYears + ' years') +
         line('Mark', escapedText(o.marking)) +
-        line('Taken on', Stock.defs[o.bait]?.name + ' · ' + o.waterTemp + '°C')
+        line('Water', o.waterTemp + '°C')
       );
     if (['seaglass', 'strandfloat', 'seashell'].includes(o.i) && o.colour)
       return (
@@ -1212,56 +1137,6 @@ const CoastLife = (() => {
   function short(s, word) {
     return '<div class="tidal-note">' + tag(word) + s + '</div>';
   }
-  function kit(g) {
-    const rows = ['creel', 'tidepost']
-      .map((i) => {
-        const part = g.s.bag.find((o) => o.i === i && g.available(o));
-        const bait = i === 'creel' && potBait(g);
-        const detail =
-          i === 'creel'
-            ? bait
-              ? 'Bait · ' + Stock.defs[bait.i].name + ' #' + bait.n
-              : 'Bring worms, raw fish or meat'
-            : 'Place on a coastal flat';
-        return btn(
-          part ? 'coastPlace:' + part.n : 'recipe:' + projectId(i),
-          picture(i) +
-            '<span>' +
-            (part ? 'Set ' : 'Craft ') +
-            Stock.defs[i].name.toLowerCase() +
-            tag(detail) +
-            '</span>' +
-            svg('next'),
-          'entry'
-        );
-      })
-      .join('');
-    const current = rig(g);
-    const status = [
-      g.tool('rod') ? 'Rod ready' : 'No rod',
-      current ? Stock.defs[current.i].name : 'Free line',
-      Almanac.bait.some((i) => g.fishingBait(i)) ? 'Bait ready' : 'No bait',
-    ].join(' · ');
-    return (
-      '<details class="tidal-guide tidal-kit"' +
-      (ready(g) ? '' : ' open') +
-      '><summary>' +
-      picture('creel') +
-      '<span>Fishing kit & pots' +
-      tag(status) +
-      '</span>' +
-      svg('next') +
-      '</summary>' +
-      rigBox(g) +
-      section('Shore gear', rows) +
-      row(
-        btn('coast:tides', 'Tides & moorings'),
-        btn('coast:catch', 'Catch records'),
-        btn('recipe:' + projectId('buoyreader'), 'Make tide gauge')
-      ) +
-      '</details>'
-    );
-  }
   function beginPlacement(n) {
     const gear = G.item(n);
     if (!gear || !placing(gear.i) || !G.available(gear))
@@ -1386,7 +1261,7 @@ const CoastLife = (() => {
         row(
           btn('play', svg('back') + 'Back'),
           btn('coast:tides', 'Tide table'),
-          ready(G) ? btn('shore', 'Fish') : ''
+          ready(G) ? btn('cast', 'Fish') : ''
         ) +
         '</div>',
       'compact tidal-guide tidal-focus'
@@ -1471,7 +1346,7 @@ const CoastLife = (() => {
           )
           .join('')
       );
-    return html + row(btn('weather', 'Weather'), btn('shore', 'Fishing kit'), btn('radio', 'Handset'));
+    return html + row(btn('weather', 'Weather'), btn('radio', 'Handset'));
   }
   function catches(g) {
     const c = g.s.coast;
@@ -1486,7 +1361,7 @@ const CoastLife = (() => {
           ' cm · ' +
           r.grams +
           ' g' +
-          tag('Day ' + (floor(r.t / day) + 1) + ' · ' + pos(r.p) + ' · ' + Stock.defs[r.bait].name) +
+          tag('Day ' + (floor(r.t / day) + 1) + ' · ' + pos(r.p)) +
           tag(r.depth / 10 + ' m · ' + r.water + '°C · ' + escapedText(r.mark)) +
           '</span>' +
           svg('pin'),
@@ -1507,8 +1382,6 @@ const CoastLife = (() => {
                 r.times +
                 ' · ' +
                 pos(r.p) +
-                ' · ' +
-                Stock.defs[r.specimen.bait].name +
                 (r.due <= g.s.t ? ' · Try again' : ' · Rest until ' + at(g, r.due))
             ) +
             '</span>' +
@@ -1518,18 +1391,16 @@ const CoastLife = (() => {
       )
       .join('');
     return (
-      fishingInfo(g, false) +
-      rigBox(g) +
+      fishingInfo(g) +
       (lost ? section('The ones that got away', lost) : '') +
       text(
-        'Try a fresh stretch if bites tail off. Each catch thins the shoal for ten hours. Cool deep water favours cod. Worms draw eels over soft mud.'
+        'Carry a sea rod beside water and choose Fish. First and last light are best. Try deep, cold water for cod or soft mud at night for eels. A busy bank takes time to recover.'
       ) +
       section(
         'Personal bests',
         Object.values(c.records).map(record).join('') || text('Land a fish to record your first catch.')
       ) +
-      section('Recent catches', c.ledger.map(record).join('')) +
-      row(btn('shore', 'Go fishing'))
+      section('Recent catches', c.ledger.map(record).join(''))
     );
   }
   function memories(g) {
@@ -1615,17 +1486,6 @@ const CoastLife = (() => {
       case 'coastPlace':
         beginPlacement(p);
         break;
-      case 'coastRig': {
-        const part = G.item(p);
-        if (p && (!part || !G.available(part) || !['leger', 'floatrig'].includes(part.i))) return true;
-        const back = mode === 'shore' ? shore : () => menu('catch');
-        if (command) return CrewCoast.send(command, back);
-        S.coast.rig = p;
-        G.emit('pack');
-        queueSave();
-        back();
-        break;
-      }
       case 'coastWrite': {
         const message = document.querySelector('#coast-note')?.value.trim().slice(0, 164);
         if (!message) return true;
@@ -1705,7 +1565,7 @@ const CoastLife = (() => {
     open,
     ready,
     prompt,
-    kit,
+    castError,
     placing,
     sites,
     placement,
@@ -1723,7 +1583,6 @@ const CoastLife = (() => {
     forecast,
     nextLow,
     shoal,
-    useRig,
     hooked,
     escape,
     landed,

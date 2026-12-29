@@ -23,7 +23,7 @@ const sharedKeys = [
 ];
 
 // Keep the physical installation, fish stocks and discoveries in the world,
-// with separate notebooks, receiver settings and fishing rigs per person.
+// with separate notebooks and mesh inboxes per person.
 const groups = {
   coast: ['parcels', 'pressure', 'visitors', 'pots', 'posts', 'spots', 'escaped', 'wrecks', 'round'],
   archive: ['found', 'grid', 'installed'],
@@ -208,7 +208,6 @@ class World {
     }
     g.s.t = previous + 1;
     HomeLife.advance(g, previous, sky);
-    if (g.camps.size) g.ageCamps(sky, [...this.active.values()]);
     Restoration.advance(g, previous);
     HistoryBook.advance(g, previous);
     CoastLife.advance(g, previous, this.active.values());

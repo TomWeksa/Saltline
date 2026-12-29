@@ -4,6 +4,12 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ## Pending
 
+### Home Quay and worn equipment
+
+- [ ] Run `node --test tests/home-quay.js`. Check the four unlocked stores against the seller’s directions, the roof task and the Base menu. Bring everything home, seal a large roof, revisit each empty container and reload. Check a second survivor sees the same stock.
+- [ ] On a phone and desktop, wear a watch and clip a transceiver. Check both under Wear and Tools, compare the weight and freed volume, put the pack down and verify the time and incoming calls. Change the clipped cell, try a flat one, swap sets, fill the bag, unclip and reconnect in co-op.
+- [ ] Run `python3 tests/health_notes.py`. Compare steady, rising and falling heat and wetness in the rain, under a roof and beside a fire. Repeat with the minimap. Check attacks alone have no down arrow, then compare bleeding, illness at its health floor and recovery.
+
 ### Housewarming pan
 
 - [ ] Run `node --test tests/housewarming.js tests/tasks.js`. Check a failed repair, the first sealed roof, an older save with a sealed roof and two survivors sharing a home. Rejoin, sell the pan, seal a second roof and revisit different sellers. Expect one pan per survivor.
@@ -12,9 +18,11 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### The night watch
 
-- [ ] Run `node --test tests/white-tor.js tests/white-tor-air.js tests/tasks.js`, `node tests/coop-radio.js` and `node tests/landmarks.js`. Compare a fresh coast, Workshop, a saved world with existing tasks and a legacy map without White Tor. Try a flat set, no link, same-watch reception after speaking to a seller, seeking without listening and replaying a tape.
-- [ ] On mouse and touch, follow Kit’s call from Channel 08 and 6610 kHz into Tasks. Check the marked airstrip, unchanged fog and unsigned contact page. Confirm packed counts and recipe links after crafting, protecting a bag and removing stock. Try a short phone screen and the long supply list at the hut.
-- [ ] Complete the run alone and in co-op. Bring one tin, reload, race two couriers for the last handover, try an old offer and finish with a full pack. Confirm one pair of flares, progress for everyone, the small pulsing beacon at Kit’s desk, steady light under reduced motion, a working relay and weather on both radios. Check the original mast repair and daily plank trade independently.
+- [ ] Run `node tests/coastlife.js`, `node tests/coop-model.js`, `node tests/coop-radio.js` and `node --test tests/cell-charger.js`. Check old solo and shared saves with fitted cells, empty sockets, full storage and marked possessions. Verify device serials and charge after conversion, then ride the bicycle with the dynamo installed. Check East Pier enters and leaves Stations as its power changes.
+- [ ] Listen to the Lampwick, Glasshaven and Herringby watches after the first market conversation. Confirm the roadster, pendant and dinghy leads only appear once, match their bearings and leave direct requests and the White Tor appeal working.
+- [ ] Run `node --test tests/white-tor.js tests/tasks.js`, `node tests/coop-radio.js` and `node tests/landmarks.js`. Compare a fresh coast, Workshop, a saved world with existing tasks and a legacy map without White Tor. Try a flat set, no link, same-watch reception after speaking to a seller and reloading the message log.
+- [ ] On mouse and touch, follow Kit’s call from Channel 08 into Tasks. Check the marked airstrip, unchanged fog and unsigned contact page. Confirm packed counts and recipe links after crafting, protecting a bag and removing stock. Try a short phone screen and the long supply list at the hut.
+- [ ] Complete the run alone and in co-op. Bring one tin, reload, race two couriers for the last handover, try an old offer and finish with a full pack. Confirm one pair of flares, progress for everyone, the small pulsing beacon at Kit’s desk, steady light under reduced motion, a working relay and weather on Channel 08. Check the original mast repair and daily plank trade independently.
 
 ### Sleep on the world map
 
@@ -29,9 +37,9 @@ Add new checks here during development. Wait for the player to request a simulat
 
 ### Tasks, market stalls and instant crafting
 
-- [ ] Run `node --test tests/tasks.js tests/market-stands.js` and `python3 tests/tasks_ui.py dist/Saltline.html`. Check a new coast, Workshop and a legacy save. Before the first market conversation, the page must stay blank through mesh, shortwave, map browsing and other conversations. Open the seller’s advice, revisit it, complete the three home tasks in any order and reload. Repeat with a second survivor doing the building.
+- [ ] Run `node --test tests/tasks.js tests/market-stands.js` and `python3 tests/tasks_ui.py dist/Saltline.html`. Check a new coast, Workshop and a legacy save. Before the first market conversation, the page must stay blank through mesh, map browsing and other conversations. Open the seller’s advice, revisit it, complete the three home tasks in any order and reload. Repeat with a second survivor doing the building.
 - [ ] Walk up to each of the seven stalls from the quay. Inspect the vendor desk, light, door and bunk in rain and at night, including at low zoom. Check saved furniture, market access, map markers, collisions, shelter and attempts to sleep, claim, loot, alter, build over or move the vendor’s things.
-- [ ] Compare a flat cell, no link and a live mesh watch. Check shortwave broadcasts, recorded programmes, a salvage reply, relief chest, pendant exchange and North Run box against the actual message. Confirm the bearing leaves fog intact and never signs a contact. Check shift changes, shared repairs, daily order rollover, duplicate messages, directions after inbox eviction, completed entries and touch scrolling on a small screen.
+- [ ] Compare a flat cell, no link and a live mesh watch. Check Channel 08 bulletins, a salvage reply, relief chest, pendant exchange and North Run box against the actual message. Confirm the bearing leaves fog intact and never signs a contact. Check shift changes, shared repairs, daily order rollover, duplicate messages, directions after inbox eviction, completed entries and touch scrolling on a small screen.
 - [ ] Run the instant work checks in `tests/{catalogue,logic,fixturetraits,facilities,shelter,coastlife,landmarks,homestead,workshop-save,fires}.js` and `python3 tests/field.py dist/Saltline.html`. Confirm no time jump or work lock for construction, upgrades, repairs, pitching or packing, moving furniture, stoking, processing or making a batch. Check real travel, generating power, fishing and shared rest still take time. Compare rare parts on a saved bench and powered polishing against the +5 grade preview.
 
 ### Bedtime, particles and maintenance
@@ -40,7 +48,7 @@ Add new checks here during development. Wait for the player to request a simulat
 - [ ] Try a crew vote with two survivors using different drinks, then the last tea in one chest. Test cancellation before sleep, waking early, a late join and a lost connection. Skipping the scene must leave the server clock and vote untouched.
 - [ ] On desktop and single touch, watch a tent, indoor bunk, outdoor bed and anchor blanket with and without tea. Check the sip, steam, quilt, lamp, heater, fire, rain, snow, lingering glow and dawn reveal. Check reduced motion, Skip, Escape and keyboard focus. Let a fire expire during sleep.
 - [ ] Survey the beach around high and low tide, in a storm and in calm weather. Pan and zoom at the fog boundary. Check torch sparks, a moved and extinguished fire, poison mist and rising grains at Far North aerials. Compare rain frame times, overview zoom and reduced motion.
-- [ ] Run `node tests/coastlife.js`, `node --test tests/cell-charger.js`, `node tests/fieldwork.js` and `python3 tests/choices.py dist/Saltline.html`. Import older solo and co-op saves. Check preserved inscriptions, skill removal, shortwave power, bank charging, nested waterproof bags, trader offers and Workshop reset.
+- [ ] Run `node tests/coastlife.js`, `node --test tests/cell-charger.js`, `node tests/fieldwork.js` and `python3 tests/choices.py dist/Saltline.html`. Import older solo and co-op saves. Check preserved inscriptions, skill removal, dynamo recharging, bank charging, nested bags, trader offers and Workshop reset.
 
 ### Batch crafting and recipe controls
 
@@ -48,10 +56,10 @@ Add new checks here during development. Wait for the player to request a simulat
 - [ ] Check two and then three batches of dried game with a single minute of fire left. Let the fire go out and check that a new order is refused without spending supplies. Repeat with a second fire, an upgraded smoker and a flue stove. Confirm exact ingredient counts and output, an unchanged fire deadline and no clock jump. Test a machine on bank power, a nearly broken tool roll, protected components and two different garment colours. Check component choices while increasing and decreasing the count.
 - [ ] In solo and co-op, craft two and then ten batches. Confirm exactly one work scene and one completion, with the total in its caption. Check Skip, reduced motion, hand-made medicine with no animation, a shared chest race and a full bag. Verify a structure still places once, recipe links and Back preserve the order size and Just made uses the new items.
 
-### Paper doll condition and wetness
+### Paper doll wetness and garment inspection
 
-- [ ] Run `python3 tests/footwear.py` on the portable build for mouse and single touch. Compare worn wet boots with an identical spare, dry wool socks and bare feet. Check the icon, condition fill, droplet, named condition, warmth and the item selected from the weather panel.
-- [ ] Check head, face, body, waist, hand and feet together on desktop, narrow phone and landscape. Confirm no overlap with the location or radio, fixed slot positions through gear changes and intact minimap switching. Compare the two tall gauges with individual item bars, then dry and repair a leaking coat to check the warmth breakdown. Repeat after save/load and co-op wardrobe changes.
+- [ ] Run `python3 tests/footwear.py` on the portable build for mouse and single touch. Compare worn wet boots with an identical spare, dry wool socks and bare feet. Check the HUD shows wetness alone on the item. Inspect it in Weather to check the condition fill, named condition, warmth and item selection.
+- [ ] Check head, face, body, waist, hand and feet together on desktop, narrow phone and landscape. Confirm no overlap with the location or radio, fixed slot positions through gear changes and intact minimap switching. Compare the two tall gauges with individual wetness drops, then dry and repair a leaking coat to check the warmth breakdown. Repeat after save/load and co-op wardrobe changes.
 
 ### Three bags and storage filters
 
@@ -118,8 +126,8 @@ Add new checks here during development. Wait for the player to request a simulat
 - [ ] Compare the six temporary benefits with baseline play. Verify previews and replacement messages, mug tea, plain drinking water, medicine, a short rest, sleep, bivouac, collapse and co-op votes. Test a carried manual and exercise the journal without skill levels.
 - [ ] Fill each hand, including nested luggage. View all four directions and the pack rail while idle, walking, sneezing, wielding, dragging and observing a guest. Check reduced motion, empty and full hands, old saves, a full four-peg swap, damp clothing, worn boots and the wetness and warmth display.
 - [ ] Approach one of several adjacent pallets or cupboards from the map and world. Check touch, keyboard, chart, full storage, empty fixtures, farms, base equipment and crew. Walk with depleted bars, then try a hound, red warning, resume, another hit, a second animal, de-aggro, loss of connection, a displaced target and a blocked route.
-- [ ] Search wrack, exposed rock pools, tide-marked cargo, drift and a wreck from their actual tiles. Verify a deployed pot at high and low water, catch sprite, retrieval, bait and the fishing kit with and without gear. Verify the old shore menu cannot bypass range, visibility or tide checks.
-- [ ] Move salvaged stations in and out of a building and upgrade each eligible type. Compare full, empty, wet and pre-upgraded furniture, inaccessible and lit units, charge, storage, ownership and one extra energy per tile. Fit the striped anchor blanket to bed, sofa and tent, compare insulation, place a fire and lamp beside the tent, close curtains on a lit room and watch night lighting. Listen for rain, wind, thunder, dog and boar cues under cover and with effects muted.
+- [ ] Search wrack, exposed rock pools, tide-marked cargo, drift and a wreck from their actual tiles. Verify a deployed pot at high and low water, catch sprite, retrieval, bait and rod-only fishing. Check Fish and F beside fresh and salt water, inland, with a broken rod, with a protected worm and after a co-op reload mid-catch. Compare forecast tension, line breaks and escapes with the result of each pull. Verify the old shore menu cannot bypass range, visibility or tide checks.
+- [ ] Move salvaged stations in and out of a building and upgrade each eligible type. Compare full, empty and pre-upgraded furniture, inaccessible and lit units, charge, storage, ownership and one extra energy per tile. Fit the striped anchor blanket to bed, sofa and tent, compare insulation, place a fire and lamp beside the tent, close curtains on a lit room and watch night lighting. Listen for rain, wind, thunder, dog and boar cues under cover and with effects muted.
 - [ ] Compare home and remote markets. Test two-for-one stock past the fourth trade and after a save. Open an attended counter, verify private contact details and note persistence, meet a second person, visit after hours and confirm a reported bearing never creates a contact. Check private pages and verify the absence of public boards in both co-op modes.
 
 ### Six staffed stops and deliveries
@@ -127,7 +135,7 @@ Add new checks here during development. Wait for the player to request a simulat
 - [ ] Open one save from each previous version. Check all six staffed locations, accessible counters and room layouts, the four new shopfronts, hospital wards, rescue helipad, hills and passes on several seeds.
 - [ ] Walk from Home Quay using only the roads. Compare desktop keys and single-finger input at small and wide sizes. Try the intro, Life, Road contacts, counter portraits, staff coming on and off duty, ingredient lists and scrolling. Copy bearings from Nell and the café. Verify reported chart labels, no revealed terrain before approach and no visible interior before entry.
 - [ ] Compare emergency and restored ward care, the stove and hut when soaked, weather mast output at three-hour intervals against actual conditions and every special item against a standard one. Watch every work animation. Try with a full pack, protected materials and a hostile nearby.
-- [ ] Bring each of five species plus driftwood to the saw. Compare cutting, kiln drying, treatment, wet wear, weight, quality, colour and ash handles after save and reload. Check that the displayed species is the only log spent.
+- [ ] Bring each of five species plus driftwood to the saw. Compare cutting, kiln drying, the Strong quality from treatment, weight, quality, colour and ash handles after save and reload. Check that the displayed species is the only log spent.
 - [ ] Complete the daily trades along the whole route, including the return to Nell. Check duplicate deliveries, day rollover, spoiled and protected cargo, substitutes that lack the required trait, depleted and restocked shelves, one gift per traveller, and no duplicates after reconnect.
 - [ ] On solo, browser host and dedicated server, check streetlights, market reserves and bank charging inside and outside Trent’s district. Compare mesh hops, radio drain, Ivo’s laptop, Len’s radio and the public repeater. Try posting punctuation and empty notes, the 20-message cap, sender attribution, simultaneous repairs and a changed inventory during a displayed offer. Verify world saves retain repairs and supplies while contacts and rewards stay personal.
 
@@ -227,7 +235,7 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 - [ ] Compare the starter cottage on new maps with one already searched. Load older saves with wet gear, old rails, bags inside bags and gear on display. Check hand recipes, stable plan IDs and that using the preview leaves the save and clock alone.
 - [ ] Check **T**, Inventory, open luggage, a named nested bag, Weather and a rack on desktop and single-touch portrait and landscape. Verify the panel opens on worn pieces with no presets, shows destinations, protection, conditions and final weight, allows removing the last layer, and returns to the previous view. Try reset, cancel and rapid repeats. Confirm the tool and belt stay put.
 - [ ] Build via **B** and **L**, hang worn and packed pieces and exchange a coat for a jumper on a full rack. Check two individually named racks, pack targets, one gram and one millilitre shortfalls, stale previews, missing items and inaccessible rooms. Confirm four real pieces, no duplicates and no crafting access. Inspect the loaded rack in-world before and after moving, collapsing, recovering and reloading.
-- [ ] Follow **Wet through → Damp → Dry** and **Cold → Snuggly**, including cold wet socks, protective outerwear, wading, sleep and getting dry while gear in the pack stays wet. Compare the tile readout, clothes panel, weather, kit effects and actual garment moisture under a leak, outdoors, across a wall, by a fire and with limited heater power. Check drying while off screen and in tow.
+- [ ] Follow **Wet through → Damp → Dry** and **Cold → Snuggly**, including cold wet socks, protective outerwear, wading, sleep and getting dry while a stowed jumper is still damp. Compare the tile readout, clothes panel, weather, kit effects and actual garment moisture under a leak, outdoors, across a wall, by a fire and with limited heater power. Check drying while off screen and in tow.
 - [ ] Check Mae’s clothes, tool grip, wet colours, walk, work, hurt and hauling poses in each direction. Inspect the four hanging pieces, boots and water drops at every zoom. Check the minimap status, active radio and touch controls together in a storm.
 
 ### Settlement geography and inland travel
@@ -240,15 +248,15 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 ### Waterproofing, warmth and carrying weight
 
 - [ ] Compare the minimap, **Q** panel and tile inspector with actual warmth changes in rain, beside a fire and at full or depleted warmth. Check Warming, Cooling, Steady and Freezing. Check Dry, Damp, Wet and Soaked across inventory, storage, displays and effects. Verify that these screens omit hourly warmth rates, absorbed water weight and percentage waterproofing readouts.
-- [ ] Compare a hand, both pockets and an ordinary bag in rain and shallows. Try the oilskins, poncho, chest waders, marsh gaiters and ordinary clothing. Include rain while wading. Check low condition, breakage and repair.
-- [ ] Nest a roll-top dry bag in a canvas bag and reverse them. Repeat with a Longshore pack, in storage and after reloading. Confirm each waterproof layer protects all descendants. Check a temporary oil or pitch seal protects only its target and expires correctly during a long action. Verify wet steel can rust while drying.
-- [ ] At the weight limit, soak, dry, transfer and reload wet gear. Compare the load, transfer preview, volume and movement costs against the dry case, including a pre-update save. Verify bottled water, changes in mug contents and different fish sizes still affect mass.
+- [ ] Run the logic, comfort, wardrobe, facilities, shelter and bonus checks. Wear a jumper in a storm and carry an identical spare. Swap them in the rain, checking that only the worn layer gets wetter and the other dries. Try waders and an oilskin in rain and shallow water. Check worn seams, breakage and repair. Verify an exposed rack pauses drying without wetting a dry spare.
+- [ ] Inspect bags, worn devices, a wielded weapon, timber, food, tent and blanket in rain and shallows, in solo and co-op. Check for dry supplies, consistent fire durations, no water stats or sealing controls and unchanged spoilage. Load a save with wet stock, nested bags and exposed gear, then confirm condition and damp clothes survive while obsolete wetness effects disappear.
+- [ ] At the weight limit, soak, dry, transfer and reload wet clothing. Compare the load, transfer preview, volume and movement costs against the dry case, including a pre-update save. Verify bottled water, changes in mug contents and different fish sizes still affect mass.
 
 ### Shelter, heating and inspection
 
 - [ ] Check a heater at either end of a long building with and without shutters, a missing wall, a leak in the opposite bay, an open window and an interior divider. Check a second building across a narrow alley. Compare the heater panel, tile readout, Base and Household against actual warmth, moisture, crop growth and power use.
 - [ ] Compare a long sleep with single-minute steps across battery depletion, recharge, stove expiry, weather changes, saving and loading. Try nested bags, wet clothes on a table, in a cabinet, worn and in transit. Check items moved into heat halfway through. Verify the rest preview leaves every container unchanged.
-- [ ] Check No cover, Under cover, Warming, Cooling, Drying, Getting wetter, rust and water damage below the minimap. Verify simultaneous changes across different bags, full warmth, a roof gap, moving to a dry square and the radio at narrow widths and in short landscape layouts.
+- [ ] Check No cover, Under cover, Warming, Cooling, Drying and Getting wetter in the HUD. Verify simultaneous changes across different garments, full warmth, a roof gap, moving to a dry square and the radio at narrow widths and in short landscape layouts.
 - [ ] Verify mouse hover shows no identification. Press and slide to inspect several tiles, then release on land, outside the canvas, over a control and after cancelling a drag. Test lost pointer capture and window blur. Double-click to walk, search, use or place. Confirm a single click costs no time and never issues a move.
 
 ### Single-contact touchscreen
@@ -258,11 +266,11 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 - [ ] Place the target at each edge at 15%, 30%, 100% and 200%. The card must not cover the next tap. Lift to clear the readout immediately. Use the separate action buttons and close cross without a double tap. Check live-clock updates while inspecting a moving animal, changing tide and stored food. Check no hidden information leaks.
 - [ ] Verify View, zoom reset, markers, quiet movement and walk pad. Try single steps, holds, reversing, sliding off, losing focus, rotation, a blocked step and a threat. Interrupt a walk by tapping. Use Walk here on a passable pile, shore gear and vehicle. Confirm double-tapping a nearby animal never attacks.
 - [ ] Test placement preview, confirmation and cancellation, occupied ground, power run, full furniture, long haul, drag from an already selected fitting, collapse and retry. Compare desktop double-click, held inspection, keyboard focus, pinch and single-finger controls.
-- [ ] Transfer nested bags at the weight limit, choose a stored destination for a heavy item, compare projected weight, remaining volume and protection, check the last category on a small screen. Test a short swipe versus tapping or holding, long names, keyboard entry, stored consumables and returning from the picker.
+- [ ] Transfer nested bags at the weight limit, choose a stored destination for a heavy item, compare projected weight and remaining volume, check the last category on a small screen. Test a short swipe versus tapping or holding, long names, keyboard entry, stored consumables and returning from the picker.
 
-### Life on the Wash
+### Coastal activities
 
-- [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and shortwave](RESTORATION.md) checks. Focus on the remaining hands-on scenarios and compare with the automated checks in [coastlife.js](coastlife.js).
+- [ ] Run the [coast and fishing](COAST.md), [household and collections](DOMESTIC.md) and [marine workshop and mesh](RESTORATION.md) checks. Focus on the remaining hands-on scenarios and compare with the automated checks in [coastlife.js](coastlife.js).
 - [ ] Import a pre-expansion save, revisit a claimed room and an emptied cupboard, then export and reload twice. Check serials, seen tiles, carried furniture, power, fish, active jobs, mail and weather. Include quotes, angle brackets and apostrophes in a nickname, pocket label, inscription, note and boat name.
 - [ ] Check ordinary cabinet supplies and numbered keys at the correct and incorrect lockers. Check keys and tools have practical origins and no former resident names.
 - [ ] Repair the upright, play it and move it. Verify no obsolete interactions remain on the piano or doors.
@@ -275,7 +283,7 @@ The remaining scenarios combine hands-on checks and wider variations of tested c
 - [ ] Check the world at 15%, 30%, 100% and 200% and the chart at Fit, 12× and 96×, with mouse, keyboard, touch and pinch. Compare the explored bitset before and after panning, hover, work animation, drag preview, pins and attempted routes. All must leave it unchanged.
 - [ ] Check sight across walls and closed corners during day, night and fog. Enter a workshop, ruin and cottage through a door or breach. Only the first step inside should reveal the entire building. Check the base list, work sites, loot, occupants, leaks and floor plan before and after entry. Walk away, save and reload. Try an older save with a claimed room, a searched cupboard and an unentered room glimpsed through a door.
 - [ ] Change a distant fixture, tide or animal on explored ground and verify it stays fully visible and current on the map, in the inspector and on approach. Test known obstructions, a route across an unknown gap, a destination behind a surveyed doorway and walking to deep water.
-- [ ] Pick up a powered mesh transceiver. All seven stations should give distances and chart bearings, including beyond range. Test pinning, moving, discharge and reloading. Terrain stays dark around a remote station. Send, reply, receive tide forecasts, check the unread OLED and compare a shortwave recording. Surveying must never overwrite a radio packet.
+- [ ] Pick up a powered mesh transceiver. All seven stations should give distances and chart bearings, including beyond range. Test pinning, moving, discharge and reloading. Terrain stays dark around a remote station. Send, reply, receive tide forecasts, check the unread OLED and confirm old mail survives a reload. Surveying must never overwrite a radio packet.
 
 ### Weather and publication
 
@@ -318,7 +326,7 @@ See [the current report](REPORT.md) for scenarios, campaign figures, measured ti
 - [x] Run the 81 core checks with 32 generated coasts, three district seeds, wildlife, storage and 17 facilities scenarios. Exercise the previous and current powered workshop routes and both 85-night homesteads.
 - [x] Check ordinary and special ingredients, positive effects, item identity, batches, storage, inherited qualities, fixture bonuses and reloading. Select exact ingredients on desktop and emulated touch, reserve a component, cancel and reject a stale choice.
 - [x] Check comfort, clothing and racks, including taking off the last layer, nested capacity, wet weather, hanging clothes, renaming a rack, swapping at full capacity and loading a save.
-- [x] Test 19 coastal and settlement cases including legacy state, photographs, heirlooms, piano repairs, shortwave, mesh bearings, tide access, large fish, drift cargo and the four restoration projects.
+- [x] Test 19 coastal and settlement cases including legacy state, photographs, heirlooms, piano repairs, mesh bearings, tide access, large fish, drift cargo and the four restoration projects.
 - [x] Compare an eight-hour night against 480 one-minute updates with two battery banks. Check the quay at both powered stages and the East Pier beacon.
 - [x] Exercise the portable build on desktop and emulated touch. Include deep water, held inspection, returning from Clothes, repeated use, nested transfers, dragging full furniture, power, work, audio, radio, zoom and pinning.
 - [x] Check a newly selected uncharted point stays under the pointer. Test Fit and 12× at eight viewport sizes. Confirm the time, position and survey are unchanged.

@@ -72,7 +72,7 @@ Object.assign(Journey.prototype, {
       s.home = this.world.start;
     }
     // Close the source environment before moving. Otherwise an old stove
-    // keeps drying the contents outdoors or a new roof protects them early.
+    // keeps drying the contents outdoors.
     if (f.items) this.freshen(f);
     delete f.dryUntil;
     f.variant ??= Coast.hash(p);
@@ -87,19 +87,14 @@ Object.assign(Journey.prototype, {
     const f = this.s.haul?.object;
     if (!f?.items?.length) return;
     // Test the trailing tile. Mae can already be under cover while the
-    // furniture behind her is still outside. Its insulation and bags travel too.
+    // furniture behind her is still outside.
     const p = this.s.haul.trail ?? this.s.p;
     if (f.k === 'clothesRack') {
       for (const item of f.items)
         ItemEffects.advance(item, this.s.t, HomeLife.rackEnvironment(this, p, exposure, item.t, f));
       return;
     }
-    const outside = this.world.roofs[p] == null;
-    const rain = outside && ['rain', 'storm', 'snow'].includes(exposure.weather);
     const heat = this.heaterAt(p) || this.fireMinutes(p, 2, f.items[0].t) > 0;
-    if (this.groundAt(p) === 'm') f.wet = 90;
-    else if (rain || this.roofGap(p)) f.wet = 36;
-    else f.wet = this.baseAt(p)?.roof ? 0 : outside ? 5 : 7;
     for (const item of f.items) {
       const environment = this.itemEnvironment(item, null, f);
       environment.heat = heat;
@@ -133,7 +128,6 @@ Object.assign(Journey.prototype, {
     }
     if (f.action === 'store') f.items ??= [];
     delete f.dryUntil;
-    if (f.items && f.k !== 'clothesRack') f.wet = this.roofGap(p) ? 36 : this.world.roofs[p] != null ? 7 : 5;
     if (f.built) s.stations.push(p);
     this.change(p, f);
     this.splitArray(p, f);
@@ -372,11 +366,7 @@ Object.assign(Journey.prototype, {
   shelterStore(p, f) {
     const base = this.baseAt(p);
     if (!f.items || f.k === 'clothesRack') return;
-    if (!base?.roof) {
-      if (f.action === 'store' && this.roofGap(p)) f.wet = 36;
-      return;
-    }
-    f.wet = 0;
+    if (!base?.roof) return;
     if (base.heatUntil > this.s.t) f.dryUntil = base.heatUntil;
   },
   restoreBase(lot) {
@@ -418,6 +408,9 @@ Object.assign(Journey.prototype, {
     if (op === 'clear' && !lot.hazards) return 'The floors are clear.';
     return '';
   },
+  roofLead() {
+    return 'At Home Quay, look in the cottage cupboard (NE) for a sheet, the net loft crates (NW) for twine and the stores crates (SE) for pine pitch. The public house crates (SW) hold extra sheet and twine.';
+  },
   basePlans(lot = this.lotAt()) {
     if (!lot) return {};
     const size = lot.width * lot.height > 110 ? 2 : 1;
@@ -439,7 +432,7 @@ Object.assign(Journey.prototype, {
         name: 'Seal the roof',
         icon: 'sheet',
         req: { sheet: size, cord: size, resin: 1 },
-        desc: 'Cover every gap and line the rafters. Rain stays out, supplies dry in storage and the building gains 12 insulation.',
+        desc: 'Cover every gap and line the rafters. Rain stays out, clothes can dry on the rack and the building gains 12 insulation.',
       },
       insulation: {
         name: 'Line the walls',
@@ -451,7 +444,7 @@ Object.assign(Journey.prototype, {
         name: 'Fit a flue stove',
         icon: 'pipe',
         req: { brick: 2, scrap: 2, pipe: 1 },
-        desc: 'Burn driftwood to cook, heat the whole building and dry gear in your pack and in storage. Keeps winter crops growing.',
+        desc: 'Burn driftwood to cook, heat the whole building and dry clothes in your pack and in storage. Keeps winter crops growing.',
       },
     };
     if (base?.stove)
@@ -459,10 +452,7 @@ Object.assign(Journey.prototype, {
         name: 'Stoke the stove',
         icon: 'wood',
         req: { wood: 1 },
-        desc:
-          'A dry log gives ' +
-          (base.insulation ? '12' : '6') +
-          ' hours of heat. Damp timber burns through sooner.',
+        desc: 'One log gives ' + (base.insulation ? '12' : '6') + ' hours of heat.',
       };
     if (lot.hazards || base?.clear)
       plans.clear = {
@@ -473,9 +463,8 @@ Object.assign(Journey.prototype, {
       };
     return plans;
   },
-  // Fuel efficiency depends on the individual piece of timber selected.
-  logMinutes(o, base = this.baseAt()) {
-    return Math.round((base?.insulation ? 720 : 360) * (1 - (o.w || 0) * 0.0075));
+  logMinutes(base = this.baseAt()) {
+    return base?.insulation ? 720 : 360;
   },
   fitBase(op) {
     const lot = this.lotAt();
@@ -520,7 +509,7 @@ Object.assign(Journey.prototype, {
     if (op === 'claim') s.bases[lot.key] = { since: s.t, p: s.p };
     const base = s.bases[lot.key];
     if (op === 'stoke') {
-      base.heatUntil = Math.max(s.t, base.heatUntil || 0) + this.logMinutes(parts[0], base);
+      base.heatUntil = Math.max(s.t, base.heatUntil || 0) + this.logMinutes(base);
     } else if (op !== 'claim') {
       base[op] = true;
     }

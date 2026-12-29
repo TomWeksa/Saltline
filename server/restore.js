@@ -1,9 +1,8 @@
 'use strict';
-const { Restoration, Airwaves } = require('./model');
+const { Restoration } = require('./model');
 
 module.exports = function restore(g, c, context) {
   if (typeof c.action !== 'string') return false;
-  if (c.action.startsWith('sw')) return !!Airwaves.perform(g, c.action, c.value, c.expected);
   if (
     c.action === 'rstRide' &&
     !c.park &&

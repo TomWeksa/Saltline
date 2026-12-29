@@ -201,7 +201,7 @@
     const store = g.get(destination);
     assert.equal(store.nickname, 'Provisions');
     assert.equal(store.action, 'store');
-    assert.equal(store.wet, 0);
+    assert(store.items.every((o) => !o.w));
     assert(!store.pool && !store.renew && !store.lock);
     assert.deepEqual(
       store.items.map((o) => o.n),
@@ -241,7 +241,7 @@
     assert(g.haulFixture(destination));
   });
 
-  test('Dragging a heavy chest keeps its load separate and applies weather through bag layers', (g) => {
+  test('Dragging a heavy chest keeps its load separate and dry', (g) => {
     const p = yard(g);
     g.s.t = 6600;
     const chest = install(g, 'chest', p - 1);
@@ -257,8 +257,8 @@
     assert(!chest.dryUntil && !g.get(p - 1) && !g.ingredients({ wood: 1 }));
     g.world.roofs[p + 1] = 0;
     assert(g.step(p + 1) && g.s.haul.trail === p);
-    assert(g.conditions().sheltered && chest.wet === 36);
-    assert(!inside.w && loose.w > 0 && loose.t === g.s.t && !g.item(inside.n));
+    assert(g.conditions().sheltered && !chest.wet);
+    assert(!inside.w && !loose.w && loose.t === g.s.t && !g.item(inside.n));
     assert(g.load().ratio < 1 && g.setDown(p + 2));
     assert.equal(g.ingredients({ wood: 32 }).length, 32);
     assert.deepEqual(g.parents(inside, g.get(p + 2).items), [bag]);
@@ -679,7 +679,7 @@
     saved.get(start).on = false;
     assert(!saved.heaterAt(far));
   });
-  test('Partial electric heat dries distant gear only while powered, including across reload', (g) => {
+  test('Partial electric heat dries distant clothes only while powered, including across reload', (g) => {
     const lot = g.world.lots[9],
       corner = id(lot.X + 1, lot.Y + 1);
     const far = id(lot.X + lot.width - 2, lot.Y + 1);

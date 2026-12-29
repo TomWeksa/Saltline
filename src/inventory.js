@@ -111,6 +111,10 @@ function itemPlace(o, items) {
   if (parent) return bagName(parent, items) + (G.worn(o) ? ' · Active' : '');
   return G.worn(o) ? 'Equipped' : items === S.bag ? 'Slung' : 'Stored';
 }
+function wearable(o) {
+  const d = defs[o.i];
+  return d.cat === 'Wear' || d.slot === 'wrist' || d.slot === 'radio';
+}
 function packingIcon(slot) {
   return picture(slot);
 }
@@ -243,7 +247,7 @@ function itemRow(o, items, count = 0) {
   const bag = G.isBag(o);
   const info = [];
   const allCarried = items === S.bag && !G.item(openBagId);
-  if (items === S.bag && G.worn(o) && defs[o.i].cat === 'Wear')
+  if (items === S.bag && G.worn(o) && wearable(o))
     info.push('Equipped · ' + caps(defs[o.i].slot));
   else if (allCarried) info.push(itemPlace(o, items));
   if (o.folded) info.push('Folded sample');
@@ -270,11 +274,7 @@ function itemRow(o, items, count = 0) {
       '</span>' +
       '<span class="dur">' +
       ItemStatus.condition(o) +
-      (o.lit
-        ? '<span class="burningTag">' + svg('flame') + o.fuel + 'm</span>'
-        : o.seal > S.t
-          ? '<span class="sealTag">Sealed</span>'
-          : '') +
+      (o.lit ? '<span class="burningTag">' + svg('flame') + o.fuel + 'm</span>' : '') +
       (o.w >= 0.5 ? ItemStatus.moisture(o) : '') +
       '</span>',
     'entry movable' + (bag ? ' bag-row' : '') + (selected === o.n ? ' sel' : '')
@@ -318,7 +318,7 @@ function itemActions(o, f) {
     }
   }
   if (['radio', 'laptop', 'phone'].includes(o.i)) actions += mainBtn('radio', 'Open radio');
-  if (o.i === 'rod') actions += mainBtn('shore', 'Fishing');
+  if (o.i === 'rod' && o.d > 0 && CoastLife.ready(G)) actions += mainBtn('cast', 'Fish');
   if (CoastLife.placing(o.i))
     actions += mainBtn('coastPlace:' + o.n, 'Set ' + defs[o.i].name.toLowerCase() + '…');
   if (o.i === 'tent' && o.d) actions += mainBtn('campmenu:' + o.n, 'Pitch tent…');
@@ -328,7 +328,9 @@ function itemActions(o, f) {
       ? mainBtn('extinguish:' + o.n, 'Snuff torch')
       : mainBtn('ignite:' + o.n, 'Light torch', !!G.ignitionError(o));
   if (a.slot && a.slot !== 'tool' && a.slot !== 'bag') {
-    const label = a.slot === 'hand' ? (G.worn(o) ? 'Lower' : 'Wield') : G.worn(o) ? 'Remove' : 'Wear';
+    const label = a.slot === 'hand' ? (G.worn(o) ? 'Lower' : 'Wield')
+      : a.slot === 'radio' ? (G.worn(o) ? 'Unclip' : 'Clip on')
+      : G.worn(o) ? 'Remove' : a.slot === 'wrist' ? 'Wear on wrist' : 'Wear';
     actions += a.burn ? btn('equip:' + o.n, label) : mainBtn('equip:' + o.n, label);
   }
   if (!bag && (f || G.containers().length > 1)) actions += move;
@@ -347,14 +349,6 @@ function itemActions(o, f) {
       !G.ingredients(need, o)
     );
   }
-  if (
-    a.slot &&
-    !Stock.waterproof(o) &&
-    !Stock.rainShell(o) &&
-    !(o.seal > S.t) &&
-    G.ingredients({ [G.treatment(o)]: 1 })
-  )
-    actions += btn('treat:' + o.n, 'Seal · 1 ' + defs[G.treatment(o)].name);
   if (a.recycle && !full && !G.reserved(o)) actions += btn('strip:' + o.n, 'Strip');
   if (!f) actions += btn('drop:' + o.n, full ? 'Drop bag' : 'Drop');
   return row(actions);
@@ -366,12 +360,6 @@ function bagProjection(dest, to, size, parents) {
   const { used, capacity } = G.bagLoad(dest, to);
   const after = used + (parents.includes(dest) ? 0 : size);
   return { after, capacity };
-}
-
-// A waterproof outer bag also shelters everything in smaller bags.
-function packingCover(bag, items) {
-  if (Stock.waterproof(bag)) return 'Waterproof';
-  return G.bagShield(bag, items) ? 'Outer cover' : 'Not waterproof';
 }
 
 // Both the Move picker and the Add items list use the actual transfer checks.
@@ -391,7 +379,7 @@ function packingChoice(o, dest, from, to, adding) {
   const info = adding
     ? itemPlace(o, from) + ' · ' + volume(size) + ' → ' + remaining
     : bag
-      ? remaining + ' · ' + packingCover(dest, to)
+      ? remaining
       : to === S.bag
         ? 'Keep the contents together'
         : 'Outside your inventory';
@@ -645,7 +633,7 @@ function inventoryDetail(o, f, picker) {
     HistoryBook.details(o) +
     CoastLife.itemInfo(o) +
     HomeLife.item(o, location) +
-    Restoration.item(o, location) +
+    Restoration.item(o) +
     '</div><div class="foot">' +
     itemActions(o, f) +
     '</div>'
@@ -681,7 +669,7 @@ function inventory(
   const search = searchable && (keep || typing) ? $('#supplyQuery')?.value || '' : '';
   const query = search.trim().toLowerCase();
   const matches = (a) => {
-    if (filter !== 'All' && filter !== defs[a.i].cat) return false;
+    if (filter !== 'All' && filter !== defs[a.i].cat && !(filter === 'Wear' && wearable(a))) return false;
     return (
       !query ||
       [defs[a.i].name, a.dish, a.nickname, Landmarks.itemName(a)].some(
@@ -690,12 +678,12 @@ function inventory(
     );
   };
 
-  // Worn clothing belongs to Mae, never to the open bag. Keep these
+  // Worn clothing and devices belong to Mae, never to the open bag. Keep these
   // exact pieces selectable after the equip action clears their bagId.
   const wearing = [];
   let carried = S.bag.filter((a) => {
     if (!matches(a)) return false;
-    if (defs[a.i].cat === 'Wear' && G.worn(a)) {
+    if (wearable(a) && G.worn(a)) {
       wearing.push(a);
       return false;
     }
@@ -733,8 +721,7 @@ function inventory(
             itemCount(G.contents(bag, items).length) +
               ' · ' +
               G.grams(G.bundle(bag, items)) / 1000 +
-              ' kg · ' +
-              packingCover(bag, items)
+              ' kg'
           ) +
           '</span>',
         'bag-inspect' + (bag === o ? ' active' : '')
@@ -754,8 +741,7 @@ function inventory(
           itemCount(f.items.length) +
             ' · ' +
             G.grams(f.items) / 1000 +
-            ' kg · ' +
-            (Stock.storageDamp(f) ? 'Damp storage' : 'Dry storage')
+            ' kg'
         ) +
         '</div>' +
         (lost ? btn('recoverPack:' + f.items[0].n, 'Recover all', 'small primary') : layoutLink(p)) +
@@ -800,7 +786,7 @@ function inventory(
           ? 'No matching items carried.'
           : filter !== 'All'
             ? wearing.length
-              ? 'No spare clothing here.'
+              ? 'No spares in this category.'
               : 'No items in this category.'
             : bag
               ? (f || G.containers().length > 1 ? 'Empty. Choose Add items to put something here.' : 'Empty. Take supplies from a container to fill your bag.')

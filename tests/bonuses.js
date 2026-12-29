@@ -43,7 +43,7 @@
   const quick = copy('jumper', { drying: 25 });
   const control = copy('jumper');
   const start = quick.t;
-  const rain = { wet: 80 };
+  const rain = { worn: true, wet: 80 };
   const indoors = { wet: 0, airflow: 2, heat: true };
   for (const o of [quick, control]) ItemEffects.advance(o, start + 60, rain);
   close(quick.w, control.w);
@@ -59,8 +59,7 @@
   const iron = copy('bar');
   const treated = copy('bar', { durability: 25 });
   for (const o of [iron, treated]) ItemEffects.advance(o, o.t + 1440, rain);
-  assert(iron.waterWear > 0);
-  close(treated.waterWear, iron.waterWear * 0.75);
+  assert(!iron.w && !treated.w && iron.d === 100 && treated.d === 100);
 
   // The inspector and the simulation must agree on remaining life.
   const fish = copy('smoked', { fresh: 20 });
@@ -87,24 +86,15 @@
 
   carry('frame');
   const rod = carry('rod');
-  const lure = carry('lure');
-  const line = carry('leger');
-  g.s.coast.rig = line.n;
-  const chance = () => CoastLife.shoal(g, [], 'lure');
+  const chance = () => CoastLife.shoal(g, []);
   const bites = chance(),
     reel = g.reelDistance();
   rod.bonuses = { catch: 1, tackle: 2 };
-  lure.bonuses = { tackle: 3 };
-  line.bonuses = { tackle: 4 };
   assert.equal(g.reelDistance(), reel + 1);
-  assert.equal(chance(), bites + 9);
-  line.protected = true;
-  const unfitted = chance();
-  line.bonuses = {};
-  assert.equal(chance(), unfitted);
+  assert.equal(chance(), bites + 2);
 
   // Fractional charges must allow the last affordable transmission.
-  assert.equal(Stock.chargeCost(copy('wireless', { efficiency: 15 }), 5), 4.25);
+  assert.equal(Stock.chargeCost(copy('radio', { efficiency: 15 }), 4), 3.4);
   const radio = carry('radio', { efficiency: 15 });
   carry('phone');
   radio.battery = 6.8;

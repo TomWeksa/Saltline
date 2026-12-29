@@ -484,7 +484,7 @@
     assert.equal(g.s.haul.object, f);
     assert(!g.clothesRacks.has(p));
     assert(!preview.transfer(socks.n, p, false));
-    assert(socks.w > 0 && socks.t === g.s.t);
+    assert(!socks.w && socks.t === g.s.t);
     const saved = reload(g);
     const moving = saved.s.haul.object;
     assert.deepEqual(moving.items, [socks]);
@@ -542,7 +542,7 @@
     const hanging = hang(near + W, 80),
       corner = hang(far - 1, 80),
       gap = near + W + 1;
-    const exposed = hang(gap, 0);
+    const exposed = hang(gap, 40);
     delete g.world.roofs[gap];
     lot.holes++;
     const weather = { ...g.climate(), weather: 'rain' };
@@ -565,7 +565,7 @@
     assert.equal(view.pieces.get(knit.n).o, knit);
     assert(knit.w < distant.w && knit.w < acrossWall.w);
     assert(distant.w > 0 && distant.w < 80);
-    assert(exposed.w > 0);
+    assert.equal(exposed.w, 40);
     assert(hanging.w < knit.w && hanging.w < corner.w && corner.w < distant.w);
     assert.equal(hanging.t, g.s.t);
     g.restoreBase(lot);

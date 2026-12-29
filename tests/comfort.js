@@ -23,17 +23,17 @@
   }
   const state = (g) => JSON.parse(JSON.stringify(g.snapshot()));
 
-  // Wet belongings and exposed tools do not soak the person carrying them.
+  // The oilskin protects worn layers. Tools and bags never get wet.
   const g = quay('storm');
   g.equipped('body').d = 97;
   const hood = wear(g, 'hood');
   const socks = wear(g, 'socks');
   const blade = g.equipped('hand');
   const mass = g.load().kg;
-  assert(g.itemWeather(hood).shield && g.itemWeather(socks).shield);
-  assert(!g.itemWeather(blade).shield);
+  assert(!g.itemWeather(hood).wet && !g.itemWeather(socks).wet);
+  assert(!g.itemWeather(blade).wet);
   g.advance(60);
-  assert(blade.w > 0 && g.tool('sling').w > 0);
+  assert(!blade.w && !g.tool('sling').w);
   assert(!hood.w && !socks.w && !g.s.damp && !g.comfort().wetting);
   assert.equal(g.comfort().moisture, 'Dry');
   assert.equal(g.load().kg, mass);

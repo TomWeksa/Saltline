@@ -51,13 +51,12 @@ const Clothes = (() => {
     if (!f) return G.containers().length > 1 ? 'Use space in your equipped bags' : 'Use your equipped bag';
     if (f.k === 'clothesRack') {
       const env = HomeLife.rackEnvironment(G, p);
-      if (env.wet) return env.source + ' · clothes exposed to water';
+      if (env.wet) return env.source + ' · drying paused';
       if (env.heat) return 'Heated · fastest drying';
       return (env.sheltered ? 'Under cover' : 'No cover') + ' · air drying';
     }
     const heated = G.heated(p) || G.dryingFire(p);
-    if (G.roofGap(p) || (Stock.storageDamp(f) && !heated)) return 'Damp storage · find a dry spot';
-    return heated ? 'Heated · faster drying' : 'Dry storage · air drying';
+    return heated ? 'Heated · faster drying' : 'In storage · air drying';
   }
   function location({ o, p }) {
     if (G.worn(o)) return 'Wearing now';
@@ -446,7 +445,7 @@ const Clothes = (() => {
         '<p class="warn">Your jacket is leaking. Use a canvas strip to repair the seams in Items, or change your jacket.</p>';
     else if (!changed)
       feedback = text(
-        'Tap a layer to replace or remove it.' + (f ? '' : ' Build a clothes rack to hang and air your gear.')
+        'Tap a layer to replace or remove it.' + (f ? '' : ' Build a clothes rack to hang and air your clothes.')
       );
     else if (plan.incoming.some(({ o }) => o.w >= 0.5))
       feedback = '<p class="warn">This change includes damp or wet clothing.</p>';

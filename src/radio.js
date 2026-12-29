@@ -281,7 +281,7 @@ function meshStations(net, radio, device, target) {
     .map((a) =>
       btn(
         'node:' + a.p,
-        picture(a.service === 'rescue' ? 'radio' : a.service ? 'laptop' : a.relay ? 'dynamo' : 'radio') +
+        picture(a.service === 'pier' ? 'lens' : a.service === 'net' ? 'laptop' : a.service || !a.relay ? 'radio' : 'dynamo') +
           '<span>' +
           a.name +
           tag(
@@ -333,7 +333,9 @@ function meshStations(net, radio, device, target) {
         ? line('Public repeater', chosen.r + ' tiles') +
           text(chosen.service === 'rescue'
             ? 'Forwards messages and sends a six-hour weather forecast to radios within reach.'
-            : 'Forwards messages automatically, even when the counter is closed.')
+            : chosen.service === 'pier'
+              ? 'Forwards Channel 08 messages while East Pier light has power.'
+              : 'Forwards messages automatically, even when the counter is closed.')
         : '') +
       line('Direct distance', round(Math.hypot(x(S.p) - x(chosen.p), y(S.p) - y(chosen.p))) + ' tiles') +
       (chosen.hop
@@ -372,8 +374,7 @@ function mesh(page = 'mail', target = null) {
         needs(plans[projectId('radio')].req) +
         row(
           mainBtn('recipe:' + projectId('radio'), 'Radio recipe'),
-          btn('relay', 'Build relay'),
-          Restoration.radioButton()
+          btn('relay', 'Build relay')
         ),
       'compact'
     );
@@ -385,7 +386,7 @@ function mesh(page = 'mail', target = null) {
           'The display is dark. Fit a charged cell or use power to refill the one inside. Your messages are saved.'
         ) +
         deviceCellControls(radio, -1, 'mesh') +
-        row(G.hasCell(radio) ? mainBtn('charge', 'Recharge') : '', Restoration.radioButton()),
+        row(G.hasCell(radio) ? mainBtn('charge', 'Recharge') : ''),
       'compact'
     );
   if (!S.stationDirectory && !CrewRadio.active()) {
@@ -406,8 +407,7 @@ function mesh(page = 'mail', target = null) {
     btn('charge', 'Recharge', '', radio.battery >= 100),
     btn('deviceCell:-1:' + radio.n + '/' + G.cellId(radio) + '/0/mesh', 'Remove cell'),
     btn('relay', 'Build relay'),
-    btn('map', 'Coverage map'),
-    Restoration.radioButton()
+    btn('map', 'Coverage map')
   );
   const scroll = $('.history')?.scrollTop || 0;
   const net = G.links();

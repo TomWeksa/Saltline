@@ -7,7 +7,7 @@ const TileInspector = (() => {
 
   function contents(p, f) {
     if (f.k === 'tent' && f.roll)
-      return datum('Canvas', ItemStatus.condition(f.roll) + ' · ' + ItemStatus.moisture(f.roll));
+      return datum('Canvas', ItemStatus.condition(f.roll));
     if (f.k === 'tree' && (!f.last || S.t - f.last >= 5760))
       return (
         datum('Camp nearby', 'Windbreak', 'good') +
@@ -68,10 +68,7 @@ const TileInspector = (() => {
       if (G.canSearchAgain(f)) return datum('Search', 'New salvage', 'find');
       if (f.pool && !f.items) return datum('Search', 'Unsearched', 'find');
       const count = f.items?.length || 0;
-      return (
-        datum('Contents', count ? itemCount(count) : 'Empty') +
-        datum('Storage', Stock.storageDamp(f) ? 'Damp' : 'Dry')
-      );
+      return datum('Contents', count ? itemCount(count) : 'Empty');
     }
     const wait = G.harvestWait(f);
     if (wait != null) return datum('Gather', wait > 0 ? 'In ' + ceil(wait / 60) + ' h' : 'Ready');
@@ -162,7 +159,7 @@ const TileInspector = (() => {
     if (!b) {
       if (needsBoat) {
         facts += datum('Crossing', 'Coracle required', 'warn');
-        hint = G.onWater() ? 'F · Fish or collect water' : 'Fish from the shore';
+        hint = CoastLife.ready(G) ? 'Fish · F' : 'Fish from the bank with a sea rod';
         warning = true;
       } else if (G.pass(p)) {
         const travel = k === 'w' ? (G.tool('motor') ? 'Outboard' : 'Paddle') : k === 'm' ? 'Wade' : 'Walk';

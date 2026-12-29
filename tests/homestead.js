@@ -258,12 +258,11 @@
       check(game.repair(rod), 'Rod repair failed');
       stats.repairs++;
     }
-    if (!count('bait')) dig();
     walk(pier);
-    check(game.onWater() && count('bait'), 'Invalid cast location or missing bait');
+    check(game.onWater(), 'Invalid cast location');
     const worms = count('bait');
-    const hooked = game.cast('bait');
-    check(count('bait') === worms - 1, 'Cast did not spend one worm');
+    const hooked = game.cast();
+    check(count('bait') === worms, 'Rod consumed trap bait');
     stats.casts++;
     if (!hooked) return;
     const packed = new Set(game.s.bag.map((o) => o.n));

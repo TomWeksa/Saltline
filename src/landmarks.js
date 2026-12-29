@@ -113,7 +113,7 @@ const Landmarks = (() => {
     pine: ['Pine', 'light', 0.8, 'Light enough to carry out in bulk.'],
     oak: ['Oak', 'strong', 1, 'Strong stock for fittings and weapons.'],
     ash: ['Ash', 'springy', 0.92, 'Springy stock for bows and handles.'],
-    cedar: ['Cedar', 'straight', 0.88, 'Straight grain. Loses condition half as fast when wet.'],
+    cedar: ['Cedar', 'straight', 0.88, 'Straight grain for lighter joinery.'],
     birch: ['Birch', 'straight', 0.83, 'Straight boards for joinery and furniture.'],
     driftwood: ['Driftwood', 'straight', 1, 'Salvaged wood prepared at the mill.'],
   };
@@ -149,7 +149,6 @@ const Landmarks = (() => {
   }
   const woodName = (o) => (Object.hasOwn(timbers, o?.species) ? timbers[o.species][0] : '');
   const massFactor = (o) => (woodName(o) ? timbers[o.species][2] : 1);
-  const wetFactor = (o) => (o.finish === 'treated' ? 0.2 : o.species === 'cedar' ? 0.5 : 1);
   function itemName(o) {
     if (Object.hasOwn(specials, o?.special)) return specials[o.special][0];
     if (!woodName(o)) return '';
@@ -168,7 +167,7 @@ const Landmarks = (() => {
     return (
       timbers[o.species][3] +
       (o.finish === 'treated'
-        ? ' Treated for 80% less saltwater damage.'
+        ? ' Reinforced with pine pitch for extra strength.'
         : o.finish === 'seasoned'
           ? ' Kiln dried for a higher grade.'
           : '')
@@ -696,7 +695,7 @@ const Landmarks = (() => {
         'Check the latest harbour readings.',
         {},
         1,
-        'wireless',
+        'radio',
         null,
         () => {
           s.contacts.net.heard = g.day;
@@ -746,14 +745,14 @@ const Landmarks = (() => {
           const req = { wood: 1 };
           if (mode === 'season') req.charcoal = 1;
           if (mode === 'treat') req.resin = 1;
-          const label = mode === 'season' ? 'Kiln dry' : mode === 'treat' ? 'Weatherproof' : 'Saw planks';
+          const label = mode === 'season' ? 'Kiln dry' : mode === 'treat' ? 'Reinforce' : 'Saw planks';
           const output = mode === 'cut' ? 2 : 1;
           const detail =
             mode === 'cut'
               ? 'Two boards from one length.'
               : mode === 'season'
                 ? 'One straight board at a higher grade.'
-                : 'One treated board. Saltwater damage reduced by 80%.';
+                : 'One treated board with the Strong quality.';
           add(
             mode + type,
             label + ' · ' + name,
@@ -904,7 +903,7 @@ const Landmarks = (() => {
     const supplying = id === 'rescue' && !!s.tasks?.entries?.whiteTor && !ridgeOnline(g);
     if (id === 'rescue') {
       if (supplying) supplyOffers(g, add);
-      if (ridgeOnline(g)) fact('Ridge repeater', 'On air · Channel 08 and 6610 kHz');
+      if (ridgeOnline(g)) fact('Ridge repeater', 'On air · Channel 08');
       if (active) {
         for (const t of [0, 3, 6, 9]) {
           const sky = g.climate(s.t + 60 * t);
@@ -1153,7 +1152,6 @@ const Landmarks = (() => {
     itemName,
     detail,
     massFactor,
-    wetFactor,
     woodName,
     specials,
     prepare,

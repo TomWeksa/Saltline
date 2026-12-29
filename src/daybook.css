@@ -3,7 +3,6 @@ body:is(
     [data-mode='book'],
     [data-mode='craft'],
     [data-mode='base'],
-    [data-mode='fieldbook'],
     [data-mode='weather'],
     [data-mode='pack'],
     [data-mode='loot']
@@ -27,7 +26,6 @@ body:is(
     [data-mode='book'],
     [data-mode='craft'],
     [data-mode='base'],
-    [data-mode='fieldbook'],
     [data-mode='weather'],
     [data-mode='pack'],
     [data-mode='loot']
@@ -40,7 +38,7 @@ body:is(
   border: 1px dashed #d7a77896;
   border-radius: 7px 13px 13px 7px;
 }
-:is(.recipes, .base-room, .life-panel, .inventory, [data-mode='book'] .panel, [data-mode='weather'] .panel)
+:is(.recipes, .base-room, .inventory, [data-mode='book'] .panel, [data-mode='weather'] .panel)
   header
   h2 {
   color: #f5dfb5;
@@ -78,14 +76,6 @@ body:is(
     0 1px #7e704f,
     0 2px #b9aa84,
     0 3px #402d22;
-}
-.life-panel .life-card {
-  border-radius: 3px 9px 4px 3px;
-  box-shadow: 0 2px #20160f;
-  background: #1c3436;
-}
-.life-panel .life-card:hover {
-  background: #295052;
 }
 .recipes .left .entry,
 .base-room .left .entry,

@@ -212,7 +212,7 @@ test('A shared charger rejects stale requests and charges once each world minute
 
 test('Portable devices retain charge, serial and weight through fitting, ejection and save reload', () => {
   const { g } = workshop();
-  for (const i of ['radio', 'lamp', 'handlamp', 'wireless', 'phone', 'laptop', 'buoyreader']) {
+  for (const i of ['radio', 'lamp', 'handlamp', 'phone', 'laptop', 'buoyreader']) {
     const gear = pack(g, i);
     const before = g.grams(g.s.bag);
     assert.equal(g.cellId(gear), -1);

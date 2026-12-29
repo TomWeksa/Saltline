@@ -39,7 +39,7 @@ def footwear(p):
     icon = p.page.locator('#body-icon [data-slot="feet"]')
     assert "Work boots" in icon.locator("title").first.text_content()
     assert icon.locator("image").first.is_visible()
-    assert icon.locator('[data-channel="condition"]').get_attribute("data-value") == "24"
+    assert icon.locator('[data-channel="condition"]').count() == 0
     assert icon.locator('[data-channel="wetness"]').is_visible()
     if p.touch:
         click("bodyView")
@@ -79,7 +79,7 @@ def footwear(p):
     p.mode("play")
     assert p.page.locator('#body-icon [data-footwear="socks"]').is_visible()
     assert "Wool socks" in icon.locator("title").first.text_content()
-    assert icon.locator('[data-channel="condition"]').get_attribute("data-value") == "100"
+    assert icon.locator('[data-channel="condition"]').count() == 0
     assert icon.locator('[data-channel="wetness"]').count() == 0
     click("pack")
     click(f"inspect:{socks}")

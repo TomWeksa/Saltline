@@ -51,7 +51,7 @@ function enter(g, lot) {
   const dry = g.conditions('sleep').blanket;
   assert(dry > 0);
   o.w = 75;
-  assert(g.conditions('sleep').blanket < dry);
+  assert.equal(g.conditions('sleep').blanket, dry);
   const reloaded = new Journey(g.s.seed, copy(g.snapshot()));
   assert(reloaded.get(q).items[0].n === o.n && !reloaded.item(o.n));
   assert(reloaded.take(q, o.n));

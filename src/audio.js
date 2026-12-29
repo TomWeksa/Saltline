@@ -860,20 +860,17 @@ const Sound = (() => {
     last.set(id, t);
     effect(name, t);
   }
-  function shortwave(level, tones = []) {
+  function piano(tones) {
     if (!ctx || !fxVolume || document.hidden) return;
-    const t = ctx.currentTime + 0.012,
-      q = limit(level);
-    // A narrow speaker resonance and tuning noise under each station ident.
-    const out = filter('bandpass', 1050, 0.84, place(fx, -0.14, 0.11));
-    if (q < 1) scrape(out, t, 1950, 0.74, 0.068 * (1 - q) + 0.016, 0.012, 0.35 + tones.length * 0.12, 780);
+    const t = ctx.currentTime + 0.012;
+    const out = place(fx, -0.14, 0.11);
     for (const [n, f] of tones.slice(0, 12).entries()) {
       if (!Number.isFinite(f) || f <= 0) continue;
       const at = t + 0.14 + n * 0.245;
-      note(out, at, null, f, 0.095 * q, 0.012, 0.32);
-      note(out, at, null, f * 2.001, 0.026 * q, 0.006, 0.19);
-      if (q === 1) plate(fx, at, f, 0.029, 0.69, 0.05);
+      note(out, at, null, f, 0.095, 0.012, 0.32);
+      note(out, at, null, f * 2.001, 0.026, 0.006, 0.19);
+      plate(fx, at, f, 0.029, 0.69, 0.05);
     }
   }
-  return Object.freeze({ unlock, mix, scene, play, shortwave });
+  return Object.freeze({ unlock, mix, scene, play, piano });
 })();

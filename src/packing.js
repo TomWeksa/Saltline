@@ -116,7 +116,6 @@ const CrewPacking = (() => {
       case 'ignite':
       case 'extinguish':
       case 'repair':
-      case 'treat':
       case 'drop':
       case 'recycle':
       case 'hmfill':

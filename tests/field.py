@@ -449,12 +449,12 @@ def work(p):
     assert js("[S.crafted,S.t,G.get(S.p+1).items.length]") == [2,before,1]
     click("close")
     js("opts.reduce=true; mix()")
-    p.key("f")
+    p.key("r")
     p.button("dig").click()
     p.mode("work")
     assert js("cam.work.kind==='dig' && cam.work.seconds===2")
     p.wait_for_work()
-    p.mode("shore")
+    p.mode("play")
     assert js("S.t") == before + 20
 
 

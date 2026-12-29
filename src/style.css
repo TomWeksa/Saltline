@@ -2174,13 +2174,6 @@ body[data-mode='weather'] .entry .tag {
   line-height: 1.35;
   color: #b6c5bb;
 }
-.sealTag {
-  display: flex;
-  gap: 2px;
-  font: 11px Mono, monospace;
-  color: var(--good);
-  align-items: center;
-}
 .sleepchoices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

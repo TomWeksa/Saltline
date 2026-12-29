@@ -137,7 +137,8 @@ def meals(p):
     p.js("opts.reduce=true; mix()")
     for quality, wet, forecast in [
         (100, 0, dict(hp=56, hunger=84, water=56, energy=45, heat=70)),
-        (50, 100, dict(hp=50, hunger=60, water=47, energy=40, heat=70)),
+        (50, 0, dict(hp=51, hunger=64, water=48, energy=41, heat=70)),
+        (50, 100, dict(hp=51, hunger=64, water=48, energy=41, heat=70)),
     ]:
         n = sample(p, "stew", quality=quality, wet=wet)
         for width, height in [(320, 568), (568, 320), (1280, 720)]:
@@ -155,7 +156,7 @@ def meals(p):
                 }).map(el=>[el.className,el.getBoundingClientRect().toJSON(),el.scrollWidth])""")
             assert not issues, (width, issues)
         use(p, n, forecast)
-    print("Sprats, tea, dry and wet chowder and five-meter phone layouts passed.", flush=True)
+    print("Sprats, tea, chowder quality and legacy moisture and five-meter phone layouts passed.", flush=True)
 
 
 def risks(p):

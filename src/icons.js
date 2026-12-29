@@ -3708,33 +3708,6 @@ const Icons = (() => {
           line(Rust[3], x - 4 * d, 10, x - 5 * d, 7);
         });
     },
-    lure() {
-      layer(() => {
-        for (const [x, y] of [
-          [7, 18],
-          [16, 17],
-        ]) {
-          line(Iron[1], x, y, x, y + 7, x + 3, y + 9, x + 5, y + 7, x + 5, y + 4);
-          line(Iron[4], x - 1, y, x - 1, y + 7, x + 3, y + 10, x + 6, y + 7, x + 6, y + 4);
-          line(Iron[3], x + 3, y + 6, x + 6, y + 4);
-        }
-        line(Rust[2], 7, 18, 3, 14);
-        line(Salt[4], 7, 18, 3, 18);
-        line(Rust[3], 7, 18, 3, 22);
-        line(Iron[3], 19, 12, 26, 5);
-        pin(27, 4);
-      });
-      layer(() => {
-        poly(Red[0], 6, 17, 9, 13, 16, 7, 23, 5, 26, 8, 24, 13, 19, 17, 12, 19, 8, 18);
-        poly(Rust[2], 6, 17, 10, 13, 17, 8, 22, 5, 26, 8, 24, 12, 18, 16, 11, 18);
-        poly(Sun[4], 7, 17, 14, 13, 22, 8, 25, 10, 20, 14, 12, 18);
-        line(glint, 7, 17, 14, 14, 22, 9);
-        for (const x of [11, 15]) line(Red[2], x, 23 - x, x + 5, 28 - x);
-        oval(Salt[4], 22, 9, 2, 2);
-        box(ink, 22, 8, 2, 2);
-        sheen(16, 9);
-      });
-    },
     watering() {
       layer(() => {
         oval(Sea[0], 23, 16, 5, 7);
@@ -4532,55 +4505,6 @@ const Icons = (() => {
         }
       });
     },
-    wireless() {
-      layer(() => {
-        line(Iron[4], 7, 12, 19, 2);
-        line(Iron[1], 8, 12, 20, 2);
-        pin(20, 2, Iron);
-        box(Wood[0], 8, 6, 17, 7);
-        box(Wood[3], 8, 6, 16, 6);
-        box(null, 10, 8, 12, 4);
-        line(Wood[4], 8, 10, 8, 6, 23, 6);
-      });
-      layer(() => {
-        box(Tar[0], 3, 11, 26, 16);
-        box(Wood[1], 3, 11, 25, 15);
-        box(Wood[3], 3, 11, 24, 14);
-        box(Tar[1], 4, 12, 14, 12);
-        for (let y = 13; y < 24; y += 2) box(Salt[2], 5, y, 12, 1);
-        line(Salt[4], 5, 20, 5, 13, 15, 13);
-        box(Tar[0], 18, 12, 9, 12);
-        box(Sun[1], 19, 13, 7, 4);
-        box(Sun[3], 19, 13, 7, 2);
-        for (let x = 20; x < 26; x += 2) dot(Wood[0], x, 14);
-        box(Rust[1], 23, 13, 1, 4);
-        pin(20, 21, Salt);
-        pin(25, 21, Iron);
-        box(Rust[3], 6, 21, 4, 2);
-        line(Wood[4], 3, 24, 3, 11, 26, 11);
-      });
-    },
-    reelTape() {
-      layer(() => {
-        box(Tar[0], 3, 7, 26, 18);
-        box(Tar[2], 3, 7, 25, 17);
-        box(Salt[2], 5, 9, 21, 11);
-        box(Salt[4], 5, 9, 21, 4);
-        box(Red[2], 5, 10, 21, 2);
-        box(ink, 7, 13, 17, 6);
-        box(Wood[1], 12, 14, 7, 4);
-        for (const x of [10, 21]) {
-          oval(ink, x, 16, 3, 3);
-          oval(Salt[3], x, 16, 2, 2);
-          box(Tar[1], x - 1, 15, 2, 2);
-          dot(glint, x - 1, 14);
-        }
-        poly(Tar[0], 7, 24, 9, 21, 22, 21, 24, 24);
-        box(Red[1], 10, 22, 12, 1);
-        spots(Iron[4], 4, 8, 26, 8, 4, 23, 26, 23, 10, 22, 21, 22);
-        line(Iron[3], 3, 21, 3, 7, 26, 7);
-      });
-    },
     fieldbook() {
       layer(() => {
         poly(Wood[0], 5, 5, 23, 3, 26, 5, 26, 25, 8, 28, 5, 27);
@@ -4653,12 +4577,6 @@ const Icons = (() => {
         line(Blue[0], 11, 17, 19, 15, 17, 17, 13, 18);
         spots(Salt[4], 13, 19, 18, 16, 21, 15);
       });
-    },
-    leger() {
-      drawings.hook();
-    },
-    floatrig() {
-      drawings.lure();
     },
     saltfish() {
       drawings.smoked();

@@ -46,7 +46,7 @@ const Restoration = (() => {
         ],
         [
           'Hub dynamo',
-          'A hundred ridden tiles tops up a carried shortwave receiver by ten points.',
+          'Recharge the mesh radio by one percentage point for every ten tiles you ride.',
           { coil: 1, bearings: 1, wire: 1 },
           'weld',
         ],
@@ -116,7 +116,7 @@ const Restoration = (() => {
         ],
         [
           'Fit a deck locker',
-          'Keep cargo dry. Capacity rises to 96 L and 72 kg.',
+          'Raise cargo capacity to 96 L and 72 kg.',
           { plank: 3, sheet: 2, tape: 1, nails: 1 },
           'hammer',
         ],
@@ -164,7 +164,7 @@ const Restoration = (() => {
         ],
         [
           'Commission the beacon',
-          'Restore the 7,180 kHz identification signal while the lamp is operational.',
+          'Extend the Channel 08 mesh around East Pier while the lamp has power.',
           { circuit: 2, wire: 2, cable: 1 },
           'weld',
         ],
@@ -225,7 +225,7 @@ const Restoration = (() => {
     const world = (g.s.restorations ??= {});
     world.sites ??= {};
     for (const [key, d] of Object.entries(designs)) {
-      world.sites[key] ??= { key, p: spot(g, key, d), parts: [], items: [], wet: 7 };
+      world.sites[key] ??= { key, p: spot(g, key, d), parts: [], items: [] };
     }
     const boat = world.sites.cutter;
     boat.hull ??= { i: 'raft', d: 100, q: 110, w: 0, uses: 0 };
@@ -233,7 +233,6 @@ const Restoration = (() => {
     world.sites.light.reserve ??= 0;
     world.sites.light.fittedCell ??= null;
     world.sites.light.battery ??= 0;
-    world.air ??= { frequency: 6030, log: [] };
   }
   function label(a) {
     return a.key === 'cutter' && a.parts.length >= 3
@@ -282,8 +281,8 @@ const Restoration = (() => {
       // At ordinary load the roadster saves much of the exertion of each step.
       s.energy = Math.min(100, s.energy + 0.045);
       if (a.parts.length >= 4 && a.distance % 10 === 0) {
-        const radio = g.tool('wireless');
-        if (radio && radio.fittedCell !== null) radio.power = Math.min(100, (radio.power ?? 100) + 1);
+        const radio = g.radio();
+        if (g.hasCell(radio)) radio.battery = Math.min(100, radio.battery + 1);
       }
     } else if (w.ride === 'cycle' || !beach(g, p)) {
       g.log(
@@ -324,18 +323,7 @@ const Restoration = (() => {
       }
     }
     for (const a of [w.sites.cycle, w.sites.cutter])
-      if (a.items.length) {
-        const exposed = g.world.roofs[a.p] == null;
-        a.wet =
-          a.parts.length >= 5
-            ? 3
-            : exposed && ['rain', 'snow', 'storm'].includes(g.weather)
-              ? 55
-              : exposed && beach(g, a.p)
-                ? 22
-                : 6;
-        g.freshen(a);
-      }
+      if (a.items.length) g.freshen(a);
   }
 
   // A cleared slot can be revisited indefinitely. Every action validates
@@ -602,8 +590,7 @@ const Restoration = (() => {
             '',
             !cell
           ),
-          a.fittedCell ? btn(action + '0', 'Remove cell') : '',
-          Airwaves.button()
+          a.fittedCell ? btn(action + '0', 'Remove cell') : ''
         ) +
         (!cell ? text('Bring a charged dry cell or put one in a nearby supply store.') : '')
       );
@@ -750,9 +737,8 @@ const Restoration = (() => {
       'restoration',
       heading('Projects', 'Repair & transport · U', 'toolkit') +
         '<div class="tabs">' +
-        btn('fieldbook', 'Fieldbook') +
+        btn('book', 'Journal') +
         btn('rstShow:' + a.key, 'Restoration', 'on') +
-        Airwaves.button() +
         '</div>' +
         split(rows, '<div class="scroll">' + details + '</div>'),
       'wide salvage-bay',
@@ -844,24 +830,6 @@ const Restoration = (() => {
   }
 
   function handle(k, v, u, shared = false) {
-    if (/^sw[A-Z]/.test(k)) {
-      if (!shared || k === 'swRadio') return Airwaves.handle(k, v);
-      const cmd = {
-        op: 'restore',
-        action: k,
-        value: v === 'seek' ? v : Number(v),
-        expected: Airwaves.receiver(G)?.n,
-      };
-      const back = () => Airwaves.present(k);
-      if (k === 'swInstall') Work.shared(Airwaves.aerialJob(G), cmd, back);
-      else {
-        const prior = mode;
-        Coop.send(cmd, (ok) => {
-          if (ok && mode === prior) back();
-        });
-      }
-      return true;
-    }
     if (!k.startsWith('rst')) return false;
     const key = names.includes(v)
       ? v
@@ -1077,13 +1045,6 @@ const Restoration = (() => {
         c.fillRect(u - 25, v - 45, 50, 50);
       }
     }
-    if (g.baseAt(p)?.aerial && g.lotAt(p)?.flue === p) {
-      c.fillStyle = '#b8d2bb';
-      c.fillRect(u + 8, v - 30, 1, 26);
-      for (let j = 0; j < 3; j++) c.fillRect(u + 2 + j, v - 28 + 4 * j, 13 - j * 2, 1);
-      c.fillStyle = '#ff8448';
-      c.fillRect(u + 8, v - 32, 2, 2);
-    }
   }
   return {
     init,
@@ -1103,8 +1064,11 @@ const Restoration = (() => {
     move,
     focus,
     occupies: (g, p) => !!at(g, p),
-    radioButton: Airwaves.button,
-    item: Airwaves.item,
+    item(o) {
+      if (o.i !== 'cabochon' && o.i !== 'pendant') return '';
+      return line('Glass', escapedText(o.colour || 'Green')) +
+        text(escapedText(o.marking || '')) + row(btn('rstShow:tumbler', 'Barrel polisher'));
+    },
   };
 })();
 

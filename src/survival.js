@@ -114,7 +114,6 @@ const Almanac = (() => {
     return n ? n + (n === 1 ? ' unit' : ' units') : '<0.01 units';
   }
   const waters = ['Inland', 'Tidal', 'Offshore'];
-  const bait = ['bait', 'berries', 'meat', 'lure', 'bread'];
   const trapBait = ['carrot', 'berries', 'meat', 'bait', 'potato', 'wheat'];
   const names = {
     field: 'Foraging',
@@ -215,7 +214,6 @@ const Almanac = (() => {
     heaterRange: 5,
     unitLabel,
     waters,
-    bait,
     trapBait,
     weatherPeriod,
     precipitation: { rain: 75, storm: 95, snow: 35 },
@@ -521,8 +519,8 @@ Object.assign(Journey.prototype, {
     return this.fireMinutes(p, 2, time, false) > 0;
   },
   fuelMinutes(item) {
-    if (item.i === 'wood') return this.logMinutes(item, null);
-    if (item.i === 'charcoal') return Math.round(this.logMinutes(item, null) / 3);
+    if (item.i === 'wood') return this.logMinutes(null);
+    if (item.i === 'charcoal') return Math.round(this.logMinutes(null) / 3);
     return 0;
   },
   stokeFire(p, n) {
@@ -564,7 +562,7 @@ Object.assign(Journey.prototype, {
       const zone = coverage.get(this.lotAt(p));
       const electric =
         zone && (zone.whole || zone.sources.some((q) => Coast.range(p, q) <= Almanac.heaterRange));
-      if (!electric && ((!Stock.storageDamp(f) && !f.items.some((o) => o.w >= 0.5)) || !this.dryingFire(p)))
+      if (!electric && (!f.items.some((o) => o.w >= 0.5) || !this.dryingFire(p)))
         continue;
       if (!(f.dryUntil >= this.s.t)) this.freshen(f);
       f.dryUntil = through;
@@ -818,7 +816,7 @@ Object.assign(Journey.prototype, {
     f.items = list.map((i) => {
       const o = this.create(i, 'Trap · ' + t.animal, 96, 100);
       o.b = o.t = t.due;
-      return Stock.age(o, this.s.t, 28);
+      return Stock.age(o, this.s.t);
     });
     this.emit('loot');
     return true;
@@ -841,7 +839,7 @@ Object.assign(Journey.prototype, {
   waters() {
     return this.ground === 'w' || this.site % 4 === 3 ? 2 : this.site % 4 === 2 ? 1 : 0;
   },
-  stockFish(i) {
+  stockFish() {
     const water = this.waters(),
       cold = this.climate().phase === 1;
     const species =
@@ -850,19 +848,17 @@ Object.assign(Journey.prototype, {
         : water === 1
           ? ['fish', 'crab', 'eel']
           : ['perch', 'fish', 'eel'];
-    let shoal = [...species];
+    const shoal = [...species];
     if (this.night) shoal.push('eel', 'eel', 'eel');
-    if (i === 'meat' && water > 0) shoal.push('crab', 'crab', 'crab');
-    if ((i === 'lure' && water === 2) || (cold && water > 0)) shoal.push('cod', 'cod');
-    if (i === 'bait' && water === 0) shoal.push('perch', 'perch');
+    if (water === 2 || (cold && water > 0)) shoal.push('cod', 'cod');
+    if (water === 0) shoal.push('perch', 'perch');
     const feeding = (this.hour >= 5 && this.hour < 8) || (this.hour >= 17 && this.hour < 20);
-    const ecology = CoastLife.shoal(this, shoal, i);
+    const ecology = CoastLife.shoal(this, shoal);
     const chance = Stock.clamp(
-      51 +
+      66 +
         ecology +
         (Meals.active(this, 'fishing') ? 15 : 0) +
         (feeding ? 18 : 0) +
-        (i === 'lure' || i === 'bait' ? 15 : 0) +
         (this.tide && water ? 10 : 0) +
         (this.weather === 'rain' ? 9 : this.weather === 'storm' ? -18 : 0) -
         (cold ? 9 : 0),
@@ -871,18 +867,10 @@ Object.assign(Journey.prototype, {
     );
     return { shoal, chance };
   },
-  fishingBait(i) {
-    return this.s.bag.find((o) => o.i === i && this.available(o));
-  },
-  cast(i) {
-    if (this.s.line || !this.tool('rod') || !this.onWater() || !Almanac.bait.includes(i))
-      return this.fail('Stand at the water with a sea rod.');
-    const bait = this.fishingBait(i);
-    if (!bait) return this.fail('Bring unprotected bait or make a lure.');
-    const { shoal, chance } = this.stockFish(i);
-    const rig = CoastLife.useRig(this);
-    if (i !== 'lure') this.remove(bait);
-    else this.wear(bait);
+  cast() {
+    const error = CoastLife.castError(this);
+    if (error) return this.fail(error);
+    const { shoal, chance } = this.stockFish();
     const falls = this.s.falls;
     this.wear(this.tool('rod'), 0.6);
     this.advance(18);
@@ -894,12 +882,11 @@ Object.assign(Journey.prototype, {
     const target = shoal[Math.floor(this.random() * shoal.length)];
     this.s.line = {
       target,
-      rig,
       dist: target === 'cod' ? 38 : 28,
       strain: 38,
-      force: Math.floor(this.random() * (rig === 'leger' ? 24 : 32)) + 8,
+      force: Math.floor(this.random() * 28) + 8,
     };
-    CoastLife.hooked(this, this.s.line, i);
+    CoastLife.hooked(this, this.s.line);
     this.emit('discovery');
     return true;
   },
@@ -907,10 +894,21 @@ Object.assign(Journey.prototype, {
     const rod = this.tool('rod');
     return (
       9 +
-      (this.s.line?.rig === 'floatrig' ? 2 : 0) +
       (rod ? Stock.effective(rod, 'catch') : 0) +
       (Meals.active(this, 'fishing') ? 2 : 0)
     );
+  },
+  // Use the same forecast for the buttons and the actual step on the host.
+  reelMove(action) {
+    const f = this.s.line;
+    if (!f) return null;
+    const delta = action === 'reel' ? 24 : action === 'hold' ? -10 : action === 'ease' ? -43 : null;
+    if (delta === null) return null;
+    const metres = action === 'reel' ? this.reelDistance() : action === 'hold' ? 4 : -3;
+    const strain = f.strain + f.force + delta;
+    const dist = f.dist - metres;
+    return { strain, dist, metres, risk: strain >= 100 ? 'Line snaps' : strain < 0 ? 'Line goes slack' :
+      dist > 65 ? 'Fish escapes' : '' };
   },
   reel(action) {
     const f = this.s.line;
@@ -920,16 +918,15 @@ Object.assign(Journey.prototype, {
       this.s.line = null;
       return false;
     }
-    const levels = { reel: [24, this.reelDistance()], hold: [-10, 4], ease: [-43, -3] };
-    if (!levels[action]) return false;
-    const [strain, metres] = levels[action];
-    f.strain += f.force + strain;
-    f.dist -= metres;
-    f.force = 4 + Math.floor(this.random() * (f.rig === 'leger' ? 30 : 39));
+    const step = this.reelMove(action);
+    if (!step) return false;
+    f.strain = step.strain;
+    f.dist = step.dist;
+    f.force = 4 + Math.floor(this.random() * 34);
     this.advance(2);
     if (!this.s.line) return false;
-    if (f.strain >= 100 || f.strain < 0 || f.dist > 65) {
-      this.log(f.strain >= 100 ? 'The line snapped.' : 'The line went slack.', 'warn');
+    if (step.risk) {
+      this.log(step.risk + '.', 'warn');
       CoastLife.escape(this, f);
       this.s.line = null;
       return false;

@@ -8,6 +8,7 @@ from play import Player
 def check(p):
     p.start()
     warning = p.page.locator("#status .health-loss")
+    down = p.page.locator('#status [data-stat="hp"] [data-trend="down"]')
 
     def set_state(**values):
         p.js("""values => {
@@ -16,22 +17,22 @@ def check(p):
         }""", values)
 
     set_state(hp=35, sick=36)
-    assert not warning.count()
+    assert not warning.count() and not down.count()
     assert p.page.locator("#status .fever").is_visible()
     set_state(hp=40.05, sick=36)
     assert "Illness" in warning.text_content()
     p.js("G.advance(1); paintHud()")
     assert p.js("S.hp === 40 && S.sick > 0")
-    assert not warning.count()
+    assert not warning.count() and not down.count()
     set_state(hp=40, sick=36, bleed=1)
     assert "Bleeding" in warning.text_content() and "Illness" not in warning.text_content()
     for key, cause in (("water", "Dehydration"), ("energy", "Exhaustion"),
                        ("hunger", "Starvation"), ("heat", "Freezing")):
         set_state(**{key: 0})
-        assert cause in warning.text_content()
+        assert cause in warning.text_content() and down.is_visible()
     set_state(sick=36, bleed=1, hunger=0, water=0, heat=0, energy=0)
     for cause in ("Bleeding", "Illness", "Starvation", "Dehydration", "Freezing", "Exhaustion"):
-        assert cause in warning.text_content()
+        assert cause in warning.text_content() and down.is_visible()
     assert warning.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     if p.touch:
         warning.tap()
@@ -41,7 +42,7 @@ def check(p):
     p.click("close")
     p.mode("play")
     set_state(hp=50)
-    assert not warning.count()
+    assert not warning.count() and not down.count()
 
 
 if __name__ == "__main__":
